@@ -1,0 +1,904 @@
+{
+ "id": "15.1-CREATE-TEMPORARY-TABLE",
+ "name": "CREATE TEMPORARY TABLE",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.1.20.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-temporary-table.html",
+   "topic": "TEMPORARY 表只在当前会话可见、会话结束自动删除；不同会话可用同名临时表且不与同名普通表冲突（普通表被遮蔽）；InnoDB 不支持压缩临时表（ROW_FORMAT=COMPRESSED 或 KEY_BLOCK_SIZE 在严格模式下报错）；CREATE TABLE 引起隐式提交但带 TEMPORARY 时不引起；删库不会自动删除该库内的临时表；需要 CREATE TEMPORARY TABLES 权限且创建后不再做权限检查；不能用 CREATE TEMPORARY TABLE ... LIKE 复制位于 mysql 表空间、innodb_system 或通用表空间的表；TABLESPACE=innodb_file_per_table/innodb_temporary 自 8.0.13 起弃用"
+  }
+ ],
+ "syntax": "CREATE TEMPORARY TABLE [IF NOT EXISTS] tbl_name (create_definition,...) [table_options] [partition_options]；或 CREATE TEMPORARY TABLE [IF NOT EXISTS] tbl_name [(create_definition,...)] [table_options] [IGNORE|REPLACE] [AS] query_expression；或 CREATE TEMPORARY TABLE [IF NOT EXISTS] tbl_name {LIKE old_tbl_name | (LIKE old_tbl_name)}",
+ "optional_items": [
+  {
+   "item": "TEMPORARY",
+   "meaning": "会话级临时表，会话结束自动删除，创建后不再做权限检查",
+   "range": "关键字",
+   "version": "8.0.22",
+   "source": "15.1.20.2"
+  },
+  {
+   "item": "IF NOT EXISTS",
+   "meaning": "同名临时表已存在时不报错、不改结构",
+   "range": "可选",
+   "version": "8.0.22",
+   "source": "15.1.20"
+  },
+  {
+   "item": "create_definition / table_options",
+   "meaning": "与普通 CREATE TABLE 相同，但分区、压缩行格式、KEY_BLOCK_SIZE、部分 TABLESPACE 取值被拒绝",
+   "range": "见 15.1.20",
+   "version": "8.0.22",
+   "source": "15.1.20.2"
+  },
+  {
+   "item": "LIKE old_tbl_name",
+   "meaning": "按源表定义建临时表；源表在 mysql/innodb_system/通用表空间时不可用",
+   "range": "可选形态",
+   "version": "8.0.22",
+   "source": "15.1.20.2"
+  },
+  {
+   "item": "[AS] query_expression",
+   "meaning": "按查询结果建临时表并写入数据",
+   "range": "可选形态",
+   "version": "8.0.22",
+   "source": "15.1.20.4"
+  },
+  {
+   "item": "TABLESPACE=innodb_file_per_table / innodb_temporary",
+   "meaning": "临时表上的这两个表空间选项自 8.0.13 起弃用，严格模式下被拒",
+   "range": "可选",
+   "version": "8.0.22（弃用）",
+   "source": "15.1.20.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE TEMPORARY TABLE tt(col)（最小形式与可见性）",
+   "subject": "会话 c1 的临时表 tt",
+   "preconditions": [
+    "需要 CREATE TEMPORARY TABLES 权限",
+    "两个连接 c1/c2 都 USE d",
+    "记录 @@innodb_strict_mode、@@innodb_file_per_table"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE base(a INT)",
+    "INSERT INTO base VALUES (1),(2),(3)"
+   ],
+   "action": "CREATE TEMPORARY TABLE tt(x INT)",
+   "variations": [
+    {
+     "axis": "可见性",
+     "replace": "在 c2 上 SELECT * FROM tt",
+     "kind": "负例（1146）"
+    },
+    {
+     "axis": "可见性",
+     "replace": "在 c2 上创建同名临时表 tt(x INT, y INT)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "元数据",
+     "replace": "SHOW TABLES 与 information_schema.TABLES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "存在性",
+     "replace": "同会话重复创建 / 带 IF NOT EXISTS",
+     "kind": "负例（1050）与单因素"
+    }
+   ],
+   "observe": [
+    "本会话的读写是否正常",
+    "另一会话是否看不到该表",
+    "两个会话的同名临时表是否互不干扰",
+    "SHOW TABLES 与 information_schema.TABLES 是否列出临时表",
+    "重复创建与 IF NOT EXISTS 的行为"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-temporary-table.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      24,
+      25,
+      26
+     ],
+     "proves": "临时表在本会话可读写；c2 查询该表报 1146；c2 可创建同名不同结构的临时表且互不影响；SHOW TABLES 与 information_schema.TABLES 都不列出临时表；同会话重复创建报 1050，IF NOT EXISTS 只给 Note 1050 且结构不变"
+    }
+   ],
+   "unknown": [
+    "会话结束后临时表是否自动删除未直接观察（probe 无法关闭连接），按手册应自动删除"
+   ],
+   "branch_id": "15.1-CREATE-TEMPORARY-TABLE#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-temporary-table.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/B/create-temporary-table.json",
+      "seq": 24
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-temporary-table.json",
+      "seq": 24
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CREATE TEMPORARY TABLE tt(col)（最小形式与可见性）；动作：CREATE TEMPORARY TABLE tt(x INT)"
+    ]
+   }
+  },
+  {
+   "form": "同名遮蔽普通表",
+   "subject": "临时表 base 与普通表 base",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE TEMPORARY TABLE base(a INT, b INT)",
+   "variations": [
+    {
+     "axis": "遮蔽",
+     "replace": "c2 仍能看到并查询普通表 base",
+     "kind": "单因素"
+    },
+    {
+     "axis": "删除",
+     "replace": "DROP TABLE base（只删临时表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "结构",
+     "replace": "临时表与普通表列定义不同",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "本会话查询到的是否为临时表",
+    "另一会话是否仍访问普通表",
+    "DROP 后本会话是否恢复看到普通表"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-temporary-table.json",
+     "seq": [
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "本会话的 base 被临时表遮蔽（查询返回空、插入写入临时表）；c2 仍查到普通表的 3 行；DROP TABLE 只删除临时表，之后本会话重新看到普通表的 3 行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-CREATE-TEMPORARY-TABLE#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "本会话 CREATE TEMPORARY TABLE base 遮蔽普通表后，另一会话 c2 仍查到普通表 base 的 3 行",
+     "DROP TABLE base 只删临时表，本会话重新查到普通表 base 的 3 行"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-temporary-table.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/B/create-temporary-table.json",
+      "seq": 22
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-temporary-table.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/B/create-temporary-table.json",
+      "seq": 23
+     }
+    ],
+    "basis": "B/create-temporary-table.json#18 创建临时表 base（遮蔽普通表），#20 由另一连接 c2 读 base 显式 [[3]]；#22 DROP TABLE base 后 #23 本会话读 base 显式 [[3]]。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "隐式提交与事务",
+   "subject": "事务中的 CREATE TEMPORARY TABLE",
+   "preconditions": [
+    "同 B1",
+    "InnoDB 普通表 base"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "INSERT INTO base VALUES (99)"
+   ],
+   "action": "CREATE TEMPORARY TABLE tt_tx(a INT)",
+   "variations": [
+    {
+     "axis": "事务",
+     "replace": "ROLLBACK 后检查 base 行数与临时表是否存在",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "不带 TEMPORARY 的 CREATE TABLE 会隐式提交（见 CREATE TABLE 条目）",
+     "kind": "对照"
+    }
+   ],
+   "observe": [
+    "ROLLBACK 后普通表的插入是否被回滚",
+    "临时表是否仍然存在",
+    "ROLLBACK 的警告"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-temporary-table.json",
+     "seq": [
+      41,
+      42,
+      43,
+      44,
+      45,
+      46
+     ],
+     "proves": "事务中创建临时表不引起隐式提交：ROLLBACK 后 base 仍为 3 行（插入被回滚），临时表 tt_tx 仍存在，ROLLBACK 给出 Warning 1751（临时表创建无法回滚）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-CREATE-TEMPORARY-TABLE#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "事务中 CREATE TEMPORARY TABLE tt_tx 不隐式提交：ROLLBACK 后普通表 base 仍 3 行（插入 99 被回滚）",
+     "ROLLBACK 后临时表 tt_tx 仍存在（COUNT=0）"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-temporary-table.json",
+      "seq": 42
+     },
+     {
+      "run": "work/evidence/B/create-temporary-table.json",
+      "seq": 43
+     },
+     {
+      "run": "work/evidence/B/create-temporary-table.json",
+      "seq": 44
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-temporary-table.json",
+      "seq": 45
+     },
+     {
+      "run": "work/evidence/B/create-temporary-table.json",
+      "seq": 46
+     }
+    ],
+    "basis": "B/create-temporary-table.json#41 开启事务、#42 INSERT base 99、#43 创建临时表 tt_tx、#44 ROLLBACK；#45 读 base 显式 [[3]] 证明不隐式提交且插入回滚；#46 读 tt_tx 显式 [[0]] 证明临时表仍在。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "限制：压缩行格式、KEY_BLOCK_SIZE、分区、表空间、LIKE 系统表空间源表",
+   "subject": "tt_c / tt_k / tt_p / tt_ts / tt_sys",
+   "preconditions": [
+    "同 B1",
+    "innodb_strict_mode=ON"
+   ],
+   "setup": [
+    "同 B1",
+    "CREATE TABLE ts_src(a INT) ENGINE=InnoDB TABLESPACE=innodb_system"
+   ],
+   "action": "CREATE TEMPORARY TABLE tt_c(a INT) ENGINE=InnoDB ROW_FORMAT=COMPRESSED",
+   "variations": [
+    {
+     "axis": "行格式",
+     "replace": "KEY_BLOCK_SIZE=8",
+     "kind": "负例（3500）"
+    },
+    {
+     "axis": "分区",
+     "replace": "PARTITION BY HASH(a) PARTITIONS 2",
+     "kind": "负例（1562）"
+    },
+    {
+     "axis": "表空间",
+     "replace": "TABLESPACE=innodb_file_per_table",
+     "kind": "负例（1478，弃用）"
+    },
+    {
+     "axis": "LIKE",
+     "replace": "CREATE TEMPORARY TABLE tt_sys LIKE ts_src（源表在 innodb_system）",
+     "kind": "负例（1478）"
+    }
+   ],
+   "observe": [
+    "各分支的 errno 与消息",
+    "失败后是否残留临时表",
+    "严格模式关闭时的行为（候选）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-temporary-table.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30,
+      34,
+      35,
+      36
+     ],
+     "proves": "ROW_FORMAT=COMPRESSED 与 KEY_BLOCK_SIZE 都报 3500；分区临时表报 1562；TABLESPACE=innodb_file_per_table 报 1478（弃用且严格模式拒绝）；LIKE 位于 innodb_system 的源表报 1478"
+    }
+   ],
+   "unknown": [
+    "innodb_strict_mode=OFF 时压缩临时表是否只给警告未测",
+    "通用表空间源表经 LIKE 创建临时表已由 B2 验证报 1478；mysql 表空间源表未单独执行"
+   ],
+   "branch_id": "15.1-CREATE-TEMPORARY-TABLE#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-temporary-table.json",
+      "seq": 27
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-temporary-table.json",
+      "seq": 27
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "限制：压缩行格式、KEY_BLOCK_SIZE、分区、表空间、LIKE 系统表空间源表；动作：CREATE TEMPORARY TABLE tt_c(a INT) ENGINE=InnoDB ROW_FORMAT=COMPRESSED"
+    ]
+   }
+  },
+  {
+   "form": "派生形态：LIKE / SELECT / 跨库 / LOCK TABLES",
+   "subject": "tt_like / tt_sel0 / tt_sel / d2.tt2 / tt_lock",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE TEMPORARY TABLE tt_like LIKE base",
+   "variations": [
+    {
+     "axis": "派生",
+     "replace": "CREATE TEMPORARY TABLE tt_sel0 SELECT * FROM base LIMIT 0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "派生",
+     "replace": "CREATE TEMPORARY TABLE tt_sel SELECT * FROM base",
+     "kind": "单因素"
+    },
+    {
+     "axis": "库",
+     "replace": "CREATE TEMPORARY TABLE d2.tt2(a INT) 后 DROP DATABASE d2",
+     "kind": "边界"
+    },
+    {
+     "axis": "锁",
+     "replace": "LOCK TABLES base READ 后创建临时表与临时 LIKE",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "LIKE 是否复制结构",
+    "SELECT 是否复制数据",
+    "删库后该库内临时表是否仍可访问",
+    "LOCK TABLES 下是否可创建"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-temporary-table.json",
+     "seq": [
+      31,
+      32,
+      33,
+      37,
+      38,
+      39,
+      40,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56
+     ],
+     "proves": "临时 LIKE 复制源表结构（SHOW CREATE TABLE 可见，information_schema 中不可见）；SELECT 形态分别得到 0 行与 3 行；DROP DATABASE d2 后 d2.tt2 仍可查询到 1 行；LOCK TABLES base READ 期间创建临时表与临时 LIKE 都成功"
+    },
+    {
+     "run": "work/evidence/R2/readback/temporary.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      16,
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "R2 读回复测：临时表 LIKE/SELECT/跨库/LOCK TABLES 派生形态"
+    }
+   ],
+   "unknown": [
+    "LOCK TABLES 下临时表形态已按原 B 结论；会话结束自动删除仍需关闭连接才能直接观察"
+   ],
+   "branch_id": "15.1-CREATE-TEMPORARY-TABLE#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CREATE TEMPORARY TABLE tt_like LIKE base 复制结构不复制行（初始 COUNT=0，插入后读到 4）",
+     "CREATE TEMPORARY TABLE ... SELECT 在 LIMIT 0/全量时得到 0/3 行",
+     "CREATE TEMPORARY TABLE d2.tt2 后 DROP DATABASE d2，仍可读到 1 行",
+     "LOCK TABLES base READ 下可创建临时表与临时 LIKE"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/readback/temporary.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/readback/temporary.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/readback/temporary.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R2/readback/temporary.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/readback/temporary.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/readback/temporary.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R2/readback/temporary.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R2/readback/temporary.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R2/readback/temporary.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R2/readback/temporary.json",
+      "seq": 20
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/readback/temporary.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/readback/temporary.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/readback/temporary.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/readback/temporary.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/readback/temporary.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R2/readback/temporary.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R2/readback/temporary.json",
+      "seq": 20
+     }
+    ],
+    "basis": "R2/readback/temporary.json#5 LIKE 目标 base，#6 读 tt_like 显式 [[0]]，#7 插入后 #8 显式 [[4]]；#9/#10 与 #11/#12 读 SELECT 派生表显式 [[0]]/[[3]]；#14 建 d2.tt2、#16 DROP DATABASE d2 后 #17 显式 [[1]]；#19/#20 在 LOCK TABLES 下创建临时表且显式 expect_errno=0。旧 #38/#40/#52 读的是 tt_sel0/tt_sel/d2.tt2，不能证明目标 tt_like，故补充新运行。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "CREATE TEMPORARY TABLE ... 与通用表空间（TABLESPACE 继承被拒）",
+   "subject": "通用表空间 ts_like、源表 src_ts 与临时表 tmp_ts/tmp_ts2",
+   "preconditions": [
+    "InnoDB",
+    "记录 innodb_strict_mode",
+    "允许创建通用表空间"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLESPACE ts_like ADD DATAFILE 'ts_like.ibd' ENGINE=InnoDB",
+    "CREATE TABLE src_ts(a INT) TABLESPACE=ts_like"
+   ],
+   "action": "CREATE TEMPORARY TABLE tmp_ts2(a INT) TABLESPACE=ts_like",
+   "variations": [
+    {
+     "axis": "来源",
+     "replace": "CREATE TEMPORARY TABLE tmp_ts LIKE src_ts（源表在通用表空间）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表选项",
+     "replace": "直接 CREATE TEMPORARY TABLE ... TABLESPACE=ts_like",
+     "kind": "负例（1478）"
+    }
+   ],
+   "observe": [
+    "创建 errno",
+    "临时表是否残留",
+    "SHOW CREATE TABLE 是否包含 TABLESPACE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/core-ddl.json",
+     "seq": [
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62
+     ],
+     "proves": "通用表空间 ts_like 中的源表 src_ts 用 CREATE TEMPORARY TABLE tmp_ts LIKE src_ts 失败 1478（Tablespace ts_like cannot contain TEMPORARY tables），随后 SHOW CREATE TABLE tmp_ts 报 1146 无残留；直接指定 TABLESPACE=ts_like 的临时表同样报 1478"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+     "seq": [
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：通用表空间 ts_like 中的源表 src_ts 用 CREATE TEMPORARY TABLE tmp_ts LIKE src_ts 失败 1478（Tablespace ts_like cannot contain TEMPORARY tables），随后 SHOW CREATE TABLE tmp_ts 报 1146 无残留；直接指定 TABLESPACE=ts_like 的临时表同样报 1478"
+    }
+   ],
+   "unknown": [
+    "mysql 系统表空间源表的临时 LIKE 行为仍按原 B 证据理解；不同 innodb_strict_mode 下错误级别未测"
+   ],
+   "branch_id": "15.1-CREATE-TEMPORARY-TABLE#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B2/core-ddl.json",
+      "seq": 62
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 62
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 62
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CREATE TEMPORARY TABLE ... 与通用表空间（TABLESPACE 继承被拒）；动作：CREATE TEMPORARY TABLE tmp_ts2(a INT) TABLESPACE=ts_like"
+    ]
+   }
+  },
+  {
+   "form": "CREATE TEMPORARY TABLE IF NOT EXISTS / 重复创建 / MEMORY / CTAS",
+   "subject": "临时表 d.tt/tmp2/tmp3 的会话内结构",
+   "preconditions": [
+    "同一会话",
+    "information_schema 不展示临时表，用 SHOW COLUMNS"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TEMPORARY TABLE tt(a INT) ENGINE=InnoDB"
+   ],
+   "action": "CREATE TEMPORARY TABLE IF NOT EXISTS tt(b VARCHAR(10)) ENGINE=InnoDB",
+   "variations": [
+    {
+     "axis": "重复创建",
+     "replace": "不带 IF NOT EXISTS 再建 tt",
+     "kind": "负例（1050）"
+    },
+    {
+     "axis": "结构保持",
+     "replace": "IF NOT EXISTS 后用 SHOW COLUMNS 观察",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "CREATE TEMPORARY TABLE tmp2 ... ENGINE=MEMORY",
+     "kind": "单因素"
+    },
+    {
+     "axis": "派生形态",
+     "replace": "CREATE TEMPORARY TABLE tmp3 AS SELECT * FROM tt",
+     "kind": "单因素"
+    },
+    {
+     "axis": "删除",
+     "replace": "DROP TEMPORARY TABLE 不存在的名字 / 加 IF EXISTS",
+     "kind": "负例（1051）/ 单因素"
+    }
+   ],
+   "observe": [
+    "SHOW COLUMNS 的列与类型",
+    "临时表可读写",
+    "重复创建 1050、缺失删除 1051",
+    "MEMORY 临时表行数、CTAS 空结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-ddl/create-temporary-table-new.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "R1 显式断言：重复创建临时表报 1050；IF NOT EXISTS 成功且 SHOW COLUMNS 仍只有 a int；MEMORY 临时表可写可读 1 行；CTAS 临时表为空；DROP TEMPORARY 缺失报 1051、IF EXISTS 成功"
+    }
+   ],
+   "unknown": [
+    "会话结束自动删除仍需关闭连接后直接观察"
+   ],
+   "citation": "behavior",
+   "branch_id": "15.1-CREATE-TEMPORARY-TABLE#B7",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/create-temporary-table-new.json",
+      "seq": 5
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/create-temporary-table-new.json",
+      "seq": 5
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CREATE TEMPORARY TABLE IF NOT EXISTS / 重复创建 / MEMORY / CTAS；动作：CREATE TEMPORARY TABLE IF NOT EXISTS tt(b VARCHAR(10)) ENGINE=InnoDB"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "可见性",
+   "normal": [
+    "本会话",
+    "第二会话"
+   ],
+   "boundary": [
+    "同名临时表在两个会话共存",
+    "遮蔽同名普通表"
+   ],
+   "abnormal": [
+    "另一会话查询（1146）"
+   ],
+   "note": "SHOW TABLES 与 information_schema.TABLES 不列出临时表"
+  },
+  {
+   "axis": "存在性",
+   "normal": [
+    "新建"
+   ],
+   "boundary": [
+    "IF NOT EXISTS（Note 1050）"
+   ],
+   "abnormal": [
+    "同会话重名（1050）"
+   ],
+   "note": "IF NOT EXISTS 不改已有结构"
+  },
+  {
+   "axis": "派生",
+   "normal": [
+    "显式定义",
+    "LIKE",
+    "AS SELECT"
+   ],
+   "boundary": [
+    "LIKE 系统表空间源表（1478）",
+    "SELECT ... LIMIT 0"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "LIKE/SELECT 语义见各自子条目"
+  },
+  {
+   "axis": "限制",
+   "normal": [
+    "普通行格式",
+    "无分区",
+    "无 TABLESPACE"
+   ],
+   "boundary": [
+    "TABLESPACE=innodb_file_per_table（1478 弃用）"
+   ],
+   "abnormal": [
+    "ROW_FORMAT=COMPRESSED（3500）",
+    "KEY_BLOCK_SIZE（3500）",
+    "分区（1562）"
+   ],
+   "note": "InnoDB 不支持压缩临时表"
+  },
+  {
+   "axis": "事务与锁",
+   "normal": [
+    "不引起隐式提交",
+    "事务中可创建"
+   ],
+   "boundary": [
+    "ROLLBACK 后临时表仍在（Warning 1751）",
+    "LOCK TABLES 下可创建"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "与普通 CREATE TABLE 的隐式提交形成对照"
+  },
+  {
+   "axis": "库与生命周期",
+   "normal": [
+    "当前库",
+    "跨库限定名"
+   ],
+   "boundary": [
+    "DROP DATABASE 不删除临时表"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "会话结束自动删除（未直接观察）"
+  }
+ ],
+ "combinable": [
+  "可与普通 CREATE TABLE、CREATE TABLE LIKE、CREATE TABLE SELECT 对照",
+  "可与 LOCK TABLES、START TRANSACTION/ROLLBACK 组合",
+  "可与 DROP TABLE（只删临时表）组合"
+ ],
+ "exclusive": [
+  "临时表不支持分区",
+  "InnoDB 临时表不支持 ROW_FORMAT=COMPRESSED 与 KEY_BLOCK_SIZE",
+  "不能 LIKE 位于 mysql/innodb_system/通用表空间的源表",
+  "临时表不能有外键（1215，见 FOREIGN KEY 条目）"
+ ],
+ "version_limits": [
+  "TABLESPACE=innodb_file_per_table / innodb_temporary 用于临时表自 8.0.13 起弃用",
+  "手册未标注 8.0.23+ 专属语法项",
+  "InnoDB 不支持压缩临时表",
+  "删库不自动删除库内临时表"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/B/create-temporary-table.json",
+   "work/evidence/B2/core-ddl.json"
+  ],
+  "notes": "覆盖可见性、同名遮蔽、隐式提交、限制与派生形态；会话结束自动删除未直接观察；innodb_strict_mode=OFF 的压缩临时表分支未测；手册关于 LOCK TABLES 下不能 CREATE TABLE ... LIKE 的表述与临时表实测不一致 B2 新增：通用表空间源表的 CREATE TEMPORARY TABLE ... LIKE 以及直接 TABLESPACE=ts_like 都报 1478，且无残留。"
+ },
+ "omissions": [
+  "会话结束自动删除未直接观察",
+  "innodb_strict_mode=OFF 分支未测",
+  "临时表上的权限行为（CREATE TEMPORARY TABLES）未测",
+  "LIKE mysql 表空间源表未测；通用表空间源表已由 B2 验证报 1478"
+ ],
+ "next": [
+  "补 innodb_strict_mode=OFF 的压缩临时表",
+  "补 mysql 表空间源表的临时表 LIKE",
+  "补关闭会话后临时表自动删除的直接观察"
+ ],
+ "notes_for_integrator": "手册与实测分歧：15.1.20.3/15.1.20.2 称 LOCK TABLES 生效期间不能执行 CREATE TABLE 或 CREATE TABLE ... LIKE，实测 CREATE TEMPORARY TABLE 与 CREATE TEMPORARY TABLE ... LIKE 均成功（非临时 LIKE 报 1100，见 CREATE-TABLE-LIKE 条目） B2 补充：通用表空间中源表的临时表 LIKE 继承 TABLESPACE 后报 1478；直接 TABLESPACE=ts_like 的临时表也报 1478。",
+ "card": {
+  "form": "CREATE TEMPORARY TABLE [IF NOT EXISTS] t (列定义|索引定义,...) [表选项] | CREATE TEMPORARY TABLE t LIKE 源表 | CREATE TEMPORARY TABLE t [AS] SELECT",
+  "aliases": "临时表",
+  "axes": "命名=新名|与普通表同名|同会话重名|IF NOT EXISTS；可见性=本连接|第二连接|SHOW TABLES|information_schema；派生=显式定义|LIKE|AS SELECT|LIMIT 0；限制=ROW_FORMAT=COMPRESSED|KEY_BLOCK_SIZE|分区|TABLESPACE|LIKE 系统表空间源表；事务=事务中创建|ROLLBACK 后；锁=无锁|LOCK TABLES 下创建；表空间=普通|通用表空间源表|直接 TABLESPACE=通用表空间",
+  "variants": "同名对象查询对照（本连接与第二连接）；在事务中创建临时表后 ROLLBACK 对照普通表行数与临时表是否保留；把 ROW_FORMAT/KEY_BLOCK_SIZE/分区/TABLESPACE 逐个加上对照错误码；DROP DATABASE 后再查该库内的临时表；源表在通用表空间时 CREATE TEMPORARY TABLE ... LIKE 与直接 TABLESPACE=ts 对照 1478",
+  "check": "比较两个会话中的对象与行、SHOW TABLES 与 information_schema.TABLES 是否列出、DROP TABLE 后看到的是临时表还是普通表、各限制分支的错误码、ROLLBACK 后普通表行数与临时表是否仍在；新增核对通用表空间源表的临时表 LIKE/直接 TABLESPACE 的 1478 与无残留",
+  "limits": "临时表限定会话；创建后不再做权限检查；不引起隐式提交；不支持分区、压缩行格式与 KEY_BLOCK_SIZE；不能 LIKE 系统表空间源表；删库不删除库内临时表；InnoDB 通用表空间不能包含 TEMPORARY 表；LIKE 继承 TABLESPACE 或直接 TABLESPACE=通用表空间均报 1478"
+ }
+}

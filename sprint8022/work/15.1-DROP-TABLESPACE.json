@@ -1,0 +1,411 @@
+{
+ "id": "15.1-DROP-TABLESPACE",
+ "name": "DROP TABLESPACE",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.1.33",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/drop-tablespace.html",
+   "topic": "DROP [UNDO] TABLESPACE 语法、ENGINE 子句、InnoDB 非空拒绝、NDB 需先删数据文件、DROP DATABASE 不删表空间、名称区分大小写"
+  },
+  {
+   "section": "15.1.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/alter-tablespace.html",
+   "topic": "ENGINE 子句已弃用（表空间引擎由数据字典记录），指定时必须与数据字典中的引擎一致"
+  },
+  {
+   "section": "17.6.3.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/innodb-undo-tablespaces.html",
+   "topic": "undo 表空间的创建、停用（SET INACTIVE）、清空与删除前提"
+  }
+ ],
+ "syntax": "DROP [UNDO] TABLESPACE tablespace_name [ENGINE [=] engine_name]。tablespace_name 是区分大小写的标识符；ENGINE 省略时取 default_storage_engine，指定时必须与数据字典中记录的引擎一致（不一致整句失败）；InnoDB 通用表空间必须先删掉其中所有表才能删表空间（非空报错）；NDB 表空间必须先用 ALTER TABLESPACE ... DROP DATAFILE 去掉全部数据文件；undo 表空间只能用 DROP UNDO TABLESPACE（8.0.14 引入的关键字）并且必须已清空；一条语句只能删一个表空间。",
+ "optional_items": [
+  {
+   "item": "UNDO",
+   "meaning": "表明目标是 undo 表空间",
+   "range": "8.0.14 起可用；只能删用 CREATE UNDO TABLESPACE 建的表空间；对 undo 表空间漏写 UNDO 报 3119",
+   "version": "8.0.22",
+   "source": "15.1.33"
+  },
+  {
+   "item": "tablespace_name",
+   "meaning": "表空间名",
+   "range": "区分大小写；不存在报 3510；innodb_system 为保留名报 3119；系统 undo 表空间实际名为 innodb_undo_001/002",
+   "version": "8.0.22",
+   "source": "15.1.33"
+  },
+  {
+   "item": "ENGINE [=] engine_name",
+   "meaning": "使用该表空间的存储引擎",
+   "range": "InnoDB|NDB；与数据字典不一致报 3642；8.0.22 实测带 ENGINE 会产生 1681 弃用警告",
+   "version": "8.0.22",
+   "source": "15.1.10"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DROP TABLESPACE ts1",
+   "subject": "空的 InnoDB 通用表空间 ts1",
+   "preconditions": [
+    "隔离实例内自建表空间",
+    "表空间内已无表"
+   ],
+   "setup": [
+    "CREATE TABLESPACE ts1 ADD DATAFILE 'ts1.ibd' ENGINE=InnoDB",
+    "CREATE TABLE t1(c1 INT PRIMARY KEY) TABLESPACE ts1 ENGINE=InnoDB",
+    "DROP TABLE t1"
+   ],
+   "action": "DROP TABLESPACE ts1",
+   "variations": [
+    {
+     "axis": "ENGINE 子句",
+     "replace": "DROP TABLESPACE ts1 ENGINE=InnoDB（引擎一致）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "ENGINE 子句",
+     "replace": "DROP TABLESPACE ts1 ENGINE = InnoDB（等号两侧空格）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "依赖",
+     "replace": "表空间里还有表时执行同一条语句",
+     "kind": "边界"
+    },
+    {
+     "axis": "语法",
+     "replace": "DROP TABLESPACE ts5, ts6（一次删多个）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "information_schema.INNODB_TABLESPACES 中该 NAME 是否消失",
+    "带 ENGINE 时是否产生 1681 弃用警告",
+    "非空时 3120、引擎不符 3642、多表空间列表 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/drop-tablespace.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      36,
+      37,
+      38
+     ],
+     "proves": "空表空间可删且 INNODB_TABLESPACES 中消失；非空报 3120 且表数据不受影响；ENGINE=InnoDB 成功但带 1681 弃用警告；ENGINE=NDB/MyISAM 报 3642；一次删两个表空间报 1064"
+    },
+    {
+     "run": "work/evidence/C2/alter-table-instance-gates.json",
+     "seq": [
+      42,
+      44,
+      46
+     ],
+     "proves": "seq 42 创建通用表空间 ts1、seq 44 改名 ts2、seq 46 DROP TABLESPACE ts2 成功，补充空表空间删除路径"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-TABLESPACE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP TABLESPACE ts3",
+   "subject": "DROP DATABASE 之后残留的通用表空间",
+   "preconditions": [
+    "表空间里的表全部属于将被删除的库"
+   ],
+   "setup": [
+    "CREATE TABLESPACE ts3 ADD DATAFILE 'ts3.ibd' ENGINE=InnoDB",
+    "CREATE TABLE d2.t3(c1 INT PRIMARY KEY) TABLESPACE ts3 ENGINE=InnoDB",
+    "DROP DATABASE d2"
+   ],
+   "action": "DROP TABLESPACE ts3",
+   "variations": [
+    {
+     "axis": "依赖",
+     "replace": "删库前先 DROP TABLE 再 DROP TABLESPACE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "依赖",
+     "replace": "表空间内仍有表时直接 DROP TABLESPACE",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "DROP DATABASE 之后 INNODB_TABLESPACES 里 ts3 是否仍在",
+    "随后 DROP TABLESPACE 是否成功",
+    "通用表空间不会因为最后一张表被删而自动消失"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/drop-tablespace.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "DROP DATABASE 删掉了表但表空间 ts3 仍在 INNODB_TABLESPACES 中，需显式 DROP TABLESPACE 才消失"
+    }
+   ],
+   "unknown": [
+    "未验证 DROP DATABASE 后表空间文件在磁盘上的残留大小与空间是否可复用"
+   ],
+   "branch_id": "15.1-DROP-TABLESPACE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP UNDO TABLESPACE undo_s2",
+   "subject": "自建的 undo 表空间 undo_s2",
+   "preconditions": [
+    "CREATE UNDO TABLESPACE 成功",
+    "记录删除前后 INNODB_TABLESPACES"
+   ],
+   "setup": [
+    "CREATE UNDO TABLESPACE undo_s2 ADD DATAFILE 'undo_s2.ibu'"
+   ],
+   "action": "DROP UNDO TABLESPACE undo_s2",
+   "variations": [
+    {
+     "axis": "关键字",
+     "replace": "DROP TABLESPACE undo_s2（漏写 UNDO）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "先 ALTER UNDO TABLESPACE undo_s2 SET INACTIVE 再删除",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "对默认 undo 表空间名 undo_001 执行删除",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "漏写 UNDO 报 3119（Cannot DROP TABLESPACE because it is an undo tablespace）",
+    "未清空时删除失败：1529 Failed to drop UNDO TABLESPACE，warnings 里带 3120 Tablespace is not empty",
+    "失败的删除不改变 INNODB_TABLESPACES（undo_s2 仍在）",
+    "默认 undo 表空间的实际名字是 innodb_undo_001/002，写 undo_001 报 3510"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/drop-tablespace.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      39
+     ],
+     "proves": "CREATE UNDO TABLESPACE 可建（SPACE_TYPE=Undo）；漏写 UNDO 报 3119；未清空时 DROP UNDO TABLESPACE 报 1529 且 warning 含 3120；失败后 undo_s2 仍在 INNODB_TABLESPACES；undo_001/undo_003 报 3510"
+    }
+   ],
+   "unknown": [
+    "SET INACTIVE 后等待 purge 清空再删除的完整流程未跑通（需等待 purge 与 innodb_undo_log_truncate，耗时不可控），故“已清空状态才能删”只验证了未清空被拒的一面"
+   ],
+   "branch_id": "15.1-DROP-TABLESPACE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP TABLESPACE <名字>",
+   "subject": "表空间名与语法边界",
+   "preconditions": [
+    "存在 InnoDB 表空间 ts1"
+   ],
+   "setup": [
+    "CREATE TABLESPACE ts1 ADD DATAFILE 'ts1.ibd' ENGINE=InnoDB"
+   ],
+   "action": "DROP TABLESPACE TS1",
+   "variations": [
+    {
+     "axis": "名称大小写",
+     "replace": "DROP TABLESPACE ts1（与创建时一致）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称",
+     "replace": "DROP TABLESPACE nosuch",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "名称",
+     "replace": "DROP TABLESPACE innodb_system",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "关键字",
+     "replace": "DROP UNDO TABLESPACE ts1（对普通表空间用 UNDO）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "TS1 与 ts1 不等价：3510 Tablespace TS1 doesn't exist",
+    "不存在的表空间 3510；保留名 innodb_system 3119（warnings 里还有 1529/3655 一类附带错误）",
+    "对普通表空间写 UNDO 不会特殊处理，仍按名字查找"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/drop-tablespace.json",
+     "seq": [
+      3,
+      10,
+      11,
+      12,
+      28
+     ],
+     "proves": "表空间名区分大小写（TS1 报 3510）；不存在报 3510；innodb_system 报 3119；对已不存在的普通表空间写 UNDO 仍报 3510"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-TABLESPACE#B4",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "空间类型",
+   "normal": [
+    "InnoDB 通用表空间",
+    "InnoDB undo 表空间"
+   ],
+   "boundary": [
+    "系统表空间 innodb_system",
+    "默认 undo 表空间 innodb_undo_001"
+   ],
+   "abnormal": [
+    "NDB 表空间（本实例无 NDB）"
+   ],
+   "note": "本实例只实测 InnoDB 路径"
+  },
+  {
+   "axis": "依赖状态",
+   "normal": [
+    "空表空间"
+   ],
+   "boundary": [
+    "DROP DATABASE 后残留的表空间"
+   ],
+   "abnormal": [
+    "仍有表的表空间 3120",
+    "未清空的 undo 表空间 1529/3120"
+   ],
+   "note": "DDL 删除前后的对象状态"
+  },
+  {
+   "axis": "ENGINE 子句",
+   "normal": [
+    "省略",
+    "ENGINE=InnoDB",
+    "ENGINE = InnoDB"
+   ],
+   "boundary": [
+    "与数据字典一致的其它写法"
+   ],
+   "abnormal": [
+    "ENGINE=NDB 3642",
+    "ENGINE=MyISAM 3642"
+   ],
+   "note": "8.0.22 带 ENGINE 会产生 1681 弃用警告"
+  },
+  {
+   "axis": "名称",
+   "normal": [
+    "小写 ts1"
+   ],
+   "boundary": [
+    "大小写混合"
+   ],
+   "abnormal": [
+    "不存在 3510",
+    "保留名 3119",
+    "默认 undo 表空间的真实名"
+   ],
+   "note": "tablespace_name 区分大小写"
+  },
+  {
+   "axis": "删除后状态",
+   "normal": [
+    "INNODB_TABLESPACES 中消失"
+   ],
+   "boundary": [
+    "失败后表空间与其中表数据保持不变"
+   ],
+   "abnormal": [
+    "一次删多个表空间 1064"
+   ],
+   "note": "失败不留部分变更"
+  }
+ ],
+ "combinable": [
+  "与 CREATE TABLESPACE / ALTER TABLESPACE（ADD/DROP DATAFILE、RENAME）组合成完整生命周期",
+  "与 information_schema.INNODB_TABLESPACES、INNODB_DATAFILES 观察点组合",
+  "与 CREATE TABLE ... TABLESPACE、ALTER TABLE ... TABLESPACE（把表移出表空间）组合",
+  "与 DROP DATABASE 对照（库被删但表空间保留）"
+ ],
+ "exclusive": [
+  "一条 DROP TABLESPACE 只能删一个表空间，不能写成列表",
+  "InnoDB 通用表空间不随最后一张表被删而自动消失",
+  "undo 表空间必须用 DROP UNDO TABLESPACE，不能用 DROP TABLESPACE",
+  "ENGINE 子句是弃用语法，不能用来“切换”表空间引擎"
+ ],
+ "version_limits": [
+  "UNDO 关键字 8.0.14 引入，8.0.22 支持",
+  "8.0.22 中 ENGINE 子句已弃用（手册 alter-tablespace 写明“deprecated; expect it to be removed in a future release”），实测删除成功但带 1681 警告",
+  "手册写明 InnoDB 通用表空间在 truncate/drop 其中表后只在 .ibd 内部产生可复用空间，不归还操作系统——本次未做磁盘占用实测"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S2/drop-tablespace.json",
+   "work/evidence/C2/alter-table-instance-gates.json"
+  ],
+  "notes": "已实测：InnoDB 通用表空间空/非空删除、ENGINE 子句取值与弃用警告、名称大小写与不存在、保留名、DROP DATABASE 不删表空间、undo 表空间关键字与未清空被拒、一次多表空间语法错误。未实测：NDB 路径（无 NDB Cluster）、undo 表空间 SET INACTIVE → 清空 → 成功删除的完整链路、磁盘文件残留 C2 补充：CREATE TABLESPACE → RENAME → DROP 的空表空间删除路径（seq 42/44/46）。"
+ },
+ "omissions": [
+  "未展开：NDB 表空间与 ALTER TABLESPACE ... DROP DATAFILE 前置条件",
+  "未展开：通用表空间内 truncate/drop 表后的文件空间复用",
+  "未展开：表空间被 DROP 时并发会话的元数据锁行为"
+ ],
+ "next": [
+  "补测 ALTER UNDO TABLESPACE ... SET INACTIVE 后轮询 INNODB_TABLESPACE_STATS/状态变量直到可删",
+  "补测表空间内表被 ALTER TABLE ... TABLESPACE 移出后再删表空间"
+ ],
+ "notes_for_integrator": "手册依据除 15.1.33 外补充了 15.1.10（ENGINE 弃用）与 17.6.3.4（undo 表空间），如需可补 source/subpages.tsv。1681 弃用警告在 8.0.22 实例上实测存在，但手册未标注引入版本，建议复核。",
+ "card": {
+  "form": "DROP [UNDO] TABLESPACE ts [ENGINE=引擎]",
+  "aliases": "-",
+  "axes": "空间=通用|UNDO|NDB|系统；依赖=空|有表|DROP DATABASE 后残留；引擎子句=省略|InnoDB|NDB|MyISAM；名称=一致|大小写不同|不存在|保留名",
+  "variants": "通用空间比较移出最后一张表前后；UNDO 区分漏写关键字、未清空与已清空；ENGINE 子句比较一致与不一致；名称比较大小写与保留名",
+  "check": "核对 INNODB_TABLESPACES 是否消失、其中表数据是否保留、错误码 3120/3642/3510/3119/1529 与 1681 弃用警告",
+  "limits": "仅限隔离实例内自建表空间；一条语句只能删一个；undo 表空间须先清空；NDB 路径未测"
+ }
+}

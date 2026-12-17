@@ -1,0 +1,1052 @@
+{
+ "id": "15.2-SELECT-LOCKING-READ",
+ "name": "SELECT LOCKING READ",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.2.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/select.html",
+   "topic": "FOR UPDATE / FOR SHARE / LOCK IN SHARE MODE 的语法位置、OF tbl_name、NOWAIT、SKIP LOCKED 与互斥规则"
+  },
+  {
+   "section": "17.7.2.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/innodb-locking-reads.html",
+   "topic": "两种锁定读的语义、autocommit 要求、外层锁定子句不锁子查询表、NOWAIT/SKIP LOCKED 行为与复制安全性"
+  },
+  {
+   "section": "15.2.18",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/union.html",
+   "topic": "锁定子句在集合运算中必须加括号"
+  },
+  {
+   "section": "15.2.15.12",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/subquery-restrictions.html",
+   "topic": "子查询中的锁定读与外层锁定子句的关系"
+  }
+ ],
+ "syntax": "SELECT ... [LIMIT ...] [FOR {UPDATE | SHARE} [OF tbl_name [, tbl_name] ...] [NOWAIT | SKIP LOCKED] | LOCK IN SHARE MODE] [into_option]；锁定子句位于 LIMIT 之后、INTO 之前或之后；FOR SHARE 与 LOCK IN SHARE MODE 等价，但只有 FOR UPDATE / FOR SHARE 支持 OF tbl_name、NOWAIT、SKIP LOCKED；省略 OF 时锁定查询块引用的所有表。",
+ "optional_items": [
+  {
+   "item": "FOR UPDATE",
+   "meaning": "对扫描到的索引记录加排他锁，等同于对这些行执行 UPDATE",
+   "range": "需要 SELECT 权限以及 DELETE/LOCK TABLES/UPDATE 之一",
+   "version": "8.0.22",
+   "source": "17.7.2.4"
+  },
+  {
+   "item": "FOR SHARE",
+   "meaning": "加共享锁，其他会话可读不可改；是 LOCK IN SHARE MODE 的替代",
+   "range": "自 8.0.22 起只需 SELECT 权限",
+   "version": "8.0.22",
+   "source": "17.7.2.4"
+  },
+  {
+   "item": "LOCK IN SHARE MODE",
+   "meaning": "与 FOR SHARE 等价，为向后兼容保留",
+   "range": "不支持 OF/NOWAIT/SKIP LOCKED",
+   "version": "8.0.22",
+   "source": "15.2.13"
+  },
+  {
+   "item": "OF tbl_name [, ...]",
+   "meaning": "只锁定指定表",
+   "range": "只能写别名（若 FROM 指定了别名）或真实表名（未指定别名时）",
+   "version": "8.0.22",
+   "source": "15.2.13"
+  },
+  {
+   "item": "NOWAIT",
+   "meaning": "不等待行锁，取不到立即报错",
+   "range": "仅行级锁有效；对语句复制不安全",
+   "version": "8.0.22",
+   "source": "15.2.13、17.7.2.4"
+  },
+  {
+   "item": "SKIP LOCKED",
+   "meaning": "不等待行锁，把被锁定的行从结果集中剔除",
+   "range": "仅行级锁有效；返回不一致视图，不适合一般事务",
+   "version": "8.0.22",
+   "source": "15.2.13、17.7.2.4"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SELECT ... FOR UPDATE | FOR SHARE | LOCK IN SHARE MODE",
+   "subject": "被扫描的行（InnoDB 行级锁）",
+   "preconditions": [
+    "InnoDB 表",
+    "锁定读只在 autocommit 关闭时才有持续效果",
+    "需要两个会话：一个持锁、一个请求"
+   ],
+   "setup": [
+    "CREATE TABLE t(i INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO t VALUES (1,10),(2,20),(3,30)",
+    "会话 c2/c3 关闭 autocommit 并设置 innodb_lock_wait_timeout=2"
+   ],
+   "action": "c2: START TRANSACTION; SELECT * FROM t WHERE i=2 FOR UPDATE; c3: SELECT * FROM t WHERE i=2 FOR UPDATE NOWAIT",
+   "variations": [
+    {
+     "axis": "锁种类",
+     "replace": "c3 改用 FOR SHARE NOWAIT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "等待",
+     "replace": "c3 改用不带 NOWAIT 的 FOR UPDATE（等待至超时）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "等待",
+     "replace": "c3 改用 FOR UPDATE SKIP LOCKED 读全表",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "c3 改用普通 SELECT（一致性读）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "释放",
+     "replace": "c2 COMMIT 后 c3 重试 NOWAIT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "锁种类",
+     "replace": "c2 改用 FOR SHARE 或 LOCK IN SHARE MODE 持锁，c3 用 FOR UPDATE NOWAIT 与 FOR SHARE NOWAIT 分别请求",
+     "kind": "单因素"
+    },
+    {
+     "axis": "autocommit",
+     "replace": "在 autocommit=1 的 c1 上执行三种锁定读",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "NOWAIT 的错误码是否为 3572",
+    "SKIP LOCKED 是否只返回未锁定的行",
+    "等待是否以 1205 结束",
+    "普通读是否不受影响",
+    "提交后是否可取得锁",
+    "S 锁是否阻塞 X 锁但不阻塞 S 锁",
+    "LOCK IN SHARE MODE 是否与 FOR SHARE 行为一致"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/locking-basics.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+     ],
+     "proves": "c2 对 i=2 加 X 锁后，c3 的 FOR UPDATE NOWAIT 与 FOR SHARE NOWAIT 都报 3572；SKIP LOCKED 只返回 1、3 两行；不带 NOWAIT 的 FOR UPDATE 等到 1205；普通 SELECT 仍读到 i=2；c2 COMMIT 后 NOWAIT 成功；c2 持 S 锁时 c3 的 FOR UPDATE NOWAIT 报 3572 而 FOR SHARE NOWAIT 成功；LOCK IN SHARE MODE 持锁同样阻塞 FOR UPDATE NOWAIT；autocommit=1 的 c1 上三种锁定读都被接受并返回行"
+    }
+   ],
+   "unknown": [
+    "autocommit=1 时锁在语句结束即释放，本次只记录到语句成功，未验证锁持有时长",
+    "SKIP LOCKED 在范围扫描与间隙锁下的表现未测",
+    "非 InnoDB 引擎（表级锁）未测"
+   ],
+   "branch_id": "15.2-SELECT-LOCKING-READ#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SELECT ... FOR {UPDATE|SHARE} OF tbl_name [, tbl_name] ...",
+   "subject": "锁定子句中点名的表",
+   "preconditions": [
+    "FROM 中出现多表连接",
+    "别名与真实表名只能二选一"
+   ],
+   "setup": [
+    "CREATE TABLE t(i INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "CREATE TABLE u(j INT PRIMARY KEY, w INT) ENGINE=InnoDB",
+    "INSERT INTO u VALUES (1,100),(2,200)"
+   ],
+   "action": "c2: SELECT t.i, u.w FROM t JOIN u ON t.i=u.j FOR UPDATE OF t",
+   "variations": [
+    {
+     "axis": "锁定范围",
+     "replace": "c3 对 u 执行 FOR UPDATE NOWAIT（应成功）与对 t 执行 FOR UPDATE NOWAIT（应失败）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "别名",
+     "replace": "SELECT * FROM t AS x FOR UPDATE OF x",
+     "kind": "单因素"
+    },
+    {
+     "axis": "别名",
+     "replace": "SELECT * FROM t AS x FOR UPDATE OF t",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "未知表",
+     "replace": "SELECT * FROM t FOR UPDATE OF nosuch",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "不在 FROM",
+     "replace": "SELECT * FROM t FOR UPDATE OF t, u",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "组合",
+     "replace": "SELECT * FROM t FOR UPDATE OF t FOR SHARE OF t",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "组合",
+     "replace": "SELECT t.i, u.w FROM t JOIN u ON t.i=u.j FOR UPDATE OF t, u FOR SHARE OF t",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "组合",
+     "replace": "SELECT * FROM t FOR UPDATE FOR SHARE",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "选项",
+     "replace": "SELECT t.i FROM t JOIN u ON t.i=u.j FOR SHARE OF t NOWAIT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "OF 是否只锁指定表",
+    "别名规则与未知表的错误码",
+    "同一条语句多个锁定子句或同表重复出现时的错误码",
+    "FOR SHARE OF ... NOWAIT 是否可用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/locking-of-subquery.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      36,
+      37,
+      38
+     ],
+     "proves": "FOR UPDATE OF t 之后 c3 对 u 的 FOR UPDATE NOWAIT 成功、对 t 的 FOR UPDATE NOWAIT 报 3572，说明 OF 只锁 t；OF 引用不在 FROM 的 u 报 3568；FOR UPDATE OF t, u FOR SHARE OF t 报 3569；FOR SHARE OF t NOWAIT 可用"
+    },
+    {
+     "run": "work/evidence/D/locking-basics.json",
+     "seq": [
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+     ],
+     "proves": "同表出现在多个锁定子句（含无 OF 的 FOR UPDATE FOR SHARE）报 3569；OF 未知表与“有别名却写真实表名”都报 3568；FOR UPDATE OF x（别名）成功"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SELECT-LOCKING-READ#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "锁定子句与 NOWAIT / SKIP LOCKED / LOCK IN SHARE MODE 的组合",
+   "subject": "锁定子句的可选成分",
+   "preconditions": [
+    "记录语法错与语义错的区别"
+   ],
+   "setup": [
+    "CREATE TABLE t(i INT PRIMARY KEY, v INT) ENGINE=InnoDB"
+   ],
+   "action": "SELECT * FROM t FOR UPDATE NOWAIT SKIP LOCKED",
+   "variations": [
+    {
+     "axis": "选项互斥",
+     "replace": "SELECT * FROM t LOCK IN SHARE MODE NOWAIT",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "选项互斥",
+     "replace": "SELECT * FROM t LOCK IN SHARE MODE SKIP LOCKED",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "选项互斥",
+     "replace": "SELECT * FROM t LOCK IN SHARE MODE OF t",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "子句顺序",
+     "replace": "SELECT * FROM t ORDER BY i FOR UPDATE SKIP LOCKED LIMIT 1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "子句顺序",
+     "replace": "SELECT * FROM t ORDER BY i LIMIT 1 FOR UPDATE SKIP LOCKED",
+     "kind": "单因素"
+    },
+    {
+     "axis": "聚合",
+     "replace": "SELECT COUNT(*) FROM t FOR UPDATE",
+     "kind": "边界"
+    },
+    {
+     "axis": "分组",
+     "replace": "SELECT v, COUNT(*) FROM t GROUP BY v FOR UPDATE",
+     "kind": "边界"
+    },
+    {
+     "axis": "去重",
+     "replace": "SELECT DISTINCT v FROM t FOR SHARE",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "NOWAIT 与 SKIP LOCKED 是否互斥",
+    "LOCK IN SHARE MODE 是否拒绝 OF/NOWAIT/SKIP LOCKED",
+    "锁定子句是否必须写在 LIMIT 之后",
+    "聚合/分组/DISTINCT 与锁定子句是否可同用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/locking-basics.json",
+     "seq": [
+      40,
+      41,
+      42,
+      43,
+      50,
+      51,
+      52,
+      53
+     ],
+     "proves": "FOR UPDATE NOWAIT SKIP LOCKED 与 LOCK IN SHARE MODE 的 NOWAIT/SKIP LOCKED/OF 变体都是 1064 语法错；把 LIMIT 写在锁定子句之后是 1064（锁定子句必须在 LIMIT 之后）；COUNT(*)、GROUP BY、DISTINCT 与锁定子句同用都被接受"
+    }
+   ],
+   "unknown": [
+    "聚合/分组查询加锁定读时实际锁定的行范围未验证（本次在 autocommit=1 的 c1 上执行，锁不持久）"
+   ],
+   "branch_id": "15.2-SELECT-LOCKING-READ#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "外层锁定读与子查询中的表",
+   "subject": "子查询引用的表是否被锁定",
+   "preconditions": [
+    "手册：外层锁定子句不锁子查询中的表，除非子查询自带锁定子句"
+   ],
+   "setup": [
+    "CREATE TABLE t(i INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "CREATE TABLE u(j INT PRIMARY KEY, w INT) ENGINE=InnoDB"
+   ],
+   "action": "c2: SELECT * FROM t WHERE i = (SELECT j FROM u WHERE j=1) FOR UPDATE",
+   "variations": [
+    {
+     "axis": "子查询锁定",
+     "replace": "SELECT * FROM t WHERE i = (SELECT j FROM u WHERE j=1 FOR UPDATE) FOR UPDATE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "派生表",
+     "replace": "SELECT * FROM (SELECT i FROM t FOR UPDATE) AS d",
+     "kind": "单因素"
+    },
+    {
+     "axis": "IN 子查询",
+     "replace": "SELECT * FROM t WHERE i IN (SELECT j FROM u FOR SHARE) FOR UPDATE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "外层 FOR UPDATE 后 c3 能否对 u 加锁",
+    "子查询自带 FOR UPDATE 后 c3 能否对 u 加锁",
+    "派生表与 IN 子查询中的锁定子句是否被接受"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/locking-of-subquery.json",
+     "seq": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      39,
+      40
+     ],
+     "proves": "只有外层 FOR UPDATE 时 c3 对 u 的 FOR UPDATE NOWAIT 成功、对 t 报 3572；子查询自带 FOR UPDATE 后 c3 对 u 也报 3572；派生表内与 IN 子查询内的锁定子句都被接受"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SELECT-LOCKING-READ#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "锁定读出现在 CREATE TABLE ... SELECT / 集合运算中",
+   "subject": "锁定子句所在语句的上下文",
+   "preconditions": [
+    "集合运算中的锁定子句必须加括号"
+   ],
+   "setup": [
+    "CREATE TABLE t(i INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "CREATE TABLE u(j INT PRIMARY KEY, w INT) ENGINE=InnoDB"
+   ],
+   "action": "SELECT 1 FOR UPDATE UNION SELECT 1 FOR UPDATE",
+   "variations": [
+    {
+     "axis": "括号",
+     "replace": "(SELECT i FROM t FOR UPDATE) UNION (SELECT j FROM u FOR UPDATE)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "单侧括号",
+     "replace": "(SELECT x FROM t1 FOR UPDATE) UNION SELECT a FROM t2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "建表",
+     "replace": "CREATE TABLE nt AS SELECT * FROM t FOR UPDATE",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "未加括号时是否为语法错",
+    "加括号后是否被接受",
+    "CREATE TABLE ... SELECT FOR UPDATE 的错误码与文本"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/locking-of-subquery.json",
+     "seq": [
+      33,
+      34,
+      35
+     ],
+     "proves": "SELECT 1 FOR UPDATE UNION SELECT 1 FOR UPDATE 是 1064 语法错；加括号后成功并返回 3 行；CREATE TABLE nt AS SELECT * FROM t FOR UPDATE 报 1746 'Can't update table t while nt is being created.'"
+    },
+    {
+     "run": "work/evidence/D/set-operations-supp.json",
+     "seq": [
+      19
+     ],
+     "proves": "只给一侧分支加括号并带锁定子句也被接受"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SELECT-LOCKING-READ#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "SELECT ... FOR UPDATE/FOR SHARE/LOCK IN SHARE MODE 的诊断与 OF 多子句规则",
+   "subject": "锁定子句的错误码与位置组合",
+   "preconditions": [
+    "记录 3568/3569/1064 及被接受的组合"
+   ],
+   "setup": [
+    "CREATE TABLE lk(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO lk VALUES (1,10),(2,20),(3,30)"
+   ],
+   "action": "SELECT * FROM lk FOR UPDATE OF lk FOR SHARE",
+   "variations": [
+    {
+     "axis": "两个无 OF 锁定子句",
+     "replace": "SELECT * FROM lk FOR UPDATE FOR SHARE",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "同一表出现在两个锁定子句",
+     "replace": "SELECT * FROM lk FOR UPDATE OF lk FOR UPDATE OF lk",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "LOCK IN SHARE MODE 加 NOWAIT",
+     "replace": "SELECT * FROM lk LOCK IN SHARE MODE NOWAIT",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "OF 未知表名",
+     "replace": "SELECT * FROM lk FOR UPDATE OF nosuch",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "别名与 OF 原名",
+     "replace": "SELECT * FROM lk AS a FOR UPDATE OF lk",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "别名与 OF 别名",
+     "replace": "SELECT * FROM lk AS a FOR UPDATE OF a NOWAIT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "聚合 + FOR UPDATE",
+     "replace": "SELECT COUNT(*) FROM lk FOR UPDATE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "LIMIT + FOR UPDATE",
+     "replace": "SELECT * FROM lk ORDER BY id LIMIT 1 FOR UPDATE NOWAIT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "派生表内锁定读",
+     "replace": "SELECT * FROM (SELECT * FROM lk WHERE id=1 FOR UPDATE) dt",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "多锁定子句 3569",
+    "OF 未知/别名错配 3568",
+    "LOCK IN SHARE MODE 不支持 NOWAIT 1064",
+    "聚合/ORDER+LIMIT/派生表子查询中的锁定读是否可用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/locking-deepen.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "seq8/9/10：FOR UPDATE OF lk FOR SHARE、FOR UPDATE FOR SHARE、同一表重复锁定均报 3569 Table lk appears in multiple locking clauses；seq11：LOCK IN SHARE MODE NOWAIT 报 1064；seq12：FOR UPDATE OF nosuch 报 3568 Unresolved table name；seq13：AS a 后用原表名 lk 报 3568；seq14：FOR UPDATE NOWAIT SKIP LOCKED 报 1064；seq15：FOR UPDATE OF a NOWAIT 可用；seq16：SELECT COUNT(*) FROM lk FOR UPDATE 可用；seq17：ORDER BY ... LIMIT 1 FOR UPDATE NOWAIT 可用；seq18：派生表内 SELECT ... FOR UPDATE 可用；seq19：SELECT 1 FROM lk FOR UPDATE 可用。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SELECT-LOCKING-READ#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "并发锁定读：等待超时、NOWAIT 与 SKIP LOCKED",
+   "subject": "两会话锁冲突与共享/排他兼容",
+   "preconditions": [
+    "c2 持有排他锁，c3/c1 使用 NOWAIT/SKIP LOCKED/等待超时",
+    "innodb_lock_wait_timeout=1 限制等待时间"
+   ],
+   "setup": [
+    "CREATE TABLE lk(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO lk VALUES (1,10),(2,20),(3,30)"
+   ],
+   "action": "SELECT * FROM lk WHERE id=1 FOR UPDATE NOWAIT",
+   "variations": [
+    {
+     "axis": "等待超时",
+     "replace": "c2: START TRANSACTION; SELECT ... id=1 FOR UPDATE; c3: SELECT ... id=1 FOR UPDATE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "FOR SHARE NOWAIT",
+     "replace": "c3: SELECT ... id=1 FOR SHARE NOWAIT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "SKIP LOCKED",
+     "replace": "c3: SELECT ... id=1 FOR UPDATE SKIP LOCKED",
+     "kind": "单因素"
+    },
+    {
+     "axis": "未锁行 NOWAIT",
+     "replace": "c3: SELECT ... id=2 FOR UPDATE NOWAIT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "FOR SHARE 与 FOR SHARE 兼容",
+     "replace": "c2: FOR SHARE; c1: FOR SHARE NOWAIT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "FOR SHARE 与 FOR UPDATE 冲突",
+     "replace": "c2: FOR SHARE; c1: FOR UPDATE NOWAIT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "等待是否 1205",
+    "NOWAIT 是否 3572",
+    "SKIP LOCKED 是否排除被锁行",
+    "共享锁之间是否兼容",
+    "共享锁与排他锁定冲突是否 3572"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/locking-concurrency.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      22,
+      23,
+      28
+     ],
+     "proves": "seq8：c3 等待 c2 排他锁超时报 1205 Lock wait timeout exceeded；seq9/10：FOR UPDATE NOWAIT 与 FOR SHARE NOWAIT 在锁冲突时均报 3572；seq11：FOR UPDATE SKIP LOCKED 不返回被 c2 锁定的 id=1（空集）；seq12：未锁的 id=2 用 NOWAIT 正常返回；seq13：全表 FOR UPDATE SKIP LOCKED 排除 id=1、返回 2,3；seq22/23：c3 持 id=2 排他锁时 c1 的 FOR UPDATE/FOR SHARE NOWAIT 均 3572；seq28：c2 持 FOR SHARE 时 c1 FOR UPDATE NOWAIT 报 3572。"
+    },
+    {
+     "run": "work/evidence/D2/pqe-explain-routine-locking.json",
+     "seq": [
+      49,
+      50,
+      51,
+      52,
+      53
+     ],
+     "proves": "seq49-53：c2 对 id=2 FOR SHARE 后，c1 的 FOR SHARE NOWAIT 成功返回该行，c1 的 FOR UPDATE NOWAIT 报 3572，确认共享锁兼容、共享与排他互斥。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SELECT-LOCKING-READ#B7",
+   "citation": "observed"
+  },
+  {
+   "form": "START TRANSACTION + SELECT ... FOR UPDATE + COMMIT（短事务常规用法）",
+   "subject": "InnoDB 表上的行锁与范围锁（单会话，无并发）",
+   "preconditions": [
+    "InnoDB 表",
+    "autocommit 默认开启，显式 START TRANSACTION 开启短事务",
+    "只验证语法与返回行，不做并发锁竞争或锁持有时长测试"
+   ],
+   "setup": [
+    "CREATE TABLE t(i INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO t VALUES (1,10),(2,20),(3,30)"
+   ],
+   "action": "START TRANSACTION; SELECT i,v FROM t WHERE i=2 FOR UPDATE; COMMIT",
+   "variations": [
+    {
+     "axis": "扫描范围",
+     "replace": "SELECT i,v FROM t WHERE i>=2 ORDER BY i FOR UPDATE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "收尾读回",
+     "replace": "COMMIT 后 SELECT i,v FROM t ORDER BY i",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "单行 FOR UPDATE 精确返回 (2,20)",
+    "范围 FOR UPDATE 返回 (2,20),(3,30)",
+    "COMMIT 后普通读仍返回 3 行且值不变"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/dml/select-locking-read-basic.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+     ],
+     "proves": "seq3/4 建表写入；seq5 基线返回 (1,10),(2,20),(3,30)；seq6 START TRANSACTION；seq7 WHERE i=2 FOR UPDATE 精确返回 [[2,20]]；seq8 范围 FOR UPDATE 返回 [[2,20],[3,30]]；seq9 COMMIT；seq10 普通 SELECT 读回 [[1,10],[2,20],[3,30]]。全部带显式 expect_errno/expect_rows 且 flags 非 False。"
+    }
+   ],
+   "unknown": [
+    "未做并发会话竞争、锁等待或 SKIP LOCKED 争用测试（R4 暂缓）",
+    "锁持有时长与 autocommit=0 的会话设置未在本分支展开"
+   ],
+   "branch_id": "15.2-SELECT-LOCKING-READ#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "START TRANSACTION 后 SELECT ... WHERE i=2 FOR UPDATE 返回精确行 (2,20)；范围 FOR UPDATE 返回 (2,20),(3,30)；COMMIT 后普通 SELECT 读回三行不变"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-basic.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-basic.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-basic.json",
+      "seq": 10
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-basic.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-basic.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-basic.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-basic.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-basic.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-basic.json",
+      "seq": 10
+     }
+    ],
+    "basis": "R4 select-locking-read-basic.json 的 seq7/seq8 以 expect_rows 精确限定 FOR UPDATE 返回行，seq5/seq10 以 expect_rows 验证前后读回，seq6/seq9 以 expect_errno=0 验证短事务开启与提交；所有步骤 errno_ok/rows_ok 均非 False。",
+    "reviewed": "r4-content-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "FOR SHARE / LOCK IN SHARE MODE / SKIP LOCKED 无竞争用法（含 NULL、空集与语法边界）",
+   "subject": "短事务内的共享锁、无竞争 SKIP LOCKED/NOWAIT 与 NULL/空行",
+   "preconditions": [
+    "InnoDB 表，单会话短事务",
+    "无其他事务持锁，SKIP LOCKED/NOWAIT 只观察无竞争时结果",
+    "LOCK IN SHARE MODE 为旧语法，不支持 SKIP LOCKED"
+   ],
+   "setup": [
+    "CREATE TABLE t(i INT PRIMARY KEY, v INT NULL) ENGINE=InnoDB",
+    "INSERT INTO t VALUES (1,10),(2,NULL),(3,30)"
+   ],
+   "action": "START TRANSACTION; SELECT i,v FROM t WHERE v IS NULL FOR SHARE; SELECT i,v FROM t WHERE i=2 LOCK IN SHARE MODE; SELECT i,v FROM t ORDER BY i FOR UPDATE SKIP LOCKED; COMMIT",
+   "variations": [
+    {
+     "axis": "空集",
+     "replace": "SELECT i,v FROM t WHERE i=99 FOR UPDATE",
+     "kind": "边界"
+    },
+    {
+     "axis": "共享锁变体",
+     "replace": "SELECT ... FOR SHARE SKIP LOCKED / FOR SHARE NOWAIT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法边界",
+     "replace": "SELECT ... LOCK IN SHARE MODE SKIP LOCKED",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "FOR SHARE 在 NULL 行上返回 (2,NULL)",
+    "LOCK IN SHARE MODE 可单独使用并返回 (2,NULL)",
+    "WHERE i=99 FOR UPDATE 返回空集",
+    "无竞争时 SKIP LOCKED 返回全部行或指定子集",
+    "FOR SHARE NOWAIT 无竞争时返回行",
+    "LOCK IN SHARE MODE 后接 SKIP LOCKED 报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/dml/select-locking-read-variation.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "seq3/4 建表写入 NULL 行；seq5 START TRANSACTION；seq6 WHERE v IS NULL FOR SHARE 返回 [[2,NULL]]；seq7 LOCK IN SHARE MODE 返回 [[2,NULL]]；seq8 WHERE i=99 FOR UPDATE 返回空集；seq9 FOR UPDATE SKIP LOCKED 无竞争返回三行；seq10 FOR SHARE SKIP LOCKED 子集返回 [[2,NULL],[3,30]]；seq11 FOR SHARE NOWAIT 返回 [[2,NULL]]；seq12 LOCK IN SHARE MODE SKIP LOCKED 报 1064；seq13 COMMIT；seq14 读回三行。全部带显式 expect_errno/expect_rows 且 flags 非 False。"
+    }
+   ],
+   "unknown": [
+    "SKIP LOCKED/NOWAIT 的竞争行为需两会话，本分支只验证无竞争结果",
+    "未覆盖权限、非 InnoDB 引擎与复制安全性"
+   ],
+   "branch_id": "15.2-SELECT-LOCKING-READ#B9",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "FOR SHARE 在 NULL 行返回 (2,NULL)；LOCK IN SHARE MODE 可单独使用并返回 (2,NULL)；FOR UPDATE 空集返回 []；无竞争 FOR UPDATE/FOR SHARE SKIP LOCKED 与 FOR SHARE NOWAIT 返回预期行；LOCK IN SHARE MODE SKIP LOCKED 在 8.0.22 报 1064"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-variation.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-variation.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-variation.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-variation.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-variation.json",
+      "seq": 12
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-variation.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-variation.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-variation.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-variation.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-variation.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-variation.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-variation.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-variation.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-variation.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R4/dml/select-locking-read-variation.json",
+      "seq": 14
+     }
+    ],
+    "basis": "R4 select-locking-read-variation.json 对每个结果步骤用 expect_rows 精确行（seq6/7 NULL 行、seq8 空集、seq9/10/11 无竞争行、seq14 读回），并对 seq12 用 expect_errno=1064 验证 LOCK IN SHARE MODE 后接 SKIP LOCKED 的语法边界；seq5/13 以 expect_errno=0 验证短事务起止。所有 flags 非 False。",
+    "reviewed": "r4-content-dml",
+    "source": "review"
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "锁种类",
+   "normal": [
+    "FOR UPDATE",
+    "FOR SHARE",
+    "LOCK IN SHARE MODE"
+   ],
+   "boundary": [
+    "autocommit=1 下执行"
+   ],
+   "abnormal": [
+    "同表出现在多个锁定子句"
+   ],
+   "note": "FOR SHARE 与 LOCK IN SHARE MODE 等价"
+  },
+  {
+   "axis": "等待",
+   "normal": [
+    "普通等待",
+    "NOWAIT",
+    "SKIP LOCKED"
+   ],
+   "boundary": [
+    "innodb_lock_wait_timeout=2"
+   ],
+   "abnormal": [
+    "NOWAIT 与 SKIP LOCKED 同写",
+    "LOCK IN SHARE MODE 带 NOWAIT"
+   ],
+   "note": "NOWAIT 报 3572，等待超时报 1205"
+  },
+  {
+   "axis": "锁定范围",
+   "normal": [
+    "省略 OF（全部表）",
+    "OF 单表",
+    "OF 多表"
+   ],
+   "boundary": [
+    "有别名时写别名"
+   ],
+   "abnormal": [
+    "有别名时写真实表名",
+    "OF 未知表",
+    "OF 不在 FROM 的表"
+   ],
+   "note": "省略 OF 时不能与另一条锁定子句并存"
+  },
+  {
+   "axis": "条件",
+   "normal": [
+    "唯一键等值",
+    "范围"
+   ],
+   "boundary": [
+    "全表扫描"
+   ],
+   "abnormal": [
+    "聚合/分组/DISTINCT 与锁定读同用"
+   ],
+   "note": "锁定的行由扫描路径决定"
+  },
+  {
+   "axis": "状态",
+   "normal": [
+    "无竞争",
+    "已占锁"
+   ],
+   "boundary": [
+    "持锁会话提交后重试"
+   ],
+   "abnormal": [
+    "S 锁与 X 锁冲突"
+   ],
+   "note": "S 锁不阻塞 S 锁但阻塞 X 锁"
+  },
+  {
+   "axis": "上下文",
+   "normal": [
+    "顶层 SELECT",
+    "子查询",
+    "派生表",
+    "UNION 分支（加括号）"
+   ],
+   "boundary": [
+    "IN 子查询内"
+   ],
+   "abnormal": [
+    "CREATE TABLE ... SELECT",
+    "未加括号的 UNION 分支"
+   ],
+   "note": "子查询需自带锁定子句才加锁"
+  }
+ ],
+ "combinable": [
+  "可与 WHERE、JOIN、ORDER BY、LIMIT、GROUP BY、DISTINCT、INTO、UNION（加括号）组合",
+  "可与子查询、派生表、CTE 组合"
+ ],
+ "exclusive": [
+  "一条语句中同一张表不能出现在多个锁定子句中",
+  "LOCK IN SHARE MODE 不支持 OF/NOWAIT/SKIP LOCKED",
+  "NOWAIT 与 SKIP LOCKED 互斥",
+  "锁定子句必须写在 LIMIT 之后",
+  "FOR UPDATE 不能出现在 CREATE TABLE ... SELECT 中",
+  "OF 规则：使用别名时只能写别名；未写别名时只能写真实表名（否则 3568）",
+  "两个无 OF 的锁定子句、同一表在两个锁定子句中均报 3569",
+  "LOCK IN SHARE MODE 不支持 NOWAIT/SKIP LOCKED/OF（写 NOWAIT 报 1064）"
+ ],
+ "version_limits": [
+  "自 8.0.22 起 FOR SHARE 只需 SELECT 权限（此前还需 DELETE/LOCK TABLES/UPDATE 之一）",
+  "自 8.0.22 起 FOR SHARE 不再对 MySQL 授权表加读锁",
+  "锁定读只有在 autocommit 关闭（START TRANSACTION 或 autocommit=0）时才有持续效果",
+  "NOWAIT 与 SKIP LOCKED 只作用于行级锁，且对基于语句的复制不安全",
+  "8.0 解析器：锁定子句在集合运算中必须放在括号内"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/D/locking-basics.json",
+   "work/evidence/D/locking-of-subquery.json",
+   "work/evidence/D/set-operations-supp.json",
+   "work/evidence/D2/locking-deepen.json",
+   "work/evidence/D2/locking-concurrency.json",
+   "work/evidence/D2/pqe-explain-routine-locking.json",
+   "work/evidence/R4/dml/select-locking-read-basic.json",
+   "work/evidence/R4/dml/select-locking-read-variation.json"
+  ],
+  "notes": "覆盖三种锁定读的互斥关系、NOWAIT/SKIP LOCKED/等待超时、OF 与别名规则、锁定子句的语法位置、聚合分组同用、子查询加锁规则、CREATE TABLE ... SELECT 与 UNION 括号；未覆盖：间隙锁与范围扫描下的 SKIP LOCKED、非 InnoDB 引擎、权限要求（隔离实例为全权限）、max_execution_time 与锁等待的交互 D2 补：锁定子句错误码 3568/3569/1064、聚合/ORDER+LIMIT/派生表内锁定读可用；两会话并发验证 1205/3572/SKIP LOCKED 与 FOR SHARE 兼容性。 R4 补：短事务 FOR UPDATE+COMMIT 基础与 FOR SHARE/LOCK IN SHARE MODE/SKIP LOCKED/NOWAIT 无竞争、NULL/空集及 LOCK IN SHARE MODE SKIP LOCKED 1064 边界（单会话，不做并发压测）。 R4 补：短事务 FOR UPDATE+COMMIT 基础与 FOR SHARE/LOCK IN SHARE MODE/SKIP LOCKED/NOWAIT 无竞争、NULL/空集及 LOCK IN SHARE MODE SKIP LOCKED 1064 边界（单会话，不做并发压测）。"
+ },
+ "omissions": [
+  "未展开：范围条件与间隙锁下 SKIP LOCKED 的行为",
+  "未展开：FOR SHARE 的权限要求变化（8.0.22 起的放宽）",
+  "未展开：锁定读在复制（语句/行）下的安全性差异",
+  "未展开：MyISAM 等表级锁引擎上的锁定读",
+  "R4 限定：单会话短事务常规用法，未做并发锁竞争与锁持有时长验证。",
+  "R4 限定：单会话短事务常规用法，未做并发锁竞争与锁持有时长验证。"
+ ],
+ "next": [
+  "补范围扫描（WHERE i BETWEEN 1 AND 3）下 SKIP LOCKED 与 NOWAIT 的差异",
+  "补锁等待与 max_execution_time 的交互",
+  "补 FOR UPDATE 在多表 UPDATE/DELETE 中的等价性对照",
+  "补间隙锁/范围扫描下的 SKIP LOCKED",
+  "补锁定读权限差异的受限账号验证",
+  "如需并发语义，使用既有 D2 两会话证据或受限环境单独复跑（R4 暂缓）。"
+ ],
+ "notes_for_integrator": "innodb-locking-reads.html（17.7.2.4）不在 source/manual.tsv 覆盖范围内（第 13、15 章之外），需要补页面映射。注意：work/evidence/D/locking-read.json 是早期一次运行，其中 c1 在第 50 步因未设置 innodb_lock_wait_timeout 而丢失连接（2013），其后第 51-54 步的 errno=0 记录无效，不要引用；正式证据用 locking-basics.json 与 locking-of-subquery.json。",
+ "card": {
+  "form": "SELECT ... [LIMIT ...] FOR {UPDATE|SHARE} [OF tbl[,tbl]] [NOWAIT|SKIP LOCKED] | SELECT ... LOCK IN SHARE MODE",
+  "aliases": "FOR UPDATE|FOR SHARE|LOCK IN SHARE MODE",
+  "axes": "锁种类=排他|共享；等待=普通|NOWAIT|SKIP LOCKED；范围=全部表|OF单表|OF多表；条件=唯一键|范围|全表；状态=无竞争|已占锁；上下文=顶层|子查询|派生表|UNION分支",
+  "variants": "事务一用 FOR UPDATE 锁一行，事务二分别用 NOWAIT、SKIP LOCKED 与普通等待读取同一行；把 FOR UPDATE 改成 FOR SHARE 与 LOCK IN SHARE MODE 后重复；把 OF t 改成 OF 别名、OF 未知表与两个锁定子句作负例",
+  "check": "采集错误码（3572/1205/3568/3569/1064/1746）、等待时长、被跳过的行、释放后结果与被锁定的表范围",
+  "limits": "锁定子句必须写在 LIMIT 之后；LOCK IN SHARE MODE 不支持 OF/NOWAIT/SKIP LOCKED；同表不能出现在多个锁定子句；外层锁定子句不锁子查询表；CREATE TABLE ... SELECT FOR UPDATE 报 1746"
+ }
+}

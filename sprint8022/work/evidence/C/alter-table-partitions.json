@@ -1,0 +1,1586 @@
+{
+ "label": "C-ALTER-TABLE 分区操作：ADD/DROP/TRUNCATE/COALESCE/REORGANIZE/EXCHANGE/ANALYZE/CHECK/OPTIMIZE/REBUILD/REPAIR PARTITION、REMOVE PARTITIONING、PARTITION BY（DROP/TRUNCATE/DISCARD 分区会丢弃本实例内的测试数据）",
+ "run_id": "probe-20261215T100729Z-a208b8",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-29jy8jiz/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.73
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "base",
+   "sql": "CREATE TABLE t1(id INT, y INT) ENGINE=InnoDB PARTITION BY RANGE(y) (PARTITION p0 VALUES LESS THAN (1991), PARTITION p1 VALUES LESS THAN (1995), PARTITION p2 VALUES LESS THAN (1999))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 4.42
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "fill",
+   "sql": "INSERT INTO t1 VALUES (1,1985),(2,1992),(3,1996),(4,1998)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.79
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "parts-0",
+   "sql": "SELECT PARTITION_NAME, PARTITION_METHOD, PARTITION_EXPRESSION, PARTITION_DESCRIPTION, TABLE_ROWS FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='t1' ORDER BY PARTITION_ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     "p0",
+     "RANGE",
+     "`y`",
+     "1991",
+     1
+    ],
+    [
+     "p1",
+     "RANGE",
+     "`y`",
+     "1995",
+     1
+    ],
+    [
+     "p2",
+     "RANGE",
+     "`y`",
+     "1999",
+     2
+    ]
+   ],
+   "columns": [
+    "PARTITION_NAME",
+    "PARTITION_METHOD",
+    "PARTITION_EXPRESSION",
+    "PARTITION_DESCRIPTION",
+    "TABLE_ROWS"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.23
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "add-part",
+   "sql": "ALTER TABLE t1 ADD PARTITION (PARTITION p3 VALUES LESS THAN (2002))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.74
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "parts-1",
+   "sql": "SELECT PARTITION_NAME, PARTITION_DESCRIPTION, TABLE_ROWS FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='t1' ORDER BY PARTITION_ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": [
+    [
+     "p0",
+     "1991",
+     0
+    ],
+    [
+     "p1",
+     "1995",
+     0
+    ],
+    [
+     "p2",
+     "1999",
+     2
+    ],
+    [
+     "p3",
+     "2002",
+     0
+    ]
+   ],
+   "columns": [
+    "PARTITION_NAME",
+    "PARTITION_DESCRIPTION",
+    "TABLE_ROWS"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.48
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "add-part-dup",
+   "sql": "ALTER TABLE t1 ADD PARTITION (PARTITION p3 VALUES LESS THAN (2005))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1517,
+   "message": "Duplicate partition name p3",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1517,
+     "Duplicate partition name p3"
+    ]
+   ],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "add-part-lower",
+   "sql": "ALTER TABLE t1 ADD PARTITION (PARTITION p0b VALUES LESS THAN (1990))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1493,
+   "message": "VALUES LESS THAN value must be strictly increasing for each partition",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1493,
+     "VALUES LESS THAN value must be strictly increasing for each partition"
+    ]
+   ],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "add-part-ife",
+   "sql": "ALTER TABLE t1 ADD PARTITION IF NOT EXISTS (PARTITION p4 VALUES LESS THAN (2005))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'IF NOT EXISTS (PARTITION p4 VALUES LESS THAN (2005))' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'IF NOT EXISTS (PARTITION p4 VALUES LESS THAN (2005))' at line 1"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "insert-new",
+   "sql": "INSERT INTO t1 VALUES (5,2000)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "rows-all",
+   "sql": "SELECT * FROM t1 ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 5,
+   "rows": [
+    [
+     1,
+     1985
+    ],
+    [
+     2,
+     1992
+    ],
+    [
+     3,
+     1996
+    ],
+    [
+     4,
+     1998
+    ],
+    [
+     5,
+     2000
+    ]
+   ],
+   "columns": [
+    "id",
+    "y"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "drop-part",
+   "sql": "ALTER TABLE t1 DROP PARTITION p0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.28
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "rows-after-drop",
+   "sql": "SELECT * FROM t1 ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": [
+    [
+     2,
+     1992
+    ],
+    [
+     3,
+     1996
+    ],
+    [
+     4,
+     1998
+    ],
+    [
+     5,
+     2000
+    ]
+   ],
+   "columns": [
+    "id",
+    "y"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "parts-2",
+   "sql": "SELECT PARTITION_NAME, TABLE_ROWS FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='t1' ORDER BY PARTITION_ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     "p1",
+     0
+    ],
+    [
+     "p2",
+     2
+    ],
+    [
+     "p3",
+     0
+    ]
+   ],
+   "columns": [
+    "PARTITION_NAME",
+    "TABLE_ROWS"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.44
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "drop-part-multi",
+   "sql": "ALTER TABLE t1 DROP PARTITION p1, p2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.15
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "rows-after-drop2",
+   "sql": "SELECT * FROM t1 ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     5,
+     2000
+    ]
+   ],
+   "columns": [
+    "id",
+    "y"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "drop-part-missing",
+   "sql": "ALTER TABLE t1 DROP PARTITION nosuch",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1508,
+   "message": "Cannot remove all partitions, use DROP TABLE instead",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1508,
+     "Cannot remove all partitions, use DROP TABLE instead"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "drop-part-ife",
+   "sql": "ALTER TABLE t1 DROP PARTITION IF EXISTS nosuch",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'IF EXISTS nosuch' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'IF EXISTS nosuch' at line 1"
+    ]
+   ],
+   "duration_ms": 0.06
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "trunc-part",
+   "sql": "ALTER TABLE t1 TRUNCATE PARTITION p3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.92
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "rows-after-trunc",
+   "sql": "SELECT * FROM t1 ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "id",
+    "y"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.37
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "parts-after-trunc",
+   "sql": "SELECT PARTITION_NAME, PARTITION_DESCRIPTION, TABLE_ROWS FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='t1' ORDER BY PARTITION_ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "p3",
+     "2002",
+     0
+    ]
+   ],
+   "columns": [
+    "PARTITION_NAME",
+    "PARTITION_DESCRIPTION",
+    "TABLE_ROWS"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.39
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "trunc-all",
+   "sql": "ALTER TABLE t1 TRUNCATE PARTITION ALL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.81
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "trunc-missing",
+   "sql": "ALTER TABLE t1 TRUNCATE PARTITION nosuch",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1735,
+   "message": "Unknown partition 'nosuch' in table 't1'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1735,
+     "Unknown partition 'nosuch' in table 't1'"
+    ]
+   ],
+   "duration_ms": 0.39
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "analyze",
+   "sql": "ALTER TABLE t1 ANALYZE PARTITION p3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "d.t1",
+     "analyze",
+     "status",
+     "OK"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Op",
+    "Msg_type",
+    "Msg_text"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.56
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "check",
+   "sql": "ALTER TABLE t1 CHECK PARTITION p3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "d.t1",
+     "check",
+     "status",
+     "OK"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Op",
+    "Msg_type",
+    "Msg_text"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.62
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "optimize",
+   "sql": "ALTER TABLE t1 OPTIMIZE PARTITION p3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     "d.t1",
+     "optimize",
+     "note",
+     "Table does not support optimize on partitions. All partitions will be rebuilt and analyzed."
+    ],
+    [
+     "d.t1",
+     "optimize",
+     "status",
+     "OK"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Op",
+    "Msg_type",
+    "Msg_text"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 6.3
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "warn-optimize",
+   "sql": "SHOW WARNINGS",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "Level",
+    "Code",
+    "Message"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "rebuild",
+   "sql": "ALTER TABLE t1 REBUILD PARTITION p3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.13
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "repair",
+   "sql": "ALTER TABLE t1 REPAIR PARTITION p3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "d.t1",
+     "repair",
+     "status",
+     "OK"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Op",
+    "Msg_type",
+    "Msg_text"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "analyze-all",
+   "sql": "ALTER TABLE t1 ANALYZE PARTITION ALL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "d.t1",
+     "analyze",
+     "status",
+     "OK"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Op",
+    "Msg_type",
+    "Msg_text"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.59
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "two-same",
+   "sql": "ALTER TABLE t1 ANALYZE PARTITION p3, ANALYZE PARTITION p3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ANALYZE PARTITION p3' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ANALYZE PARTITION p3' at line 1"
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "two-diff",
+   "sql": "ALTER TABLE t1 ANALYZE PARTITION p3, CHECK PARTITION p3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'CHECK PARTITION p3' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'CHECK PARTITION p3' at line 1"
+    ]
+   ],
+   "duration_ms": 0.06
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "one-multi-names",
+   "sql": "ALTER TABLE t1 ANALYZE PARTITION p3, p3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     "d.t1",
+     "analyze",
+     "Error",
+     "Error in list of partitions to d.t1"
+    ],
+    [
+     "d.t1",
+     "analyze",
+     "status",
+     "Operation failed"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Op",
+    "Msg_type",
+    "Msg_text"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "part-plus-column",
+   "sql": "ALTER TABLE t1 ANALYZE PARTITION p3, ADD COLUMN c INT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ADD COLUMN c INT' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ADD COLUMN c INT' at line 1"
+    ]
+   ],
+   "duration_ms": 0.06
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "reorg-split",
+   "sql": "ALTER TABLE t1 REORGANIZE PARTITION p3 INTO (PARTITION p3a VALUES LESS THAN (2001), PARTITION p3b VALUES LESS THAN (2002))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.19
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "parts-after-reorg",
+   "sql": "SELECT PARTITION_NAME, PARTITION_DESCRIPTION FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='t1' ORDER BY PARTITION_ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     "p3a",
+     "2001"
+    ],
+    [
+     "p3b",
+     "2002"
+    ]
+   ],
+   "columns": [
+    "PARTITION_NAME",
+    "PARTITION_DESCRIPTION"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.45
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "reorg-merge",
+   "sql": "ALTER TABLE t1 REORGANIZE PARTITION p3a, p3b INTO (PARTITION p3 VALUES LESS THAN (2002))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.42
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "reorg-missing",
+   "sql": "ALTER TABLE t1 REORGANIZE PARTITION nosuch INTO (PARTITION px VALUES LESS THAN (2003))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1507,
+   "message": "Error in list of partitions to REORGANIZE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1507,
+     "Error in list of partitions to REORGANIZE"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "hash-table",
+   "sql": "CREATE TABLE t2(id INT, y INT) ENGINE=InnoDB PARTITION BY HASH(id) PARTITIONS 4",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.09
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "hash-fill",
+   "sql": "INSERT INTO t2 VALUES (1,1),(2,2),(3,3),(4,4),(5,5)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 5,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.46
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "hash-drop-part",
+   "sql": "ALTER TABLE t2 DROP PARTITION p0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1512,
+   "message": "DROP PARTITION can only be used on RANGE/LIST partitions",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1512,
+     "DROP PARTITION can only be used on RANGE/LIST partitions"
+    ]
+   ],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "hash-add-part",
+   "sql": "ALTER TABLE t2 ADD PARTITION PARTITIONS 2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 9.46
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "hash-parts",
+   "sql": "SELECT PARTITION_NAME, TABLE_ROWS FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='t2' ORDER BY PARTITION_ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 6,
+   "rows": [
+    [
+     "p0",
+     0
+    ],
+    [
+     "p1",
+     0
+    ],
+    [
+     "p2",
+     0
+    ],
+    [
+     "p3",
+     0
+    ],
+    [
+     "p4",
+     0
+    ],
+    [
+     "p5",
+     0
+    ]
+   ],
+   "columns": [
+    "PARTITION_NAME",
+    "TABLE_ROWS"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.46
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "coalesce",
+   "sql": "ALTER TABLE t2 COALESCE PARTITION 2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 8.19
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "hash-parts-2",
+   "sql": "SELECT PARTITION_NAME, TABLE_ROWS FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='t2' ORDER BY PARTITION_ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": [
+    [
+     "p0",
+     0
+    ],
+    [
+     "p1",
+     0
+    ],
+    [
+     "p2",
+     0
+    ],
+    [
+     "p3",
+     0
+    ]
+   ],
+   "columns": [
+    "PARTITION_NAME",
+    "TABLE_ROWS"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "hash-rows",
+   "sql": "SELECT COUNT(*) FROM t2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     5
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "coalesce-too-many",
+   "sql": "ALTER TABLE t2 COALESCE PARTITION 10",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1508,
+   "message": "Cannot remove all partitions, use DROP TABLE instead",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1508,
+     "Cannot remove all partitions, use DROP TABLE instead"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "exchange-src",
+   "sql": "CREATE TABLE nt LIKE t1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.32
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "exchange",
+   "sql": "ALTER TABLE t1 EXCHANGE PARTITION p3 WITH TABLE nt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1732,
+   "message": "Table to exchange with partition is partitioned: 'nt'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1732,
+     "Table to exchange with partition is partitioned: 'nt'"
+    ]
+   ],
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "exchange-rows-nt",
+   "sql": "SELECT * FROM nt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "id",
+    "y"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "exchange-rows-p3",
+   "sql": "SELECT * FROM t1 PARTITION (p3)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "id",
+    "y"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 53,
+   "conn": "c1",
+   "label": "exchange-validation",
+   "sql": "ALTER TABLE t1 EXCHANGE PARTITION p3 WITH TABLE nt WITHOUT VALIDATION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1732,
+   "message": "Table to exchange with partition is partitioned: 'nt'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1732,
+     "Table to exchange with partition is partitioned: 'nt'"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 54,
+   "conn": "c1",
+   "label": "exchange-missing",
+   "sql": "ALTER TABLE t1 EXCHANGE PARTITION nosuch WITH TABLE nt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1732,
+   "message": "Table to exchange with partition is partitioned: 'nt'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1732,
+     "Table to exchange with partition is partitioned: 'nt'"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 55,
+   "conn": "c1",
+   "label": "instant-add-then-exchange",
+   "sql": "ALTER TABLE t1 ADD COLUMN c2 INT, ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.49
+  },
+  {
+   "seq": 56,
+   "conn": "c1",
+   "label": "exchange-after-instant",
+   "sql": "ALTER TABLE t1 EXCHANGE PARTITION p3 WITH TABLE nt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1732,
+   "message": "Table to exchange with partition is partitioned: 'nt'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1732,
+     "Table to exchange with partition is partitioned: 'nt'"
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 57,
+   "conn": "c1",
+   "label": "remove-partitioning",
+   "sql": "ALTER TABLE t1 REMOVE PARTITIONING",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.72
+  },
+  {
+   "seq": 58,
+   "conn": "c1",
+   "label": "show-after-remove",
+   "sql": "SHOW CREATE TABLE t1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "t1",
+     "CREATE TABLE `t1` (\n  `id` int DEFAULT NULL,\n  `y` int DEFAULT NULL,\n  `c2` int DEFAULT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 59,
+   "conn": "c1",
+   "label": "parts-after-remove",
+   "sql": "SELECT COUNT(*) FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='t1' AND PARTITION_NAME IS NOT NULL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.37
+  },
+  {
+   "seq": 60,
+   "conn": "c1",
+   "label": "nonpart-analyze",
+   "sql": "ALTER TABLE nt ANALYZE PARTITION p0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     "d.nt",
+     "analyze",
+     "Error",
+     "Error in list of partitions to d.nt"
+    ],
+    [
+     "d.nt",
+     "analyze",
+     "status",
+     "Operation failed"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Op",
+    "Msg_type",
+    "Msg_text"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 61,
+   "conn": "c1",
+   "label": "partition-by-new",
+   "sql": "ALTER TABLE nt PARTITION BY HASH(id) PARTITIONS 3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 6.43
+  },
+  {
+   "seq": 62,
+   "conn": "c1",
+   "label": "show-nt",
+   "sql": "SHOW CREATE TABLE nt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "nt",
+     "CREATE TABLE `nt` (\n  `id` int DEFAULT NULL,\n  `y` int DEFAULT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci\n/*!50100 PARTITION BY HASH (`id`)\nPARTITIONS 3 */"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 63,
+   "conn": "c1",
+   "label": "partition-by-pk-violation",
+   "sql": "CREATE TABLE nopk(id INT, y INT, UNIQUE KEY uq(y))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.43
+  },
+  {
+   "seq": 64,
+   "conn": "c1",
+   "label": "partition-by-bad",
+   "sql": "ALTER TABLE nopk PARTITION BY HASH(id) PARTITIONS 3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1503,
+   "message": "A UNIQUE INDEX must include all columns in the table's partitioning function (prefixed columns are not considered).",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1503,
+     "A UNIQUE INDEX must include all columns in the table's partitioning function (prefixed columns are not considered)."
+    ]
+   ],
+   "duration_ms": 0.43
+  },
+  {
+   "seq": 65,
+   "conn": "c1",
+   "label": "partition-by-last",
+   "sql": "ALTER TABLE t2 ADD COLUMN zz INT, PARTITION BY HASH(id) PARTITIONS 2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'PARTITION BY HASH(id) PARTITIONS 2' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'PARTITION BY HASH(id) PARTITIONS 2' at line 1"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 66,
+   "conn": "c1",
+   "label": "subpart",
+   "sql": "CREATE TABLE sp(id INT, y INT) ENGINE=InnoDB PARTITION BY RANGE(y) SUBPARTITION BY HASH(id) SUBPARTITIONS 2 (PARTITION p0 VALUES LESS THAN (10), PARTITION p1 VALUES LESS THAN MAXVALUE)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.01
+  },
+  {
+   "seq": 67,
+   "conn": "c1",
+   "label": "subpart-rebuild",
+   "sql": "ALTER TABLE sp REBUILD PARTITION p0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 5.17
+  },
+  {
+   "seq": 68,
+   "conn": "c1",
+   "label": "subpart-rebuild-sub",
+   "sql": "ALTER TABLE sp REBUILD PARTITION p0sp0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1507,
+   "message": "Error in list of partitions to REBUILD",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1507,
+     "Error in list of partitions to REBUILD"
+    ]
+   ],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 69,
+   "conn": "c1",
+   "label": "discard-part",
+   "sql": "ALTER TABLE t2 DISCARD PARTITION p0 TABLESPACE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.61
+  },
+  {
+   "seq": 70,
+   "conn": "c1",
+   "label": "select-after-discard",
+   "sql": "SELECT * FROM t2 PARTITION (p0)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1814,
+   "message": "Tablespace has been discarded for table 't2'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1814,
+     "Tablespace has been discarded for table 't2'"
+    ],
+    [
+     "Error",
+     1146,
+     "Table 'd.t2' doesn't exist"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 71,
+   "conn": "c1",
+   "label": "import-part",
+   "sql": "ALTER TABLE t2 IMPORT PARTITION p0 TABLESPACE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1812,
+   "message": "Tablespace is missing for table `d`.`t2`.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Warning",
+     1810,
+     "InnoDB: IO Read error: (2, No such file or directory) Error opening './d/t2#p#p0.cfg', will attempt to import without schema verification"
+    ],
+    [
+     "Warning",
+     1816,
+     "InnoDB: ALTER TABLE `d`.`t2` /* Partition `p0` */ IMPORT TABLESPACE failed with error 44 : 'Tablespace not found'"
+    ],
+    [
+     "Error",
+     1812,
+     "Tablespace is missing for table `d`.`t2`."
+    ]
+   ],
+   "duration_ms": 13.07
+  },
+  {
+   "seq": 72,
+   "conn": "c1",
+   "label": "engine-change-part",
+   "sql": "ALTER TABLE sp ENGINE=MyISAM",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1178,
+   "message": "The storage engine for the table doesn't support native partitioning",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1178,
+     "The storage engine for the table doesn't support native partitioning"
+    ]
+   ],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 73,
+   "conn": "c1",
+   "label": "show-final-t2",
+   "sql": "SHOW CREATE TABLE t2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "t2",
+     "CREATE TABLE `t2` (\n  `id` int DEFAULT NULL,\n  `y` int DEFAULT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci\n/*!50100 PARTITION BY HASH (`id`)\nPARTITIONS 4 */"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.25
+  }
+ ]
+}

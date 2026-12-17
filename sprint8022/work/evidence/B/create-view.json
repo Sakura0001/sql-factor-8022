@@ -1,0 +1,2097 @@
+{
+ "label": "CREATE VIEW 算法/安全/可更新性/CHECK OPTION/定义冻结/来源与负例分支（隔离实例 8.0.22）",
+ "run_id": "probe-20261215T103540Z-2a4909",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-af5_2im1/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count": 1,
+   "warnings": [],
+   "duration_ms": 0.61
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "SELECT @@sql_mode, @@lower_case_table_names",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+     2
+    ]
+   ],
+   "columns": [
+    "@@sql_mode",
+    "@@lower_case_table_names"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "base",
+   "sql": "CREATE TABLE t(id INT PRIMARY KEY, v INT, s VARCHAR(20))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 2.29
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "base-insert",
+   "sql": "INSERT INTO t VALUES (1,10,'a'),(2,20,'b'),(3,30,'c')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "row_count": 3,
+   "warnings": [],
+   "duration_ms": 2.23
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "min",
+   "sql": "CREATE VIEW v_min AS SELECT id FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.48
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "min-meta",
+   "sql": "SELECT TABLE_NAME, VIEW_DEFINITION, CHECK_OPTION, IS_UPDATABLE, DEFINER, SECURITY_TYPE, CHARACTER_SET_CLIENT, COLLATION_CONNECTION FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "v_min",
+     "select `d`.`t`.`id` AS `id` from `d`.`t`",
+     "NONE",
+     "YES",
+     "root@localhost",
+     "DEFINER",
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "VIEW_DEFINITION",
+    "CHECK_OPTION",
+    "IS_UPDATABLE",
+    "DEFINER",
+    "SECURITY_TYPE",
+    "CHARACTER_SET_CLIENT",
+    "COLLATION_CONNECTION"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 1.42
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "min-show",
+   "sql": "SHOW CREATE VIEW v_min",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "v_min",
+     "CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v_min` AS select `t`.`id` AS `id` from `t`",
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "View",
+    "Create View",
+    "character_set_client",
+    "collation_connection"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "min-select",
+   "sql": "SELECT id FROM v_min ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "min-tables",
+   "sql": "SELECT TABLE_NAME, TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' ORDER BY TABLE_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "t",
+     "BASE TABLE"
+    ],
+    [
+     "v_min",
+     "VIEW"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "TABLE_TYPE"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.87
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "col-list",
+   "sql": "CREATE VIEW v_cols (a, b) AS SELECT id, v FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "col-list-meta",
+   "sql": "SELECT COLUMN_NAME, ORDINAL_POSITION FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='v_cols' ORDER BY ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "a",
+     1
+    ],
+    [
+     "b",
+     2
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME",
+    "ORDINAL_POSITION"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.5
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "col-count-mismatch",
+   "sql": "CREATE VIEW v_bad (a, b, c) AS SELECT id, v FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1353,
+   "message": "In definition of view, derived table or common table expression, SELECT list and column names list have different column counts",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1353,
+     "In definition of view, derived table or common table expression, SELECT list and column names list have different column counts"
+    ]
+   ],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "dup-col-names",
+   "sql": "CREATE VIEW v_dup AS SELECT id, id FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1060,
+   "message": "Duplicate column name 'id'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1060,
+     "Duplicate column name 'id'"
+    ]
+   ],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "expression-col",
+   "sql": "CREATE VIEW v_expr AS SELECT id, v*2 AS dbl FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.37
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "expression-col-select",
+   "sql": "SELECT id, dbl FROM v_expr ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1,
+     20
+    ],
+    [
+     2,
+     40
+    ],
+    [
+     3,
+     60
+    ]
+   ],
+   "columns": [
+    "id",
+    "dbl"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "no-table",
+   "sql": "CREATE VIEW v_notable AS SELECT * FROM no_such_table",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.no_such_table' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.no_such_table' doesn't exist"
+    ]
+   ],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "no-today",
+   "sql": "CREATE VIEW v_today (today) AS SELECT CURRENT_DATE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "no-today-select",
+   "sql": "SELECT today FROM v_today",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "2026-12-15"
+    ]
+   ],
+   "columns": [
+    "today"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "or-replace-new",
+   "sql": "CREATE OR REPLACE VIEW v_min AS SELECT id, v FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "or-replace-meta",
+   "sql": "SELECT VIEW_DEFINITION FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='v_min'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "select `d`.`t`.`id` AS `id`,`d`.`t`.`v` AS `v` from `d`.`t`"
+    ]
+   ],
+   "columns": [
+    "VIEW_DEFINITION"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "or-replace-on-table",
+   "sql": "CREATE OR REPLACE VIEW t AS SELECT id FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1347,
+   "message": "'d.t' is not VIEW",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1347,
+     "'d.t' is not VIEW"
+    ]
+   ],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "view-same-name-as-table",
+   "sql": "CREATE VIEW t AS SELECT id FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1050,
+   "message": "Table 't' already exists",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1050,
+     "Table 't' already exists"
+    ]
+   ],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "algorithm-merge",
+   "sql": "CREATE ALGORITHM = MERGE VIEW v_merge AS SELECT id, v FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "algorithm-temptable",
+   "sql": "CREATE ALGORITHM = TEMPTABLE VIEW v_temp AS SELECT id, v FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.37
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "algorithm-undefined",
+   "sql": "CREATE ALGORITHM = UNDEFINED VIEW v_undef AS SELECT id FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "algorithm-bad",
+   "sql": "CREATE ALGORITHM = FAST VIEW v_bad2 AS SELECT id FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'FAST VIEW v_bad2 AS SELECT id FROM t' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'FAST VIEW v_bad2 AS SELECT id FROM t' at line 1"
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "algorithm-meta",
+   "sql": "SELECT TABLE_NAME, VIEW_DEFINITION FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d' AND TABLE_NAME IN ('v_merge','v_temp','v_undef') ORDER BY TABLE_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "v_merge",
+     "select `d`.`t`.`id` AS `id`,`d`.`t`.`v` AS `v` from `d`.`t`"
+    ],
+    [
+     "v_temp",
+     "select `d`.`t`.`id` AS `id`,`d`.`t`.`v` AS `v` from `d`.`t`"
+    ],
+    [
+     "v_undef",
+     "select `d`.`t`.`id` AS `id` from `d`.`t`"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "VIEW_DEFINITION"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.37
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "security-definer",
+   "sql": "CREATE DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW v_def AS SELECT id FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "security-invoker",
+   "sql": "CREATE SQL SECURITY INVOKER VIEW v_inv AS SELECT id FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "security-meta",
+   "sql": "SELECT TABLE_NAME, DEFINER, SECURITY_TYPE FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d' AND TABLE_NAME IN ('v_def','v_inv') ORDER BY TABLE_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "v_def",
+     "root@localhost",
+     "DEFINER"
+    ],
+    [
+     "v_inv",
+     "root@localhost",
+     "INVOKER"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "DEFINER",
+    "SECURITY_TYPE"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "updatable-simple",
+   "sql": "UPDATE v_min SET v = 99 WHERE id = 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count": 1,
+   "warnings": [],
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "updatable-check",
+   "sql": "SELECT id, v FROM t WHERE id = 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     99
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "insert-through-view",
+   "sql": "INSERT INTO v_min VALUES (4, 40)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count": 1,
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "insert-through-view-check",
+   "sql": "SELECT COUNT(*) FROM t WHERE id=4",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "delete-through-view",
+   "sql": "DELETE FROM v_min WHERE id = 4",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count": 1,
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "join-view",
+   "sql": "CREATE VIEW v_join AS SELECT a.id, b.v FROM t a JOIN t b ON a.id = b.id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.46
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "join-updatable",
+   "sql": "SELECT TABLE_NAME, IS_UPDATABLE FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='v_join'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "v_join",
+     "YES"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "IS_UPDATABLE"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "join-update",
+   "sql": "UPDATE v_join SET v = 1 WHERE id = 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count": 1,
+   "warnings": [],
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "aggregate-view",
+   "sql": "CREATE VIEW v_agg AS SELECT COUNT(*) AS c, SUM(v) AS s FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "aggregate-updatable",
+   "sql": "SELECT TABLE_NAME, IS_UPDATABLE FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='v_agg'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "v_agg",
+     "NO"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "IS_UPDATABLE"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "aggregate-update",
+   "sql": "UPDATE v_agg SET c = 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1288,
+   "message": "The target table v_agg of the UPDATE is not updatable",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1288,
+     "The target table v_agg of the UPDATE is not updatable"
+    ]
+   ],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "distinct-view",
+   "sql": "CREATE VIEW v_dist AS SELECT DISTINCT s FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "distinct-updatable",
+   "sql": "SELECT TABLE_NAME, IS_UPDATABLE FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='v_dist'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "v_dist",
+     "NO"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "IS_UPDATABLE"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "union-view",
+   "sql": "CREATE VIEW v_union AS SELECT id FROM t UNION SELECT id FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.44
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "union-updatable",
+   "sql": "SELECT TABLE_NAME, IS_UPDATABLE FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='v_union'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "v_union",
+     "NO"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "IS_UPDATABLE"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "derived-view",
+   "sql": "CREATE VIEW v_derived AS SELECT id FROM (SELECT id FROM t) AS d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.33
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "derived-updatable",
+   "sql": "SELECT TABLE_NAME, IS_UPDATABLE FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='v_derived'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "v_derived",
+     "YES"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "IS_UPDATABLE"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "check-option",
+   "sql": "CREATE VIEW v_chk AS SELECT id, v FROM t WHERE v > 15 WITH CHECK OPTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "check-option-meta",
+   "sql": "SELECT TABLE_NAME, CHECK_OPTION, IS_UPDATABLE FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='v_chk'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "v_chk",
+     "CASCADED",
+     "YES"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "CHECK_OPTION",
+    "IS_UPDATABLE"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "check-option-ok",
+   "sql": "INSERT INTO v_chk VALUES (5, 20)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count": 1,
+   "warnings": [],
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "check-option-violation",
+   "sql": "INSERT INTO v_chk VALUES (6, 5)",
+   "expect_errno": 1369,
+   "expect_rows": null,
+   "errno": 1369,
+   "message": "CHECK OPTION failed 'd.v_chk'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1369,
+     "CHECK OPTION failed 'd.v_chk'"
+    ]
+   ],
+   "duration_ms": 0.15,
+   "errno_ok": true
+  },
+  {
+   "seq": 53,
+   "conn": "c1",
+   "label": "check-option-update-violation",
+   "sql": "UPDATE v_chk SET v = 5 WHERE id = 5",
+   "expect_errno": 1369,
+   "expect_rows": null,
+   "errno": 1369,
+   "message": "CHECK OPTION failed 'd.v_chk'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1369,
+     "CHECK OPTION failed 'd.v_chk'"
+    ]
+   ],
+   "duration_ms": 0.19,
+   "errno_ok": true
+  },
+  {
+   "seq": 54,
+   "conn": "c1",
+   "label": "check-option-rows",
+   "sql": "SELECT id, v FROM t WHERE id IN (5,6)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     5,
+     20
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 55,
+   "conn": "c1",
+   "label": "nested-local",
+   "sql": "CREATE VIEW v_base AS SELECT id, v FROM t WHERE v > 10",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 56,
+   "conn": "c1",
+   "label": "nested-local-outer",
+   "sql": "CREATE VIEW v_local AS SELECT id, v FROM v_base WHERE v > 5 WITH LOCAL CHECK OPTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 57,
+   "conn": "c1",
+   "label": "nested-cascaded-outer",
+   "sql": "CREATE VIEW v_casc AS SELECT id, v FROM v_base WHERE v > 5 WITH CASCADED CHECK OPTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 58,
+   "conn": "c1",
+   "label": "nested-meta",
+   "sql": "SELECT TABLE_NAME, CHECK_OPTION FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d' AND TABLE_NAME IN ('v_local','v_casc') ORDER BY TABLE_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "v_casc",
+     "CASCADED"
+    ],
+    [
+     "v_local",
+     "LOCAL"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "CHECK_OPTION"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 59,
+   "conn": "c1",
+   "label": "nested-local-insert",
+   "sql": "INSERT INTO v_local VALUES (7, 8)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count": 1,
+   "warnings": [],
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 60,
+   "conn": "c1",
+   "label": "nested-cascaded-insert",
+   "sql": "INSERT INTO v_casc VALUES (8, 8)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1369,
+   "message": "CHECK OPTION failed 'd.v_casc'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1369,
+     "CHECK OPTION failed 'd.v_casc'"
+    ]
+   ],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 61,
+   "conn": "c1",
+   "label": "nested-rows",
+   "sql": "SELECT id, v FROM t WHERE id IN (7,8)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     7,
+     8
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 62,
+   "conn": "c1",
+   "label": "frozen-definition",
+   "sql": "ALTER TABLE t ADD COLUMN extra INT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 5.48
+  },
+  {
+   "seq": 63,
+   "conn": "c1",
+   "label": "frozen-select",
+   "sql": "SELECT * FROM v_min",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 5,
+   "rows": [
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     5,
+     20
+    ],
+    [
+     7,
+     8
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 64,
+   "conn": "c1",
+   "label": "view-uses-s",
+   "sql": "CREATE VIEW v_s AS SELECT id, s FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.33
+  },
+  {
+   "seq": 65,
+   "conn": "c1",
+   "label": "frozen-drop-column",
+   "sql": "ALTER TABLE t DROP COLUMN s",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 7.11
+  },
+  {
+   "seq": 66,
+   "conn": "c1",
+   "label": "frozen-after-drop-s",
+   "sql": "SELECT id, s FROM v_s",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1356,
+   "message": "View 'd.v_s' references invalid table(s) or column(s) or function(s) or definer/invoker of view lack rights to use them",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1356,
+     "View 'd.v_s' references invalid table(s) or column(s) or function(s) or definer/invoker of view lack rights to use them"
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 67,
+   "conn": "c1",
+   "label": "frozen-after-drop",
+   "sql": "SELECT id, v FROM v_min",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 5,
+   "rows": [
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     5,
+     20
+    ],
+    [
+     7,
+     8
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 68,
+   "conn": "c1",
+   "label": "check-table-view",
+   "sql": "CHECK TABLE v_min",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "d.v_min",
+     "check",
+     "status",
+     "OK"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Op",
+    "Msg_type",
+    "Msg_text"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 69,
+   "conn": "c1",
+   "label": "temp-table-source",
+   "sql": "CREATE TEMPORARY TABLE tt_v(id INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 70,
+   "conn": "c1",
+   "label": "temp-table-view",
+   "sql": "CREATE VIEW v_temp_src AS SELECT id FROM tt_v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1352,
+   "message": "View's SELECT refers to a temporary table 'tt_v'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1352,
+     "View's SELECT refers to a temporary table 'tt_v'"
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 71,
+   "conn": "c1",
+   "label": "temporary-view",
+   "sql": "CREATE TEMPORARY VIEW v_tmp AS SELECT id FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'VIEW v_tmp AS SELECT id FROM t' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'VIEW v_tmp AS SELECT id FROM t' at line 1"
+    ]
+   ],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 72,
+   "conn": "c1",
+   "label": "values-source",
+   "sql": "CREATE VIEW v_values AS SELECT * FROM (VALUES ROW(1,3,5), ROW(2,4,6)) AS v(x,y,z)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 73,
+   "conn": "c1",
+   "label": "values-source-select",
+   "sql": "SELECT * FROM v_values",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     3,
+     5
+    ],
+    [
+     2,
+     4,
+     6
+    ]
+   ],
+   "columns": [
+    "x",
+    "y",
+    "z"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 74,
+   "conn": "c1",
+   "label": "table-source",
+   "sql": "CREATE VIEW v_table AS TABLE t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 75,
+   "conn": "c1",
+   "label": "table-source-select",
+   "sql": "SELECT id, v FROM v_table ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 5,
+   "rows": [
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     5,
+     20
+    ],
+    [
+     7,
+     8
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 76,
+   "conn": "c1",
+   "label": "user-variable",
+   "sql": "CREATE VIEW v_var AS SELECT @x AS a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1351,
+   "message": "View's SELECT contains a variable or parameter",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1351,
+     "View's SELECT contains a variable or parameter"
+    ]
+   ],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 77,
+   "conn": "c1",
+   "label": "system-variable",
+   "sql": "CREATE VIEW v_sysvar AS SELECT @@version AS a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1351,
+   "message": "View's SELECT contains a variable or parameter",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1351,
+     "View's SELECT contains a variable or parameter"
+    ]
+   ],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 78,
+   "conn": "c1",
+   "label": "order-by-view",
+   "sql": "CREATE VIEW v_order AS SELECT id, v FROM t ORDER BY v DESC",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 79,
+   "conn": "c1",
+   "label": "order-by-select",
+   "sql": "SELECT id, v FROM v_order ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 5,
+   "rows": [
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     5,
+     20
+    ],
+    [
+     7,
+     8
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 80,
+   "conn": "c1",
+   "label": "limit-view",
+   "sql": "CREATE VIEW v_limit AS SELECT id FROM t LIMIT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 81,
+   "conn": "c1",
+   "label": "stored-function-view",
+   "sql": "CREATE FUNCTION f_v(x INT) RETURNS INT DETERMINISTIC RETURN x*10",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.87
+  },
+  {
+   "seq": 82,
+   "conn": "c1",
+   "label": "stored-function-view-create",
+   "sql": "CREATE VIEW v_fn AS SELECT id, f_v(v) AS fv FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.37
+  },
+  {
+   "seq": 83,
+   "conn": "c1",
+   "label": "stored-function-view-select",
+   "sql": "SELECT id, fv FROM v_fn ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 5,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     200
+    ],
+    [
+     3,
+     300
+    ],
+    [
+     5,
+     200
+    ],
+    [
+     7,
+     80
+    ]
+   ],
+   "columns": [
+    "id",
+    "fv"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 84,
+   "conn": "c1",
+   "label": "name-64",
+   "sql": "CREATE VIEW aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa AS SELECT id FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 85,
+   "conn": "c1",
+   "label": "name-65",
+   "sql": "CREATE VIEW aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa AS SELECT id FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1059,
+   "message": "Identifier name 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' is too long",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1059,
+     "Identifier name 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' is too long"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 86,
+   "conn": "c1",
+   "label": "alias-64",
+   "sql": "CREATE VIEW v_alias AS SELECT id AS cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 87,
+   "conn": "c1",
+   "label": "alias-65",
+   "sql": "CREATE VIEW v_alias2 AS SELECT id AS ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1166,
+   "message": "Incorrect column name 'ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1166,
+     "Incorrect column name 'ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc'"
+    ]
+   ],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 88,
+   "conn": "c1",
+   "label": "drop-view",
+   "sql": "DROP VIEW v_today",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 89,
+   "conn": "c1",
+   "label": "drop-view-check",
+   "sql": "SELECT COUNT(*) FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='v_today'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     0
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.29,
+   "rows_ok": true
+  },
+  {
+   "seq": 90,
+   "conn": "c1",
+   "label": "final-views",
+   "sql": "SELECT TABLE_NAME, CHECK_OPTION, IS_UPDATABLE, SECURITY_TYPE FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d' ORDER BY TABLE_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 25,
+   "rows": [
+    [
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "NONE",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_agg",
+     "NONE",
+     "NO",
+     "DEFINER"
+    ],
+    [
+     "v_alias",
+     "NONE",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_base",
+     "NONE",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_casc",
+     "CASCADED",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_chk",
+     "CASCADED",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_cols",
+     "NONE",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_def",
+     "NONE",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_derived",
+     "NONE",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_dist",
+     "NONE",
+     "NO",
+     "DEFINER"
+    ],
+    [
+     "v_expr",
+     "NONE",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_fn",
+     "NONE",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_inv",
+     "NONE",
+     "YES",
+     "INVOKER"
+    ],
+    [
+     "v_join",
+     "NONE",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_limit",
+     "NONE",
+     "NO",
+     "DEFINER"
+    ],
+    [
+     "v_local",
+     "LOCAL",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_merge",
+     "NONE",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_min",
+     "NONE",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_order",
+     "NONE",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_s",
+     "NONE",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_table",
+     "NONE",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_temp",
+     "NONE",
+     "NO",
+     "DEFINER"
+    ],
+    [
+     "v_undef",
+     "NONE",
+     "YES",
+     "DEFINER"
+    ],
+    [
+     "v_union",
+     "NONE",
+     "NO",
+     "DEFINER"
+    ],
+    [
+     "v_values",
+     "NONE",
+     "YES",
+     "DEFINER"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "CHECK_OPTION",
+    "IS_UPDATABLE",
+    "SECURITY_TYPE"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.39
+  },
+  {
+   "seq": 91,
+   "conn": "c1",
+   "label": "final-count",
+   "sql": "SELECT COUNT(*) FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     25
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.23
+  }
+ ]
+}

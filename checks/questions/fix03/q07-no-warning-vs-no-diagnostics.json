@@ -1,0 +1,85 @@
+{
+  "id": "q07",
+  "title": "只看无 Warning 与所有诊断为空，Note 对照结果应不同",
+  "intent": "同一被测操作（EXPLAIN 语句）上，「没有 Warning」与「没有任何诊断」必须给出不同结果：带 Note 但无 Warning 的步骤只能被前者命中。判据用 --step-mode anchor 钉在 EXPLAIN 步骤本身，避免用例里其它无诊断的步骤冒充。",
+  "hit": {
+    "args": [
+      "--package",
+      "T-type-binary",
+      "--case-cond",
+      "fac.T-type-binary.atom-operation=lvl.T-type-binary.atom-operation.explain",
+      "--step-anchor",
+      "sql~^EXPLAIN",
+      "--step-mode",
+      "anchor",
+      "--step-cond",
+      "warnings=none",
+      "--with-steps"
+    ],
+    "must_include": [
+      "cas.T-type-binary.idx-explain-observed.1093"
+    ],
+    "expect_empty": false,
+    "step_facts": [
+      {
+        "step_id_endswith": ".s03",
+        "phase": "read",
+        "diag_code": 1003,
+        "no_diag_level": "Warning"
+      }
+    ]
+  },
+  "miss": {
+    "args": [
+      "--package",
+      "T-type-binary",
+      "--case-cond",
+      "fac.T-type-binary.atom-operation=lvl.T-type-binary.atom-operation.explain",
+      "--step-anchor",
+      "sql~^EXPLAIN",
+      "--step-mode",
+      "anchor",
+      "--step-cond",
+      "diagnostics=empty"
+    ],
+    "must_exclude": [
+      "cas.T-type-binary.idx-explain-observed.1093"
+    ],
+    "expect_empty": true,
+    "empty_reason_contains": "没有步骤满足步骤判据"
+  },
+  "contrast": {
+    "a_args": [
+      "--package",
+      "T-type-binary",
+      "--step-anchor",
+      "sql~^EXPLAIN",
+      "--step-mode",
+      "anchor",
+      "--step-cond",
+      "warnings=none"
+    ],
+    "b_args": [
+      "--package",
+      "T-type-binary",
+      "--step-anchor",
+      "sql~^EXPLAIN",
+      "--step-mode",
+      "anchor",
+      "--step-cond",
+      "diagnostics=empty"
+    ],
+    "a_minus_b_must_include": [
+      "cas.T-type-binary.idx-explain-observed.1093"
+    ],
+    "note": "同一包、同一锚点步骤上，「无 Warning」比「诊断为空」多出的用例即为带 Note 的用例；两者不可互相替代。"
+  },
+  "reverse": {
+    "case_ids": [
+      "cas.T-type-binary.idx-explain-observed.1093"
+    ]
+  },
+  "exclusion_basis": "idx-explain-observed.1093 的 EXPLAIN 步骤带 Note 1003 但没有 Warning：warnings=none 命中它，diagnostics=empty 不命中它，两个查询的差集非空。判据钉在 EXPLAIN 步骤本身（--step-mode anchor），否则同一用例里无诊断的建表步骤会冒充。",
+  "cannot_conclude": "只能推出该 EXPLAIN 步骤在 8.0.22 上没有 Warning 且带一条 Note 1003；不能推出索引被命中（该用例本身登记为 observed），也不能推出其它语句在相同计划下没有 Note。",
+  "notes": "步骤判据默认作用域为 noninfra（排除 reset/cleanup），避免把清理语句的 Note 1051 当成被测操作的诊断；再配合 anchor 模式把判据限定在被测语句上。"
+}

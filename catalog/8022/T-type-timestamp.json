@@ -1,0 +1,1151 @@
+{
+  "schema": "catalog/8022/1",
+  "package": "T-type-timestamp",
+  "target": "8.0.22",
+  "status": "candidate",
+  "measured": {
+    "state": "not_measured",
+    "reason": "D 阶段只登记候选因子与取值"
+  },
+  "type": {
+    "name": "TIMESTAMP",
+    "category": "datetime",
+    "aliases": [
+      "TIMESTAMP"
+    ],
+    "storage_bytes": {
+      "value": "4 + fsp",
+      "source": "manual"
+    },
+    "range": {
+      "min": "1970-01-01 00:00:01",
+      "max": "2038-01-19 03:14:07",
+      "source": "manual"
+    },
+    "parameters": [
+      {
+        "name": "fsp",
+        "meaning": "小数秒位数",
+        "valid": [
+          0,
+          6
+        ],
+        "default": 0
+      }
+    ],
+    "modifiers": [
+      "NOT NULL",
+      "DEFAULT",
+      "ON UPDATE CURRENT_TIMESTAMP"
+    ],
+    "charset_applicable": false,
+    "readback_expr": "b",
+    "value_unit": "none",
+    "notes": [
+      "按 UTC 存储，读写按会话 time_zone 转换"
+    ],
+    "sources": [
+      {
+        "type": "manual",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/date-and-time-types.html",
+        "note": "取值范围、存储字节与 fsp 0..6"
+      }
+    ]
+  },
+  "declarations": [
+    {
+      "slug": "bare",
+      "sql": "TIMESTAMP",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "timestamp",
+        "column_type": "timestamp",
+        "datetime_precision": 0
+      }
+    },
+    {
+      "slug": "fsp6",
+      "sql": "TIMESTAMP(6)",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "timestamp",
+        "column_type": "timestamp(6)",
+        "datetime_precision": 6
+      }
+    },
+    {
+      "slug": "fsp7",
+      "sql": "TIMESTAMP(7)",
+      "outcome": "reject",
+      "error_class": "precision_too_big",
+      "basis": "fsp 上限 6"
+    },
+    {
+      "slug": "not-null",
+      "sql": "TIMESTAMP NOT NULL",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "timestamp",
+        "is_nullable": "NO"
+      }
+    }
+  ],
+  "value_samples": [
+    {
+      "slug": "min",
+      "literal": "'1970-01-01 00:00:01'",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": "1970-01-01 00:00:01",
+      "readback_kind": "datetime",
+      "boundary": true,
+      "basis": "手册：下界"
+    },
+    {
+      "slug": "max",
+      "literal": "'2038-01-19 03:14:07'",
+      "mode": "strict",
+      "outcome": "accept",
+      "declaration": "TIMESTAMP",
+      "readback": "2038-01-19 03:14:07",
+      "readback_kind": "datetime",
+      "boundary": true,
+      "basis": "手册：上界（含 6 位小数时需 fsp=6）"
+    },
+    {
+      "slug": "max-fsp0",
+      "literal": "'2038-01-19 03:14:07'",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": "2038-01-19 03:14:07",
+      "readback_kind": "datetime",
+      "boundary": true,
+      "basis": "fsp=0 时的上界"
+    },
+    {
+      "slug": "below-min",
+      "literal": "'1970-01-01 00:00:00'",
+      "mode": "strict",
+      "outcome": "reject",
+      "errno": 1292,
+      "boundary": true,
+      "basis": "手册下界被强制，越界报 1292"
+    },
+    {
+      "slug": "above-max",
+      "literal": "'2038-01-19 03:14:08'",
+      "mode": "strict",
+      "outcome": "reject",
+      "error_class": "invalid_datetime",
+      "errno": 1292,
+      "boundary": true
+    },
+    {
+      "slug": "normal",
+      "literal": "'2020-01-01 10:00:00'",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": "2020-01-01 10:00:00",
+      "readback_kind": "datetime"
+    },
+    {
+      "slug": "date-only",
+      "literal": "'2020-01-01'",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": "2020-01-01 00:00:00",
+      "readback_kind": "datetime",
+      "basis": "仅日期时时间部分补 00:00:00"
+    },
+    {
+      "slug": "fraction",
+      "literal": "'2020-01-01 10:00:00.123456'",
+      "mode": "strict",
+      "outcome": "accept",
+      "declaration": "TIMESTAMP(6)",
+      "readback": "2020-01-01 10:00:00.123456",
+      "readback_kind": "datetime"
+    },
+    {
+      "slug": "null",
+      "literal": "NULL",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": null,
+      "readback_kind": "null",
+      "boundary": true
+    },
+    {
+      "slug": "invalid-second",
+      "literal": "'2020-01-01 10:00:60'",
+      "mode": "strict",
+      "outcome": "reject",
+      "errno": 1292,
+      "error_class": "invalid_datetime",
+      "basis": "秒数越界报 1292"
+    }
+  ],
+  "compare_samples": [
+    {
+      "slug": "order-datetime",
+      "declaration": "TIMESTAMP",
+      "literals": [
+        "NULL",
+        "'2038-01-19 03:14:07'",
+        "'1970-01-01 00:00:01'",
+        "'2020-01-01 10:00:00'"
+      ],
+      "sql": "SELECT id FROM t ORDER BY b, id",
+      "expect_rows": [
+        [
+          1
+        ],
+        [
+          3
+        ],
+        [
+          4
+        ],
+        [
+          2
+        ]
+      ],
+      "basis": "升序：NULL 最前，其余按时间先后"
+    }
+  ],
+  "convert_samples": [],
+  "special": [
+    {
+      "slug": "timezone-conversion",
+      "declaration": "TIMESTAMP",
+      "note": "TIMESTAMP 按 UTC 存储并按会话时区转换",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b TIMESTAMP) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define"
+        },
+        {
+          "sql": "SET SESSION time_zone = '+08:00'",
+          "expected": {},
+          "phase": "write"
+        },
+        {
+          "sql": "INSERT INTO t VALUES ('2020-01-01 10:00:00')",
+          "expected": {},
+          "phase": "write"
+        },
+        {
+          "sql": "SELECT b FROM t",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "datetime",
+                  "value": "2020-01-01 10:00:00"
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "会话时区 +08:00 下回读为写入的本地时间"
+        },
+        {
+          "sql": "SET SESSION time_zone = '+00:00'",
+          "expected": {},
+          "phase": "write"
+        },
+        {
+          "sql": "SELECT b FROM t",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "datetime",
+                  "value": "2020-01-01 02:00:00"
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "TIMESTAMP 按 UTC 存储：+08:00 的 10:00 对应 UTC 02:00"
+        }
+      ]
+    }
+  ],
+  "contexts": [
+    {
+      "slug": "generated-virtual-target",
+      "description": "作为 VIRTUAL 生成列的结果类型",
+      "outcome": "accept",
+      "basis": "手册：生成列的结果类型可以是任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b TIMESTAMP, g TIMESTAMP GENERATED ALWAYS AS (b) VIRTUAL) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "生成列定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES ('1970-01-01 00:00:01')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g' AND EXTRA LIKE '%GENERATED%'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在且带 GENERATED"
+        }
+      ]
+    },
+    {
+      "slug": "generated-stored-target",
+      "description": "作为 STORED 生成列的结果类型",
+      "outcome": "accept",
+      "basis": "手册：生成列的结果类型可以是任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b TIMESTAMP, g TIMESTAMP GENERATED ALWAYS AS (b) STORED) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "生成列定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES ('1970-01-01 00:00:01')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g' AND EXTRA LIKE '%GENERATED%'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在且带 GENERATED"
+        }
+      ]
+    },
+    {
+      "slug": "generated-source",
+      "description": "作为生成列表达式的来源列",
+      "outcome": "accept",
+      "basis": "手册：生成列表达式可引用同表的其他列",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b TIMESTAMP, g BLOB GENERATED ALWAYS AS (b) VIRTUAL) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "以 b 为来源、目标为 BLOB 的生成列"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES ('1970-01-01 00:00:01')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在"
+        }
+      ]
+    },
+    {
+      "slug": "index-plain",
+      "description": "普通二级索引",
+      "outcome": "accept",
+      "basis": "手册：该类型可直接作为索引列",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b TIMESTAMP, KEY i(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "索引定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES ('1970-01-01 00:00:01')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND INDEX_NAME = 'i'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "索引存在"
+        }
+      ]
+    },
+    {
+      "slug": "index-prefix",
+      "description": "带前缀长度的索引",
+      "outcome": "either",
+      "basis": "前缀长度只适用于字符串与二进制列；其他类型的行为按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b TIMESTAMP, KEY i(b(4))) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": null,
+          "phase": "define",
+          "basis": "前缀索引定义"
+        }
+      ]
+    },
+    {
+      "slug": "index-unique",
+      "description": "唯一索引",
+      "outcome": "accept",
+      "error_class": null,
+      "basis": "手册：唯一索引同样受前缀长度与类型限制；空间索引不能是唯一索引",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b TIMESTAMP, UNIQUE KEY u(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "唯一索引定义"
+        }
+      ]
+    },
+    {
+      "slug": "default-literal",
+      "description": "DEFAULT 字面量",
+      "outcome": "accept",
+      "error_class": null,
+      "basis": "手册：BLOB、TEXT、GEOMETRY、JSON 列不能有字面量默认值；空间类型没有合法字面量",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b TIMESTAMP DEFAULT '1970-01-01 00:00:01') ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "默认值定义"
+        }
+      ]
+    },
+    {
+      "slug": "default-expression",
+      "description": "DEFAULT (表达式)",
+      "outcome": "either",
+      "basis": "8.0.13 起支持表达式默认值；本类型是否接受按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b TIMESTAMP DEFAULT ('1970-01-01 00:00:01')) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": null,
+          "phase": "define",
+          "basis": "表达式默认值定义"
+        }
+      ]
+    },
+    {
+      "slug": "primary-key",
+      "description": "作为主键",
+      "outcome": "accept",
+      "error_class": null,
+      "basis": "手册：主键需要 NOT NULL 且可完整索引；BLOB/TEXT/JSON/空间类型不能作为主键",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b TIMESTAMP NOT NULL PRIMARY KEY) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "主键定义"
+        }
+      ]
+    },
+    {
+      "slug": "auto-increment",
+      "description": "AUTO_INCREMENT",
+      "outcome": "reject",
+      "error_class": "column_specifier",
+      "basis": "MySQL 8.0 CREATE TABLE：整数或浮点列可带 AUTO_INCREMENT，且自增列必须定义为键；浮点自 8.0.17 起弃用（浮点见另一分支）",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b TIMESTAMP NOT NULL AUTO_INCREMENT PRIMARY KEY) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {
+            "error_class": "column_specifier"
+          },
+          "phase": "define",
+          "basis": "自增定义"
+        }
+      ]
+    },
+    {
+      "slug": "foreign-key",
+      "description": "作为外键列",
+      "outcome": "accept",
+      "basis": "外键要求两端类型一致且父表有索引。",
+      "steps": [
+        {
+          "sql": "CREATE TABLE p (b TIMESTAMP NOT NULL, UNIQUE KEY u(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "父表"
+        },
+        {
+          "sql": "CREATE TABLE t (b TIMESTAMP, CONSTRAINT fk FOREIGN KEY (b) REFERENCES p(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "子表外键"
+        }
+      ]
+    },
+    {
+      "slug": "partition-key",
+      "description": "作为分区键",
+      "outcome": "accept",
+      "basis": "手册：BLOB/TEXT/JSON/空间类型不能作为分区键；其余类型按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b TIMESTAMP) ENGINE=InnoDB PARTITION BY KEY(b) PARTITIONS 2",
+          "expected": {},
+          "phase": "define",
+          "basis": "KEY 分区"
+        }
+      ]
+    },
+    {
+      "slug": "trigger-new-old",
+      "description": "触发器中读取 NEW.b",
+      "outcome": "accept",
+      "basis": "手册：触发器可通过 NEW/OLD 引用普通列",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b TIMESTAMP) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "CREATE TRIGGER tr BEFORE INSERT ON t FOR EACH ROW SET @seen = NEW.b",
+          "expected": {},
+          "phase": "define",
+          "basis": "触发器定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES ('1970-01-01 00:00:01')",
+          "expected": {},
+          "phase": "write",
+          "basis": "插入"
+        },
+        {
+          "sql": "SELECT @seen IS NULL",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 0
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "触发器读到了 NEW.b"
+        }
+      ]
+    },
+    {
+      "slug": "view-column",
+      "description": "作为视图列",
+      "outcome": "accept",
+      "basis": "手册：视图列沿用基表列类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b TIMESTAMP) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "CREATE VIEW v AS SELECT b FROM t",
+          "expected": {},
+          "phase": "define",
+          "basis": "视图定义"
+        },
+        {
+          "sql": "SELECT DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'v' AND COLUMN_NAME = 'b'",
+          "expected": null,
+          "phase": "observe",
+          "basis": "视图列类型"
+        }
+      ]
+    },
+    {
+      "slug": "temporary-table",
+      "description": "作为临时表列",
+      "outcome": "accept",
+      "basis": "手册：临时表支持与普通表相同的列类型",
+      "steps": [
+        {
+          "sql": "CREATE TEMPORARY TABLE tt (b TIMESTAMP)",
+          "expected": {},
+          "phase": "define",
+          "basis": "临时表定义"
+        },
+        {
+          "sql": "INSERT INTO tt VALUES ('1970-01-01 00:00:01')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM tt",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "行数"
+        }
+      ]
+    },
+    {
+      "slug": "routine-parameter",
+      "description": "作为存储过程参数",
+      "outcome": "accept",
+      "basis": "手册：存储过程参数可使用任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE PROCEDURE p(IN x TIMESTAMP) BEGIN END",
+          "expected": {},
+          "phase": "define",
+          "basis": "过程定义"
+        },
+        {
+          "sql": "DROP PROCEDURE p",
+          "expected": {},
+          "phase": "cleanup",
+          "basis": "清理"
+        }
+      ]
+    },
+    {
+      "slug": "prepare-binding",
+      "description": "SQL 级 PREPARE/EXECUTE 绑定",
+      "outcome": "accept",
+      "basis": "手册：SQL 级预处理可用 USING 绑定用户变量",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b TIMESTAMP) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "PREPARE s FROM 'INSERT INTO t VALUES (?)'",
+          "expected": {},
+          "phase": "define",
+          "basis": "准备语句"
+        },
+        {
+          "sql": "SET @v = '1970-01-01 00:00:01'",
+          "expected": {},
+          "phase": "write",
+          "basis": "绑定值"
+        },
+        {
+          "sql": "EXECUTE s USING @v",
+          "expected": {},
+          "phase": "write",
+          "basis": "执行"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM t",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "行数"
+        },
+        {
+          "sql": "DEALLOCATE PREPARE s",
+          "expected": {},
+          "phase": "cleanup",
+          "basis": "释放"
+        }
+      ]
+    }
+  ],
+  "factors": [
+    {
+      "factor_id": "fac.T-type-timestamp.declaration",
+      "name": "TIMESTAMP 声明形式",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "TIMESTAMP 列的声明写法",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/date-and-time-types.html",
+          "note": "取值范围、存储字节与 fsp 0..6"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-timestamp.declaration.bare",
+          "slug": "bare",
+          "value": "TIMESTAMP",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.declaration.fsp6",
+          "slug": "fsp6",
+          "value": "TIMESTAMP(6)",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.declaration.fsp7",
+          "slug": "fsp7",
+          "value": "TIMESTAMP(7)",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.declaration.not-null",
+          "slug": "not-null",
+          "value": "TIMESTAMP NOT NULL",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-timestamp.value",
+      "name": "TIMESTAMP 写入值",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "写入 TIMESTAMP 列的单个值",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/date-and-time-types.html",
+          "note": "取值范围、存储字节与 fsp 0..6"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-timestamp.value.min",
+          "slug": "min",
+          "value": "'1970-01-01 00:00:01'",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.value.max",
+          "slug": "max",
+          "value": "'2038-01-19 03:14:07'",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.value.max-fsp0",
+          "slug": "max-fsp0",
+          "value": "'2038-01-19 03:14:07'",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.value.below-min",
+          "slug": "below-min",
+          "value": "'1970-01-01 00:00:00'",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.value.above-max",
+          "slug": "above-max",
+          "value": "'2038-01-19 03:14:08'",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.value.normal",
+          "slug": "normal",
+          "value": "'2020-01-01 10:00:00'",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.value.date-only",
+          "slug": "date-only",
+          "value": "'2020-01-01'",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.value.fraction",
+          "slug": "fraction",
+          "value": "'2020-01-01 10:00:00.123456'",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.value.null",
+          "slug": "null",
+          "value": "NULL",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.value.invalid-second",
+          "slug": "invalid-second",
+          "value": "'2020-01-01 10:00:60'",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-timestamp.compare",
+      "name": "TIMESTAMP 比较与排序",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "TIMESTAMP 的比较与排序",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/date-and-time-types.html",
+          "note": "取值范围、存储字节与 fsp 0..6"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-timestamp.compare.order-datetime",
+          "slug": "order-datetime",
+          "value": "SELECT id FROM t ORDER BY b, id",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-timestamp.special",
+      "name": "TIMESTAMP 特有行为",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "TIMESTAMP 的类型特有行为",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/date-and-time-types.html",
+          "note": "取值范围、存储字节与 fsp 0..6"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-timestamp.special.timezone-conversion",
+          "slug": "timezone-conversion",
+          "value": "TIMESTAMP 按 UTC 存储并按会话时区转换",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": "TIMESTAMP 按 UTC 存储并按会话时区转换"
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-timestamp.context",
+      "name": "TIMESTAMP 对象上下文",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "TIMESTAMP 在生成列、索引、默认值、主键、外键、分区、触发器等上下文中的适用性",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/date-and-time-types.html",
+          "note": "取值范围、存储字节与 fsp 0..6"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-timestamp.context.generated-virtual-target",
+          "slug": "generated-virtual-target",
+          "value": "generated-virtual-target",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.context.generated-stored-target",
+          "slug": "generated-stored-target",
+          "value": "generated-stored-target",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.context.generated-source",
+          "slug": "generated-source",
+          "value": "generated-source",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.context.index-plain",
+          "slug": "index-plain",
+          "value": "index-plain",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.context.index-prefix",
+          "slug": "index-prefix",
+          "value": "index-prefix",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.context.index-unique",
+          "slug": "index-unique",
+          "value": "index-unique",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.context.default-literal",
+          "slug": "default-literal",
+          "value": "default-literal",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.context.default-expression",
+          "slug": "default-expression",
+          "value": "default-expression",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.context.primary-key",
+          "slug": "primary-key",
+          "value": "primary-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.context.auto-increment",
+          "slug": "auto-increment",
+          "value": "auto-increment",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.context.foreign-key",
+          "slug": "foreign-key",
+          "value": "foreign-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.context.partition-key",
+          "slug": "partition-key",
+          "value": "partition-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.context.trigger-new-old",
+          "slug": "trigger-new-old",
+          "value": "trigger-new-old",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.context.view-column",
+          "slug": "view-column",
+          "value": "view-column",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.context.temporary-table",
+          "slug": "temporary-table",
+          "value": "temporary-table",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.context.routine-parameter",
+          "slug": "routine-parameter",
+          "value": "routine-parameter",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-timestamp.context.prepare-binding",
+          "slug": "prepare-binding",
+          "value": "prepare-binding",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    }
+  ],
+  "constraints": [],
+  "notes": "TIMESTAMP：4 + fsp 字节，1970-01-01 00:00:01..2038-01-19 03:14:07。"
+}

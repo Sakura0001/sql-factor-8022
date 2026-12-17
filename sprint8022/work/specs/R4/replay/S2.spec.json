@@ -1,0 +1,126 @@
+{
+ "label": "R4 replay S2",
+ "connect": {
+  "autocommit": false
+ },
+ "steps": [
+  {
+   "label": "setup.db",
+   "sql": "CREATE DATABASE r3s2",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.use",
+   "sql": "USE r3s2",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t",
+   "sql": "CREATE TABLE t(a INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.t_meta",
+   "sql": "SELECT COLUMN_TYPE, NUMERIC_PRECISION, IS_NULLABLE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='t'",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     "int",
+     10,
+     "YES"
+    ]
+   ]
+  },
+  {
+   "label": "action.t_bounds",
+   "sql": "INSERT INTO t VALUES (-2147483648),(2147483647),(0),(NULL)",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.t_rows",
+   "sql": "SELECT a, CAST(a AS CHAR), HEX(a), a IS NULL FROM t ORDER BY a",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     null,
+     null,
+     null,
+     1
+    ],
+    [
+     -2147483648,
+     "-2147483648",
+     "FFFFFFFF80000000",
+     0
+    ],
+    [
+     0,
+     "0",
+     "0",
+     0
+    ],
+    [
+     2147483647,
+     "2147483647",
+     "7FFFFFFF",
+     0
+    ]
+   ]
+  },
+  {
+   "label": "action.t_over",
+   "sql": "INSERT INTO t VALUES (2147483648)",
+   "expect_errno": 1264
+  },
+  {
+   "label": "action.t_under",
+   "sql": "INSERT INTO t VALUES (-2147483649)",
+   "expect_errno": 1264
+  },
+  {
+   "label": "setup.u",
+   "sql": "CREATE TABLE u(a INT UNSIGNED) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.u_meta",
+   "sql": "SELECT COLUMN_TYPE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='u'",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     "int unsigned"
+    ]
+   ]
+  },
+  {
+   "label": "action.u_ok",
+   "sql": "INSERT INTO u VALUES (0),(4294967295)",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.u_rows",
+   "sql": "SELECT a, CAST(a AS CHAR) FROM u ORDER BY a",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     0,
+     "0"
+    ],
+    [
+     4294967295,
+     "4294967295"
+    ]
+   ]
+  },
+  {
+   "label": "action.u_over",
+   "sql": "INSERT INTO u VALUES (4294967296)",
+   "expect_errno": 1264
+  },
+  {
+   "label": "action.u_neg",
+   "sql": "INSERT INTO u VALUES (-1)",
+   "expect_errno": 1264
+  }
+ ]
+}

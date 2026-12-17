@@ -1,0 +1,1608 @@
+{
+  "package": "S-prepare-context",
+  "claims": [
+    {
+      "claim_id": "clm.S-prepare-context.cast-char",
+      "statement": "SELECT CAST(? AS CHAR) 在同一句柄与每次重新准备两种模式下，整数、文本、NULL 绑定分别返回 '1'、'a' 与 NULL。",
+      "conditions": {
+        "context": "SELECT CAST(? AS CHAR)",
+        "bindings": "1、'a'、NULL",
+        "modes": "同一句柄（一次 PREPARE）/ 每次重新 PREPARE",
+        "sql_mode": "实例默认",
+        "note": "SQL 级 PREPARE/EXECUTE（用户变量绑定），不等同于真实驱动绑定"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "CAST 到 CHAR 后结果类型为字符串，值由绑定值决定；s03/s05/s07（同一句柄）与 s03/s07/s11（重新准备）的 rows 判据分别断言 '1'、'a' 与 NULL，SET @p 步骤确定每条 EXECUTE 对应的绑定值。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.cast-param-char-same-handle"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT CAST(? AS CHAR)'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 1",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s04",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 'a'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s05",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s06",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = NULL",
+              "actual_errno": 0
+            },
+            {
+              "step": "s07",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "同一句柄：一次 PREPARE 后依次绑定 1、'a'、NULL，三次 EXECUTE 的 rows 判据分别为 '1'、'a'、null（verdict=match）。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.cast-param-char-reprepare"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT CAST(? AS CHAR)'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 1",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s05",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT CAST(? AS CHAR)'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s06",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 'a'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s07",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s09",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT CAST(? AS CHAR)'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s10",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = NULL",
+              "actual_errno": 0
+            },
+            {
+              "step": "s11",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "每次重新准备：三次 PREPARE 后分别绑定 1、'a'、NULL，三次 EXECUTE 的 rows 判据分别为 '1'、'a'、null（verdict=match）。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.cast-param-char-text-a"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT CAST(? AS CHAR)'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 'a'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "fix-03 任务 21 补挂：单次绑定 'a'（执行前重新准备）的用例。s03 的 rows 判据断言返回字符串 'a'（verdict=match），与本结论表述中的「文本绑定返回 'a'」对应。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.cast-param-char-null"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT CAST(? AS CHAR)'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = NULL",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "fix-03 任务 21 补挂：单次绑定 NULL（执行前重新准备）的用例。s03 的 rows 判据断言返回 NULL（verdict=match），与本结论表述中的「NULL 绑定返回 NULL」对应。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.reprepare-trace-cast-param-char-same-handle"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT CAST(? AS CHAR)'",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 1",
+              "use": "prepare"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s06",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 'a'",
+              "use": "prepare"
+            },
+            {
+              "step": "s08",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s10",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = NULL",
+              "use": "prepare"
+            },
+            {
+              "step": "s12",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "fix-04 C03 补挂：同一句柄的 reprepare-trace 用例，s04/s08/s12 的 rows 判据分别断言 '1'、'a' 与 NULL，与本结论表述一致；s01/s02/s06/s10 按准备步骤登记。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.reprepare-trace-cast-param-char-reprepare"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT CAST(? AS CHAR)'",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 1",
+              "use": "prepare"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s07",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT CAST(? AS CHAR)'",
+              "use": "prepare"
+            },
+            {
+              "step": "s08",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 'a'",
+              "use": "prepare"
+            },
+            {
+              "step": "s10",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s13",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT CAST(? AS CHAR)'",
+              "use": "prepare"
+            },
+            {
+              "step": "s14",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = NULL",
+              "use": "prepare"
+            },
+            {
+              "step": "s16",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "fix-04 C03 补挂：每次重新 PREPARE 的 reprepare-trace 用例，s04/s10/s16 的 rows 判据分别断言 '1'、'a' 与 NULL。"
+        }
+      ],
+      "notes": [
+        "fix-03 任务 21：evidence 另含两个单绑定值用例（cast-param-char-text-a / cast-param-char-null），命题与表述一致，未扩大已验证范围。"
+      ]
+    },
+    {
+      "claim_id": "clm.S-prepare-context.plus-one-integer",
+      "statement": "SELECT ?+1 在整数绑定（@p = 1）下返回整型 2。",
+      "conditions": {
+        "context": "SELECT ?+1",
+        "binding": "1",
+        "modes": "同一句柄 / 每次重新 PREPARE",
+        "sql_mode": "实例默认",
+        "note": "SQL 级 PREPARE/EXECUTE（用户变量绑定），不等同于真实驱动绑定"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "数值上下文中的参数按整数处理，1+1=2；s03 的 rows 判据断言整型 2。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.select-param-plus-one-same-handle"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?+1'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 1",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "同一句柄：PREPARE 后绑定 1，首次 EXECUTE 的 rows 判据为 int 2（verdict=match）。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.select-param-plus-one-reprepare"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?+1'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 1",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "每次重新准备：首次 PREPARE 后绑定 1，s03 的 rows 判据为 int 2（verdict=match）。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.reprepare-trace-select-param-plus-one-same-handle"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?+1'",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 1",
+              "use": "prepare"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "fix-04 C03 补挂：同一句柄的 reprepare-trace 用例，s04 的 rows 判据断言整数 2。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.reprepare-trace-select-param-plus-one-reprepare"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?+1'",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 1",
+              "use": "prepare"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "fix-04 C03 补挂：每次重新 PREPARE 的 reprepare-trace 用例，s04 的 rows 判据断言整数 2。"
+        }
+      ],
+      "notes": [
+        "原表述中的「结果字段 type_code 8」来自步骤 fields 的实测值，判据只断言 rows（类型标记为 int），故不写入结论表述。"
+      ]
+    },
+    {
+      "claim_id": "clm.S-prepare-context.plus-one-text",
+      "statement": "SELECT ?+1 在文本绑定（@p = 'a'）下返回 1 并产生警告 1292（Truncated incorrect INTEGER value: 'a'）。",
+      "conditions": {
+        "context": "SELECT ?+1",
+        "binding": "'a'",
+        "modes": "同一句柄 / 每次重新 PREPARE",
+        "sql_mode": "实例默认"
+      },
+      "status": "observed",
+      "independent_criterion": false,
+      "assertion_scope": "behavior",
+      "criterion_note": "文本转整数的截断行为没有独立判据（计划中 s05/s07 的 expected 为 null，step.basis 记为「文本绑定到数值上下文的结果无独立依据」），按观察记录。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.select-param-plus-one-same-handle"
+          },
+          "steps": [
+            {
+              "step": "s04",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 'a'"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p"
+            }
+          ],
+          "note": "同一句柄：绑定 'a' 后 EXECUTE 实测 rows=[[int 1]]、diagnostics=[[Warning 1292]]；步骤无独立判据，仅作观察。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.select-param-plus-one-reprepare"
+          },
+          "steps": [
+            {
+              "step": "s06",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 'a'"
+            },
+            {
+              "step": "s07",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p"
+            }
+          ],
+          "note": "每次重新准备：绑定 'a' 后 EXECUTE 实测 rows=[[int 1]]、diagnostics=[[Warning 1292]]；步骤无独立判据，仅作观察。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.select-param-plus-one-text-a"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 'a'",
+              "use": "observe",
+              "note": "观察步骤：只记录实测结果，不设独立判据"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "observe",
+              "note": "观察步骤：只记录实测结果，不设独立判据"
+            }
+          ],
+          "note": "fix-03 任务 21 补挂：单次绑定 'a'（执行前重新准备）的用例。s03 实测 rows=[[int 1]]、diagnostics=[[Warning 1292]]；该步骤没有独立判据（expected 为 null），因此按 use=observe 记录，不构成支持证据，结论状态保持 observed。",
+          "use": "observe"
+        }
+      ],
+      "notes": [
+        "fix-03 任务 21：evidence 另含单绑定用例 select-param-plus-one-text-a，用途为 observe（该用例 s03 没有独立判据），不改变本结论的 observed 状态。"
+      ]
+    },
+    {
+      "claim_id": "clm.S-prepare-context.no-context-type",
+      "statement": "SELECT ? （无上下文参数）在 8.0.22 上：首次以整数绑定执行时结果为整型（rows 类型 int，fields type_code=8）；同一句柄后续以文本绑定执行返回 0 并产生警告 1292；每次重新准备时，类型随新的绑定值变化（文本绑定返回字符串 'a'，fields type_code=253；NULL 绑定返回 NULL）。",
+      "conditions": {
+        "context": "SELECT ?",
+        "bindings": "1、'a'、NULL",
+        "modes": "同一句柄 / 每次重新 PREPARE",
+        "sql_mode": "实例默认",
+        "note": "SQL 级 PREPARE/EXECUTE（用户变量绑定），不等同于真实驱动绑定"
+      },
+      "status": "conflict",
+      "independent_criterion": false,
+      "assertion_scope": "behavior",
+      "conflict_basis": "8.0.22 发行说明称「无上下文信息的参数按默认字符集的字符串处理」；实测显示首次执行时类型随绑定值确定为整型，并在同一句柄内保持。发行说明与实测不一致，需人工复核。reviews/diagnostics-review-8022 复核认为实测序列可由手册 PREPARE 页的自动重准备规则解释（证据指向用例预期未纳入该规则，而不是数据库行为与手册冲突），但按要求不把预期改成实测值，保持 mismatch/conflict。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.select-param-same-handle"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 1"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 'a'"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p"
+            },
+            {
+              "step": "s06",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = NULL"
+            },
+            {
+              "step": "s07",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p"
+            },
+            {
+              "step": "s08",
+              "expect_phase": "observe",
+              "sql_contains": "SHOW SESSION STATUS LIKE 'Com_stmt_reprepare'"
+            }
+          ],
+          "note": "同一句柄用例（终态 mismatch）：s03 期望 str '1'、实测 int 1（verdict=mismatch）；s05 期望 str 'a'、实测 int 0 + Warning 1292（verdict=mismatch）；s07 实测 null（verdict=match）；s08 实测 Com_stmt_reprepare=1（无判据）。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.select-param-reprepare"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 1"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?'"
+            },
+            {
+              "step": "s06",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 'a'"
+            },
+            {
+              "step": "s07",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p"
+            },
+            {
+              "step": "s09",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?'"
+            },
+            {
+              "step": "s10",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = NULL"
+            },
+            {
+              "step": "s11",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p"
+            }
+          ],
+          "note": "每次重新准备用例（终态 mismatch）：s03 期望 str '1'、实测 int 1（verdict=mismatch）；s07 实测 str 'a'（verdict=match）；s11 实测 null（verdict=match）。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.select-param-text-a"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 'a'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "fix-03 任务 21 补挂：单次绑定 'a'（执行前重新准备）的用例，s03 的 rows 判据断言返回字符串 'a'（verdict=match）。本结论状态仍为 conflict：这两条链接只说明「重新准备 + 文本绑定返回 'a'」这一子命题有匹配的实测，不改变同一句柄与首次整数绑定的两条 mismatch。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.select-param-null"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = NULL",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "fix-03 任务 21 补挂：单次绑定 NULL（执行前重新准备）的用例，s03 的 rows 判据断言返回 NULL（verdict=match）。本结论状态仍为 conflict，见上一条 note。"
+        }
+      ],
+      "notes": [
+        "不得改写为通过：两条 mismatch（同一句柄 s03/s05、重新准备 s03）保持原状态。",
+        "未做「已验证/未验证」拆分的原因：这两个用例的终态为 mismatch，按步骤级契约，其中任何步骤（含 verdict=match 的 s07/s11）都不能作为 supporting，无法发布 verified；拆分只会产生同样只能记 observed 的新结论。匹配步骤与不匹配步骤已在 evidence 的 note 中逐条写明。",
+        "补测建议见 reviews/diagnostics-review-8022/proposals.json 的 P-PREPARE-01/02（以 Com_stmt_reprepare 增量与 fields.type_code 为判据来源）；SQL 级 PREPARE 不能代替真实驱动绑定。",
+        "fix-03 任务 21：evidence 另含两个单绑定值用例（select-param-text-a / select-param-null）。它们是本结论 conflict 状态下的匹配步骤，不得据此把结论升级为 verified，也不得消除同一句柄的两条 mismatch。"
+      ]
+    },
+    {
+      "claim_id": "clm.S-prepare-context.plus-one-null",
+      "statement": "SELECT ?+1 在 NULL 绑定（@p = NULL）下返回 NULL。",
+      "conditions": {
+        "context": "SELECT ?+1",
+        "binding": "NULL",
+        "modes": "每次重新 PREPARE（单次绑定）",
+        "sql_mode": "实例默认",
+        "note": "SQL 级 PREPARE/EXECUTE（用户变量绑定），不等同于真实驱动绑定"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "SQL NULL 参与算术运算的结果为 NULL（手册 Working with NULL Values 与算术运算符章节）；步骤 s03 的 rows 判据直接断言返回 NULL。",
+      "conflict_basis": null,
+      "select": {
+        "scenario_id": "scn.S-prepare-context.select-param-plus-one-null"
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.select-param-plus-one-null"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?+1'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = NULL",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "fix-03 任务 21 新增：单次绑定 NULL（执行前重新准备）。s01 准备成功、s02 绑定 NULL、s03 的 rows 判据断言 EXECUTE 返回 NULL（verdict=match）。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.reprepare-trace-select-param-plus-one-reprepare"
+          },
+          "steps": [
+            {
+              "step": "s13",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?+1'",
+              "use": "prepare"
+            },
+            {
+              "step": "s14",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = NULL",
+              "use": "prepare"
+            },
+            {
+              "step": "s16",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "fix-04 C03 补挂：每次重新 PREPARE 的 reprepare-trace 用例里绑定 NULL 的那一段，s16 的 rows 判据断言返回 NULL。本结论的 conditions 只声明「每次重新 PREPARE（单次绑定）」，因此没有补挂同一句柄的那一段。"
+        }
+      ],
+      "notes": [
+        "只覆盖 NULL 绑定：整数绑定见 plus-one-integer，文本绑定见 plus-one-text（observed）。",
+        "反例与边界：未测同一句柄下多次绑定 NULL，也未测真实驱动（原生协议）绑定；SQL 级 PREPARE 不能代替驱动绑定。"
+      ]
+    },
+    {
+      "claim_id": "clm.S-prepare-context.select-param-first-execute-reprepares",
+      "statement": "在 SQL 级 PREPARE/EXECUTE（用户变量绑定）中，SELECT ? 的首次 EXECUTE 在整数绑定（@p = 1）下使会话级 Com_stmt_reprepare 计数增加 1，该次结果为整数 1，结果字段的类型码为 8（MYSQL_TYPE_LONGLONG）；同一句柄与每次重新 PREPARE 两种模式都如此。",
+      "conditions": {
+        "context": "SELECT ?",
+        "binding": "1（整数）",
+        "modes": "同一句柄（一次 PREPARE）/ 每次重新 PREPARE",
+        "sql_mode": "实例默认",
+        "note": "SQL 级 PREPARE/EXECUTE（用户变量绑定），不等同于真实驱动绑定"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "预期在执行前写入计划（step.basis）：手册 §13.5.1 的参数派生类型规则与同一句柄首次 EXECUTE 触发自动重准备的规则；Com_stmt_reprepare 为会话级累计计数，增量 = 本次 EXECUTE 之后 − 之前；结果字段类型码取自 include/field_types.h 的协议常量（MYSQL_TYPE_LONGLONG=8、MYSQL_TYPE_VAR_STRING=253，tag mysql-8.0.22）。",
+      "assertion_scope": "behavior",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.reprepare-trace-select-param-same-handle"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?'",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 1",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes"
+              ]
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "同一句柄：s01 PREPARE、s02 绑定 1、s03 记录执行前的 Com_stmt_reprepare 为准备步骤；s04 的 rows 与 field_type_codes 判据断言整数 1 与类型码 8；s05 的 rows 判据断言增量为 1。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.reprepare-trace-select-param-reprepare"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?'",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 1",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes"
+              ]
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "每次重新 PREPARE：首次 EXECUTE 同样是 s04/s05，判据与同一句柄相同。"
+        }
+      ],
+      "notes": [
+        "与 clm.S-prepare-context.no-context-type 记录的是同一行为：那条结论保留「按发行说明推出的字符串预期与实测不一致」的分歧登记，本结论用 §13.5.1 的派生类型与自动重准备规则作为独立判据，不改写也不消除那条分歧。",
+        "只覆盖整数绑定下的首次 EXECUTE；后续绑定见 select-param-same-handle-keeps-first-type 与 select-param-reprepare-follows-derived-type。"
+      ]
+    },
+    {
+      "claim_id": "clm.S-prepare-context.select-param-same-handle-keeps-first-type",
+      "statement": "同一 PREPARE 句柄在首次整数绑定之后，后续绑定不再触发重准备：绑定 'a' 时 Com_stmt_reprepare 增量为 0，结果为整数 0 并带 Warning 1292，结果字段类型码仍为 8；绑定 NULL 时增量为 0，结果为 NULL，类型码仍为 8。",
+      "conditions": {
+        "context": "SELECT ?",
+        "bindings": "'a'、NULL（同一句柄内的第 2、第 3 次 EXECUTE）",
+        "modes": "同一句柄（一次 PREPARE，首次绑定为整数 1）",
+        "sql_mode": "实例默认",
+        "note": "SQL 级 PREPARE/EXECUTE（用户变量绑定），不等同于真实驱动绑定"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "预期在执行前写入计划（step.basis）：手册 §13.5.1 的参数派生类型规则与同一句柄首次 EXECUTE 触发自动重准备的规则；Com_stmt_reprepare 为会话级累计计数，增量 = 本次 EXECUTE 之后 − 之前；结果字段类型码取自 include/field_types.h 的协议常量（MYSQL_TYPE_LONGLONG=8、MYSQL_TYPE_VAR_STRING=253，tag mysql-8.0.22）。",
+      "assertion_scope": "behavior",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.reprepare-trace-select-param-same-handle"
+          },
+          "steps": [
+            {
+              "step": "s06",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 'a'",
+              "use": "prepare"
+            },
+            {
+              "step": "s07",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s08",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes",
+                "warning_subset"
+              ]
+            },
+            {
+              "step": "s09",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s10",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = NULL",
+              "use": "prepare"
+            },
+            {
+              "step": "s11",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s12",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes"
+              ]
+            },
+            {
+              "step": "s13",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "同一句柄的第 2、第 3 次 EXECUTE：s08 的 rows / field_type_codes / warning_subset 判据断言整数 0、类型码 8 与 Warning 1292；s09 与 s13 的 rows 判据断言增量均为 0；s12 断言 NULL 与类型码 8。"
+        }
+      ],
+      "notes": [
+        "本结论的成立前提是同一句柄的首次绑定为整数 1（见 select-param-first-execute-reprepares）；若首次绑定不是整数，本组用例没有覆盖。"
+      ]
+    },
+    {
+      "claim_id": "clm.S-prepare-context.select-param-reprepare-follows-derived-type",
+      "statement": "每次重新 PREPARE 后，SELECT ? 的参数按派生类型（字符串）处理：绑定 'a' 时结果为字符串 'a'，结果字段类型码为 253（MYSQL_TYPE_VAR_STRING），Com_stmt_reprepare 增量为 0；绑定 NULL 时结果为 NULL，类型码为 253，增量为 0。",
+      "conditions": {
+        "context": "SELECT ?",
+        "bindings": "'a'、NULL（各自重新 PREPARE 后的单次 EXECUTE）",
+        "modes": "每次重新 PREPARE",
+        "sql_mode": "实例默认",
+        "note": "SQL 级 PREPARE/EXECUTE（用户变量绑定），不等同于真实驱动绑定"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "预期在执行前写入计划（step.basis）：手册 §13.5.1 的参数派生类型规则与同一句柄首次 EXECUTE 触发自动重准备的规则；Com_stmt_reprepare 为会话级累计计数，增量 = 本次 EXECUTE 之后 − 之前；结果字段类型码取自 include/field_types.h 的协议常量（MYSQL_TYPE_LONGLONG=8、MYSQL_TYPE_VAR_STRING=253，tag mysql-8.0.22）。",
+      "assertion_scope": "behavior",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.reprepare-trace-select-param-reprepare"
+          },
+          "steps": [
+            {
+              "step": "s07",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?'",
+              "use": "prepare"
+            },
+            {
+              "step": "s08",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 'a'",
+              "use": "prepare"
+            },
+            {
+              "step": "s09",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s10",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes"
+              ]
+            },
+            {
+              "step": "s11",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s13",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?'",
+              "use": "prepare"
+            },
+            {
+              "step": "s14",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = NULL",
+              "use": "prepare"
+            },
+            {
+              "step": "s15",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s16",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes"
+              ]
+            },
+            {
+              "step": "s17",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "第 2、第 3 段各自重新 PREPARE：s10 断言字符串 'a' 与类型码 253、s11 断言增量 0；s16 断言 NULL 与类型码 253、s17 断言增量 0。"
+        }
+      ],
+      "notes": [
+        "与 select-param-same-handle-keeps-first-type 的差别只在句柄模式：重新 PREPARE 后参数回到派生类型，同一句柄内则保持首次绑定的类型。"
+      ]
+    },
+    {
+      "claim_id": "clm.S-prepare-context.plus-one-numeric-context-no-reprepare",
+      "statement": "在 SQL 级 PREPARE/EXECUTE 中，SELECT ?+1 的参数处于数值上下文：整数 1、文本 'a' 与 NULL 三种绑定在同一句柄与每次重新 PREPARE 两种模式下，Com_stmt_reprepare 增量均为 0，结果字段的类型码均为 8。",
+      "conditions": {
+        "context": "SELECT ?+1",
+        "bindings": "1、'a'、NULL",
+        "modes": "同一句柄（一次 PREPARE）/ 每次重新 PREPARE",
+        "sql_mode": "实例默认",
+        "note": "SQL 级 PREPARE/EXECUTE（用户变量绑定），不等同于真实驱动绑定"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "预期在执行前写入计划（step.basis）：手册 §13.5.1 的参数派生类型规则与同一句柄首次 EXECUTE 触发自动重准备的规则；Com_stmt_reprepare 为会话级累计计数，增量 = 本次 EXECUTE 之后 − 之前；结果字段类型码取自 include/field_types.h 的协议常量（MYSQL_TYPE_LONGLONG=8、MYSQL_TYPE_VAR_STRING=253，tag mysql-8.0.22）。",
+      "assertion_scope": "behavior",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.reprepare-trace-select-param-plus-one-same-handle"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?+1'",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 1",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes"
+              ]
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s06",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 'a'",
+              "use": "prepare"
+            },
+            {
+              "step": "s07",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s08",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes"
+              ]
+            },
+            {
+              "step": "s09",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s10",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = NULL",
+              "use": "prepare"
+            },
+            {
+              "step": "s11",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s12",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes"
+              ]
+            },
+            {
+              "step": "s13",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "同一句柄的三次 EXECUTE：s04/s08/s12 的 field_type_codes 判据断言类型码均为 8；s05/s09/s13 的 rows 判据断言增量均为 0。各次 EXECUTE 的绑定值由其前置 SET @p 步骤确定。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.reprepare-trace-select-param-plus-one-reprepare"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?+1'",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 1",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes"
+              ]
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s07",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?+1'",
+              "use": "prepare"
+            },
+            {
+              "step": "s08",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 'a'",
+              "use": "prepare"
+            },
+            {
+              "step": "s09",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s10",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes"
+              ]
+            },
+            {
+              "step": "s11",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s13",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT ?+1'",
+              "use": "prepare"
+            },
+            {
+              "step": "s14",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = NULL",
+              "use": "prepare"
+            },
+            {
+              "step": "s15",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s16",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes"
+              ]
+            },
+            {
+              "step": "s17",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "每次重新 PREPARE 的三段：s04/s10/s16 断言类型码 8，s05/s11/s17 断言增量 0。"
+        }
+      ],
+      "notes": [
+        "本结论只断言重准备计数与结果字段类型码；各绑定下的返回值分别见 plus-one-integer、plus-one-text 与 plus-one-null。",
+        "文本绑定 'a' 的 Warning 1292 由 s08/s10 的 warning_subset 判据断言，属于 plus-one-text 的命题范围，本结论不重复断言。"
+      ]
+    },
+    {
+      "claim_id": "clm.S-prepare-context.cast-char-no-reprepare",
+      "statement": "在 SQL 级 PREPARE/EXECUTE 中，SELECT CAST(? AS CHAR) 的参数派生类型为 CAST 指定的目标类型：整数 1、文本 'a' 与 NULL 三种绑定在同一句柄与每次重新 PREPARE 两种模式下，Com_stmt_reprepare 增量均为 0，结果字段的类型码均为 253。",
+      "conditions": {
+        "context": "SELECT CAST(? AS CHAR)",
+        "bindings": "1、'a'、NULL",
+        "modes": "同一句柄（一次 PREPARE）/ 每次重新 PREPARE",
+        "sql_mode": "实例默认",
+        "note": "SQL 级 PREPARE/EXECUTE（用户变量绑定），不等同于真实驱动绑定"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "预期在执行前写入计划（step.basis）：手册 §13.5.1 的参数派生类型规则与同一句柄首次 EXECUTE 触发自动重准备的规则；Com_stmt_reprepare 为会话级累计计数，增量 = 本次 EXECUTE 之后 − 之前；结果字段类型码取自 include/field_types.h 的协议常量（MYSQL_TYPE_LONGLONG=8、MYSQL_TYPE_VAR_STRING=253，tag mysql-8.0.22）。",
+      "assertion_scope": "behavior",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.reprepare-trace-cast-param-char-same-handle"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT CAST(? AS CHAR)'",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 1",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes"
+              ]
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s06",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 'a'",
+              "use": "prepare"
+            },
+            {
+              "step": "s07",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s08",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes"
+              ]
+            },
+            {
+              "step": "s09",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s10",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = NULL",
+              "use": "prepare"
+            },
+            {
+              "step": "s11",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s12",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes"
+              ]
+            },
+            {
+              "step": "s13",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "同一句柄的三次 EXECUTE：s04/s08/s12 断言类型码均为 253；s05/s09/s13 断言增量均为 0。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.S-prepare-context.reprepare-trace-cast-param-char-reprepare"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT CAST(? AS CHAR)'",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 1",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes"
+              ]
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s07",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT CAST(? AS CHAR)'",
+              "use": "prepare"
+            },
+            {
+              "step": "s08",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = 'a'",
+              "use": "prepare"
+            },
+            {
+              "step": "s09",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s10",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes"
+              ]
+            },
+            {
+              "step": "s11",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s13",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM 'SELECT CAST(? AS CHAR)'",
+              "use": "prepare"
+            },
+            {
+              "step": "s14",
+              "expect_phase": "write",
+              "sql_contains": "SET @p = NULL",
+              "use": "prepare"
+            },
+            {
+              "step": "s15",
+              "expect_phase": "observe",
+              "sql_contains": "SET @rp0 = CAST((SELECT VARIABLE_VALUE FROM performance_schema.session_status",
+              "use": "prepare"
+            },
+            {
+              "step": "s16",
+              "expect_phase": "read",
+              "sql_contains": "EXECUTE s USING @p",
+              "use": "support",
+              "criterion_keys": [
+                "rows",
+                "field_type_codes"
+              ]
+            },
+            {
+              "step": "s17",
+              "expect_phase": "observe",
+              "sql_contains": "Com_stmt_reprepare') AS SIGNED) - @rp0",
+              "use": "support",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "每次重新 PREPARE 的三段：s04/s10/s16 断言类型码 253，s05/s11/s17 断言增量 0。"
+        }
+      ],
+      "notes": [
+        "本结论只断言重准备计数与结果字段类型码；三种绑定的返回值见 cast-char。"
+      ]
+    }
+  ]
+}

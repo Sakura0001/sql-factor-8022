@@ -1,0 +1,526 @@
+{
+ "label": "C-ALTER-TABLE 补充：VARCHAR 长度字节边界（latin1 单字节字符集）与 utf8mb4 的差异",
+ "run_id": "probe-20261215T100902Z-5532ed",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-_aa4myr6/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.59
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "l1",
+   "sql": "CREATE TABLE tl(id INT PRIMARY KEY, c VARCHAR(10)) ENGINE=InnoDB DEFAULT CHARSET=latin1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.72
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "l-fill",
+   "sql": "INSERT INTO tl VALUES (1,'abc')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.83
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "l-10-255",
+   "sql": "ALTER TABLE tl MODIFY COLUMN c VARCHAR(255), ALGORITHM=INPLACE, LOCK=NONE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.24
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "l-show1",
+   "sql": "SHOW CREATE TABLE tl",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "tl",
+     "CREATE TABLE `tl` (\n  `id` int NOT NULL,\n  `c` varchar(255) DEFAULT NULL,\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=latin1"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "l-255-256",
+   "sql": "ALTER TABLE tl MODIFY COLUMN c VARCHAR(256), ALGORITHM=INPLACE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1846,
+   "message": "ALGORITHM=INPLACE is not supported. Reason: Cannot change column type INPLACE. Try ALGORITHM=COPY.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1846,
+     "ALGORITHM=INPLACE is not supported. Reason: Cannot change column type INPLACE. Try ALGORITHM=COPY."
+    ]
+   ],
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "l-show2",
+   "sql": "SHOW CREATE TABLE tl",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "tl",
+     "CREATE TABLE `tl` (\n  `id` int NOT NULL,\n  `c` varchar(255) DEFAULT NULL,\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=latin1"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "l-255-256-copy",
+   "sql": "ALTER TABLE tl MODIFY COLUMN c VARCHAR(256), ALGORITHM=COPY",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 4.16
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "l-show3",
+   "sql": "SHOW CREATE TABLE tl",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "tl",
+     "CREATE TABLE `tl` (\n  `id` int NOT NULL,\n  `c` varchar(256) DEFAULT NULL,\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=latin1"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "l-256-300",
+   "sql": "ALTER TABLE tl MODIFY COLUMN c VARCHAR(300), ALGORITHM=INPLACE, LOCK=NONE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.84
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "l-show4",
+   "sql": "SHOW CREATE TABLE tl",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "tl",
+     "CREATE TABLE `tl` (\n  `id` int NOT NULL,\n  `c` varchar(300) DEFAULT NULL,\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=latin1"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "l-shrink",
+   "sql": "ALTER TABLE tl MODIFY COLUMN c VARCHAR(200), ALGORITHM=INPLACE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1846,
+   "message": "ALGORITHM=INPLACE is not supported. Reason: Cannot change column type INPLACE. Try ALGORITHM=COPY.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1846,
+     "ALGORITHM=INPLACE is not supported. Reason: Cannot change column type INPLACE. Try ALGORITHM=COPY."
+    ]
+   ],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "l-shrink-copy",
+   "sql": "ALTER TABLE tl MODIFY COLUMN c VARCHAR(200), ALGORITHM=COPY",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.08
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "l-show5",
+   "sql": "SHOW CREATE TABLE tl",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "tl",
+     "CREATE TABLE `tl` (\n  `id` int NOT NULL,\n  `c` varchar(200) DEFAULT NULL,\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=latin1"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "l-bytes",
+   "sql": "SELECT COLUMN_NAME, CHARACTER_MAXIMUM_LENGTH, CHARACTER_OCTET_LENGTH, CHARACTER_SET_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='tl'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     "c",
+     200,
+     200,
+     "latin1"
+    ],
+    [
+     "id",
+     null,
+     null,
+     null
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME",
+    "CHARACTER_MAXIMUM_LENGTH",
+    "CHARACTER_OCTET_LENGTH",
+    "CHARACTER_SET_NAME"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.27
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "u",
+   "sql": "CREATE TABLE tu(id INT PRIMARY KEY, c VARCHAR(10)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.33
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "u-bytes",
+   "sql": "SELECT COLUMN_NAME, CHARACTER_MAXIMUM_LENGTH, CHARACTER_OCTET_LENGTH FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='tu'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     "c",
+     10,
+     40
+    ],
+    [
+     "id",
+     null,
+     null
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME",
+    "CHARACTER_MAXIMUM_LENGTH",
+    "CHARACTER_OCTET_LENGTH"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "u-10-63",
+   "sql": "ALTER TABLE tu MODIFY COLUMN c VARCHAR(63), ALGORITHM=INPLACE, LOCK=NONE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.1
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "u-show1",
+   "sql": "SHOW CREATE TABLE tu",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "tu",
+     "CREATE TABLE `tu` (\n  `id` int NOT NULL,\n  `c` varchar(63) DEFAULT NULL,\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "u-63-64",
+   "sql": "ALTER TABLE tu MODIFY COLUMN c VARCHAR(64), ALGORITHM=INPLACE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1846,
+   "message": "ALGORITHM=INPLACE is not supported. Reason: Cannot change column type INPLACE. Try ALGORITHM=COPY.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1846,
+     "ALGORITHM=INPLACE is not supported. Reason: Cannot change column type INPLACE. Try ALGORITHM=COPY."
+    ]
+   ],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "u-63-64-copy",
+   "sql": "ALTER TABLE tu MODIFY COLUMN c VARCHAR(64), ALGORITHM=COPY",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.45
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "u-show2",
+   "sql": "SHOW CREATE TABLE tu",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "tu",
+     "CREATE TABLE `tu` (\n  `id` int NOT NULL,\n  `c` varchar(64) DEFAULT NULL,\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "u-bytes2",
+   "sql": "SELECT COLUMN_NAME, CHARACTER_MAXIMUM_LENGTH, CHARACTER_OCTET_LENGTH FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='tu'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     "c",
+     64,
+     256
+    ],
+    [
+     "id",
+     null,
+     null
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME",
+    "CHARACTER_MAXIMUM_LENGTH",
+    "CHARACTER_OCTET_LENGTH"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "rows",
+   "sql": "SELECT * FROM tl",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     "abc"
+    ]
+   ],
+   "columns": [
+    "id",
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  }
+ ]
+}

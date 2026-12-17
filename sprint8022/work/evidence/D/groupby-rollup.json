@@ -1,0 +1,1186 @@
+{
+ "label": "SELECT GROUP BY：分组键形式、WITH ROLLUP、GROUPING()、HAVING 与 ONLY_FULL_GROUP_BY",
+ "run_id": "probe-20261215T100418Z-90e17f",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-k52yyurr/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.61
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE t(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.96
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "session",
+   "sql": "INSERT INTO t VALUES (1,10,'a'),(2,NULL,'b'),(3,0,''),(4,20,'a'),(5,10,'b'),(6,20,'b')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 6,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.8
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE sales(year INT, country VARCHAR(20), product VARCHAR(32), profit INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.17
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "session",
+   "sql": "INSERT INTO sales VALUES (2000,'Finland','Computer',1500),(2000,'Finland','Phone',100),(2000,'USA','Computer',1500),(2001,'USA','TV',250),(2001,'USA','Computer',2700)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 5,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.48
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "min_single_key",
+   "sql": "SELECT v, COUNT(*) AS c FROM t GROUP BY v ORDER BY v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": [
+    [
+     null,
+     1
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     10,
+     2
+    ],
+    [
+     20,
+     2
+    ]
+   ],
+   "columns": [
+    "v",
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.43
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "multi_key",
+   "sql": "SELECT s, v, COUNT(*) AS c FROM t GROUP BY s, v ORDER BY s, v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 6,
+   "rows": [
+    [
+     "",
+     0,
+     1
+    ],
+    [
+     "a",
+     10,
+     1
+    ],
+    [
+     "a",
+     20,
+     1
+    ],
+    [
+     "b",
+     null,
+     1
+    ],
+    [
+     "b",
+     10,
+     1
+    ],
+    [
+     "b",
+     20,
+     1
+    ]
+   ],
+   "columns": [
+    "s",
+    "v",
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "expr_key",
+   "sql": "SELECT v+1 AS k, COUNT(*) AS c FROM t GROUP BY v+1 ORDER BY k",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": [
+    [
+     null,
+     1
+    ],
+    [
+     1,
+     1
+    ],
+    [
+     11,
+     2
+    ],
+    [
+     21,
+     2
+    ]
+   ],
+   "columns": [
+    "k",
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "alias_key",
+   "sql": "SELECT v+1 AS k, COUNT(*) AS c FROM t GROUP BY k ORDER BY k",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": [
+    [
+     null,
+     1
+    ],
+    [
+     1,
+     1
+    ],
+    [
+     11,
+     2
+    ],
+    [
+     21,
+     2
+    ]
+   ],
+   "columns": [
+    "k",
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "position_key",
+   "sql": "SELECT s, COUNT(*) AS c FROM t GROUP BY 1 ORDER BY s",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     "",
+     1
+    ],
+    [
+     "a",
+     2
+    ],
+    [
+     "b",
+     3
+    ]
+   ],
+   "columns": [
+    "s",
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "null_group",
+   "sql": "SELECT v, COUNT(*) AS c, COUNT(v) AS cv, SUM(v) AS sv, AVG(v) AS av FROM t GROUP BY v ORDER BY v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": [
+    [
+     null,
+     1,
+     0,
+     null,
+     null
+    ],
+    [
+     0,
+     1,
+     1,
+     "0",
+     "0.0000"
+    ],
+    [
+     10,
+     2,
+     2,
+     "20",
+     "10.0000"
+    ],
+    [
+     20,
+     2,
+     2,
+     "40",
+     "20.0000"
+    ]
+   ],
+   "columns": [
+    "v",
+    "c",
+    "cv",
+    "sv",
+    "av"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "rollup_single",
+   "sql": "SELECT v, COUNT(*) AS c FROM t GROUP BY v WITH ROLLUP ORDER BY v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 5,
+   "rows": [
+    [
+     null,
+     1
+    ],
+    [
+     null,
+     6
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     10,
+     2
+    ],
+    [
+     20,
+     2
+    ]
+   ],
+   "columns": [
+    "v",
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "rollup_multi",
+   "sql": "SELECT year, country, SUM(profit) AS p FROM sales GROUP BY year, country WITH ROLLUP ORDER BY year, country",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 6,
+   "rows": [
+    [
+     null,
+     null,
+     "6050"
+    ],
+    [
+     2000,
+     null,
+     "3100"
+    ],
+    [
+     2000,
+     "Finland",
+     "1600"
+    ],
+    [
+     2000,
+     "USA",
+     "1500"
+    ],
+    [
+     2001,
+     null,
+     "2950"
+    ],
+    [
+     2001,
+     "USA",
+     "2950"
+    ]
+   ],
+   "columns": [
+    "year",
+    "country",
+    "p"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "rollup_grouping",
+   "sql": "SELECT year, country, SUM(profit) AS p, GROUPING(year) AS gy, GROUPING(country) AS gc FROM sales GROUP BY year, country WITH ROLLUP ORDER BY year, country",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 6,
+   "rows": [
+    [
+     null,
+     null,
+     "6050",
+     1,
+     1
+    ],
+    [
+     2000,
+     null,
+     "3100",
+     0,
+     1
+    ],
+    [
+     2000,
+     "Finland",
+     "1600",
+     0,
+     0
+    ],
+    [
+     2000,
+     "USA",
+     "1500",
+     0,
+     0
+    ],
+    [
+     2001,
+     null,
+     "2950",
+     0,
+     1
+    ],
+    [
+     2001,
+     "USA",
+     "2950",
+     0,
+     0
+    ]
+   ],
+   "columns": [
+    "year",
+    "country",
+    "p",
+    "gy",
+    "gc"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "rollup_grouping_bitmask",
+   "sql": "SELECT year, country, SUM(profit) AS p, GROUPING(year,country) AS g FROM sales GROUP BY year, country WITH ROLLUP ORDER BY year, country",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 6,
+   "rows": [
+    [
+     null,
+     null,
+     "6050",
+     3
+    ],
+    [
+     2000,
+     null,
+     "3100",
+     1
+    ],
+    [
+     2000,
+     "Finland",
+     "1600",
+     0
+    ],
+    [
+     2000,
+     "USA",
+     "1500",
+     0
+    ],
+    [
+     2001,
+     null,
+     "2950",
+     1
+    ],
+    [
+     2001,
+     "USA",
+     "2950",
+     0
+    ]
+   ],
+   "columns": [
+    "year",
+    "country",
+    "p",
+    "g"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "rollup_having_grouping",
+   "sql": "SELECT year, country, SUM(profit) AS p FROM sales GROUP BY year, country WITH ROLLUP HAVING GROUPING(year,country) <> 0 ORDER BY year, country",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     null,
+     null,
+     "6050"
+    ],
+    [
+     2000,
+     null,
+     "3100"
+    ],
+    [
+     2001,
+     null,
+     "2950"
+    ]
+   ],
+   "columns": [
+    "year",
+    "country",
+    "p"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "rollup_with_order_by",
+   "sql": "SELECT v, COUNT(*) AS c FROM t GROUP BY v WITH ROLLUP ORDER BY v DESC",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 5,
+   "rows": [
+    [
+     20,
+     2
+    ],
+    [
+     10,
+     2
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     null,
+     1
+    ],
+    [
+     null,
+     6
+    ]
+   ],
+   "columns": [
+    "v",
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "rollup_with_distinct",
+   "sql": "SELECT DISTINCT v, COUNT(*) AS c FROM t GROUP BY v WITH ROLLUP ORDER BY v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 5,
+   "rows": [
+    [
+     null,
+     1
+    ],
+    [
+     null,
+     6
+    ],
+    [
+     0,
+     1
+    ],
+    [
+     10,
+     2
+    ],
+    [
+     20,
+     2
+    ]
+   ],
+   "columns": [
+    "v",
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "rollup_expr_key",
+   "sql": "SELECT v+1 AS k, COUNT(*) AS c FROM t GROUP BY v+1 WITH ROLLUP ORDER BY k",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 5,
+   "rows": [
+    [
+     null,
+     1
+    ],
+    [
+     null,
+     6
+    ],
+    [
+     1,
+     1
+    ],
+    [
+     11,
+     2
+    ],
+    [
+     21,
+     2
+    ]
+   ],
+   "columns": [
+    "k",
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "neg_group_by_asc",
+   "sql": "SELECT v, COUNT(*) FROM t GROUP BY v ASC",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ASC' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ASC' at line 1"
+    ]
+   ],
+   "duration_ms": 0.13,
+   "errno_ok": true
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "neg_group_by_desc",
+   "sql": "SELECT v, COUNT(*) FROM t GROUP BY v DESC",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'DESC' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'DESC' at line 1"
+    ]
+   ],
+   "duration_ms": 0.1,
+   "errno_ok": true
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "neg_full_group_by",
+   "sql": "SELECT id, v, COUNT(*) FROM t GROUP BY v",
+   "expect_errno": 1055,
+   "expect_rows": null,
+   "errno": 1055,
+   "message": "Expression #1 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'd.t.id' which is not functionally dependent on columns in GROUP BY clause; this is incompatible with sql_mode=only_full_group_by",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1055,
+     "Expression #1 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'd.t.id' which is not functionally dependent on columns in GROUP BY clause; this is incompatible with sql_mode=only_full_group_by"
+    ]
+   ],
+   "duration_ms": 0.11,
+   "errno_ok": true
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "any_value_full_group_by",
+   "sql": "SELECT ANY_VALUE(id) AS id, v, COUNT(*) FROM t GROUP BY v ORDER BY v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": [
+    [
+     2,
+     null,
+     1
+    ],
+    [
+     3,
+     0,
+     1
+    ],
+    [
+     1,
+     10,
+     2
+    ],
+    [
+     4,
+     20,
+     2
+    ]
+   ],
+   "columns": [
+    "id",
+    "v",
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "having_aggregate",
+   "sql": "SELECT v, COUNT(*) AS c FROM t GROUP BY v HAVING COUNT(*)>1 ORDER BY v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     10,
+     2
+    ],
+    [
+     20,
+     2
+    ]
+   ],
+   "columns": [
+    "v",
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "having_alias",
+   "sql": "SELECT v, COUNT(*) AS c FROM t GROUP BY v HAVING c>1 ORDER BY v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     10,
+     2
+    ],
+    [
+     20,
+     2
+    ]
+   ],
+   "columns": [
+    "v",
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "having_no_group",
+   "sql": "SELECT COUNT(*) AS c FROM t HAVING COUNT(*)>1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     6
+    ]
+   ],
+   "columns": [
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.49
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "having_ambiguous",
+   "sql": "SELECT COUNT(v) AS v FROM t GROUP BY v HAVING v=2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "v"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     1052,
+     "Column 'v' in group statement is ambiguous"
+    ],
+    [
+     "Warning",
+     1052,
+     "Column 'v' in having clause is ambiguous"
+    ]
+   ],
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "neg_having_non_grouped",
+   "sql": "SELECT v, COUNT(*) FROM t GROUP BY v HAVING id>1",
+   "expect_errno": 1055,
+   "expect_rows": null,
+   "errno": 1054,
+   "message": "Unknown column 'id' in 'having clause'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1054,
+     "Unknown column 'id' in 'having clause'"
+    ]
+   ],
+   "duration_ms": 0.12,
+   "errno_ok": false
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "where_before_group",
+   "sql": "SELECT v, COUNT(*) AS c FROM t WHERE v IS NOT NULL GROUP BY v ORDER BY v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     0,
+     1
+    ],
+    [
+     10,
+     2
+    ],
+    [
+     20,
+     2
+    ]
+   ],
+   "columns": [
+    "v",
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "where_vs_having",
+   "sql": "SELECT v, COUNT(*) AS c FROM t WHERE v>0 GROUP BY v HAVING COUNT(*)>1 ORDER BY v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     10,
+     2
+    ],
+    [
+     20,
+     2
+    ]
+   ],
+   "columns": [
+    "v",
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "group_by_subquery",
+   "sql": "SELECT v, COUNT(*) AS c FROM t GROUP BY (SELECT 1) ORDER BY v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1055,
+   "message": "Expression #1 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'd.t.v' which is not functionally dependent on columns in GROUP BY clause; this is incompatible with sql_mode=only_full_group_by",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1055,
+     "Expression #1 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'd.t.v' which is not functionally dependent on columns in GROUP BY clause; this is incompatible with sql_mode=only_full_group_by"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "rollup_null_vs_super",
+   "sql": "SELECT v, GROUPING(v) AS g, COUNT(*) AS c FROM t GROUP BY v WITH ROLLUP ORDER BY g, v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 5,
+   "rows": [
+    [
+     null,
+     0,
+     1
+    ],
+    [
+     0,
+     0,
+     1
+    ],
+    [
+     10,
+     0,
+     2
+    ],
+    [
+     20,
+     0,
+     2
+    ],
+    [
+     null,
+     1,
+     6
+    ]
+   ],
+   "columns": [
+    "v",
+    "g",
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "relaxed_mode",
+   "sql": "SET SESSION sql_mode=''",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "relaxed_non_grouped",
+   "sql": "SELECT id, v, COUNT(*) AS c FROM t GROUP BY v ORDER BY v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": [
+    [
+     2,
+     null,
+     1
+    ],
+    [
+     3,
+     0,
+     1
+    ],
+    [
+     1,
+     10,
+     2
+    ],
+    [
+     4,
+     20,
+     2
+    ]
+   ],
+   "columns": [
+    "id",
+    "v",
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "restore_mode",
+   "sql": "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "neg_rollup_in_where",
+   "sql": "SELECT v, COUNT(*) FROM t WHERE v IS NULL GROUP BY v WITH ROLLUP",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     null,
+     1
+    ],
+    [
+     null,
+     1
+    ]
+   ],
+   "columns": [
+    "v",
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "group_by_with_limit",
+   "sql": "SELECT v, COUNT(*) AS c FROM t GROUP BY v ORDER BY v LIMIT 2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     null,
+     1
+    ],
+    [
+     0,
+     1
+    ]
+   ],
+   "columns": [
+    "v",
+    "c"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  }
+ ]
+}

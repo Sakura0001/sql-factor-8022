@@ -1,0 +1,217 @@
+{
+ "label": "R3 subquery row: 单行多列子查询与行构造的 =/IN/行比较基础形态，以及列数1241、多行1242、ALL 限制、NULL 行与 LIMIT 边界",
+ "connect": {
+  "autocommit": true
+ },
+ "steps": [
+  {
+   "label": "setup.db",
+   "sql": "CREATE DATABASE r3sub_row",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.use",
+   "sql": "USE r3sub_row",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t1",
+   "sql": "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t1i",
+   "sql": "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t2",
+   "sql": "CREATE TABLE t2(k INT PRIMARY KEY, w INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t2i",
+   "sql": "INSERT INTO t2 VALUES (1,10),(2,20),(3,10),(4,NULL)",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t3",
+   "sql": "CREATE TABLE t3(x INT, y INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t3i",
+   "sql": "INSERT INTO t3 VALUES (1,10),(2,20)",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t4",
+   "sql": "CREATE TABLE t4(x INT, y INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t4i",
+   "sql": "INSERT INTO t4 VALUES (1,10),(1,20),(2,NULL)",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.basic_eq",
+   "sql": "SELECT id FROM t1 WHERE (id,v) = (SELECT k,w FROM t2 WHERE k=2)",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "label": "assert.row_kw_eq",
+   "sql": "SELECT id FROM t1 WHERE ROW(id,v) = (SELECT k,w FROM t2 WHERE k=2)",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "label": "assert.row_in",
+   "sql": "SELECT id FROM t1 WHERE (id,v) IN (SELECT k,w FROM t2) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ]
+   ]
+  },
+  {
+   "label": "assert.row_gt",
+   "sql": "SELECT id FROM t1 WHERE (id,v) > (SELECT k,w FROM t2 WHERE k=1) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     2
+    ],
+    [
+     3
+    ],
+    [
+     4
+    ]
+   ]
+  },
+  {
+   "label": "assert.row_null_output",
+   "sql": "SELECT id, (id,v) = (SELECT k,w FROM t2 WHERE k=4) AS eq FROM t1 ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1,
+     0
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     3,
+     0
+    ],
+    [
+     4,
+     null
+    ]
+   ]
+  },
+  {
+   "label": "assert.empty_unknown",
+   "sql": "SELECT id FROM t1 WHERE (id,v) = (SELECT k,w FROM t2 WHERE k=99)",
+   "expect_errno": 0,
+   "expect_rows": []
+  },
+  {
+   "label": "assert.literal_row_in",
+   "sql": "SELECT id FROM t1 WHERE (id,v) IN ((1,10),(3,10)) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     3
+    ]
+   ]
+  },
+  {
+   "label": "assert.neg_column_count",
+   "sql": "SELECT id FROM t1 WHERE (id,v) = (SELECT w FROM t2 WHERE k=2)",
+   "expect_errno": 1241
+  },
+  {
+   "label": "assert.neg_multi_row",
+   "sql": "SELECT id FROM t1 WHERE (id,v) = (SELECT k,w FROM t2)",
+   "expect_errno": 1242
+  },
+  {
+   "label": "assert.neg_row1_vs_scalar",
+   "sql": "SELECT id FROM t1 WHERE ROW(1) = (SELECT w FROM t2 WHERE k=2)",
+   "expect_errno": 1064
+  },
+  {
+   "label": "assert.row_eq_any",
+   "sql": "SELECT id FROM t1 WHERE (id,v) = ANY (SELECT x,y FROM t3) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "label": "assert.neg_row_gt_all",
+   "sql": "SELECT id FROM t1 WHERE (id,v) > ALL (SELECT x,y FROM t3) ORDER BY id",
+   "expect_errno": 1241
+  },
+  {
+   "label": "assert.row_not_in_with_null",
+   "sql": "SELECT x,y FROM t4 WHERE (x,y) NOT IN (SELECT x,y FROM t4) ORDER BY x,y",
+   "expect_errno": 0,
+   "expect_rows": []
+  },
+  {
+   "label": "assert.limit1_single_row",
+   "sql": "SELECT id FROM t1 WHERE (id,v) = (SELECT k,w FROM t2 ORDER BY k LIMIT 1)",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "label": "assert.null_row_nullsafe",
+   "sql": "SELECT (1,NULL) = (1,NULL) AS eq, (1,NULL) <=> (1,NULL) AS nseq",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     null,
+     1
+    ]
+   ]
+  },
+  {
+   "label": "assert.neg_row_in_select_list",
+   "sql": "SELECT (SELECT x,y FROM t3 WHERE x=1)",
+   "expect_errno": 1241
+  }
+ ]
+}

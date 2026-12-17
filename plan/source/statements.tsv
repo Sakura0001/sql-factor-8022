@@ -1,0 +1,94 @@
+select-projection	投影顺序与重复列名	固定 t(id,a,b) 两行，改变投影顺序、别名和重复列名	对照 SELECT b,a、a AS x,b AS x、t.*，按 id 排序	按位置记录列名、类型、行值和列数，核对重复别名未被客户端字典覆盖	不验证具体类型的存储行为
+select-alias	不同子句解析输出别名	固定 a+1 AS x，表中无 x，改变引用位置	分别在 WHERE、HAVING、ORDER BY 和外层查询中引用 x，与重写原表达式对照	记录各位置是否接受、命中 id 或错误阶段；拒绝项不纳入等价比较	不引入同名基列和聚合函数
+select-truth	过滤谓词的三值逻辑	固定含 0、1、2、NULL 的整数列，变化谓词	对照 WHERE a、NOT a、a IS TRUE、IS FALSE、IS UNKNOWN	按手工三值真值表逐行核对命中 id，保留 NULL 与零的区别	限定 WHERE 语境，无连接扩展行
+select-precedence	混合逻辑条件的括号优先级	固定三列布尔值的小型真值表，使用默认会话模式	对照 a OR b AND c、a OR (b AND c)、(a OR b) AND c	记录能区分两种结合顺序的行，逐行核对预先列出的真值表	不对可改变语法的其他模式作推断
+select-distinct	整行去重与单列去重	含重复对、同首列不同次列、多个 NULL 的表，改变投影列数	对照 DISTINCT a、DISTINCT a,b 与未去重结果	核对不同键的数量、NULL 组、重复度及代表值集合	不涉及字符排序规则和窗口去重
+select-order	排序表达式、位置编号与方向	固定 k 重复且可空的行，以 id 为唯一尾键	对照 ORDER BY k,id、位置编号及降序，使用明确列顺序	按预列键序核对完整 id 序列以及 NULL 所在位置	不使用预处理占位符和未定并列顺序
+select-limit	有序分页的边界与两种偏移写法	冻结五行，按唯一 id 排序，页长取 0、1、5、6	比较 LIMIT offset,n 和 LIMIT n OFFSET offset，偏移覆盖 0、末行和越界	按数组切片校验页内容与长度，串联合法页面检查无遗漏与重复	无并发写入，参数绑定另测
+union-duplicates	UNION 与 UNION ALL 的重复度	两个分支含重复键、跨表重复键和 NULL，统一列类型	运行 UNION、UNION ALL 及三分支显式混用 DISTINCT 的对照	以多重集计数为依据，逐键核对 DISTINCT 所处层级和输出列名	不含 8.0.31 才引入的 INTERSECT、EXCEPT
+union-order	UNION 分支取样与全局排序	两张表使用互异键范围，固定最终唯一排序键	分别在单个括号分支内用 ORDER BY 加 LIMIT、在全局用 ORDER BY 加 LIMIT，分开测试	手算每个分支入选集合及结果键序，区分局部筛选与全局筛选	不为 8.0.22 的嵌套多层排序限定未定义结果
+query-parentheses	8.0.22 带括号的查询表达式	相同单表与 UNION 数据，改变括号层级，排序限制只放一层	比较独立 (SELECT …)、带括号 UNION 分支和等价无括号查询	记录版本、语法接受性、列头与多重集，拒绝时保留诊断	同时在内外层用 ORDER BY 或 LIMIT 的未定行为不做断言
+query-values	TABLE 和 VALUES 查询构造形式	仅整数、两列三行含重复，改变结果集构造方式	比较 TABLE t、VALUES ROW(1,2),ROW(1,2),ROW(3,4) 与 SELECT 常量 UNION ALL	按位置比较行多重集，单独记录列名和类型元数据差异	不测试 DML 中的 VALUES 引用语法
+join-inner	内连接键重复与匹配基数	左右表键包含一对一、一对多、多对多、未匹配和 NULL	对照 JOIN ON 等值连接与逗号连接加 WHERE，投影双方主键	按每个键左右频次乘积核对配对明细，NULL 按三值规则处理	不比较执行计划或索引路径
+join-outer	外连接左右互换与空值补齐	固定一侧孤立行与可匹配空属性，改变保留方向	比较 l LEFT JOIN r 与 r RIGHT JOIN l，显式投影同顺序字段	以两侧非空主键识别扩展行，核对保留侧及重复次数	不含连接后额外过滤
+join-filter	外连接谓词放在 ON 或 WHERE	固定右表有合格、不合格、未匹配三类行	将 r.flag=1 依次放在 LEFT JOIN 的 ON 和 WHERE，保留左右主键	列出两种写法各自的保留键及补空列，验证差异发生在预定行	不要求两种写法结果相同
+join-null	等值连接与空安全连接	两侧键含两个 NULL 和一个普通重复键	对照 ON l.k=r.k 与 ON l.k<=>r.k，分别输出主键对	核对普通键匹配不变及新增 NULL 配对数，以左右空值行数乘积作对照	不涉及字符串排序与全外连接模拟
+join-using	USING 与 NATURAL 的键和投影	左右两表均有 k、tag，制造 k 相同但 tag 不同的行	比较 USING(k)、NATURAL JOIN、显式双条件 ON，分别查 * 与限定列	逐项核对列名、合并列数、主键对及多余同名列的影响	固定表定义，不引入 DDL 变更
+join-cross	笛卡尔组合与空输入	两小表分别取 0、1、3 行，限制总配对数不超过 9	对照 CROSS JOIN 与无条件逗号连接，依次清空一个输入并复原	核对行数乘积、主键对的完整性和空输入结果	不做压力或基数估计测试
+join-self	自连接中表别名与层级引用	三层父子记录和一条无父记录，通过别名区分三层	对照单层和双层 LEFT JOIN，列出子、父、祖先 id	按预先绘制的父子路径核对各行及根节点的空父值	只测有限层自连接，递归 CTE 单列
+join-nested	嵌套外连接的结合顺序	三小表构造 A 有匹配 B 而 B 缺 C 及 A 缺 B 两组	对照 (A LEFT JOIN B) INNER JOIN C 和 A LEFT JOIN (B INNER JOIN C)，补全各自 ON	手算两种关系树的预期三元组，核对各层丢行与补空	不将外连接任意重排当作等价变换
+join-lateral	LATERAL 逐外行取第一条	固定三位父记录和不同数量子记录，子表按唯一键定序	比较 LEFT JOIN LATERAL 相关派生表 LIMIT 1 与逐父标量子查询	核对每个父键的入选子键及无子行的 NULL，保存不接受的写法诊断	不覆盖表函数和性能比较
+subquery-scalar	标量子查询的基数规则	外表每行对应零、一、多条内表记录	逐组执行 SELECT 中的相关标量子查询，另设唯一行值为 NULL 的样本	核对输出 NULL、单个值和超基数诊断，按独立语句隔离错误	不用 LIMIT 隐藏多行结果
+subquery-exists	相关 EXISTS 与 NOT EXISTS	外表键有重复，内表分别为空、单行和重复匹配	比较 EXISTS、NOT EXISTS 与按主键去重的匹配集、其补集	按外表主键核对集合互补，内表重复不能被错误计入外行重复	与 NOT IN 的 NULL 行为另测
+subquery-in	IN、NOT IN 包含 NULL 的情形	外表取命中值、未命中值和 NULL，内表依次为空、含值和含 NULL	在 SELECT 中投影 IN、NOT IN 的真值，再将相同表达式移至 WHERE	逐项核对 TRUE、FALSE、UNKNOWN 和实际筛选集合，记录空内表情形	不使用 NOT EXISTS 作为无条件等价判断
+subquery-any-all	ANY 与 ALL 量化比较	固定数值，内表为空、全小、部分大、含 NULL 四组	逐组比较 > ANY 和 > ALL，另设 = ANY 与 IN 对照	根据每个比较真值手算三值析取和合取，分别检查空集与 NULL	不直接用 MAX 或 MIN 替换空集语义
+subquery-tuple	行构造器和多列子查询	固定两列键，其中存在单列匹配但组合不匹配、NULL 分量	对照 (a,b) IN (SELECT x,y …) 和逐分量逻辑展开，增加列数不同的负例	按行核对真值及命中 id，记录维度不一致的错误阶段	排除隐式类型转换影响
+derived-columns	派生表列别名与外层可见范围	固定内层两列表达式，改变表别名、列别名和外层引用	比较派生表显式列名列表、内层 AS、外层引用已隐藏原名	核对成功项的输出字段与值，按准备或执行阶段记录无法解析的名称	不研究同名 CTE 遮蔽和优化器合并
+cte-reuse	非递归 CTE 多次引用与链式依赖	固定三行种子表，构造一层与两层 WITH 依赖	比较 CTE 自连接、重复派生表和第二 CTE 引用第一 CTE 的写法	逐一比对主键对、列名与多重集，定义依赖只按合法先后顺序搭建	是否被物化单独由计划任务观测
+cte-recursive	递归 CTE 的起点与终止条件	锚点从 1 开始，递归步长为 1，显式停止值取 1、2、5	用 n<上界生成 n+1，结果按 n 排序，比较等长静态整数表	核对首尾、行数、无重复、无缺口，保留超时保护与会话原配置	不创建无终止条件递归
+cte-width	递归结果列的宽度与锚点声明	固定三层拼接，改变锚点 CAST 的字符宽度与严格配置	对照窄锚点与足宽锚点，每轮追加相同字符并保留层号	记录层号、HEX、长度、警告或拒绝步骤，足宽组按人工串列比对	不扩展到其他数据类型转换
+cte-dml	CTE 作为修改语句的输入	固定少量主键集合，每组从同一初始表开始	对照 WITH 后接 UPDATE、DELETE 和 INSERT 后接 WITH SELECT，另写显式主键集基线	核对改动主键、影响行数与最终全表值，逐组回滚或重建	排除递归与跨会话并发
+group-empty	空表与全空值分组	表取空表、全 NULL、部分 NULL 三种状态，固定整数键	分别执行无 GROUP BY 的聚合和按键分组，投影 COUNT(*)、COUNT(v)、SUM(v)	核对是否有结果行、各组行数、非空数、NULL 与 0 的区别	聚合函数自身的类型边界另测
+group-dependent	ONLY_FULL_GROUP_BY 与键依赖	固定主键 id、非唯一 k 和非分组值 v，记录会话模式	开启 ONLY_FULL_GROUP_BY 后比较按 id 和按 k 分组并投影 v，再将 v 加入分组	记录接受性、错误码及合法组的结果；如测关闭模式不限定任意代表行	不改全局模式，不将随机取值列入预期
+group-having	聚合前后的条件位置	准备单组内含正负值以及零和组，阈值固定	比较 WHERE v>0 与 HAVING SUM(v)>0，另将分组键过滤移入两处	手算两套分组及总和，用分组键过滤组做等价控制	不比较谓词下推计划
+group-rollup	ROLLUP 明细、小计与总计	两层分组键含真实 NULL，值取可加总整数	比较普通 GROUP BY 和 WITH ROLLUP，投影 GROUPING 标识区分 NULL 来源	按分组位与键核对各级小计及总计，排除以返回顺序判断层次	不展开其他数据库的分组集语法
+window-partition	窗口分区与并列排序键	两分区各含并列排序值，保留唯一 id	对照 PARTITION BY 与全局窗口，给 ROW_NUMBER 增加 id 尾键，排名函数保留并列	按分区核对行数、序号重置和并列名次，以最终排序稳定输出	不把窗口内排序当作最终结果顺序
+window-frames	ROWS 与 RANGE 相同边界下的同值行	窗口键重复且值不同，固定累加列，不含 NULL	比较 ROWS 与 RANGE 的 UNBOUNDED PRECEDING 到 CURRENT ROW，另测排序键唯一的对照	按同键块核对 RANGE 累计，ROWS 只断言与并列行顺序无关的性质	不规定未指定顺序的同键行谁在前
+window-empty-frame	有限滑窗的分区首尾与空帧	各分区设置 1、2、4 行，按唯一 id 排序	比较前一行单行帧及前后各一行的 ROWS 帧，投影 SUM 与 COUNT	逐行按截取后的邻居列表计算，核对空帧返回值和分区边界	不覆盖 RANGE 时间单位偏移
+window-named	命名窗口复用与语法位置	固定分区与排序，比较多处内联和 WINDOW 命名定义	复用窗口计算行号和累计值，外层过滤行号；另试当前层 WHERE 中直接写窗口表达式	比对合法形式各列及外层过滤主键，保留位置限制对应诊断	不测试函数偏移参数的 8.0.22 类型限制
+insert-columns	INSERT 列顺序、缺省列与 DEFAULT	固定表有非空键和有默认值的普通列，所有试验从空表开始	比较省略列、显式 DEFAULT、乱序列清单、INSERT SET 与完整 VALUES	按主键核对入库值和影响行数，检查列数不符负例未写入	默认值表达式定义及生成列另测
+insert-multi	多行 INSERT 中间重复键	初始含保留键的一张 InnoDB 表，多行中冲突放在首、中、尾	比较普通 INSERT 和 INSERT IGNORE，另设无冲突组，每次重置表	记录警告、错误、影响行及最终键集，验证普通语句与忽略路径的差异	仅测一条主键约束，无其他转换错误
+insert-select	INSERT SELECT 查询来源与重复度	源表两组重复值、目标表无唯一键，固定列顺序	对照全量 SELECT、加 WHERE、加 DISTINCT 及等价 VALUES	核对源表不变、目标行多重集和影响行数，试验前重置目标	不测 CTE 语法位置和唯一键冲突
+insert-upsert	ON DUPLICATE KEY UPDATE 三条写入路径	仅主键唯一，设置新增、已有但改变、已有且值相同三组	分别使用显式赋值与新行别名更新，记录客户端 FOUND_ROWS 配置	核对最终值和影响行数，按客户端配置区分实际变更与匹配数	不涉及多唯一键冲突和自增值消耗
+replace-default	REPLACE 与冲突更新的缺省列差别	表含主键和值偏离默认的额外列，固定写入清单省略该列	比较 REPLACE、INSERT ON DUPLICATE KEY UPDATE 和无冲突插入	记录被影响行、最终整行及省略列是否保留原值	不借助触发器副作用推断内部实现
+update-order	单表 UPDATE 赋值先后与旧值	固定 a、b 初值不同且无约束，控制相同主键范围	比较 SET a=a+1,b=a 和 SET b=a,a=a+1，另列显式旧值算式	由初始值列出两种可能的最终列对，核对命中行、未命中行和诊断	不把单表结论外推到多表更新
+update-limit	单表 UPDATE 按序限量	五行中四行符合条件，唯一 id 排序，含一行目标值不变	对照 ORDER BY 升降序与 LIMIT 0、2、超出匹配数的写法	检查候选主键序列、实际改变行及影响数，区分命中和变化	不测试无排序情况下的行选择
+update-join	多表 UPDATE 的目标列归属	两表一对一及一对多，右侧多行使用相同常量变更	先只改左表再同时改两表，使用相同连接条件和独立初始快照	按两表主键核对变更集合及重复匹配时每行变化次数	不从多条不同右值中预测任意一条
+delete-limit	单表 DELETE 按序分批	准备五行、部分满足条件，主键定序	分别执行 LIMIT 0、2、过量及两轮固定页长删除，对照显式主键清单	每轮记录影响行数、剩余键集、未命中行与最终状态	仅限新建隔离夹具且能回滚，无外键
+delete-join	多表 DELETE 的目标列表与语法	两小表存在孤立行、单匹配和重复匹配，手工指定待删键集	用 DELETE a FROM、DELETE FROM a USING 和双目标列表分别重建对照	核对两侧剩余主键、多重匹配对应的实际删除数及语法诊断	仅限隔离可重建测试表，不含级联删除
+ddl-create-like	LIKE 与查询建表的结构和数据	源表含普通列、固定默认值和两行，无触发器	对照 CREATE TABLE LIKE、AS SELECT、AS SELECT WHERE 0，分别生成独立表	比较 SHOW CREATE TABLE、列元数据、初始行数和实际内容，保留推导差异	不推断源表全部属性均被复制
+ddl-if-exists	存在性子句与重复执行	同一临时命名空间内预设表存在和不存在两种状态	逐次比较 CREATE TABLE IF NOT EXISTS、DROP TABLE IF EXISTS 与无子句，重复一次	每步立即取诊断，核对已有表原定义、行值与操作后的存在性	仅操作本任务新建可丢弃测试表
+ddl-alter-path	合并 ALTER 与分步 ALTER 的最终等价	固定同一组有数据的表副本，仅调整两个普通列	比较单条 ALTER 加列并改列名与两条依序 ALTER，第二组引入重复列名	对比最终字段次序、保留行值、失败后的部分状态，区分语句边界	不规定数据库选择的内部算法
+ddl-algorithm	ALTER 显式算法与锁选项	同一 InnoDB 空表及小型有数据副本，统一执行尾部加普通列	比较默认路径与指定 ALGORITHM 为 INSTANT、INPLACE、COPY，再单独指定 LOCK 选项	按组合保存接受或拒绝、警告、列元数据与旧值，不从耗时推测实际算法	限定单连接，锁等待由事务模块处理
+ddl-rename	原子重命名语句的源名和目标名	两张隔离表分别有不同标识行，确保中转名称可控	比较单表 RENAME、用中转名交换两表与目标名已占用的失败组	每组按信息模式中的名称和标识行核对映射，检查失败后的全部名称	排除跨库迁移和外部对象引用
+ddl-temp-shadow	DROP TEMPORARY TABLE 的缺失目标与 IF EXISTS	固定同名常规表和一张会话临时表，普通表预置唯一标记	第一次显式移除临时表；第二次在两组新环境分别加或不加 IF EXISTS；补临时表从未存在的对照	核对每步警告和错误、常规表定义和标记是否保持；仅使用 DROP TEMPORARY TABLE	不重复 O-table-temporary-scope 的跨连接可见性验证
+ddl-truncate	TRUNCATE 与全表 DELETE 的状态差异	自建无引用 InnoDB 表带自增主键和三条自造数据	独立副本执行 TRUNCATE 与 DELETE，均在操作后尝试回滚并插入验证行	比较回滚前后计数、验证行主键及会话事务状态，记录非事务性影响	限隔离可丢弃副本，禁止真实数据表
+prepare-arity	预处理占位符识别与参数数量	SQL 级 PREPARE 单条 SELECT，数据占位符和引号内问号并存	对照正确、少一个、多一个 USING 参数并在末尾 DEALLOCATE PREPARE	核对返回列和实际替换数，分别记录 PREPARE 和 EXECUTE 的诊断	不涉及驱动自行拼接参数的模拟预处理
+prepare-context	8.0.22 预处理参数类型推导	固定同一 PREPARE 句柄，依次以整数、文本、NULL 绑定	比较 SELECT ?、?+1、CAST(? AS CHAR) 的多次执行与重新准备的对照	保留结果字段类型、值、警告及可用的重准备计数，不能仅凭显示值推断内部类型	每种上下文单独准备，排除 DDL 失效
+prepare-order	8.0.22 ORDER BY 参数与位置编号	固定非单调键，参数值为 1 或 2，尾部总以 id 定序	比较 ORDER BY ?,id 与 ORDER BY 1,id 及常量表达式加 id 的显式对照	按唯一尾键保证顺序可比，检查实际键序更接近常量还是列编号语义	不依赖无尾键的物理行序
+prepare-limit	8.0.22 LIMIT 和 OFFSET 的绑定类型	固定五行和唯一排序，绑定值选整数、零、非整数，均为小数值	分别给 LIMIT ? OFFSET ? 的单一参数换型，并设置整数常量基线	记录执行阶段诊断和返回切片，分开比较整数合法组和非整数探针	不测超大分页或客户端模拟插值
+prepare-variable	8.0.22 用户变量在预处理中的类型稳定性	同一会话设置 @v 初值，准备只读 @v 的 SELECT 后分步改变变量类型	对照重复 EXECUTE、直接 SELECT @v 和释放后再次 PREPARE，最后清空变量	核对元数据、实际值和警告随阶段的变化，记录每次变量赋值	区分直接引用用户变量和 EXECUTE USING
+prepare-ddl	变更表定义后的预处理再执行	独立表与同一会话已准备的 SELECT * 和显式列清单	初次执行后新增普通列，再次执行两句；与释放后重新准备比较	记录结果列数和类型、错误阶段与会话 Com_stmt_reprepare 增量，缺少指标时标未知	不测试多会话元数据锁争用
+prepare-lifecycle	预处理句柄的会话隔离和释放	两连接各用同一句柄名准备不同常量查询，限定每个连接一个句柄	分别执行后 A 释放再执行，B 再执行并释放，最后关闭两连接	检查返回的独立标量、已释放句柄的错误与另一连接不受影响	不探测全局连接或句柄数量上限
+tx-autocommit	自动提交与显式提交的可见时点	两连接同一 InnoDB 单行表，B 用自动提交逐次读	比较 A 自动提交写入、关闭自动提交后写入再 COMMIT 和 START TRANSACTION 后写入再 ROLLBACK	按同步屏障核对 A、B 视图，记录 @@autocommit 并恢复初值	每步同步，最长 5 秒，清理先回滚
+tx-enable	切回自动提交时未决事务的状态	A 关闭自动提交并写入，B 在独立自动提交状态读	比较 A 重复 SET autocommit=0 与切换到 1 后再 ROLLBACK，使用独立副本	检查 B 在设置前后和回滚后的值，核对开关实际值及未决变更	最多两连接，超时 5 秒，禁止全局设置
+tx-savepoint	保存点回滚与释放范围	固定一笔事务分三段写入，每段标识唯一，使用两个保存点	对照回滚到早期点、释放后引用及同名点重设，各组最终完整回滚	逐段核对事务内键集、失效名称诊断和最终基线恢复	不使用嵌套存储例程或 DDL
+tx-error	单语句失败后的事务可用性	显式事务内执行两次成功写入，中间安排一条普通重复主键写入	分别在第三步后 COMMIT 或 ROLLBACK，另开连接核对可见行	保留错误码、语句后事务内键集和最终持久化键集，区分语句与事务粒度	无并发锁冲突，不用驱动自动回滚封装
+tx-restart	已有事务内再启动事务	新建 InnoDB 表，A 已开启事务并记录一行，B 自动提交查验	比较 A 直接 ROLLBACK 与再次 START TRANSACTION 后新增一行再回滚	检查 B 在第二次启动前后和末次回滚后的键集，记录各步骤状态	只用两连接，每步 5 秒上限
+tx-readonly	只读事务对写入操作的限制	会话预建自己的临时表与普通测试表，两者均为 InnoDB	比较 START TRANSACTION READ ONLY 与 READ WRITE 中 SELECT、普通表写入、临时表写入，各组回滚	记录每步允许性与错误码，分别核对事务内和回滚后两张表的值	不修改全局只读配置或账户权限
+tx-ddl	表定义语句与已有事务的提交边界	固定事务内写入标记表，另有一次性普通表作为 DDL 目标	对照无 DDL、CREATE TABLE、ALTER TABLE 三组，操作后 ROLLBACK 并由 B 查标记	分别记录标记行持久性和目标定义是否保留，避免把两者当作同一指标	仅隔离测试库，两连接超时 5 秒，不测试失败 DDL
+tx-temp-ddl	临时表 DDL 和行数据的回滚边界	在普通 InnoDB 标记表写入后管理本会话临时 InnoDB 表	分别执行 CREATE TEMPORARY TABLE、DROP TEMPORARY TABLE 后回滚，临时表写入单设对照	检查标记行、临时表是否仍可查询及表内值，分别报告对象和数据	先确认名称隔离，退出时仅清理本会话临时对象
+tx-chain	事务结束后是否接续同类事务	固定自动提交、隔离级别和未决写入，结束语句显式指定 CHAIN 选项	比较 COMMIT AND CHAIN 与 COMMIT AND NO CHAIN，接着写第二行并 ROLLBACK	按两行最终状态和第二连接只读结果判断是否接续，记录 completion_type	不使用 RELEASE 断连语法，限两连接 5 秒
+tx-isolation-scope	隔离级别的单次与会话作用域	同一会话连续两笔事务，基线与目标选 REPEATABLE READ、READ COMMITTED	对照 SET TRANSACTION 与 SET SESSION TRANSACTION，在每笔内做两次读并让 B 在中间提交更新	记录默认变量与两次读取，按实际可见性判断适用事务，最后恢复原配置	两连接每步超时 5 秒，不使用全局 SET
+tx-snapshot	一致性快照建立时点	A 使用 REPEATABLE READ，B 在 A 开始后、首次普通读前提交新行	对照普通 START TRANSACTION 和 WITH CONSISTENT SNAPSHOT，A 读后提交再读	按同步时点检查首读和事务后键集，保留快照设置诊断与时间顺序	严格两连接同一初始状态，单步上限 5 秒
+tx-repeat	已提交更新的重复读取	两连接单行表，A 在两次相同查询间等待 B 更新并提交	分别使用 READ COMMITTED、REPEATABLE READ，A 提交后再读一次	核对三个时点的列值，保存同步顺序和每次事务隔离设置	非锁定读，单步上限 5 秒，异常则两端回滚
+tx-range	一致性读取范围内新增行	小表已有键 1、3，A 首次普通范围读，B 插入键 2 并提交	对照 READ COMMITTED 与 REPEATABLE READ，A 事务内重读并在事务后再读	核对三个时点的有序主键及数量，记录 B 是否确已提交	不测间隙锁推断，仅两连接每步 5 秒
+tx-own-write	快照中读取自身写入	单连接可重复读，记录初始两行，事务内更新一行、插入一行、删除另一行	在三次 DML 后分别读取，再回滚并读取原始状态	按步骤核对完整键值映射和最终恢复；每步错误时立即结束本组	不混入第二连接或聚合查询
+tx-current-read	普通读与锁定读取值差异	两连接 InnoDB，A 建立可重复读快照后 B 更新已有主键并提交	A 重新普通读、FOR UPDATE 读并回滚，另组以 FOR SHARE 对照	记录每步值和实际提交顺序，基于 B 完成时间判断对照是否有效	在 B 已提交后读，最多两连接，每步 5 秒
+tx-nowait	NOWAIT 的单行锁冲突与释放	两个独立事务，A 锁住主键 1，B 可选主键 1 或 2	B 用 FOR UPDATE NOWAIT 分别取两键，A 回滚释放后 B 再取键 1	核对即时冲突诊断、无冲突键值、释放后结果，记录每步耗时	独立会话 2 秒锁等待上限、5 秒总限，最后双方回滚
+tx-skip	SKIP LOCKED 的行集与重新读取	三行按主键排序，A 对其中一行持有独占锁	B 执行有序 FOR UPDATE SKIP LOCKED，回滚两端后在新事务重复	按被锁主键与全量行集核对差集，释放后再核对完整有序结果	仅两连接，锁等待 2 秒、每步 5 秒，非队列压力测试
+tx-disconnect	客户端正常关闭时的未决变更	新建自有会话 A 和观察会话 B，A 开启事务并更新固定行	分别在未提交和已提交后通过驱动正常关闭 A，B 自动提交读取	记录关闭状态和 B 最终值，若需等待最多复查三次且总时长不超 5 秒	不发送管理命令，不关闭其他会话或重启服务
+plan-formats	同一查询的多种 EXPLAIN 表示	固定两张小表和带等值连接的只读 SELECT	比较普通 EXPLAIN、FORMAT=JSON、FORMAT=TREE，另执行原查询保存结果	提取表名、访问方式、连接节点和谓词，按字段存在性记录格式差异	不要求不同格式成本完全一致，不使用写语句
+plan-analyze	估计行数与实际执行行数的区分	固定小表不超过 30 行，设计全量与选择性条件两组查询	对照 EXPLAIN 与 EXPLAIN ANALYZE 只读 SELECT，单独执行查询核对结果	逐节点保留估计、actual rows、loops，检查根输出行数，执行耗时只作观察	单次查询超时 3 秒，不按某个固定时间判定通过
+plan-derived-push	8.0.22 派生表条件下推开关	对分组派生表设置外层分组键条件和聚合值条件，避免表合并	分别设置会话 derived_condition_pushdown 开关，比较原查询、手工移到 WHERE 或 HAVING 的查询	核对结果多重集，解析 JSON 计划的条件位置，未见变化时仅标未观察到	避免 UNION 与 LIMIT 限制，结束恢复 optimizer_switch
+plan-derived-merge	派生表合并与物化观察	简单投影派生表作为可合并候选，另加 DISTINCT 作受限对照	仅调整会话 derived_merge 开关，保存四组 EXPLAIN JSON 和执行结果	按同一 SQL 比较两设置下行集，检查派生表节点或 materialized_from_subquery 标记	不预设代价选择，恢复会话开关，不与条件下推交叉
+plan-semijoin	半连接策略的会话开关对照	固定 IN 正向子查询，内键非空且有重复，外表主键唯一	在 semijoin 开关两态下执行同一 SQL，再与手工去重的连接比对	核对外表主键集合和重复次数，记录连接节点与策略标记，缺少标记不推断源码分支	不覆盖 NOT IN 的三值逻辑，恢复 optimizer_switch
+plan-order	排序路径与有序结果的独立判定	同一小表已有单列索引，排序列唯一，限制前五行	同一排序语句分别允许优化器自由选择和 IGNORE INDEX，记录 EXPLAIN 及实查	检查有序结果相同，提取 key、Extra 或 JSON 中排序字段，计划无差异也保留	不新建索引方案，不根据 filesort 推断磁盘使用
+json-table-scalar	JSON_TABLE 标量列、序号与存在性	固定三元素数组，依次含正常值、缺字段、JSON null	对照 FOR ORDINALITY、EXISTS PATH 及标量 PATH，固定序号排序；区分整个文档为 SQL NULL	按元素列出序号、存在标志、值、NULL 标志和诊断，核对 8.0.22 版本行为	不从 JSON_EXTRACT 推断表函数语义
+json-table-nested	JSON_TABLE 的嵌套行展开	父记录分别带两个元素、空数组和缺失属性	比较单个 NESTED PATH 与两个同层路径，用父子序号标识结果	手工枚举每个父项展开结果、空补行和总行数，无全序时按多重集核对	不对所有同层路径假设笛卡尔积
+json-table-errors	JSON_TABLE 的 ON EMPTY 与 ON ERROR	固定标量类型，控制路径缺失和非标量输入	按目标语法分别写默认、NULL、ERROR 处理，正常行作对照	记录列转换、定义解析及取值错误阶段，分别捕获转换警告和拒绝	不引入实际业务文档
+fn-filter	SUBSTRING 在过滤与投影中的位置	同一小表含定长、变长字节与文本样本，唯一 id	先在投影计算末单位 HEX，再做 WHERE 等值与 IS NULL 对照	按独立预列单位核对命中 id 和三值结果，区分过滤和显示作用	标量参数边界复用 F-str-substring
+fn-key	SUBSTRING 作为分组与排序键	使用同前缀、尾部补齐、中文与 NULL 的短列	比较显式表达式分组、别名及派生表分组，另按表达式和 id 排序	独立核对组多重集、计数与显式次序，记录排序规则	不覆盖索引选择
+fn-join	SUBSTRING 在连接谓词中的位置	左侧三行，右侧包含重复和缺失的末字节键	比较 LEFT JOIN 中 ON 条件与派生表预计算的等价连接；再将右侧过滤放 WHERE	手算左右 id 对、重复次数和补空行，保留不等价组	不对 ON 与 WHERE 强行断言等价
+fn-generated	SUBSTRING 在生成表达式中的求值	固定短二进制输入和末字节计算，目标宽度为一字节	普通投影与 VIRTUAL、STORED 定义逐个对照，插入、更新、NULL	先判定义合法性，再比较独立预列字节、投影与派生列实际 HEX	不含多字节截断到目标列
+fn-bind	SUBSTRING 起点参数的绑定表达	固定文本列按 id 排序，控制负起点和 NULL	常量、SQL PREPARE 参数、原生驱动参数分别执行；每条路径标明类型	比较输出字节和字段元数据，验证实际使用的参数路径	不以驱动模拟填充充当原生参数

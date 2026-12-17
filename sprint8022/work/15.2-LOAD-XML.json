@@ -1,0 +1,1210 @@
+{
+ "id": "15.2-LOAD-XML",
+ "name": "LOAD XML",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.2.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/load-xml.html",
+   "topic": "LOAD XML 语法、默认 <row> 行标签与 ROWS IDENTIFIED BY、三种 XML 格式（属性/子标签/field name）、字段列表与用户变量、IGNORE n LINES/ROWS、SET、与 LOAD DATA 相同的 LOW_PRIORITY/CONCURRENT/LOCAL/REPLACE/IGNORE/CHARACTER SET 语义、CDATA 自 8.0.21 起支持"
+  }
+ ],
+ "syntax": "LOAD XML [LOW_PRIORITY | CONCURRENT] [LOCAL] INFILE 'file_name' [REPLACE | IGNORE] INTO TABLE [db_name.]tbl_name [CHARACTER SET charset_name] [ROWS IDENTIFIED BY '<tagname>'] [IGNORE number {LINES | ROWS}] [(field_name_or_user_var[, ...])] [SET col_name={expr | DEFAULT}[, ...]]。子句顺序固定：文件 → REPLACE/IGNORE → INTO TABLE → CHARACTER SET → ROWS IDENTIFIED BY → IGNORE n → 字段列表 → SET。",
+ "optional_items": [
+  {
+   "item": "LOW_PRIORITY / CONCURRENT",
+   "meaning": "并发修饰符",
+   "range": "语义同 LOAD DATA",
+   "version": "8.0.22",
+   "source": "15.2.10"
+  },
+  {
+   "item": "LOCAL",
+   "meaning": "客户端读文件",
+   "range": "语义同 LOAD DATA；需 local_infile 双方开启",
+   "version": "8.0.22",
+   "source": "15.2.10"
+  },
+  {
+   "item": "REPLACE / IGNORE",
+   "meaning": "唯一键冲突处理",
+   "range": "语义同 LOAD DATA",
+   "version": "8.0.22",
+   "source": "15.2.10"
+  },
+  {
+   "item": "CHARACTER SET",
+   "meaning": "输入字符集",
+   "range": "必须写在 ROWS IDENTIFIED BY 之前",
+   "version": "8.0.22",
+   "source": "15.2.10"
+  },
+  {
+   "item": "ROWS IDENTIFIED BY '<tagname>'",
+   "meaning": "把哪个元素当作一行",
+   "range": "标签名必须是带尖括号的字面量；默认 <row>",
+   "version": "8.0.22",
+   "source": "15.2.10"
+  },
+  {
+   "item": "IGNORE number LINES | ROWS",
+   "meaning": "跳过开头若干行",
+   "range": "语义同 LOAD DATA 的 IGNORE n LINES",
+   "version": "8.0.22",
+   "source": "15.2.10"
+  },
+  {
+   "item": "字段列表",
+   "meaning": "只取部分字段或接进用户变量",
+   "range": "用户变量名必须是 XML 字段名加 @ 前缀",
+   "version": "8.0.22",
+   "source": "15.2.10"
+  },
+  {
+   "item": "SET",
+   "meaning": "赋值与预处理",
+   "range": "语义同 LOAD DATA",
+   "version": "8.0.22",
+   "source": "15.2.10"
+  }
+ ],
+ "branches": [
+  {
+   "form": "LOAD XML INFILE 'person.xml' INTO TABLE person2 ROWS IDENTIFIED BY '<person>'",
+   "subject": "person 表的行（三种 XML 格式混用）",
+   "preconditions": [
+    "secure_file_priv 指向文件目录（非 LOCAL）",
+    "行标签默认 <row>，可用 ROWS IDENTIFIED BY 改",
+    "记录 sql_mode 与字符集"
+   ],
+   "setup": [
+    "CREATE TABLE person2(person_id INT NOT NULL PRIMARY KEY, fname VARCHAR(40) NULL, lname VARCHAR(40) NULL, created TIMESTAMP) ENGINE=InnoDB",
+    "files: person.xml 含属性、子标签、<field name> 三种写法共 8 行；dump.xml 为 <row><field name> 格式"
+   ],
+   "action": "LOAD XML INFILE '@FILEDIR@/person.xml' INTO TABLE person2 ROWS IDENTIFIED BY '<person>'",
+   "variations": [
+    {
+     "axis": "行标签",
+     "replace": "省略 ROWS IDENTIFIED BY 读 dump.xml（默认 <row>）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "字段列表",
+     "replace": "(person_id, fname) 只取两个字段",
+     "kind": "单因素"
+    },
+    {
+     "axis": "用户变量",
+     "replace": "(@person_id, fname, lname) SET person_id=@person_id*10",
+     "kind": "单因素"
+    },
+    {
+     "axis": "跳过行",
+     "replace": "IGNORE 1 ROWS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行标签",
+     "replace": "ROWS IDENTIFIED BY 'person'（不带尖括号）",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "识别出的行数（affected）",
+    "三种格式是否都被解析",
+    "未列出的字段是否取列默认值（NULL）",
+    "用户变量运算后的列值",
+    "IGNORE 1 ROWS 后少一行",
+    "不带尖括号的标签是否被接受"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/load-xml.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "默认 <row> 读 dump.xml 得 2 行；ROWS IDENTIFIED BY '<person>' 读混合格式文件得 8 行，三种格式都被解析"
+    },
+    {
+     "run": "work/evidence/E/load-xml.json",
+     "seq": [
+      19,
+      20
+     ],
+     "proves": "字段列表 (person_id, fname) 仍识别 8 行，未列出的 lname 为 NULL"
+    },
+    {
+     "run": "work/evidence/E/load-xml.json",
+     "seq": [
+      21,
+      22
+     ],
+     "proves": "用户变量 @person_id 经 SET person_id=@person_id*10 后写入 10..80"
+    },
+    {
+     "run": "work/evidence/E/load-xml.json",
+     "seq": [
+      23,
+      24
+     ],
+     "proves": "IGNORE 1 ROWS 跳过首行，affected=7"
+    },
+    {
+     "run": "work/evidence/E/load-xml.json",
+     "seq": [
+      36
+     ],
+     "proves": "ROWS IDENTIFIED BY 'person'（不带尖括号）被接受但 affected=0，未识别任何行"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33
+     ],
+     "proves": "R1 显式断言：默认 <row> 与 ROWS IDENTIFIED BY '<person>' 各载入 2 行；列清单、@var/SET、IGNORE 1 ROWS 均按预期；无尖括号标识时 0 行"
+    }
+   ],
+   "unknown": [
+    "手册要求标签名必须带尖括号，实测不带尖括号不报错但识别不到行；需主模型复核"
+   ],
+   "branch_id": "15.2-LOAD-XML#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "默认 <row> 与 ROWS IDENTIFIED BY '<person>' 分别加载 2 行并读回 (1,'Kapek','Sainnouine'),(2,'Sajon','Rondela')",
+     "字段清单未列 lname 为 NULL；@var/SET 写入 10/20；IGNORE 1 ROWS 只加载 id=2；无尖括号标识时 0 行"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/load-xml.json",
+      "seq": 17
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 28
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 29
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 30
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 31
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 32
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 33
+     }
+    ],
+    "basis": "R1 r1-load-xml.json 显式断言：seq24 目标 ROWS IDENTIFIED BY '<person>' expect_errno=0，seq25 读回 expect_rows=[[1,\"Kapek\",\"Sainnouine\"],[2,\"Sajon\",\"Rondela\"]]；seq22/23 默认 <row>；seq26/27 列清单 NULL；seq28/29 @var SET；seq30/31 IGNORE 1 ROWS；seq32/33 无尖括号 0 行。旧 E/load-xml 第15-36步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD XML INFILE 'cdata.xml' INTO TABLE person6 ROWS IDENTIFIED BY '<person>'",
+   "subject": "CDATA 段与实体",
+   "preconditions": [
+    "CDATA 支持自 MySQL 8.0.21 起（Bug #30753708）"
+   ],
+   "setup": [
+    "files: cdata.xml 含 <![CDATA[Ka<pek]]> 与 <![CDATA[Sajon & Co]]>"
+   ],
+   "action": "LOAD XML INFILE '@FILEDIR@/cdata.xml' INTO TABLE person6 ROWS IDENTIFIED BY '<person>'",
+   "variations": [
+    {
+     "axis": "内容",
+     "replace": "把 CDATA 换成普通转义实体 &lt; 与 &amp;",
+     "kind": "单因素"
+    },
+    {
+     "axis": "字符集",
+     "replace": "CHARACTER SET utf8mb4 与 latin1 对照",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "CDATA 内的尖括号与 & 是否原样写入",
+    "非 ASCII 字符在不同 CHARACTER SET 下的 HEX"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/load-xml.json",
+     "seq": [
+      25,
+      26
+     ],
+     "proves": "CDATA 段内容原样写入：fname 为 'Ka<pek' 与 'Sajon & Co'"
+    },
+    {
+     "run": "work/evidence/E/load-xml.json",
+     "seq": [
+      27,
+      28,
+      29
+     ],
+     "proves": "同一 UTF-8 文件在 CHARACTER SET utf8mb4 下存 C3A9，在 latin1 下存 C383C2A9"
+    },
+    {
+     "run": "work/evidence/E2/load-replace-extra.json",
+     "seq": [
+      33,
+      34
+     ],
+     "proves": "普通 XML 实体 &lt;/&amp; 解码为 <x>&y"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+     "seq": [
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "R1 显式断言：CDATA 内容原样写入；同一 UTF-8 文件 utf8mb4 存 C3A9、latin1 存 C383C2A9"
+    }
+   ],
+   "unknown": [
+    "8.0.21 之前不支持 CDATA 的历史行为不在目标版本范围内"
+   ],
+   "branch_id": "15.2-LOAD-XML#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CDATA 段原样写入 fname 'Ka<pek' 与 'Sajon & Co'",
+     "同一 UTF-8 文件在 utf8mb4 下 HEX C3A9、latin1 下 C383C2A9"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/load-xml.json",
+      "seq": 25
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 34
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 35
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 36
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 37
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 38
+     }
+    ],
+    "basis": "R1 r1-load-xml.json 显式断言：seq34 目标 CDATA 加载 expect_errno=0，seq35 读回 expect_rows=[[1,\"Ka<pek\",\"Sainnouine\"],[2,\"Sajon & Co\",\"Rondela\"]]；seq36/37 两种字符集加载 expect_errno=0，seq38 HEX 读回 [[\"C3A9\",\"C383C2A9\"]]。旧 E/load-xml 第25-29步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD XML INFILE 'extra.xml' INTO TABLE p_extra ROWS IDENTIFIED BY '<person>'",
+   "subject": "XML 中多出的字段与缺失的字段",
+   "preconditions": [
+    "没有对应列的字段被跳过",
+    "缺失字段的列取列默认值"
+   ],
+   "setup": [
+    "files: extra.xml 第 1 行多一个 nickname 属性，第 2 行缺 lname"
+   ],
+   "action": "LOAD XML INFILE '@FILEDIR@/extra.xml' INTO TABLE p_extra ROWS IDENTIFIED BY '<person>'",
+   "variations": [
+    {
+     "axis": "字段",
+     "replace": "把多出的字段名改成与列同名",
+     "kind": "单因素"
+    },
+    {
+     "axis": "字段",
+     "replace": "整行缺失必填列（NOT NULL 无默认值）",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "多出的字段是否被跳过",
+    "缺失字段的列是否为 NULL",
+    "affected 是否仍计入该行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/load-xml.json",
+     "seq": [
+      30,
+      31
+     ],
+     "proves": "两行都被识别（affected=2）；多出的 nickname 被跳过，第 2 行缺失的 lname 为 NULL"
+    },
+    {
+     "run": "work/evidence/E2/load-replace-extra.json",
+     "seq": [
+      37
+     ],
+     "proves": "缺 NOT NULL 无默认值列报 1263，行不写入"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+     "seq": [
+      39,
+      40,
+      41
+     ],
+     "proves": "R1 显式断言：多余标签被跳过、缺失列写 NULL；缺 NOT NULL 列报 1263"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-LOAD-XML#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "XML 多出字段被跳过、缺失字段写 NULL，两行都识别并读回 [[1,'Kapek',0],[2,'Sajon',1]]",
+     "缺 NOT NULL 无默认值列报 1263"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/load-xml.json",
+      "seq": 30
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 39
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 40
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 41
+     }
+    ],
+    "basis": "R1 r1-load-xml.json 显式断言：seq39 目标加载 expect_errno=0；seq40 读回 expect_rows=[[1,\"Kapek\",0],[2,\"Sajon\",1]]；seq41 缺 NOT NULL 列 expect_errno=1263。旧 E/load-xml 第30/31步与 load-replace-extra 第37步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD XML INFILE 'dump.xml' REPLACE INTO TABLE person",
+   "subject": "person 表的唯一键冲突",
+   "preconditions": [
+    "person 已有 (1,Kapek,Sainnouine)、(2,Sajon,Rondela)"
+   ],
+   "setup": [
+    "files: dump.xml 含同样的两行"
+   ],
+   "action": "LOAD XML INFILE '@FILEDIR@/dump.xml' REPLACE INTO TABLE person",
+   "variations": [
+    {
+     "axis": "冲突策略",
+     "replace": "IGNORE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "冲突策略",
+     "replace": "都不写",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "来源",
+     "replace": "LOAD XML LOCAL INFILE（需 local_infile=ON）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected 与警告",
+    "无修饰符时的 errno（1062）",
+    "REPLACE 与 IGNORE 下表内行数",
+    "LOCAL 是否成功"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/load-xml.json",
+     "seq": [
+      32,
+      33,
+      34,
+      35
+     ],
+     "proves": "无修饰符报 1062；REPLACE 成功（affected=2）；IGNORE 给两条 1062 警告且 affected=0；表内始终 2 行"
+    },
+    {
+     "run": "work/evidence/E/load-xml.json",
+     "seq": [
+      39,
+      40,
+      41
+     ],
+     "proves": "SET GLOBAL local_infile=ON 后 LOAD XML LOCAL INFILE 成功写入 2 行"
+    },
+    {
+     "run": "work/evidence/E/replace-counts.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "LOAD XML REPLACE 冲突 1 行时 affected=2；两行都冲突且其中一行新旧值相同时 affected=3（相同行只计 1）"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+     "seq": [
+      15,
+      42,
+      43,
+      44,
+      45
+     ],
+     "proves": "R1 显式断言：默认遇重复键报 1062；REPLACE、IGNORE 均成功，表保持 2 行"
+    }
+   ],
+   "unknown": [
+    "LOAD XML REPLACE 的 affected 是否与普通 REPLACE 一样在值相同时只计 1，已在 replace-counts.json 观察到但未做多组验证"
+   ],
+   "branch_id": "15.2-LOAD-XML#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "默认遇重复键报 1062；REPLACE 成功后表保持 2 行；IGNORE 成功"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/load-xml.json",
+      "seq": 33
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 42
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 43
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 44
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 45
+     }
+    ],
+    "basis": "R1 r1-load-xml.json 显式断言：seq42 无修饰符重复键 expect_errno=1062；seq43 目标 REPLACE expect_errno=0；seq44 IGNORE expect_errno=0（warnings 含 1062×2）；seq45 COUNT(*) expect_rows=[[2]]。旧 E/load-xml 第32-35步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD XML INFILE 'nope.xml' / 'notxml.csv'",
+   "subject": "文件不存在与非 XML 内容",
+   "preconditions": [
+    "非 LOCAL 路径受 secure_file_priv 约束"
+   ],
+   "setup": [
+    "files: notxml.csv = '1,10\\n'"
+   ],
+   "action": "LOAD XML INFILE '@FILEDIR@/nope.xml' INTO TABLE person2 ROWS IDENTIFIED BY '<person>'",
+   "variations": [
+    {
+     "axis": "文件",
+     "replace": "加载非 XML 文件 notxml.csv",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "路径",
+     "replace": "LOCAL 指向不存在的文件",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "路径",
+     "replace": "非 LOCAL 指向 secure_file_priv 之外的路径",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "文件不存在的 errno（13）",
+    "非 XML 文件是否报错或静默 0 行",
+    "LOCAL 文件不存在的 errno（1017）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/load-xml.json",
+     "seq": [
+      37,
+      38,
+      42
+     ],
+     "proves": "非 LOCAL 文件不存在报 13；非 XML 的 CSV 文件被接受但 affected=0；LOCAL 文件不存在报 1017"
+    },
+    {
+     "run": "work/evidence/E2/load-replace-extra.json",
+     "seq": [
+      35
+     ],
+     "proves": "畸形 XML（未闭合标签）不报错 affected=0"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+     "seq": [
+      46,
+      47,
+      48,
+      49
+     ],
+     "proves": "R1 显式断言：非 XML 的 CSV 文件被接受但 0 行；文件缺失报 13；LOCAL 文件缺失报 1017"
+    }
+   ],
+   "unknown": [
+    "secure_file_priv 之外的路径未测（预期 1290）"
+   ],
+   "branch_id": "15.2-LOAD-XML#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "文件不存在报 13；非 XML 文件被接受且 affected=0；LOCAL 文件不存在报 1017"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/load-xml.json",
+      "seq": 37
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 46
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 47
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 48
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 49
+     }
+    ],
+    "basis": "R1 r1-load-xml.json 显式断言：seq46 目标缺失文件 expect_errno=13；seq47 非 XML 文件 expect_errno=0；seq48 COUNT(*) 仍为 2；seq49 LOCAL 缺失文件 expect_errno=1017。旧 E/load-xml 第37/38/42步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD XML INFILE '@FILEDIR@/entity.xml' INTO TABLE x ROWS IDENTIFIED BY '<row>'",
+   "subject": "XML 实体解码、畸形 XML 与缺 NOT NULL 列",
+   "preconditions": [
+    "x(id INT NOT NULL PRIMARY KEY, s VARCHAR(40), v INT)；entity.xml 含 &lt; &amp;；bad.xml 未闭合；xnn 的 v NOT NULL"
+   ],
+   "setup": [
+    "CREATE TABLE x(id INT NOT NULL PRIMARY KEY, s VARCHAR(40), v INT) ENGINE=InnoDB",
+    "CREATE TABLE xnn(id INT NOT NULL PRIMARY KEY, v INT NOT NULL) ENGINE=InnoDB"
+   ],
+   "action": "LOAD XML INFILE '@FILEDIR@/entity.xml' INTO TABLE x ROWS IDENTIFIED BY '<row>'",
+   "variations": [
+    {
+     "axis": "XML 合法性",
+     "replace": "LOAD XML INFILE '@FILEDIR@/bad.xml' INTO TABLE x ROWS IDENTIFIED BY '<row>'",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "缺 NOT NULL",
+     "replace": "LOAD XML INFILE '@FILEDIR@/notnull.xml' INTO TABLE xnn ROWS IDENTIFIED BY '<row>'",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "实体后的 s 文本与 HEX",
+    "畸形 XML 的 errno/affected",
+    "缺 NOT NULL 列的错误码与表是否为空"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/load-replace-extra.json",
+     "seq": [
+      33,
+      34,
+      35,
+      37
+     ],
+     "proves": "&lt;x&gt;&amp;y 解码为 <x>&y（HEX 3C783E2679）；未闭合的 bad.xml 不报错 affected=0；缺 NOT NULL 列报 1263 且表保持为空"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+     "seq": [
+      50,
+      51,
+      52,
+      53,
+      41
+     ],
+     "proves": "R1 显式断言：实体 &lt;/&amp; 解码为 <x>&y（HEX 3C783E2679）；畸形 XML 0 行；缺 NOT NULL 列报 1263"
+    }
+   ],
+   "unknown": [
+    "畸形 XML 被静默接受为 0 行是 8.0.22 实测行为，不要写成解析错误"
+   ],
+   "branch_id": "15.2-LOAD-XML#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "实体 &lt;/&amp; 解码为 <x>&y（HEX 3C783E2679）",
+     "畸形 XML 不报错且 0 行；缺 NOT NULL 列报 1263"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/load-replace-extra.json",
+      "seq": 33
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 50
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 51
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 52
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 53
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 41
+     }
+    ],
+    "basis": "R1 r1-load-xml.json 显式断言：seq50 目标实体加载 expect_errno=0；seq51 读回 expect_rows=[[1,\"<x>&y\",\"3C783E2679\",5]]；seq52/53 畸形 XML 成功且行数保持 1；seq41 缺 NOT NULL 列 expect_errno=1263。旧 E2 第33-37步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD XML INFILE '@FILEDIR@/one.xml' INTO TABLE x ROWS IDENTIFIED BY '<row>' IGNORE 1 LINES",
+   "subject": "IGNORE n LINES、LOW_PRIORITY/CONCURRENT 与 LOCAL 开关",
+   "preconditions": [
+    "x 已有 id=1，one.xml 有 id=1,2 两行"
+   ],
+   "setup": [
+    "CREATE TABLE x(id INT NOT NULL PRIMARY KEY, s VARCHAR(40), v INT) ENGINE=InnoDB"
+   ],
+   "action": "LOAD XML INFILE '@FILEDIR@/one.xml' INTO TABLE x ROWS IDENTIFIED BY '<row>' IGNORE 1 LINES",
+   "variations": [
+    {
+     "axis": "修饰",
+     "replace": "LOAD XML LOW_PRIORITY INFILE '@FILEDIR@/one.xml' INTO TABLE x ROWS IDENTIFIED BY '<row>'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "修饰",
+     "replace": "LOAD XML CONCURRENT INFILE '@FILEDIR@/one.xml' INTO TABLE x ROWS IDENTIFIED BY '<row>'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "LOCAL",
+     "replace": "LOAD XML LOCAL INFILE '@FILEDIR@/one.xml' INTO TABLE x ROWS IDENTIFIED BY '<row>'（local_infile 关闭）",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "affected 与跳过首行后只载入 id=2",
+    "LOW_PRIORITY/CONCURRENT 是否被接受",
+    "LOCAL 关闭时 3948、开启后成功"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/load-replace-extra.json",
+     "seq": [
+      39,
+      40,
+      41,
+      42,
+      43
+     ],
+     "proves": "IGNORE 1 LINES 跳过首行只载入 id=2；LOW_PRIORITY/CONCURRENT 被解析（随后因重复键报 1062 而非语法错）；local_infile 关闭时 LOCAL 报 3948"
+    },
+    {
+     "run": "work/evidence/E2/call-do-handler-import-extra.json",
+     "seq": [
+      77,
+      79,
+      80
+     ],
+     "proves": "SET GLOBAL local_infile=ON 后 LOAD XML LOCAL 成功载入 1 行"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+     "seq": [
+      19,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      21
+     ],
+     "proves": "R1 显式断言：IGNORE 1 LINES 跳过首行；LOW_PRIORITY/CONCURRENT 因重复键报 1062；LOCAL 成功 1 行，关闭 local_infile 报 3948"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-LOAD-XML#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "IGNORE 1 LINES 跳过首行；两行文件 two.xml 跳过首行后仅载入 id=2（读回 [[1,'a',1],[2,'b',2]]），单行 one.xml 被完全跳过（读回保持一行）",
+     "LOW_PRIORITY/CONCURRENT 因重复键报 1062；LOCAL 成功载入 1 行，关闭 local_infile 报 3948"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/load-replace-extra.json",
+      "seq": 39
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 54
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 55
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 56
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 57
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 58
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 59
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 60
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 61
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 62
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 63
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 21
+     }
+    ],
+    "basis": "R1 r1-load-xml.json 显式断言：seq54/55 单行 one.xml 配 IGNORE 1 LINES 后读回仍为 [[1,\"a\",1]]；seq56 LOAD XML IGNORE 1 LINES expect_errno=0，seq57 读回 expect_rows=[[1,\"a\",1],[2,\"b\",2]] 证明跳过首行并载入第二行；seq58/59 LOW_PRIORITY/CONCURRENT expect_errno=1062；seq60/61 LOCAL 成功并读回；seq63 关闭 local_infile 后 expect_errno=3948。旧 E2 第39-43步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD XML INFILE '@FILEDIR@/person.xml' INTO TABLE person9 ROWS IDENTIFIED BY '<person>' (@person_id, fname, lname) SET id=@person_id*10",
+   "subject": "LOAD XML 的列清单、用户变量与 SET",
+   "preconditions": [
+    "person9(id INT, fname VARCHAR(20), lname VARCHAR(20))",
+    "person.xml 含 2 个 <person> 行"
+   ],
+   "setup": [
+    "CREATE TABLE person9(id INT, fname VARCHAR(20), lname VARCHAR(20))"
+   ],
+   "action": "LOAD XML INFILE '@FILEDIR@/person.xml' INTO TABLE person9 ROWS IDENTIFIED BY '<person>' (@person_id, fname, lname) SET id=@person_id*10",
+   "variations": [
+    {
+     "axis": "直接列名",
+     "replace": "(id, fname, lname)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "只取部分列",
+     "replace": "(person_id, fname)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected=2",
+    "SELECT id,fname,lname FROM person9 ORDER BY id",
+    "用户变量是否按行更新"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+     "seq": [
+      64,
+      65
+     ],
+     "proves": "R1 显式断言：列清单配 @person_id 与 SET 后写入 (10,Kapek,Sainnouine),(20,Sajon,Rondela)"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-LOAD-XML#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 64
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 65
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 64
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 65
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "LOAD XML INFILE '@FILEDIR@/person.xml' INTO TABLE person9 ROWS IDENTIFIED BY '<person>' (@person_id, fname, lname) SET id=@person_id*10"
+    ]
+   }
+  },
+  {
+   "form": "LOAD XML INFILE '@FILEDIR@/person.xml' INTO TABLE person8 ROWS IDENTIFIED BY 'person'",
+   "subject": "ROWS IDENTIFIED BY 缺少尖括号",
+   "preconditions": [
+    "person8(person_id INT, fname VARCHAR(20), lname VARCHAR(20))"
+   ],
+   "setup": [
+    "CREATE TABLE person8(person_id INT, fname VARCHAR(20), lname VARCHAR(20))"
+   ],
+   "action": "LOAD XML INFILE '@FILEDIR@/person.xml' INTO TABLE person8 ROWS IDENTIFIED BY 'person'",
+   "variations": [
+    {
+     "axis": "带尖括号",
+     "replace": "ROWS IDENTIFIED BY '<person>'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "省略 ROWS IDENTIFIED BY",
+     "replace": "默认按 <row> 识别",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno=0",
+    "affected=0",
+    "SELECT COUNT(*) FROM person8"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+     "seq": [
+      32,
+      33
+     ],
+     "proves": "R1 显式断言：ROWS IDENTIFIED BY 'person' 不带尖括号时语句成功但未识别任何行，affected=0"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-LOAD-XML#B9",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 32
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 33
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 32
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-xml.json",
+      "seq": 33
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "LOAD XML INFILE '@FILEDIR@/person.xml' INTO TABLE person8 ROWS IDENTIFIED BY 'person'"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "行标签",
+   "normal": [
+    "默认 <row>",
+    "ROWS IDENTIFIED BY '<tag>'"
+   ],
+   "boundary": [
+    "同文件多种行标签"
+   ],
+   "abnormal": [
+    "标签不带尖括号"
+   ],
+   "note": "不带尖括号被接受但识别不到行"
+  },
+  {
+   "axis": "列表示",
+   "normal": [
+    "属性",
+    "子标签",
+    "<field name>"
+   ],
+   "boundary": [
+    "同一文件混用三种"
+   ],
+   "abnormal": [
+    "多出的字段",
+    "缺失的字段"
+   ],
+   "note": "三种格式自动识别"
+  },
+  {
+   "axis": "字段",
+   "normal": [
+    "普通文本",
+    "CDATA",
+    "非 ASCII"
+   ],
+   "boundary": [
+    "空元素",
+    "实体转义"
+   ],
+   "abnormal": [
+    "整行缺必填列"
+   ],
+   "note": "CDATA 自 8.0.21 起支持"
+  },
+  {
+   "axis": "映射",
+   "normal": [
+    "全字段",
+    "字段列表子集",
+    "用户变量 + SET"
+   ],
+   "boundary": [
+    "IGNORE n ROWS"
+   ],
+   "abnormal": [
+    "用户变量名不匹配字段名"
+   ],
+   "note": "用户变量名必须是字段名加 @"
+  },
+  {
+   "axis": "来源",
+   "normal": [
+    "服务器端 INFILE",
+    "LOCAL INFILE"
+   ],
+   "boundary": [
+    "secure_file_priv 目录内/外"
+   ],
+   "abnormal": [
+    "文件不存在",
+    "非 XML 文件",
+    "local_infile 关闭"
+   ],
+   "note": "非 LOCAL 缺失文件报 13，LOCAL 报 1017"
+  },
+  {
+   "axis": "冲突",
+   "normal": [
+    "无冲突",
+    "REPLACE",
+    "IGNORE"
+   ],
+   "boundary": [
+    "REPLACE 时新旧值相同"
+   ],
+   "abnormal": [
+    "都不写"
+   ],
+   "note": "无修饰符报 1062"
+  },
+  {
+   "axis": "字符集",
+   "normal": [
+    "utf8mb4",
+    "latin1"
+   ],
+   "boundary": [
+    "binary"
+   ],
+   "abnormal": [
+    "不支持的字符集"
+   ],
+   "note": "CHARACTER SET 必须写在 ROWS IDENTIFIED BY 之前"
+  }
+ ],
+ "combinable": [
+  "可与 REPLACE/IGNORE、LOCAL、CHARACTER SET、字段列表、用户变量、SET、IGNORE n ROWS 组合"
+ ],
+ "exclusive": [
+  "CHARACTER SET 必须写在 ROWS IDENTIFIED BY 之前",
+  "字段列表与 SET 必须在行标签与 IGNORE 子句之后"
+ ],
+ "version_limits": [
+  "MySQL 8.0.21 起 LOAD XML 支持源 XML 中的 CDATA 段（Bug #30753708、Bug #98199），8.0.22 可用",
+  "refman/8.0 的 load-xml.html 未标注 8.0.23 及之后新增语法",
+  "8.0.22 对未闭合标签等畸形 XML 不报错且 affected=0（E2 load-replace seq 35）",
+  "XML 实体 &lt;/&amp; 在 8.0.22 正常解码（E2 load-replace seq 33-34）",
+  "缺 NOT NULL 无默认值列报 1263（E2 load-replace seq 37）",
+  "LOAD XML 的 IGNORE n LINES 可用；LOW_PRIORITY/CONCURRENT 被接受（E2 load-replace seq 39-42）",
+  "LOAD XML LOCAL 在 local_infile 关闭时报 3948，开启后成功（E2 load-replace seq 43；call-do-handler-import seq 77-80）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/E/load-xml.json",
+   "work/evidence/E/replace-counts.json",
+   "work/evidence/E2/load-replace-extra.json",
+   "work/evidence/E2/call-do-handler-import-extra.json",
+   "work/evidence/R1/E-dml/r1-load-xml.json"
+  ],
+  "notes": "服务端 INFILE 与 LOCAL 都真实执行；覆盖默认 <row>、ROWS IDENTIFIED BY、三种格式混用、字段列表、用户变量 + SET、IGNORE 1 ROWS、CDATA、字符集、多出/缺失字段、REPLACE/IGNORE/无修饰、LOCAL、文件不存在与非 XML 文件；E2 新增覆盖 XML 实体、畸形 XML（0 行不报错）、缺 NOT NULL（1263）、IGNORE n LINES、LOW_PRIORITY/CONCURRENT、LOCAL 关闭/开启"
+ },
+ "omissions": [
+  "未测：secure_file_priv 之外的路径（预期 1290）",
+  "未测：格式错误但部分可解析的 XML 的逐行诊断",
+  "未测：更深层 XML 结构（嵌套标签、重复标签）与字段映射"
+ ],
+ "next": [
+  "补 secure_file_priv 之外路径与更深 XML 结构的负例",
+  "补与 LOAD DATA 同一夹具的字段名大小写/空白差异"
+ ],
+ "notes_for_integrator": "需要复核：手册要求 ROWS IDENTIFIED BY 的标签名带尖括号，实测不带尖括号不报错但 affected=0（load-xml.json seq 36）。另：非 XML 文件被接受且 affected=0（seq 38），不要写成解析错误。 E2 补充：畸形 XML 在 8.0.22 不报错但 affected=0；实体解码与缺 NOT NULL 报 1263 已实测；LOCAL 关闭 3948、开启成功（E2 load-replace seq 33-43；call-do-handler-import seq 77-80）。",
+ "card": {
+  "form": "LOAD XML [LOW_PRIORITY|CONCURRENT] [LOCAL] INFILE 'f' [REPLACE|IGNORE] INTO TABLE t [CHARACTER SET cs] [ROWS IDENTIFIED BY '<tag>'] [IGNORE n ROWS] [(field|@var,...)] [SET col=expr,...]",
+  "aliases": "LOAD XML INFILE|LOAD XML LOCAL INFILE",
+  "axes": "行标签=默认row|自定义标签|不带尖括号；列表示=属性|子标签|field带name|混用；字段=普通文本|CDATA|非ASCII|多出字段|缺失字段；映射=全字段|字段子集|用户变量|SET表达式；来源=服务器|LOCAL|文件不存在|非XML文件；冲突=无|REPLACE|IGNORE|都不写；字符集=utf8mb4|latin1|binary；XML 合法性=格式正确|未闭合标签；LOCAL 开关=开|关",
+  "variants": "同一行改用属性和子标签与 field name 三种写法；自定义行标签并跳过首行；经用户变量转换后赋值；把 CDATA 换成普通实体；重复键在默认/IGNORE/REPLACE 下对照；同一文件用 utf8mb4 与 latin1 加载后比 HEX；加入 XML 实体 &lt;/&amp; 并比 HEX；用未闭合标签的畸形 XML；缺 NOT NULL 列；用 local_infile 关闭/开启对照 LOCAL",
+  "check": "比对识别行数（affected）、名称映射、缺列默认值、CDATA 与转义后的文本、HEX、警告与错误码；核对畸形 XML 的 0 行静默、1263 与 3948",
+  "limits": "子句顺序固定（CHARACTER SET 在 ROWS IDENTIFIED BY 之前，字段列表与 SET 在最后）；行标签不带尖括号时识别不到行；非 XML 文件被接受且 affected=0；CDATA 自 8.0.21 起支持；LOCAL 需双方开启 local_infile；畸形 XML 在 8.0.22 静默 affected=0；缺 NOT NULL 列 1263；LOCAL 关闭 3948"
+ }
+}

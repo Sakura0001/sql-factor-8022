@@ -1,0 +1,506 @@
+{
+ "id": "15.7-DROP-USER",
+ "name": "DROP USER",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.1.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/drop-user.html",
+   "topic": "DROP USER [IF EXISTS] user [, user] ...；需全局 CREATE USER 或 mysql 系统库 DELETE 权限；read_only 时需 CONNECTION_ADMIN/SUPER；移除账户及所有权限行；mandatory_roles 中角色不可删；8.0.22 起作为存储对象 DEFINER 的账户：无 SET_USER_ID 报错，有则成功并带警告；不会自动关闭已打开会话；不自动删除该用户创建的对象"
+  },
+  {
+   "section": "8.2.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/account-names.html",
+   "topic": "账户名 'user'@'host'，省略 host 默认 %"
+  },
+  {
+   "section": "8.2.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/privilege-changes.html",
+   "topic": "权限变更生效时机"
+  }
+ ],
+ "syntax": "DROP USER [IF EXISTS] user [, user] ...；user 为 'name' 或 'name'@'host'（省略 host 为 '%'）。",
+ "optional_items": [
+  {
+   "item": "IF EXISTS",
+   "meaning": "账户不存在时产生警告而非错误",
+   "range": "8.0.22 实测 Note 3162",
+   "version": "8.0.22",
+   "source": "15.7.1.5"
+  },
+  {
+   "item": "user [, user] ...",
+   "meaning": "一次删除多个账户，全成或全回滚",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.1.5"
+  },
+  {
+   "item": "orphan DEFINER 保护",
+   "meaning": "作为存储对象 DEFINER 的账户删除受 SET_USER_ID 影响",
+   "range": "8.0.22 新增（实测）",
+   "version": "8.0.22",
+   "source": "15.7.1.5"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DROP USER user",
+   "subject": "删除账户及其权限",
+   "preconditions": [
+    "账户存在",
+    "root/有权限账户"
+   ],
+   "setup": [
+    "CREATE USER 'du'@'localhost' IDENTIFIED BY 'x'",
+    "GRANT SELECT ON d.* TO 'du'@'localhost'"
+   ],
+   "action": "DROP USER 'du'@'localhost'",
+   "variations": [
+    {
+     "axis": "多账户",
+     "replace": "DROP USER 'u4'@'localhost', 'u5'@'localhost'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "删除后授权表",
+     "replace": "SHOW GRANTS FOR 'du'@'localhost' 报 1141），mysql.user 行数 0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "重建同名账户",
+     "replace": "DROP 后重建 du，SHOW GRANTS 仅 USAGE（旧权限不恢复）",
+     "kind": "边界"
+    },
+    {
+     "axis": "删除角色账户",
+     "replace": "DROP USER 'dr'（角色）成功",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "mysql.user 行是否消失",
+    "SHOW GRANTS 是否报 1141",
+    "重建同名账户是否继承旧权限（不继承）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      64,
+      67,
+      93
+     ],
+     "proves": "DROP USER 单账户、多账户成功"
+    },
+    {
+     "run": "work/evidence/G1/accounts4.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "删除带 SELECT 授权的 du 后 SHOW GRANTS 报 1141、mysql.user 无 du 行；重建同名账户只有 USAGE"
+    },
+    {
+     "run": "work/evidence/G1/accounts4.json",
+     "seq": [
+      12,
+      13,
+      14
+     ],
+     "proves": "DROP USER 可删除角色账户 dr"
+    }
+   ],
+   "unknown": [
+    "已打开会话是否立即断开未测（probe 只保持 root 连接）"
+   ],
+   "branch_id": "15.7-DROP-USER#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP USER [IF EXISTS] 不存在账户",
+   "subject": "存在性",
+   "preconditions": [
+    "账户不存在"
+   ],
+   "setup": [
+    "CREATE USER 'u3b'@'localhost'",
+    "DROP USER 'u3b'@'localhost'"
+   ],
+   "action": "DROP USER 'u3b'@'localhost'",
+   "variations": [
+    {
+     "axis": "无 IF EXISTS",
+     "replace": "报 1396",
+     "kind": "负例"
+    },
+    {
+     "axis": "IF EXISTS",
+     "replace": "DROP USER IF EXISTS 'u3b'@'localhost' 成功 + Note 3162",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "1396 与 Note 3162"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      65,
+      66
+     ],
+     "proves": "无 IF EXISTS 报 1396；IF EXISTS 成功并返回 Note 3162"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-DROP-USER#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP USER 多账户原子性",
+   "subject": "含不存在账户时回滚",
+   "preconditions": [
+    "u20 存在，nosuch 不存在"
+   ],
+   "setup": [
+    "CREATE USER 'u20'@'localhost' IDENTIFIED BY 'x'"
+   ],
+   "action": "DROP USER 'u20'@'localhost', 'nosuch'@'%'",
+   "variations": [
+    {
+     "axis": "失败后确认",
+     "replace": "SHOW CREATE USER 'u20'@'localhost' 仍存在",
+     "kind": "单因素"
+    },
+    {
+     "axis": "重试",
+     "replace": "DROP USER 'u20'@'localhost' 成功",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误码 1396",
+    "u20 是否保留"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      91,
+      92,
+      93
+     ],
+     "proves": "含不存在账户的 DROP USER 报 1396；u20 仍存在；随后单独删除成功"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-DROP-USER#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP USER 删除角色账户 / DROP ROLE 删除普通账户",
+   "subject": "账户与角色共用表",
+   "preconditions": [
+    "dr 为角色，du2 为解锁普通用户",
+    "root 具备 CREATE USER 权限"
+   ],
+   "setup": [
+    "CREATE ROLE 'dr'",
+    "CREATE USER 'du2'@'localhost'"
+   ],
+   "action": "DROP USER 'dr'",
+   "variations": [
+    {
+     "axis": "反向",
+     "replace": "DROP ROLE 'du2'@'localhost'（root 有 CREATE USER 权限时成功）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "两类账户是否都能被两种语句删除"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts4.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+     ],
+     "proves": "DROP USER 可删角色 dr；DROP ROLE 可删解锁普通用户 du2"
+    }
+   ],
+   "unknown": [
+    "仅 DROP ROLE 权限的账户能否删解锁普通用户（文档说不能）未测"
+   ],
+   "branch_id": "15.7-DROP-USER#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP USER 删除作为存储对象 DEFINER 的账户",
+   "subject": "8.0.22 orphan DEFINER 保护",
+   "preconditions": [
+    "账户被存储例程 DEFINER 引用",
+    "是否存在 SET_USER_ID"
+   ],
+   "setup": [
+    "CREATE USER 'od4'@'localhost'",
+    "CREATE DEFINER='od4'@'localhost' PROCEDURE d.r() SELECT 3"
+   ],
+   "action": "（无 SET_USER_ID）DROP USER 'od4'@'localhost'",
+   "variations": [
+    {
+     "axis": "无 SET_USER_ID",
+     "replace": "报 4006，账户保留",
+     "kind": "版本边界"
+    },
+    {
+     "axis": "有 SET_USER_ID",
+     "replace": "GRANT SET_USER_ID 后 DROP USER 成功并带 4005 警告；存储对象保留",
+     "kind": "单因素"
+    },
+    {
+     "axis": "孤立 DEFINER 场景",
+     "replace": "已有孤立对象时 CREATE USER 同名账户报 4006（见 CREATE USER 条目）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误码 4006 / 警告 4005",
+    "账户是否被删",
+    "对象是否保留"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts5.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      30
+     ],
+     "proves": "无 SET_USER_ID 时 DROP USER/RENAME USER 报 4006 且账户保留；授予 SET_USER_ID 后 DROP USER 成功并带 4005 警告，存储例程 d.r 仍可随后单独 DROP PROCEDURE"
+    }
+   ],
+   "unknown": [
+    "与 8.0.21 行为的对比未执行"
+   ],
+   "branch_id": "15.7-DROP-USER#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP USER 与已打开会话/对象归属",
+   "subject": "会话与对象不自动清理",
+   "preconditions": [
+    "被删用户有已打开会话或创建的存储对象"
+   ],
+   "setup": [
+    "CREATE USER 'sess'@'localhost'",
+    "（理想：以 sess 打开连接，probe 不支持）"
+   ],
+   "action": "DROP USER 'sess'@'localhost'",
+   "variations": [
+    {
+     "axis": "对象保留",
+     "replace": "已用 accounts5 观察到 DEFINER 例程在账户删除后仍存在并可 DROP PROCEDURE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "已打开会话",
+     "replace": "文档：不自动关闭，关闭前删除不生效；未测",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "现有会话在 DROP 后是否仍可执行",
+    "对象是否仍存在"
+   ],
+   "status": "candidate",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts5.json",
+     "seq": [
+      12,
+      13,
+      20
+     ],
+     "proves": "账户 od3 在有 SET_USER_ID 时删除后，其 DEFINER 存储例程 d.q 仍存在，随后可单独 DROP PROCEDURE d.q（佐证对象不自动删除；会话行为未测）"
+    }
+   ],
+   "unknown": [
+    "已打开会话在 DROP USER 后是否继续可用未测，probe 固定 root 连接"
+   ],
+   "branch_id": "15.7-DROP-USER#B6",
+   "citation": "candidate"
+  },
+  {
+   "form": "DROP USER 权限与 read_only 环境",
+   "subject": "权限前提",
+   "preconditions": [
+    "需全局 CREATE USER 或 mysql 系统库 DELETE 权限",
+    "read_only 时需 CONNECTION_ADMIN/SUPER"
+   ],
+   "setup": [],
+   "action": "DROP USER 'permuser'",
+   "variations": [
+    {
+     "axis": "权限不足",
+     "replace": "未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "read_only",
+     "replace": "未执行",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "错误码"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 固定 root，权限/只读分支未测"
+   ],
+   "branch_id": "15.7-DROP-USER#B7",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "存在性",
+   "normal": [
+    "存在账户"
+   ],
+   "boundary": [
+    "IF EXISTS"
+   ],
+   "abnormal": [
+    "不存在且无 IF EXISTS（1396）"
+   ],
+   "note": "IF EXISTS 返回 Note 3162"
+  },
+  {
+   "axis": "数量与原子性",
+   "normal": [
+    "单个",
+    "多个"
+   ],
+   "boundary": [
+    "含不存在账户"
+   ],
+   "abnormal": [
+    "多账户部分不存在（整条回滚）"
+   ],
+   "note": "已验证回滚"
+  },
+  {
+   "axis": "账户类型",
+   "normal": [
+    "普通用户",
+    "角色"
+   ],
+   "boundary": [
+    "锁定账户",
+    "孤立 DEFINER 账户"
+   ],
+   "abnormal": [
+    "mandatory_roles 中角色不可删除（3628，经 DROP ROLE 验证）"
+   ],
+   "note": "用户/角色共用账户表"
+  },
+  {
+   "axis": "权限与对象",
+   "normal": [
+    "无授权用户",
+    "带授权用户（删除后授权行清除）"
+   ],
+   "boundary": [
+    "重建同名账户不继承旧权限"
+   ],
+   "abnormal": [
+    "存储对象 DEFINER 账户（4005/4006）"
+   ],
+   "note": "对象与会话不自动清理"
+  },
+  {
+   "axis": "权限环境",
+   "normal": [
+    "root"
+   ],
+   "boundary": [
+    "read_only=ON"
+   ],
+   "abnormal": [
+    "无 CREATE USER/DELETE 权限（未测）"
+   ],
+   "note": "权限分支仅文档"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE USER、GRANT、REVOKE、RENAME USER、SHOW GRANTS 组合",
+  "可与 orphan DEFINER/SET_USER_ID 交互",
+  "可与 mysql.user 查询对照"
+ ],
+ "exclusive": [
+  "mandatory_roles 中角色不能删除",
+  "无 IF EXISTS 时不存在账户报错",
+  "8.0.22 下无 SET_USER_ID 删除作为 DEFINER 的账户报 4006"
+ ],
+ "version_limits": [
+  "8.0.22 实测：IF EXISTS、多账户原子删除、角色账户可删、孤立 DEFINER 保护（有 SET_USER_ID 警告 4005，无权限 4006）",
+  "手册未提到 8.0.23+ 新语法；未发现需排除项",
+  "已打开会话行为、对象不自动删除属于长期行为，非版本差异"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/accounts.json",
+   "work/evidence/G1/accounts4.json",
+   "work/evidence/G1/accounts5.json"
+  ],
+  "notes": "已验证删除、授权清理、IF EXISTS、原子性、角色账户、孤立 DEFINER；未测已打开会话、权限不足、read_only"
+ },
+ "omissions": [
+  "未用被删用户的已打开会话验证行为",
+  "未验证无权限/read_only 分支",
+  "未验证删除后 mysql.default_roles 等其他权限表行的清理细节"
+ ],
+ "next": [
+  "用另一连接以被删用户身份打开会话后 DROP，观察会话与重新连接",
+  "用受限账户验证权限分支",
+  "测试多对象 DEFINER 时的警告列表"
+ ],
+ "notes_for_integrator": "①删除带授权用户后授权行清除，重建同名账户只有 USAGE；②root（有 CREATE USER 权限）可用 DROP ROLE 删除解锁普通账户，也可用 DROP USER 删角色；③8.0.22 起 DEFINER 保护：无 SET_USER_ID 报 4006，有权限成功并带 4005 警告，存储对象不自动删除；④会话行为未测。",
+ "card": {
+  "form": "DROP USER [IF EXISTS] user [, user] ...",
+  "aliases": "-",
+  "axes": "存在性=存在|不存在|IF EXISTS；数量=单个|多个|含不存在；账户类型=普通用户|角色|孤立 DEFINER 账户；权限与对象=无授权|带授权|有已打开会话|有存储对象；权限环境=root|受限账户|read_only",
+  "variants": "把存在性由存在改为不存在并加/不加 IF EXISTS，观察 1396 与 Note 3162；多账户包含不存在账户，观察回滚；删除带授权用户后重建同名账户，观察旧权限不继承；删除作为存储对象 DEFINER 的账户，观察 4006/4005 与对象保留；尝试删除已打开会话的账户",
+  "check": "mysql.user 行、SHOW GRANTS 结果（1141）、SHOW CREATE USER、错误 1396/4006、警告 4005、多账户失败后的残留",
+  "limits": "需 CREATE USER 或 mysql 系统库 DELETE 权限；read_only 需 CONNECTION_ADMIN/SUPER；mandatory_roles 中角色受限；8.0.22 DEFINER 保护；不自动关闭会话或删除对象"
+ }
+}

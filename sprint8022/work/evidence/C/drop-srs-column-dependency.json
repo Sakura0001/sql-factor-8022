@@ -1,0 +1,426 @@
+{
+ "label": "C-DROP-SPATIAL-REFERENCE-SYSTEM 补测2：系统 SRS 4120 被列引用时 3716、删除列后可删、创建自定义 SRS 的写法",
+ "run_id": "probe-20261215T101433Z-ccab4a",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-_4054ssm/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.61
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "srs-4120",
+   "sql": "SELECT SRS_ID, SRS_NAME FROM information_schema.ST_SPATIAL_REFERENCE_SYSTEMS WHERE SRS_ID=4120",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     4120,
+     "Greek"
+    ]
+   ],
+   "columns": [
+    "SRS_ID",
+    "SRS_NAME"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.47
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "table-with-srid",
+   "sql": "CREATE TABLE g(id INT, pt POINT NOT NULL SRID 4120)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.98
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "show-g",
+   "sql": "SHOW CREATE TABLE g",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "g",
+     "CREATE TABLE `g` (\n  `id` int DEFAULT NULL,\n  `pt` point NOT NULL /*!80003 SRID 4120 */\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.05
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "st-geometry-columns",
+   "sql": "SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, SRS_ID FROM information_schema.ST_GEOMETRY_COLUMNS WHERE SRS_ID=4120",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "d",
+     "g",
+     "pt",
+     4120
+    ]
+   ],
+   "columns": [
+    "TABLE_SCHEMA",
+    "TABLE_NAME",
+    "COLUMN_NAME",
+    "SRS_ID"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.44
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "drop-used-srs",
+   "sql": "DROP SPATIAL REFERENCE SYSTEM 4120",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3716,
+   "message": "Can't modify SRID 4120. There is at least one column depending on it.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Warning",
+     3715,
+     "The SRID range [0, 32767] has been reserved for system use. SRSs in this range may be added, modified or removed without warning during upgrade."
+    ],
+    [
+     "Error",
+     3716,
+     "Can't modify SRID 4120. There is at least one column depending on it."
+    ]
+   ],
+   "duration_ms": 0.52
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "drop-used-srs-ife",
+   "sql": "DROP SPATIAL REFERENCE SYSTEM IF EXISTS 4120",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3716,
+   "message": "Can't modify SRID 4120. There is at least one column depending on it.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Warning",
+     3715,
+     "The SRID range [0, 32767] has been reserved for system use. SRSs in this range may be added, modified or removed without warning during upgrade."
+    ],
+    [
+     "Error",
+     3716,
+     "Can't modify SRID 4120. There is at least one column depending on it."
+    ]
+   ],
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "is-4120",
+   "sql": "SELECT COUNT(*) FROM information_schema.ST_SPATIAL_REFERENCE_SYSTEMS WHERE SRS_ID=4120",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "insert-point",
+   "sql": "INSERT INTO g VALUES (1, ST_GeomFromText('POINT(1 1)', 4120))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "drop-column",
+   "sql": "ALTER TABLE g DROP COLUMN pt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.81
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "st-after",
+   "sql": "SELECT COUNT(*) FROM information_schema.ST_GEOMETRY_COLUMNS WHERE SRS_ID=4120",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.44
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "drop-srs-after-column",
+   "sql": "DROP SPATIAL REFERENCE SYSTEM 4120",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     3715,
+     "The SRID range [0, 32767] has been reserved for system use. SRSs in this range may be added, modified or removed without warning during upgrade."
+    ]
+   ],
+   "duration_ms": 0.46
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "is-final-4120",
+   "sql": "SELECT COUNT(*) FROM information_schema.ST_SPATIAL_REFERENCE_SYSTEMS WHERE SRS_ID=4120",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "create-simple",
+   "sql": "CREATE SPATIAL REFERENCE SYSTEM 100000 NAME 'simple' DEFINITION 'GEOGCS[\"simple\",DATUM[\"World Geodetic System 1984\",SPHEROID[\"WGS 84\",6378137,298.257223563]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]]'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3517,
+   "message": "Can't parse the spatial reference system definition of SRID 100000.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3517,
+     "Can't parse the spatial reference system definition of SRID 100000."
+    ]
+   ],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "create-with-authority",
+   "sql": "CREATE SPATIAL REFERENCE SYSTEM 100001 NAME 'auth' DEFINITION 'GEOGCS[\"auth\",DATUM[\"World Geodetic System 1984\",SPHEROID[\"WGS 84\",6378137,298.257223563]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433],AUTHORITY[\"EPSG\",\"9999\"]]'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3517,
+   "message": "Can't parse the spatial reference system definition of SRID 100001.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3517,
+     "Can't parse the spatial reference system definition of SRID 100001."
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "is-created",
+   "sql": "SELECT SRS_ID, SRS_NAME FROM information_schema.ST_SPATIAL_REFERENCE_SYSTEMS WHERE SRS_ID IN (100000,100001)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "SRS_ID",
+    "SRS_NAME"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "drop-created",
+   "sql": "DROP SPATIAL REFERENCE SYSTEM 100001",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3548,
+   "message": "There's no spatial reference system with SRID 100001.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3548,
+     "There's no spatial reference system with SRID 100001."
+    ]
+   ],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "is-after-drop",
+   "sql": "SELECT COUNT(*) FROM information_schema.ST_SPATIAL_REFERENCE_SYSTEMS WHERE SRS_ID IN (100000,100001)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "srs-total",
+   "sql": "SELECT COUNT(*) FROM information_schema.ST_SPATIAL_REFERENCE_SYSTEMS",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     5151
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 12.91
+  }
+ ]
+}

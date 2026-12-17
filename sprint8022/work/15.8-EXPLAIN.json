@@ -1,0 +1,573 @@
+{
+ "id": "15.8-EXPLAIN",
+ "name": "EXPLAIN",
+ "category": "工具",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.8.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/explain.html",
+   "topic": "{EXPLAIN|DESCRIBE|DESC} tbl_name [col_name|wild]；{EXPLAIN|DESCRIBE|DESC} [explain_type] {explainable_stmt | FOR CONNECTION connection_id}；{EXPLAIN|DESCRIBE|DESC} ANALYZE [explain_type] select_stmt；explain_type: FORMAT=TRADITIONAL|JSON|TREE；explainable_stmt: SELECT|TABLE|DELETE|INSERT|REPLACE|UPDATE；TRADITIONAL 默认；TREE 自 8.0.16，EXPLAIN TABLE 自 8.0.19；ANALYZE 输出 TREE 且会实际执行；FOR CONNECTION 显示指定连接正在执行的语句计划；扩展 EXPLAIN 输出经 SHOW WARNINGS 可见"
+  },
+  {
+   "section": "10.8.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/explain-output.html",
+   "topic": "EXPLAIN 输出列与格式"
+  },
+  {
+   "section": "10.8.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/extended-explain.html",
+   "topic": "扩展 EXPLAIN 输出（SHOW WARNINGS 中的 Note 1003 重写语句）"
+  },
+  {
+   "section": "10.8.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/explain-for-connection.html",
+   "topic": "EXPLAIN FOR CONNECTION 命名连接计划"
+  }
+ ],
+ "syntax": "{EXPLAIN | DESCRIBE | DESC} tbl_name [col_name | wild]；{EXPLAIN | DESCRIBE | DESC} [FORMAT = {TRADITIONAL|JSON|TREE}] {SELECT | TABLE | DELETE | INSERT | REPLACE | UPDATE ... | FOR CONNECTION connection_id}；{EXPLAIN | DESCRIBE | DESC} ANALYZE [FORMAT = TREE] select_stmt。8.0.22 无 explain_format 系统变量（8.0.32+）。",
+ "optional_items": [
+  {
+   "item": "FORMAT=TRADITIONAL|JSON|TREE",
+   "meaning": "输出格式；TRADITIONAL 默认；TREE 自 8.0.16",
+   "range": "8.0.22 实测；大小写值均可；未知格式报 1791",
+   "version": "8.0.22",
+   "source": "15.8.2"
+  },
+  {
+   "item": "DESCRIBE | DESC 关键字",
+   "meaning": "与 EXPLAIN 同义",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.8.2"
+  },
+  {
+   "item": "explainable_stmt: SELECT|TABLE|DELETE|INSERT|REPLACE|UPDATE",
+   "meaning": "解释执行计划而不实际执行 DML；TABLE 自 8.0.19",
+   "range": "8.0.22 实测全部可用",
+   "version": "8.0.22",
+   "source": "15.8.2"
+  },
+  {
+   "item": "ANALYZE",
+   "meaning": "实际执行 select_stmt 并显示实际时间/行数（TREE 格式）",
+   "range": "8.0.22 实测；FORMAT=JSON 与 ANALYZE 组合报 1235",
+   "version": "8.0.22",
+   "source": "15.8.2"
+  },
+  {
+   "item": "FOR CONNECTION connection_id",
+   "meaning": "显示指定连接当前语句的计划",
+   "range": "8.0.22 实测不存在 id 报 1094；真实连接计划未测",
+   "version": "8.0.22",
+   "source": "10.8.4"
+  },
+  {
+   "item": "SHOW WARNINGS 扩展输出",
+   "meaning": "解释后 SHOW WARNINGS 提供重写后的语句（Note 1003）等",
+   "range": "8.0.22 实测 step warnings 中含 Note 1003",
+   "version": "8.0.22",
+   "source": "10.8.3"
+  },
+  {
+   "item": "explain_format 系统变量",
+   "meaning": "8.0.32+ 控制默认输出格式；8.0.22 不存在",
+   "range": "8.0.22 实测 @@explain_format 报 1193",
+   "version": "8.0.32+ 排除",
+   "source": "15.8.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "EXPLAIN tbl_name [col_name | wild]",
+   "subject": "表结构快捷方式",
+   "preconditions": [
+    "表存在"
+   ],
+   "setup": [
+    "CREATE TABLE d.t(a INT PRIMARY KEY, b VARCHAR(10), KEY kb(b))"
+   ],
+   "action": "EXPLAIN d.t",
+   "variations": [
+    {
+     "axis": "列过滤",
+     "replace": "EXPLAIN d.t a / EXPLAIN d.t 'a%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "与 DESCRIBE 同义",
+     "replace": "DESCRIBE d.t / DESC d.t",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "与 DESCRIBE 相同的 6 列表结构"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      31,
+      32,
+      40,
+      41,
+      42
+     ],
+     "proves": "EXPLAIN 表名与 EXPLAIN 列/通配返回与 DESCRIBE/DESC 相同的表结构行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.8-EXPLAIN#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "EXPLAIN [FORMAT=...] SELECT|DELETE|INSERT|REPLACE|UPDATE|TABLE",
+   "subject": "各可解释语句的计划",
+   "preconditions": [
+    "对象存在；EXPLAIN 不实际执行 DML"
+   ],
+   "setup": [
+    "CREATE TABLE d.t(a INT PRIMARY KEY, b VARCHAR(10), KEY kb(b))"
+   ],
+   "action": "EXPLAIN SELECT * FROM d.t WHERE a=1",
+   "variations": [
+    {
+     "axis": "DML",
+     "replace": "EXPLAIN DELETE/UPDATE/INSERT/REPLACE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "TABLE",
+     "replace": "EXPLAIN TABLE d.t（8.0.19+）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "常量查询",
+     "replace": "EXPLAIN SELECT 1（No tables used）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "未知列",
+     "replace": "EXPLAIN SELECT * FROM d.t WHERE nosuch=1（1054）",
+     "kind": "负例"
+    },
+    {
+     "axis": "不执行 DML",
+     "replace": "EXPLAIN INSERT 后 SELECT COUNT(*) 仍为 2",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "TRADITIONAL 12 列计划",
+    "DML 的 select_type（DELETE/INSERT/REPLACE/UPDATE）",
+    "EXPLAIN INSERT 不实际插入",
+    "未知列 1054"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      43,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      67
+     ],
+     "proves": "SELECT/DELETE/INSERT/REPLACE/UPDATE/TABLE 均可 EXPLAIN；SELECT 1 返回 No tables used；未知列 1054；EXPLAIN INSERT 后行数仍为 2"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.8-EXPLAIN#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "EXPLAIN FORMAT=TRADITIONAL|JSON|TREE",
+   "subject": "输出格式",
+   "preconditions": [
+    "可解释语句"
+   ],
+   "setup": [
+    "CREATE TABLE d.t(a INT PRIMARY KEY, b VARCHAR(10), KEY kb(b))"
+   ],
+   "action": "EXPLAIN FORMAT=JSON SELECT * FROM d.t WHERE a=1",
+   "variations": [
+    {
+     "axis": "TRADITIONAL",
+     "replace": "表格 12 列",
+     "kind": "单因素"
+    },
+    {
+     "axis": "TREE",
+     "replace": "单列 EXPLAIN，树状文本（8.0.16+）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "格式值大小写",
+     "replace": "FORMAT=json 同样有效",
+     "kind": "单因素"
+    },
+    {
+     "axis": "未知格式",
+     "replace": "FORMAT=NOSUCH 报 1791",
+     "kind": "负例"
+    },
+    {
+     "axis": "TRADITIONAL TABLE",
+     "replace": "EXPLAIN FORMAT=TRADITIONAL TABLE d.t",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "TRADITIONAL 列、JSON 字符串、TREE 文本",
+    "未知格式错误 1791"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      46,
+      47,
+      48,
+      49,
+      50,
+      64
+     ],
+     "proves": "TRADITIONAL/JSON/TREE 输出；format 值大小写不敏感；未知格式 NOSUCH 报 1791；TRADITIONAL TABLE 可用"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.8-EXPLAIN#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "EXPLAIN ANALYZE [FORMAT=TREE] select_stmt",
+   "subject": "实际执行并显示实际统计",
+   "preconditions": [
+    "只支持 select_stmt；会实际执行查询"
+   ],
+   "setup": [
+    "CREATE TABLE d.t(a INT PRIMARY KEY, b VARCHAR(10), KEY kb(b))"
+   ],
+   "action": "EXPLAIN ANALYZE SELECT * FROM d.t WHERE a=1",
+   "variations": [
+    {
+     "axis": "FORMAT=TREE",
+     "replace": "显式 TREE 等效",
+     "kind": "单因素"
+    },
+    {
+     "axis": "TABLE",
+     "replace": "EXPLAIN ANALYZE TABLE d.t 也可用",
+     "kind": "单因素"
+    },
+    {
+     "axis": "FORMAT=JSON",
+     "replace": "EXPLAIN ANALYZE FORMAT=JSON 报 1235（不支持）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "TREE 文本含 actual time/rows/loops",
+    "FORMAT=JSON 与 ANALYZE 组合不被支持"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      52,
+      53,
+      54,
+      57
+     ],
+     "proves": "EXPLAIN ANALYZE 与 ANALYZE FORMAT=TREE 返回含 actual time/rows/loops 的树；ANALYZE TABLE 可用；ANALYZE FORMAT=JSON 报 1235"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.8-EXPLAIN#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "EXPLAIN FOR CONNECTION connection_id",
+   "subject": "按连接查看计划",
+   "preconditions": [
+    "目标连接存在且在执行的语句可解释"
+   ],
+   "setup": [],
+   "action": "EXPLAIN FOR CONNECTION 999999",
+   "variations": [
+    {
+     "axis": "不存在连接",
+     "replace": "报 1094 Unknown thread id",
+     "kind": "负例"
+    },
+    {
+     "axis": "真实连接",
+     "replace": "需另一连接正在执行语句；未执行",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "1094",
+    "真实连接计划"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      51
+     ],
+     "proves": "EXPLAIN FOR CONNECTION 999999 报 1094 Unknown thread id"
+    }
+   ],
+   "unknown": [
+    "未用真实并发连接获取 FOR CONNECTION 计划"
+   ],
+   "branch_id": "15.8-EXPLAIN#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "EXPLAIN 扩展输出（SHOW WARNINGS）",
+   "subject": "重写语句与优化器备注",
+   "preconditions": [
+    "EXPLAIN 后立即 SHOW WARNINGS"
+   ],
+   "setup": [],
+   "action": "EXPLAIN SELECT * FROM d.t WHERE a=1（随后 SHOW WARNINGS）",
+   "variations": [
+    {
+     "axis": "SELECT",
+     "replace": "Note 1003 显示重写后的查询",
+     "kind": "单因素"
+    },
+    {
+     "axis": "DELETE",
+     "replace": "Note 1003 显示 delete 语句",
+     "kind": "单因素"
+    },
+    {
+     "axis": "EXPLAIN TABLE",
+     "replace": "Note 1003 显示展开的 SELECT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW WARNINGS 中的 Note 1003 文本"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      43,
+      58,
+      59,
+      60,
+      61,
+      64
+     ],
+     "proves": "EXPLAIN 后的 warnings 记录含 Note 1003 重写语句（SELECT/DELETE/INSERT/REPLACE/UPDATE/TABLE）"
+    }
+   ],
+   "unknown": [
+    "非重写类优化器备注/编码器/成本信息未逐一验证"
+   ],
+   "branch_id": "15.8-EXPLAIN#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "EXPLAIN 的版本特性边界",
+   "subject": "8.0.22 已支持与 8.0.32 排除",
+   "preconditions": [
+    "MySQL 8.0.22"
+   ],
+   "setup": [],
+   "action": "SELECT @@explain_format",
+   "variations": [
+    {
+     "axis": "explain_format",
+     "replace": "8.0.22 报 1193 Unknown system variable；SHOW VARIABLES LIKE 为空",
+     "kind": "版本边界"
+    },
+    {
+     "axis": "TREE",
+     "replace": "8.0.16+ 已支持（实测）",
+     "kind": "版本边界"
+    },
+    {
+     "axis": "TABLE",
+     "replace": "8.0.19+ 已支持（实测）",
+     "kind": "版本边界"
+    },
+    {
+     "axis": "ANALYZE",
+     "replace": "8.0.18+ 已支持（实测）",
+     "kind": "版本边界"
+    }
+   ],
+   "observe": [
+    "8.0.32 新变量在 8.0.22 不存在"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      65,
+      66
+     ],
+     "proves": "8.0.22 中 SELECT @@explain_format 报 1193，SHOW VARIABLES LIKE 'explain_format' 为空"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.8-EXPLAIN#B7",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "用法",
+   "normal": [
+    "表结构（tbl_name）",
+    "执行计划（explainable_stmt）",
+    "ANALYZE",
+    "FOR CONNECTION"
+   ],
+   "boundary": [
+    "TABLE 语句",
+    "列名/通配表结构"
+   ],
+   "abnormal": [
+    "未知列（1054）",
+    "不存在连接（1094）"
+   ],
+   "note": "解析器与 DESCRIBE 同义"
+  },
+  {
+   "axis": "输出格式",
+   "normal": [
+    "TRADITIONAL",
+    "JSON",
+    "TREE"
+   ],
+   "boundary": [
+    "FORMAT 值大小写",
+    "EXPLAIN TABLE+TREE"
+   ],
+   "abnormal": [
+    "未知格式（1791）",
+    "ANALYZE+JSON（1235）"
+   ],
+   "note": "TREE 自 8.0.16"
+  },
+  {
+   "axis": "语句类型",
+   "normal": [
+    "SELECT",
+    "DELETE",
+    "INSERT",
+    "REPLACE",
+    "UPDATE",
+    "TABLE"
+   ],
+   "boundary": [
+    "SELECT 1 常量查询"
+   ],
+   "abnormal": [
+    "不可解释语句（语法错误）",
+    "未知列 1054"
+   ],
+   "note": "EXPLAIN 不执行 DML"
+  },
+  {
+   "axis": "ANALYZE",
+   "normal": [
+    "EXPLAIN ANALYZE SELECT",
+    "ANALYZE TABLE"
+   ],
+   "boundary": [
+    "FORMAT=TREE 显式"
+   ],
+   "abnormal": [
+    "ANALYZE+FORMAT=JSON（1235）"
+   ],
+   "note": "会实际执行查询"
+  },
+  {
+   "axis": "版本",
+   "normal": [
+    "8.0.22 支持 TABLE/TREE/ANALYZE"
+   ],
+   "boundary": [
+    "explain_format 8.0.32+ 引入"
+   ],
+   "abnormal": [
+    "8.0.22 无 explain_format（1193）"
+   ],
+   "note": "不要用 8.0.32 变量"
+  }
+ ],
+ "combinable": [
+  "与 SHOW WARNINGS、SHOW PROFILE/Performance Schema、DESCRIBE、EXPLAIN FOR CONNECTION 组合",
+  "与优化器统计、索引、分区、哈希连接（TREE 显示）交互",
+  "EXPLAIN ANALYZE 可实际执行 SELECT，注意副作用"
+ ],
+ "exclusive": [
+  "EXPLAIN ANALYZE 只支持 SELECT（及 TABLE）且使用 TREE，不支持 FORMAT=JSON",
+  "表结构用法与查询计划用法按参数区分",
+  "未知连接 id 报 1094",
+  "8.0.22 无 explain_format 系统变量"
+ ],
+ "version_limits": [
+  "8.0.22 实测：DESCRIBE/DESC 同义、TRADITIONAL/JSON/TREE、TABLE（8.0.19+）、ANALYZE（TREE、可 TABLE）、FOR CONNECTION 1094、扩展 Note 1003 均可用",
+  "EXPLAIN ANALYZE FORMAT=JSON 在 8.0.22 报 1235（不支持）；不要当作 8.0.23+ 新功能",
+  "explain_format 系统变量自 8.0.32 引入，8.0.22 报 1193"
+ ],
+ "exclusions": [
+  {
+   "feature": "explain_format 系统变量（控制 EXPLAIN 默认输出格式）",
+   "introduced": "8.0.32",
+   "source": "explain.html",
+   "note": "8.0.22 实测 SELECT @@explain_format 报 1193，SHOW VARIABLES 无此项"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/tools.json"
+  ],
+  "notes": "覆盖表结构、全部可解释语句、三种格式、ANALYZE、FOR CONNECTION 错误、扩展输出、explain_format 排除；未验证真实连接 FOR CONNECTION、非重写优化器备注、权限"
+ },
+ "omissions": [
+  "未用真实并发连接验证 EXPLAIN FOR CONNECTION 的计划",
+  "未验证权限不足",
+  "未验证全部优化器扩展输出（成本/编码器等）",
+  "未测试 EXPLAIN 分区表/哈希连接等复杂计划"
+ ],
+ "next": [
+  "用第二连接执行长查询并 EXPLAIN FOR CONNECTION 取计划",
+  "在分区表/哈希连接场景对照 TREE 输出",
+  "用受限账户验证权限",
+  "检查 SHOW WARNINGS 的更多扩展信息"
+ ],
+ "notes_for_integrator": "①8.0.22 支持 TABLE（8.0.19+）、TREE（8.0.16+）、ANALYZE，本次均实测可用；②ANALYZE+FORMAT=JSON 报 1235；③explain_format 是 8.0.32+ 变量，8.0.22 报 1193，应入排除表；④EXPLAIN 后的 SHOW WARNINGS 含 Note 1003 重写语句；⑤EXPLAIN 不执行 DML（实测 INSERT 后行数不变）。",
+ "card": {
+  "form": "{EXPLAIN|DESCRIBE|DESC} tbl_name [col_name|wild]；{EXPLAIN|DESCRIBE|DESC} [FORMAT=TRADITIONAL|JSON|TREE] {SELECT|TABLE|DELETE|INSERT|REPLACE|UPDATE|FOR CONNECTION id}；{EXPLAIN|DESCRIBE|DESC} ANALYZE [FORMAT=TREE] SELECT",
+  "aliases": "DESCRIBE|DESC",
+  "axes": "用法=表结构|执行计划|ANALYZE|FOR CONNECTION；格式=TRADITIONAL|JSON|TREE|未知格式；语句=SELECT|TABLE|DELETE|INSERT|REPLACE|UPDATE；ANALYZE=SELECT|TABLE|FORMAT=JSON；版本=8.0.22|explain_format 8.0.32+",
+  "variants": "在 TRADITIONAL/JSON/TREE 间切换观察输出列/文本；用 DELETE/INSERT/REPLACE/UPDATE/TABLE 观察 select_type 且 DML 不执行；用 ANALYZE 观察实际时间/行数，并与 FORMAT=JSON 组合观察 1235；用 FOR CONNECTION 不存在 id 观察 1094；用未知格式观察 1791；查 explain_format 观察 8.0.22 1193",
+  "check": "计划列（id/select_type/table/type/key/rows/Extra）、JSON/TREE 文本、actual time/rows/loops、错误 1054/1094/1235/1791/1193、DML 是否未执行、SHOW WARNINGS 的 Note 1003",
+  "limits": "EXPLAIN 不执行 DML；ANALYZE 会执行 SELECT 且仅 TREE（JSON 组合 1235）；TABLE 需 8.0.19+；TREE 需 8.0.16+；explain_format 8.0.32+ 不可用；FOR CONNECTION 需真实连接 id"
+ }
+}

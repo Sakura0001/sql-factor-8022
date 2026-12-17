@@ -1,0 +1,253 @@
+{
+ "id": "15.7-UNINSTALL-PLUGIN",
+ "name": "UNINSTALL PLUGIN",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.4.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/uninstall-plugin.html",
+   "topic": "UNINSTALL PLUGIN plugin_name；需 mysql.plugin 的 DELETE 权限；plugin_name 必须是 mysql.plugin 表中列出的插件；执行插件去初始化函数并删除注册行；不删除共享库文件；有表使用该插件时不能卸载；卸载后关联表可能无法使用甚至无法 DROP/ 打开；--skip-grant-tables 行为等"
+  },
+  {
+   "section": "7.6.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/plugin-loading.html",
+   "topic": "插件安装/卸载与启动加载"
+  },
+  {
+   "section": "15.7.4.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/install-plugin.html",
+   "topic": "INSTALL PLUGIN 为逆操作"
+  }
+ ],
+ "syntax": "UNINSTALL PLUGIN plugin_name；plugin_name 为未加引号的标识符（手册未写引号）。",
+ "optional_items": [
+  {
+   "item": "plugin_name",
+   "meaning": "已注册插件名；必须存在于 mysql.plugin",
+   "range": "8.0.22 实测不存在报 1305",
+   "version": "8.0.22",
+   "source": "15.7.4.6"
+  }
+ ],
+ "branches": [
+  {
+   "form": "UNINSTALL PLUGIN plugin_name",
+   "subject": "卸载入口与错误路径",
+   "preconditions": [
+    "root 或 mysql.plugin DELETE 权限",
+    "插件已安装"
+   ],
+   "setup": [],
+   "action": "UNINSTALL PLUGIN no_such_plugin",
+   "variations": [
+    {
+     "axis": "不存在插件",
+     "replace": "报 1305 PLUGIN ... does not exist",
+     "kind": "负例"
+    },
+    {
+     "axis": "真实卸载",
+     "replace": "需已安装插件（本批未执行）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "错误码 1305",
+    "mysql.plugin 行数",
+    "插件状态"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/install.json",
+     "seq": [
+      3,
+      9
+     ],
+     "proves": "mysql.plugin 初始为空；UNINSTALL PLUGIN 不存在插件报 1305"
+    }
+   ],
+   "unknown": [
+    "未真实安装/卸载插件验证成功路径"
+   ],
+   "branch_id": "15.7-UNINSTALL-PLUGIN#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "UNINSTALL PLUGIN 与表/索引依赖",
+   "subject": "卸载语义与风险",
+   "preconditions": [
+    "插件被表/FULLTEXT 索引等使用"
+   ],
+   "setup": [],
+   "action": "UNINSTALL PLUGIN（真实插件+依赖对象场景）",
+   "variations": [
+    {
+     "axis": "有表打开",
+     "replace": "文档：有表使用插件时不能卸载",
+     "kind": "未执行"
+    },
+    {
+     "axis": "卸载后访问关联表",
+     "replace": "文档：表不可用/无法打开",
+     "kind": "未执行"
+    },
+    {
+     "axis": "共享库文件",
+     "replace": "文档：不删除共享库文件",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "错误码",
+    "表可用性",
+    "mysql.plugin 行"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未安装真实插件，依赖表/索引场景未测"
+   ],
+   "branch_id": "15.7-UNINSTALL-PLUGIN#B2",
+   "citation": "candidate"
+  },
+  {
+   "form": "UNINSTALL PLUGIN 权限与重启行为",
+   "subject": "权限与持久化",
+   "preconditions": [
+    "需要 mysql.plugin DELETE 权限；删除注册行后下次启动不加载；--skip-grant-tables 下注册插件本就不加载"
+   ],
+   "setup": [],
+   "action": "UNINSTALL PLUGIN（权限/重启场景）",
+   "variations": [
+    {
+     "axis": "权限不足",
+     "replace": "未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "重启",
+     "replace": "未在隔离实例重启",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "错误码与重启后状态"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 固定 root 且不重启"
+   ],
+   "branch_id": "15.7-UNINSTALL-PLUGIN#B3",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "插件存在性",
+   "normal": [
+    "已安装"
+   ],
+   "boundary": [
+    "已卸载后再次卸载（文档报错，未测）"
+   ],
+   "abnormal": [
+    "不存在插件（1305）"
+   ],
+   "note": "未安装插件报 1305"
+  },
+  {
+   "axis": "依赖对象",
+   "normal": [
+    "无表使用"
+   ],
+   "boundary": [
+    "有打开的表"
+   ],
+   "abnormal": [
+    "FULLTEXT/解析器插件被表使用（文档卸载后表不可用）"
+   ],
+   "note": "未测"
+  },
+  {
+   "axis": "库文件",
+   "normal": [
+    "共享库保留"
+   ],
+   "boundary": [
+    "重编译插件需先卸载所有插件再替换库（文档）"
+   ],
+   "abnormal": [],
+   "note": "不删除共享库"
+  },
+  {
+   "axis": "权限与环境",
+   "normal": [
+    "root"
+   ],
+   "boundary": [
+    "mysql.plugin DELETE 权限",
+    "--skip-grant-tables"
+   ],
+   "abnormal": [
+    "权限不足（未测）"
+   ],
+   "note": "权限与环境未测"
+  },
+  {
+   "axis": "事务性/重启",
+   "normal": [
+    "注册行删除后重启不加载"
+   ],
+   "boundary": [
+    "失败时是否保留原状态（未测）"
+   ],
+   "abnormal": [],
+   "note": "重启未测"
+  }
+ ],
+ "combinable": [
+  "与 INSTALL PLUGIN、SHOW PLUGINS、INFORMATION_SCHEMA.PLUGINS、mysql.plugin 组合",
+  "与表依赖插件（FULLTEXT parser 等）交互",
+  "与 --plugin-load 启动选项区分"
+ ],
+ "exclusive": [
+  "plugin_name 必须存在于 mysql.plugin",
+  "有表使用该插件时不能卸载",
+  "不删除共享库文件",
+  "需 mysql.plugin DELETE 权限"
+ ],
+ "version_limits": [
+  "8.0.22 实测 UNINSTALL PLUGIN 存在，未安装报 1305；未发现 8.0.23+ 语法变化",
+  "8.0 引入组件体系，组件用 UNINSTALL COMPONENT"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/install.json"
+  ],
+  "notes": "仅验证不存在插件报 1305；成功卸载、表依赖、权限、重启未测"
+ },
+ "omissions": [
+  "未真实安装/卸载插件",
+  "未验证表依赖与共享库保留",
+  "未验证权限不足与重启行为"
+ ],
+ "next": [
+  "选择发行版自带可加载插件验证安装→使用→卸载→重启全链路",
+  "测试有表打开时卸载的报错",
+  "用受限账户验证 DELETE 权限"
+ ],
+ "notes_for_integrator": "①不存在插件报 1305（与 INSTALL PLUGIN 的 1126 不同）；②本批仅错误路径，成功卸载/表依赖/重启未测；③插件不删除共享库。",
+ "card": {
+  "form": "UNINSTALL PLUGIN plugin_name",
+  "aliases": "-",
+  "axes": "插件存在性=已安装|不存在|已卸载；依赖对象=无表使用|有打开的表|FULLTEXT 依赖；库文件=共享库保留|替换库需重装；权限环境=root|mysql.plugin DELETE|--skip-grant-tables",
+  "variants": "把插件名改为不存在观察 1305；安装真实插件后卸载观察 mysql.plugin 行与 SHOW PLUGINS；在有表使用插件时卸载观察错误；重启观察不再加载",
+  "check": "错误 1305、mysql.plugin 行、SHOW PLUGINS、关联表是否可用",
+  "limits": "需 mysql.plugin DELETE 权限；plugin_name 必须在 mysql.plugin 中；有表使用时不能卸载；不删除共享库；组件需用 UNINSTALL COMPONENT"
+ }
+}

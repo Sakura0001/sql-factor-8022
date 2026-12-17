@@ -1,0 +1,1471 @@
+{
+ "label": "账户管理补充2：GRANT AS/WITH ROLE、动态权限、RENAME 权限迁移与多对原子性、SET DEFAULT ROLE 多用户、DROP ROLE 自动撤销/原子性/mandatory_roles、角色默认属性（MySQL 8.0.22 隔离实例）",
+ "run_id": "probe-20261216T024832Z-e585df",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-daokf2nc/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "setup db",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.96
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "setup table",
+   "sql": "CREATE TABLE d.t(a INT, b INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.24
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "create role ra",
+   "sql": "CREATE ROLE 'ra'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.89
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "create role rb",
+   "sql": "CREATE ROLE 'rb'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.48
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "create pu",
+   "sql": "CREATE USER 'pu'@'localhost' IDENTIFIED BY 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.02
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "role default locked",
+   "sql": "SHOW CREATE USER 'ra'@'%'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'ra'@'%' IDENTIFIED WITH 'caching_sha2_password' REQUIRE NONE PASSWORD EXPIRE ACCOUNT LOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for ra@%"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "unlock role",
+   "sql": "ALTER USER 'ra'@'%' ACCOUNT UNLOCK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "observe role unlocked",
+   "sql": "SHOW CREATE USER 'ra'@'%'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'ra'@'%' IDENTIFIED WITH 'caching_sha2_password' REQUIRE NONE PASSWORD EXPIRE ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for ra@%"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.59
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "GRANT ALL PRIVILEGES",
+   "sql": "GRANT ALL PRIVILEGES ON d.* TO 'pu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.68
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "GRANT ALL",
+   "sql": "GRANT ALL ON d.* TO 'pu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.37
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "GRANT USAGE",
+   "sql": "GRANT USAGE ON *.* TO 'pu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "GRANT dynamic privilege",
+   "sql": "GRANT BACKUP_ADMIN ON *.* TO 'pu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.37
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "GRANT table level",
+   "sql": "GRANT SELECT ON d.t TO 'pu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.79
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "GRANT unknown privilege",
+   "sql": "GRANT FOO ON d.* TO 'pu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3619,
+   "message": "Illegal privilege level specified for FOO",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3619,
+     "Illegal privilege level specified for FOO"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "observe grants pu",
+   "sql": "SHOW GRANTS FOR 'pu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": [
+    [
+     "GRANT USAGE ON *.* TO `pu`@`localhost`"
+    ],
+    [
+     "GRANT BACKUP_ADMIN ON *.* TO `pu`@`localhost`"
+    ],
+    [
+     "GRANT ALL PRIVILEGES ON `d`.* TO `pu`@`localhost`"
+    ],
+    [
+     "GRANT SELECT ON `d`.`t` TO `pu`@`localhost`"
+    ]
+   ],
+   "columns": [
+    "Grants for pu@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "grant role ra to pu",
+   "sql": "GRANT 'ra' TO 'pu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "GRANT AS WITH ROLE",
+   "sql": "GRANT SELECT ON d.t TO 'pu'@'localhost' AS 'root'@'localhost' WITH ROLE 'ra'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3835,
+   "message": "GRANT ... AS is currently supported only for global privileges.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3835,
+     "GRANT ... AS is currently supported only for global privileges."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "GRANT AS WITH ROLE DEFAULT",
+   "sql": "GRANT SELECT ON d.t TO 'pu'@'localhost' AS 'root'@'localhost' WITH ROLE DEFAULT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3835,
+   "message": "GRANT ... AS is currently supported only for global privileges.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3835,
+     "GRANT ... AS is currently supported only for global privileges."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "GRANT AS WITH ROLE NONE",
+   "sql": "GRANT SELECT ON d.t TO 'pu'@'localhost' AS 'root'@'localhost' WITH ROLE NONE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3835,
+   "message": "GRANT ... AS is currently supported only for global privileges.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3835,
+     "GRANT ... AS is currently supported only for global privileges."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "GRANT AS WITH ROLE ALL",
+   "sql": "GRANT SELECT ON d.t TO 'pu'@'localhost' AS 'root'@'localhost' WITH ROLE ALL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3835,
+   "message": "GRANT ... AS is currently supported only for global privileges.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3835,
+     "GRANT ... AS is currently supported only for global privileges."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "GRANT AS missing user",
+   "sql": "GRANT SELECT ON d.t TO 'pu'@'localhost' AS 'nosuch'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3835,
+   "message": "GRANT ... AS is currently supported only for global privileges.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3835,
+     "GRANT ... AS is currently supported only for global privileges."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "GRANT AS ungranted role",
+   "sql": "GRANT SELECT ON d.t TO 'pu'@'localhost' AS 'root'@'localhost' WITH ROLE 'rz'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3835,
+   "message": "GRANT ... AS is currently supported only for global privileges.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3835,
+     "GRANT ... AS is currently supported only for global privileges."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "observe grants pu 2",
+   "sql": "SHOW GRANTS FOR 'pu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 5,
+   "rows": [
+    [
+     "GRANT USAGE ON *.* TO `pu`@`localhost`"
+    ],
+    [
+     "GRANT BACKUP_ADMIN ON *.* TO `pu`@`localhost`"
+    ],
+    [
+     "GRANT ALL PRIVILEGES ON `d`.* TO `pu`@`localhost`"
+    ],
+    [
+     "GRANT SELECT ON `d`.`t` TO `pu`@`localhost`"
+    ],
+    [
+     "GRANT `ra`@`%` TO `pu`@`localhost`"
+    ]
+   ],
+   "columns": [
+    "Grants for pu@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "grant role to role",
+   "sql": "GRANT 'ra' TO 'rb'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "revoke role from role",
+   "sql": "REVOKE 'ra' FROM 'rb'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "grant rb to pu",
+   "sql": "GRANT 'rb' TO 'pu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "revoke rb",
+   "sql": "REVOKE 'rb' FROM 'pu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "GRANT PROXY root",
+   "sql": "GRANT PROXY ON 'root'@'localhost' TO 'pu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "observe proxy grant",
+   "sql": "SHOW GRANTS FOR 'pu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 6,
+   "rows": [
+    [
+     "GRANT USAGE ON *.* TO `pu`@`localhost`"
+    ],
+    [
+     "GRANT BACKUP_ADMIN ON *.* TO `pu`@`localhost`"
+    ],
+    [
+     "GRANT ALL PRIVILEGES ON `d`.* TO `pu`@`localhost`"
+    ],
+    [
+     "GRANT SELECT ON `d`.`t` TO `pu`@`localhost`"
+    ],
+    [
+     "GRANT PROXY ON 'root'@'localhost' TO 'pu'@'localhost'"
+    ],
+    [
+     "GRANT `ra`@`%` TO `pu`@`localhost`"
+    ]
+   ],
+   "columns": [
+    "Grants for pu@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "REVOKE PROXY",
+   "sql": "REVOKE PROXY ON 'root'@'localhost' FROM 'pu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "observe proxy revoked",
+   "sql": "SHOW GRANTS FOR 'pu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 5,
+   "rows": [
+    [
+     "GRANT USAGE ON *.* TO `pu`@`localhost`"
+    ],
+    [
+     "GRANT BACKUP_ADMIN ON *.* TO `pu`@`localhost`"
+    ],
+    [
+     "GRANT ALL PRIVILEGES ON `d`.* TO `pu`@`localhost`"
+    ],
+    [
+     "GRANT SELECT ON `d`.`t` TO `pu`@`localhost`"
+    ],
+    [
+     "GRANT `ra`@`%` TO `pu`@`localhost`"
+    ]
+   ],
+   "columns": [
+    "Grants for pu@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "RENAME USER with grants",
+   "sql": "RENAME USER 'pu'@'localhost' TO 'pu2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.54
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "grants follow rename",
+   "sql": "SHOW GRANTS FOR 'pu2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 5,
+   "rows": [
+    [
+     "GRANT USAGE ON *.* TO `pu2`@`localhost`"
+    ],
+    [
+     "GRANT BACKUP_ADMIN ON *.* TO `pu2`@`localhost`"
+    ],
+    [
+     "GRANT ALL PRIVILEGES ON `d`.* TO `pu2`@`localhost`"
+    ],
+    [
+     "GRANT SELECT ON `d`.`t` TO `pu2`@`localhost`"
+    ],
+    [
+     "GRANT `ra`@`%` TO `pu2`@`localhost`"
+    ]
+   ],
+   "columns": [
+    "Grants for pu2@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "old name gone",
+   "sql": "SHOW GRANTS FOR 'pu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1141,
+   "message": "There is no such grant defined for user 'pu' on host 'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1141,
+     "There is no such grant defined for user 'pu' on host 'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "create p1",
+   "sql": "CREATE USER 'p1'@'localhost' IDENTIFIED BY 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.53
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "create p2",
+   "sql": "CREATE USER 'p2'@'localhost' IDENTIFIED BY 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.51
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "RENAME USER multi success",
+   "sql": "RENAME USER 'p1'@'localhost' TO 'p1b'@'localhost', 'p2'@'localhost' TO 'p2b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.54
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "observe p1b",
+   "sql": "SHOW CREATE USER 'p1b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'p1b'@'localhost' IDENTIFIED WITH 'caching_sha2_password' AS '$A$005$,\u0015\\\"}pc\u0012\u001bB=Abk`DB,\u0017Q2q1PEjbZYu3.Rb8yO7t27a37JgKTVgKYCmCbVB10GUdC' REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for p1b@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "observe p2b",
+   "sql": "SHOW CREATE USER 'p2b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'p2b'@'localhost' IDENTIFIED WITH 'caching_sha2_password' AS '$A$005$;\u001d\u001b~\u001b.a)+\fe)j\u000e!}Iq\\Zkq9OsNnos5/WGzKPt4GJsn1Xb41whIACWOlme4b4FWO4' REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for p2b@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "RENAME USER atomic failure",
+   "sql": "RENAME USER 'p1b'@'localhost' TO 'x1'@'localhost', 'nosuch'@'localhost' TO 'x2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation RENAME USER failed for 'nosuch'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation RENAME USER failed for 'nosuch'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.79
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "observe x1 not created",
+   "sql": "SHOW CREATE USER 'x1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation SHOW CREATE USER failed for 'x1'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation SHOW CREATE USER failed for 'x1'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "grant ra to two users",
+   "sql": "GRANT 'ra' TO 'p1b'@'localhost', 'p2b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "SET DEFAULT ROLE multi success",
+   "sql": "SET DEFAULT ROLE 'ra' TO 'p1b'@'localhost', 'p2b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "observe p1b default role",
+   "sql": "SHOW CREATE USER 'p1b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'p1b'@'localhost' IDENTIFIED WITH 'caching_sha2_password' AS '$A$005$,\u0015\\\"}pc\u0012\u001bB=Abk`DB,\u0017Q2q1PEjbZYu3.Rb8yO7t27a37JgKTVgKYCmCbVB10GUdC' DEFAULT ROLE `ra`@`%` REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for p1b@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "observe p2b default role",
+   "sql": "SHOW CREATE USER 'p2b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'p2b'@'localhost' IDENTIFIED WITH 'caching_sha2_password' AS '$A$005$;\u001d\u001b~\u001b.a)+\fe)j\u000e!}Iq\\Zkq9OsNnos5/WGzKPt4GJsn1Xb41whIACWOlme4b4FWO4' DEFAULT ROLE `ra`@`%`,`ra`@`%` REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for p2b@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "SET DEFAULT ROLE CURRENT_USER invalid",
+   "sql": "SET DEFAULT ROLE 'ra' TO CURRENT_USER()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'CURRENT_USER()' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'CURRENT_USER()' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "SET DEFAULT ROLE ALL",
+   "sql": "SET DEFAULT ROLE ALL TO 'p1b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "observe p1b default all",
+   "sql": "SHOW CREATE USER 'p1b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'p1b'@'localhost' IDENTIFIED WITH 'caching_sha2_password' AS '$A$005$,\u0015\\\"}pc\u0012\u001bB=Abk`DB,\u0017Q2q1PEjbZYu3.Rb8yO7t27a37JgKTVgKYCmCbVB10GUdC' DEFAULT ROLE `ra`@`%` REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for p1b@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "ALTER USER DEFAULT ROLE ALL",
+   "sql": "ALTER USER 'p2b'@'localhost' DEFAULT ROLE ALL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "observe p2b default all",
+   "sql": "SHOW CREATE USER 'p2b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'p2b'@'localhost' IDENTIFIED WITH 'caching_sha2_password' AS '$A$005$;\u001d\u001b~\u001b.a)+\fe)j\u000e!}Iq\\Zkq9OsNnos5/WGzKPt4GJsn1Xb41whIACWOlme4b4FWO4' DEFAULT ROLE `ra`@`%` REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for p2b@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "ALTER USER DEFAULT ROLE NONE",
+   "sql": "ALTER USER 'p2b'@'localhost' DEFAULT ROLE NONE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.55
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "observe p2b default none",
+   "sql": "SHOW CREATE USER 'p2b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'p2b'@'localhost' IDENTIFIED WITH 'caching_sha2_password' AS '$A$005$;\u001d\u001b~\u001b.a)+\fe)j\u000e!}Iq\\Zkq9OsNnos5/WGzKPt4GJsn1Xb41whIACWOlme4b4FWO4' REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for p2b@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.48
+  },
+  {
+   "seq": 53,
+   "conn": "c1",
+   "label": "grant rb to p1b",
+   "sql": "GRANT 'rb' TO 'p1b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 54,
+   "conn": "c1",
+   "label": "DROP ROLE auto revoke",
+   "sql": "DROP ROLE 'rb'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.46
+  },
+  {
+   "seq": 55,
+   "conn": "c1",
+   "label": "observe role auto revoked",
+   "sql": "SHOW GRANTS FOR 'p1b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "GRANT USAGE ON *.* TO `p1b`@`localhost`"
+    ],
+    [
+     "GRANT `ra`@`%` TO `p1b`@`localhost`"
+    ]
+   ],
+   "columns": [
+    "Grants for p1b@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 56,
+   "conn": "c1",
+   "label": "create rc",
+   "sql": "CREATE ROLE 'rc'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.33
+  },
+  {
+   "seq": 57,
+   "conn": "c1",
+   "label": "DROP ROLE atomic failure",
+   "sql": "DROP ROLE 'rc', 'nosuch'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation DROP ROLE failed for 'nosuch'@'%'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation DROP ROLE failed for 'nosuch'@'%'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.7
+  },
+  {
+   "seq": 58,
+   "conn": "c1",
+   "label": "observe rc still exists",
+   "sql": "SHOW CREATE USER 'rc'@'%'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'rc'@'%' IDENTIFIED WITH 'caching_sha2_password' REQUIRE NONE PASSWORD EXPIRE ACCOUNT LOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for rc@%"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 59,
+   "conn": "c1",
+   "label": "drop rc",
+   "sql": "DROP ROLE 'rc'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 60,
+   "conn": "c1",
+   "label": "set mandatory_roles",
+   "sql": "SET GLOBAL mandatory_roles='ra'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 61,
+   "conn": "c1",
+   "label": "DROP ROLE mandatory forbidden",
+   "sql": "DROP ROLE 'ra'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3628,
+   "message": "The role `ra`@`%` is a mandatory role and can't be revoked or dropped. The restriction can be lifted by excluding the role identifier from the global variable mandatory_roles.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3628,
+     "The role `ra`@`%` is a mandatory role and can't be revoked or dropped. The restriction can be lifted by excluding the role identifier from the global variable mandatory_roles."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 62,
+   "conn": "c1",
+   "label": "REVOKE mandatory role forbidden",
+   "sql": "REVOKE 'ra' FROM 'p1b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3628,
+   "message": "The role `ra`@`%` is a mandatory role and can't be revoked or dropped. The restriction can be lifted by excluding the role identifier from the global variable mandatory_roles.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3628,
+     "The role `ra`@`%` is a mandatory role and can't be revoked or dropped. The restriction can be lifted by excluding the role identifier from the global variable mandatory_roles."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 63,
+   "conn": "c1",
+   "label": "reset mandatory_roles",
+   "sql": "SET GLOBAL mandatory_roles=''",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 64,
+   "conn": "c1",
+   "label": "drop ra after mandatory reset",
+   "sql": "DROP ROLE 'ra'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 65,
+   "conn": "c1",
+   "label": "create rd",
+   "sql": "CREATE ROLE 'rd'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 66,
+   "conn": "c1",
+   "label": "observe locked role",
+   "sql": "SHOW CREATE USER 'rd'@'%'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'rd'@'%' IDENTIFIED WITH 'caching_sha2_password' REQUIRE NONE PASSWORD EXPIRE ACCOUNT LOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for rd@%"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 67,
+   "conn": "c1",
+   "label": "drop rd",
+   "sql": "DROP ROLE 'rd'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 68,
+   "conn": "c1",
+   "label": "cleanup",
+   "sql": "DROP USER 'pu2'@'localhost', 'p1b'@'localhost', 'p2b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.42
+  }
+ ]
+}

@@ -1,0 +1,1561 @@
+{
+ "id": "15.2-INSERT",
+ "name": "INSERT",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.2.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/insert.html",
+   "topic": "INSERT 三种语法骨架、列清单与值个数、DEFAULT 与 DEFAULT()、生成列、值列表内引用列、类型转换、优先级与 IGNORE 修饰符、affected rows 与 info 串、LAST_INSERT_ID()"
+  },
+  {
+   "section": "8.0.19 release notes",
+   "url": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-19.html",
+   "topic": "INSERT ... VALUES ROW() 行构造器写法与 ON DUPLICATE KEY UPDATE 的行/列别名自 8.0.19 引入"
+  },
+  {
+   "section": "7.1.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/sql-mode.html",
+   "topic": "严格模式对缺省值、NULL 入 NOT NULL、越界与截断的影响"
+  },
+  {
+   "section": "8.0.23 / 8.0.30 / 8.0.31 release notes",
+   "url": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/",
+   "topic": "版本排除：不可见列 8.0.23、GIPK 8.0.30、EXCEPT/INTERSECT 8.0.31 均晚于 8.0.22"
+  }
+ ],
+ "syntax": "INSERT [LOW_PRIORITY | DELAYED | HIGH_PRIORITY] [IGNORE] [INTO] tbl_name [PARTITION (p[,p]...)] [(col[,col]...)] {VALUES | VALUE} (value_list)[, (value_list)]... [AS row_alias[(col_alias[,col_alias]...)]] [ON DUPLICATE KEY UPDATE assignment_list] ；或 INSERT ... SET assignment_list [AS row_alias[...]] [ON DUPLICATE KEY UPDATE ...] ；或 INSERT [LOW_PRIORITY | HIGH_PRIORITY] [IGNORE] [INTO] tbl_name [PARTITION (...)] [(cols)] {SELECT ... | TABLE table_name | VALUES row_constructor_list} [ON DUPLICATE KEY UPDATE ...]。value = expr | DEFAULT；row_constructor_list = ROW(value_list)[, ROW(value_list)]...。 补充：INSERT INTO t [(cols)] WITH cte AS (...) SELECT ... 的 WITH 位于目标表/列清单之后、SELECT 之前；WITH ... INSERT 报 1064。VALUES ROW() 空构造器与 () VALUES () 都可写入默认行；列清单通配符 * 在 8.0.22 报 1064。",
+ "optional_items": [
+  {
+   "item": "INTO",
+   "meaning": "可选关键字",
+   "range": "可省略",
+   "version": "8.0.22",
+   "source": "15.2.7"
+  },
+  {
+   "item": "LOW_PRIORITY / HIGH_PRIORITY",
+   "meaning": "优先级修饰符",
+   "range": "三选一；只影响表级锁引擎（MyISAM、MEMORY、MERGE）",
+   "version": "8.0.22",
+   "source": "15.2.7"
+  },
+  {
+   "item": "DELAYED",
+   "meaning": "已弃用关键字",
+   "range": "8.0 被接受但忽略，见 15.2-INSERT-DELAYED",
+   "version": "8.0.22（5.6 起弃用）",
+   "source": "15.2.7 / 15.2.7.3"
+  },
+  {
+   "item": "IGNORE",
+   "meaning": "把可忽略错误降级为警告",
+   "range": "见 15.2-INSERT-IGNORE",
+   "version": "8.0.22",
+   "source": "15.2.7"
+  },
+  {
+   "item": "PARTITION (...)",
+   "meaning": "限定可接受行的分区",
+   "range": "分区/子分区名列表；任一行不匹配则整句报 1748",
+   "version": "8.0.22",
+   "source": "15.2.7 / 26.5"
+  },
+  {
+   "item": "列清单",
+   "meaning": "指定提供值的列",
+   "range": "省略时必须给全列；可为空列表 () 配合空 VALUES ()",
+   "version": "8.0.22",
+   "source": "15.2.7"
+  },
+  {
+   "item": "VALUES / VALUE",
+   "meaning": "值列表来源",
+   "range": "同义词，单行多行都可；每个列表的值个数必须与列数一致",
+   "version": "8.0.22",
+   "source": "15.2.7"
+  },
+  {
+   "item": "VALUES ROW()",
+   "meaning": "行构造器写法",
+   "range": "每个值列表包在 ROW() 内",
+   "version": "8.0.19 引入，8.0.22 可用",
+   "source": "8.0.19 release notes"
+  },
+  {
+   "item": "DEFAULT / DEFAULT(col)",
+   "meaning": "显式取列默认值",
+   "range": "生成列显式写入时只允许 DEFAULT",
+   "version": "8.0.22",
+   "source": "15.2.7"
+  },
+  {
+   "item": "AS row_alias[(col_alias...)]",
+   "meaning": "待插入行的别名",
+   "range": "只能跟 VALUES/SET 形式；供 ON DUPLICATE KEY UPDATE 引用",
+   "version": "8.0.19 引入",
+   "source": "15.2.7 / 15.2.7.2"
+  },
+  {
+   "item": "ON DUPLICATE KEY UPDATE",
+   "meaning": "冲突时改为更新",
+   "range": "见 15.2-INSERT-ON-DUPLICATE-KEY-UPDATE",
+   "version": "8.0.22",
+   "source": "15.2.7.2"
+  },
+  {
+   "item": "VALUES ROW() 空行构造器",
+   "meaning": "不提供值时插入一行默认值",
+   "range": "8.0.22 实测等价于 () VALUES ()；ROW() 内无值列表",
+   "version": "8.0.22",
+   "source": "15.2.7 / E2 insert-extra seq 6-7"
+  },
+  {
+   "item": "WITH（仅 SELECT 形式）",
+   "meaning": "公用表表达式前缀",
+   "range": "必须紧跟 INSERT INTO 目标表和列清单之后、SELECT 之前；WITH cte INSERT ... 报 1064",
+   "version": "8.0.22",
+   "source": "15.2.7.1 / E2 insert-extra seq 32,34"
+  }
+ ],
+ "branches": [
+  {
+   "form": "INSERT INTO t(v) VALUES (1)",
+   "subject": "表 t 的行（列清单给出子集）",
+   "preconditions": [
+    "InnoDB",
+    "t(id INT PRIMARY KEY AUTO_INCREMENT, v INT NOT NULL DEFAULT 7, s VARCHAR(10) DEFAULT 'x')",
+    "记录 sql_mode 与字符集"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, v INT NOT NULL DEFAULT 7, s VARCHAR(10) DEFAULT 'x', KEY k(v)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t(v) VALUES (1)",
+   "variations": [
+    {
+     "axis": "列清单",
+     "replace": "INSERT INTO t VALUES (NULL, 2, 'y')（全列）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "关键字",
+     "replace": "INSERT INTO t VALUE (NULL, 3, 'z')（VALUE 同义词）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行数",
+     "replace": "INSERT INTO t(v) VALUES (4),(5)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行构造器",
+     "replace": "INSERT INTO t(v,s) VALUES ROW(6,'a'), ROW(7,'b')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列清单",
+     "replace": "INSERT INTO t () VALUES ()（空列空值）",
+     "kind": "边界"
+    },
+    {
+     "axis": "默认值",
+     "replace": "INSERT INTO t(v,s) VALUES (8, DEFAULT) 与 DEFAULT(s)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "值个数",
+     "replace": "INSERT INTO t(v) VALUES (1,2)",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "affected 与实际写入行数",
+    "未指定列是否取默认值",
+    "LAST_INSERT_ID()（多行时为第一个生成值）",
+    "列顺序与值顺序的对应",
+    "值个数不符的 errno（1136）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-basic.json",
+     "seq": [
+      10,
+      11,
+      12
+     ],
+     "proves": "INSERT INTO t(v) VALUES (1) 影响 1 行，未指定的 s 取默认值 'x'，LAST_INSERT_ID() 为 1"
+    },
+    {
+     "run": "work/evidence/E/insert-basic.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      23
+     ],
+     "proves": "全列写法、VALUE 同义词、多行（affected=2，LAST_INSERT_ID() 为首个生成值 4）、VALUES ROW() 两行都能写入，结果集 id 1..7 与预期一致"
+    },
+    {
+     "run": "work/evidence/E/insert-basic.json",
+     "seq": [
+      18,
+      19,
+      20,
+      23
+     ],
+     "proves": "空列空值写入 v=7、s='x'（列默认值）；DEFAULT 与 DEFAULT(s) 都取到 'x'"
+    },
+    {
+     "run": "work/evidence/E/insert-basic.json",
+     "seq": [
+      27
+     ],
+     "proves": "值个数与列数不符报 1136 Column count doesn't match value count at row 1"
+    },
+    {
+     "run": "work/evidence/R2/dml/r2-insert-extras.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7
+     ],
+     "proves": "子集列写入后读回 id=1,v=1,s=x 与 LAST_INSERT_ID=1；列值个数不符 1136"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "INSERT INTO t(v) VALUES (1) 写入 1 行，未指定的 s 取默认 x，读回 [1,1,x]",
+     "LAST_INSERT_ID() 返回 1",
+     "值个数与列数不符 INSERT INTO t(v) VALUES (1,2) 报 1136"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 7
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 7
+     }
+    ],
+    "basis": "R2 新运行：seq4 目标 INSERT 后 seq5 同运行读回显式 expect_rows=[[1,1,'x']]，seq6 显式 LAST_INSERT_ID=1；seq7 显式 1136。",
+    "reviewed": "r2-highfreq-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "INSERT INTO t(v,s) VALUES (10, CAST(v AS CHAR))",
+   "subject": "值列表内对其它列的引用",
+   "preconditions": [
+    "引用已赋值列合法；引用未赋值列在 8.0.22 被接受但取 NULL 或隐式默认值",
+    "引用 AUTO_INCREMENT 列返回 0"
+   ],
+   "setup": [
+    "CREATE TABLE u2(a INT, b INT) ENGINE=InnoDB",
+    "CREATE TABLE u3(a INT NOT NULL, b INT NOT NULL) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO u2(a,b) VALUES (15, a*2)",
+   "variations": [
+    {
+     "axis": "引用方向",
+     "replace": "INSERT INTO u2(a,b) VALUES (b*2, 15)（引用后赋值列）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列约束",
+     "replace": "INSERT INTO u3(a,b) VALUES (b*2, 15)（NOT NULL 无默认值）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "自增列",
+     "replace": "INSERT INTO t(id,v) VALUES (NULL, id)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "自引用",
+     "replace": "INSERT INTO t(v,s) VALUES (1, CONCAT(s,'!'))",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "被引用列的值是否等于已赋值列的运算结果",
+    "引用未赋值列时写入 NULL 还是隐式默认值",
+    "是否有警告",
+    "引用自增列得到的值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-value-ref.json",
+     "seq": [
+      6,
+      7,
+      8
+     ],
+     "proves": "引用已赋值列得到 (15,30)；引用未赋值列被接受并写入 (NULL,15)，无错误无警告"
+    },
+    {
+     "run": "work/evidence/E/insert-value-ref.json",
+     "seq": [
+      9,
+      10,
+      11
+     ],
+     "proves": "NOT NULL 无默认值的列引用未赋值列时写入隐式默认值 0，得到 (0,15)，同样无错误无警告"
+    },
+    {
+     "run": "work/evidence/E/insert-value-ref.json",
+     "seq": [
+      12,
+      13
+     ],
+     "proves": "值列表里引用 AUTO_INCREMENT 列得到 0"
+    },
+    {
+     "run": "work/evidence/E/insert-value-ref.json",
+     "seq": [
+      14,
+      15
+     ],
+     "proves": "引用带默认值的自身列时使用其默认值，s 写入 'x!'"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert.json",
+     "seq": [
+      14,
+      15,
+      16
+     ],
+     "proves": "R1 显式断言：u2(a,b) VALUES (15,a*2) 与 (b*2,15) 均成功，最终行为 (NULL,15),(15,30)"
+    }
+   ],
+   "unknown": [
+    "手册称引用后赋值列『不合法』，实测 8.0.22 被接受并写入 NULL/隐式默认值，需主模型复核手册表述"
+   ],
+   "branch_id": "15.2-INSERT#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-value-ref.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert.json",
+      "seq": 14
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert.json",
+      "seq": 14
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO t(v,s) VALUES (10, CAST(v AS CHAR))；动作：INSERT INTO u2(a,b) VALUES (15, a*2)"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO nn VALUES (1, NULL)（严格模式）",
+   "subject": "nn(id INT NOT NULL, v INT NOT NULL) 与 t 的越界/超长列",
+   "preconditions": [
+    "默认 sql_mode 含 STRICT_TRANS_TABLES",
+    "对照：SET SESSION sql_mode=''"
+   ],
+   "setup": [
+    "CREATE TABLE nn(id INT NOT NULL, v INT NOT NULL) ENGINE=InnoDB",
+    "CREATE TABLE dt(d DATE) ENGINE=InnoDB",
+    "CREATE TABLE d1(i INT, f FLOAT, dec1 DECIMAL(10,6), y YEAR) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO nn VALUES (1, NULL)",
+   "variations": [
+    {
+     "axis": "行数",
+     "replace": "INSERT INTO nn VALUES (2, NULL),(3, NULL)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "缺省值",
+     "replace": "INSERT INTO nn(id) VALUES (1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t(v) VALUES (99999999999999999999) / ('10.34 a') / INSERT INTO t(s) VALUES (REPEAT('a',20)) / INSERT INTO dt VALUES ('2021-02-30')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SET SESSION sql_mode='' 后重复上述语句",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "严格模式下的 errno（1048/1364/1264/1406/1265/1292）",
+    "非严格模式下写入的值与警告",
+    "单行与多行 NULL 入 NOT NULL 的差别",
+    "整句是否中止"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-modes.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10
+     ],
+     "proves": "严格模式下单行与多行 NULL 入 NOT NULL 都报 1048，缺 NOT NULL 无默认值列报 1364"
+    },
+    {
+     "run": "work/evidence/E/insert-modes.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "严格模式下越界 1264、超长 1406、尾部非数字 1265、非法日期 1292 都报错中止"
+    },
+    {
+     "run": "work/evidence/E/insert-modes.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22
+     ],
+     "proves": "非严格模式下单行 NULL 仍报 1048，多行 NULL 写入隐式默认值 0 并给 1048 警告，缺省列给 1364 警告"
+    },
+    {
+     "run": "work/evidence/E/insert-modes.json",
+     "seq": [
+      23,
+      24,
+      25,
+      26,
+      27,
+      28
+     ],
+     "proves": "非严格模式下越界被截到 2147483647、超长截到 10 字符、'10.34 a' 存 10、非法日期存 0000-00-00，各带警告"
+    }
+   ],
+   "unknown": [
+    "手册把多行 INSERT / INSERT ... SELECT 的 NULL 入 NOT NULL 描述为写入隐式默认值并给警告，实测该描述只在非严格模式成立，严格模式整句报 1048"
+   ],
+   "branch_id": "15.2-INSERT#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-modes.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/E/insert-modes.json",
+      "seq": 19
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/E/insert-modes.json",
+      "seq": 8
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO nn VALUES (1, NULL)（严格模式）"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO d1 VALUES ('1999.0e-2','1999.0e-2','1999.0e-2','1999.0e-2')",
+   "subject": "同一字符串写入 INT / FLOAT / DECIMAL(10,6) / YEAR 列",
+   "preconditions": [
+    "d1(i INT, f FLOAT, dec1 DECIMAL(10,6), y YEAR)",
+    "两种 sql_mode 下都执行"
+   ],
+   "setup": [
+    "CREATE TABLE d1(i INT, f FLOAT, dec1 DECIMAL(10,6), y YEAR) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO d1 VALUES ('1999.0e-2','1999.0e-2','1999.0e-2','1999.0e-2')",
+   "variations": [
+    {
+     "axis": "模式",
+     "replace": "SET SESSION sql_mode='' 后再插入一次",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "换成不带指数的字符串 '1999.21'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "四个列各自存储的值",
+    "是否报错或警告",
+    "两种模式下结果是否一致"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-modes.json",
+     "seq": [
+      15,
+      16,
+      29,
+      30
+     ],
+     "proves": "严格与非严格模式下都成功插入且无警告，读回 i=20、f=19.99、dec1=19.990000、y=2020"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert.json",
+     "seq": [
+      17,
+      18
+     ],
+     "proves": "R1 显式断言：浮点/科学计数法字符串写入 d1 成功，读回 i=20、y=2020"
+    }
+   ],
+   "unknown": [
+    "手册示例称 INT 与 YEAR 得 1999、FLOAT 得 19.9921、DECIMAL 得 19.992100，与实测 20/19.99/19.990000/2020 不一致；手册示例本身与 '1999.0e-2' 的数值也不自洽，需主模型复核"
+   ],
+   "branch_id": "15.2-INSERT#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-modes.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/E/insert-modes.json",
+      "seq": 29
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert.json",
+      "seq": 17
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert.json",
+      "seq": 17
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO d1 VALUES ('1999.0e-2','1999.0e-2','1999.0e-2','1999.0e-2')"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO g(id,v,gc) VALUES (1, 5, DEFAULT)",
+   "subject": "生成列 gc（STORED，AS (v*2)）",
+   "preconditions": [
+    "生成列显式写入只允许 DEFAULT"
+   ],
+   "setup": [
+    "CREATE TABLE g(id INT PRIMARY KEY, v INT, gc INT AS (v*2) STORED) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO g(id,v,gc) VALUES (1, 5, DEFAULT)",
+   "variations": [
+    {
+     "axis": "列清单",
+     "replace": "INSERT INTO g(id,v) VALUES (2, 6)（不写生成列）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO g(id,v,gc) VALUES (3, 7, 99)",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "生成列的计算值",
+    "显式给非 DEFAULT 值时的 errno（3105）",
+    "IGNORE 是否能降级该错误"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-basic.json",
+     "seq": [
+      34,
+      35,
+      36,
+      37
+     ],
+     "proves": "DEFAULT 与省略生成列都得到 gc=10/12；显式写 99 报 3105"
+    },
+    {
+     "run": "work/evidence/E/insert-ignore.json",
+     "seq": [
+      31
+     ],
+     "proves": "加 IGNORE 后显式写生成列仍然报 3105，该错误不可忽略"
+    },
+    {
+     "run": "work/evidence/R2/dml/r2-insert-extras.json",
+     "seq": [
+      9,
+      10,
+      12,
+      13
+     ],
+     "proves": "生成列显式 DEFAULT 写入后读回 gc=10；显式非 DEFAULT 与 IGNORE 下均报 3105"
+    }
+   ],
+   "unknown": [
+    "VIRTUAL 生成列与带索引的生成列未测"
+   ],
+   "branch_id": "15.2-INSERT#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "INSERT INTO g(id,v,gc) VALUES (1,5,DEFAULT) 成功并读回 gc=10",
+     "显式写生成列非 DEFAULT 值报 3105；加 IGNORE 仍报 3105"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 13
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 13
+     }
+    ],
+    "basis": "R2 新运行：seq9 目标 INSERT（expect_errno=0），seq10 同运行读回显式 expect_rows=[[1,5,10]]；seq12/13 显式 3105（含 IGNORE）。",
+    "reviewed": "r2-highfreq-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "INSERT INTO pt PARTITION (p0) VALUES (1, 1)",
+   "subject": "分区表 pt 的指定分区",
+   "preconditions": [
+    "pt 按 RANGE(id) 分区：p0 <3，p1 <6"
+   ],
+   "setup": [
+    "CREATE TABLE pt(id INT, v INT) ENGINE=InnoDB PARTITION BY RANGE(id) (PARTITION p0 VALUES LESS THAN (3), PARTITION p1 VALUES LESS THAN (6))"
+   ],
+   "action": "INSERT INTO pt PARTITION (p0) VALUES (1, 1)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO pt PARTITION (p0) VALUES (5, 5)",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "行数",
+     "replace": "多行中部分行不匹配分区",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "修饰",
+     "replace": "INSERT IGNORE INTO pt PARTITION (p0) VALUES (5,5)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "匹配行是否写入",
+    "不匹配时的 errno（1748）",
+    "多行部分不匹配时是否整句失败",
+    "IGNORE 下不匹配行是否被丢弃"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-basic.json",
+     "seq": [
+      38,
+      39,
+      40
+     ],
+     "proves": "匹配分区的行写入成功；不匹配报 1748 Found a row not matching the given partition set"
+    },
+    {
+     "run": "work/evidence/E/insert-ignore.json",
+     "seq": [
+      28,
+      29,
+      30
+     ],
+     "proves": "IGNORE 下不匹配行被丢弃并给 1748 警告，匹配行照常写入（多行时 affected=1）"
+    },
+    {
+     "run": "work/evidence/E2/insert-extra.json",
+     "seq": [
+      46,
+      47
+     ],
+     "proves": "多行 PARTITION (p0) 中混入不匹配行且无 IGNORE 时整句报 1748，表保持为空（原子失败）"
+    },
+    {
+     "run": "work/evidence/R2/dml/r2-insert-extras.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22
+     ],
+     "proves": "匹配分区行写入读回；不匹配 1748 且状态不变；IGNORE 丢弃不匹配行、混写只写入匹配行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "INSERT INTO pt PARTITION (p0) VALUES (1,1) 成功写入并读回 [1,1]",
+     "不匹配分区的行 INSERT ... PARTITION (p0) VALUES (5,5) 报 1748，表状态不变",
+     "INSERT IGNORE 下不匹配行被丢弃（状态不变）；混写时仅匹配行写入"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 21
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-insert-extras.json",
+      "seq": 22
+     }
+    ],
+    "basis": "R2 新运行：seq15 目标 INSERT（expect_errno=0）+seq16 读回 expect_rows；seq17 显式 1748 并用 seq18 读回确认未变；seq19/20 与 seq21/22 证明 IGNORE 丢弃不匹配行、仅匹配行写入。",
+    "reviewed": "r2-highfreq-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "INSERT LOW_PRIORITY / HIGH_PRIORITY INTO t(v) VALUES (n)",
+   "subject": "优先级修饰符与可插入视图",
+   "preconditions": [
+    "InnoDB：两个修饰符只被接受，无实际等待/抢占效果",
+    "vw 为单表可插入视图，vw_agg 为带 GROUP BY 的不可插入视图"
+   ],
+   "setup": [
+    "CREATE VIEW vw AS SELECT id, v FROM t",
+    "CREATE VIEW vw_agg AS SELECT v, COUNT(*) c FROM t GROUP BY v"
+   ],
+   "action": "INSERT LOW_PRIORITY INTO t(v) VALUES (11)",
+   "variations": [
+    {
+     "axis": "优先级",
+     "replace": "INSERT HIGH_PRIORITY INTO t(v) VALUES (12)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "INSERT INTO vw VALUES (200, 1)（可插入视图）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "INSERT INTO vw_agg VALUES (1, 1)（不可插入视图）",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "引擎",
+     "replace": "在 MyISAM 表上比较 LOW_PRIORITY 的等待行为",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "affected 与写入结果",
+    "是否产生警告",
+    "视图写入是否落到基表",
+    "不可插入视图的 errno（1471）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-basic.json",
+     "seq": [
+      41,
+      42,
+      43,
+      44,
+      47
+     ],
+     "proves": "InnoDB 上 LOW_PRIORITY 与 HIGH_PRIORITY 都被接受且各写 1 行；可插入视图的写入落到基表（最终 MAX(id)=200）；不可插入视图报 1471"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert.json",
+     "seq": [
+      19,
+      20,
+      21
+     ],
+     "proves": "R1 显式断言：InnoDB 上 LOW_PRIORITY 与 HIGH_PRIORITY 各写入一行并读回 id 1,2"
+    }
+   ],
+   "unknown": [
+    "MyISAM 上 LOW_PRIORITY 的等待与 HIGH_PRIORITY 对并发插入的影响未测",
+    "--low-priority-updates 启动选项的覆盖效果未测"
+   ],
+   "branch_id": "15.2-INSERT#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "InnoDB 上 INSERT LOW_PRIORITY 与 INSERT HIGH_PRIORITY 均被接受且各写入 1 行",
+     "同运行读回得到 id 1,2 对应 v 11,12"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert.json",
+      "seq": 20
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert.json",
+      "seq": 21
+     }
+    ],
+    "basis": "R1 显式断言运行：seq19/20 直接执行两个优先级修饰符 INSERT（expect_errno=0），seq21 同运行 SELECT 读回显式 expect_rows=[[1,11],[2,12]]。",
+    "reviewed": "r2-highfreq-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "INSERT INTO t(id,v) VALUES (1, 1)（主键冲突）与显式自增值",
+   "subject": "唯一键冲突与自增计数器",
+   "preconditions": [
+    "无 IGNORE、无 ON DUPLICATE KEY UPDATE"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, v INT NOT NULL DEFAULT 7, s VARCHAR(10) DEFAULT 'x', KEY k(v)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t(id,v) VALUES (1, 1)",
+   "variations": [
+    {
+     "axis": "自增",
+     "replace": "INSERT INTO t(id,v) VALUES (100, 1) 后再 INSERT INTO t(v) VALUES (2)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "冲突处理",
+     "replace": "加 IGNORE 或 ON DUPLICATE KEY UPDATE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "冲突时的 errno（1062）与表状态",
+    "显式自增值之后的下一次自增值",
+    "LAST_INSERT_ID()"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-basic.json",
+     "seq": [
+      24,
+      25,
+      26,
+      46
+     ],
+     "proves": "显式写 id=100 后下一次自增得到 101；主键冲突报 1062"
+    },
+    {
+     "run": "work/evidence/E/insert-basic.json",
+     "seq": [
+      45
+     ],
+     "proves": "未知列报 1054"
+    }
+   ],
+   "unknown": [
+    "innodb_autoinc_lock_mode 与批量插入的自增预分配未测"
+   ],
+   "branch_id": "15.2-INSERT#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-basic.json",
+      "seq": 46
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/E/insert-basic.json",
+      "seq": 46
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO t(id,v) VALUES (1, 1)（主键冲突）与显式自增值"
+    ]
+   }
+  },
+  {
+   "form": "批量插入的行大小与语句大小上限",
+   "subject": "单行字节数、语句长度与 max_allowed_packet",
+   "preconditions": [
+    "需要构造大负载语句"
+   ],
+   "setup": [
+    "记录 @@max_allowed_packet 与行格式",
+    "准备宽表或大 BLOB 列"
+   ],
+   "action": "INSERT INTO big(b) VALUES (<大字节串>)",
+   "variations": [
+    {
+     "axis": "行数",
+     "replace": "单行与多行分别测",
+     "kind": "单因素"
+    },
+    {
+     "axis": "上限",
+     "replace": "把会话 max_allowed_packet 调小后再发同一条语句",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "行大小",
+     "replace": "构造接近 65535 字节行上限的表",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "是否报 1153 / 1118 / 1406",
+    "实际写入的字节数",
+    "多行时是否整句失败"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未测：需要构造大负载语句，本轮未执行；也未核对 max_allowed_packet 的会话可设置性"
+   ],
+   "branch_id": "15.2-INSERT#B9",
+   "citation": "candidate"
+  },
+  {
+   "form": "INSERT INTO defs VALUES ROW()",
+   "subject": "空行构造器与空值列表写入默认行；列清单通配符负例",
+   "preconditions": [
+    "表 defs(a INT DEFAULT 3, b VARCHAR(5) DEFAULT 'z') 两列均有默认值",
+    "记录 sql_mode"
+   ],
+   "setup": [
+    "CREATE TABLE defs(a INT DEFAULT 3, b VARCHAR(5) DEFAULT 'z') ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO defs VALUES ROW()",
+   "variations": [
+    {
+     "axis": "写法",
+     "replace": "INSERT INTO defs VALUES ()",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列清单",
+     "replace": "INSERT INTO defs(*) VALUES (1,'q')",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "affected 与插入行数",
+    "两行是否都为 (3,'z')",
+    "通配列清单的错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/insert-extra.json",
+     "seq": [
+      6,
+      7,
+      9
+     ],
+     "proves": "VALUES ROW() 与 () VALUES () 在 8.0.22 各插入一行默认值 (3,'z')；INSERT INTO defs(*) VALUES (...) 报 1064"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "R1 显式断言：VALUES ROW() 与 () VALUES () 都插入默认 (3,z)；defs(*) 报 1064"
+    }
+   ],
+   "unknown": [
+    "VALUES ROW() 在手册语法骨架中写作 ROW(value_list)，无值形式的合法性由实测确认；REST 版不是 SQL 标准语法"
+   ],
+   "branch_id": "15.2-INSERT#B10",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/insert-extra.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert.json",
+      "seq": 22
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert.json",
+      "seq": 22
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO defs VALUES ROW()"
+    ]
+   }
+  },
+  {
+   "form": "INSERT LOW_PRIORITY INTO mi VALUES (1,1)",
+   "subject": "MyISAM 表上的 LOW_PRIORITY / HIGH_PRIORITY 修饰",
+   "preconditions": [
+    "表 mi ENGINE=MyISAM",
+    "单连接、无并发读"
+   ],
+   "setup": [
+    "CREATE TABLE mi(id INT PRIMARY KEY, v INT) ENGINE=MyISAM"
+   ],
+   "action": "INSERT LOW_PRIORITY INTO mi VALUES (1,1)",
+   "variations": [
+    {
+     "axis": "优先级",
+     "replace": "INSERT HIGH_PRIORITY INTO mi VALUES (2,2)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "把 mi 改为 InnoDB 重复同样两条",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "两条语句的 errno、affected 与行内容",
+    "MyISAM 并发等待行为需第二连接另测"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/insert-extra.json",
+     "seq": [
+      61,
+      62,
+      63
+     ],
+     "proves": "MyISAM 上 LOW_PRIORITY 与 HIGH_PRIORITY 均被接受，各插入一行，最终两行 (1,1),(2,2)"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert.json",
+     "seq": [
+      26,
+      27,
+      28
+     ],
+     "proves": "R1 显式断言：MyISAM 表上 LOW_PRIORITY/HIGH_PRIORITY 各写入一行"
+    }
+   ],
+   "unknown": [
+    "未测：MyISAM 上 LOW_PRIORITY 是否真的等待无读者、HIGH_PRIORITY 对并发插入的影响"
+   ],
+   "branch_id": "15.2-INSERT#B11",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/insert-extra.json",
+      "seq": 61
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert.json",
+      "seq": 26
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert.json",
+      "seq": 26
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT LOW_PRIORITY INTO mi VALUES (1,1)"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO it VALUES (1,1)（含 BEFORE/AFTER INSERT 触发器）",
+   "subject": "INSERT 与触发器的触发顺序",
+   "preconditions": [
+    "表 it 上有 BEFORE INSERT 与 AFTER INSERT 触发器，各自向 itlog 写标记",
+    "单行插入"
+   ],
+   "setup": [
+    "CREATE TRIGGER it_bi BEFORE INSERT ON it FOR EACH ROW INSERT INTO itlog(msg) VALUES ('BI')",
+    "CREATE TRIGGER it_ai AFTER INSERT ON it FOR EACH ROW INSERT INTO itlog(msg) VALUES ('AI')"
+   ],
+   "action": "INSERT INTO it VALUES (1,1)",
+   "variations": [
+    {
+     "axis": "行数",
+     "replace": "多行 VALUES 一次插入两行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "冲突",
+     "replace": "主键冲突重复执行并改 IGNORE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected",
+    "itlog 中的标记顺序",
+    "冲突行是否触发 AFTER INSERT"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/insert-extra.json",
+     "seq": [
+      68,
+      69
+     ],
+     "proves": "单行插入触发顺序为 BI→AI，itlog 记录两条"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "R1 显式断言：INSERT 依次触发 BI、AI，日志为 BI,AI"
+    }
+   ],
+   "unknown": [
+    "多行与冲突场景的触发器次数未在 INSERT 条目单独验证（ODKU 条目已测冲突更新路径）"
+   ],
+   "branch_id": "15.2-INSERT#B12",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/insert-extra.json",
+      "seq": 68
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert.json",
+      "seq": 31
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert.json",
+      "seq": 31
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO it VALUES (1,1)（含 BEFORE/AFTER INSERT 触发器）"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO md VALUES (2,20),(1,30)（多行中后行主键冲突）",
+   "subject": "表 md 的多行插入与语句原子性",
+   "preconditions": [
+    "md(id INT PRIMARY KEY, v INT)",
+    "InnoDB",
+    "默认严格模式"
+   ],
+   "setup": [
+    "CREATE TABLE md(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO md VALUES (1,10)"
+   ],
+   "action": "INSERT INTO md VALUES (2,20),(1,30)",
+   "variations": [
+    {
+     "axis": "冲突位置",
+     "replace": "INSERT INTO md VALUES (1,30),(2,20)（首行冲突）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "冲突处理",
+     "replace": "INSERT IGNORE INTO md VALUES (2,20),(1,30)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列清单",
+     "replace": "INSERT INTO md(id,v) VALUES (2,20),(1,30)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno 1062",
+    "多行写入是否整句原子失败",
+    "SELECT id,v FROM md ORDER BY id 的最终行",
+    "affected"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert.json",
+     "seq": [
+      34,
+      35
+     ],
+     "proves": "R1 显式断言：多行 INSERT 中第二行主键冲突报 1062，第一行也未写入，md 仍只有 (1,10)"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT#B13",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert.json",
+      "seq": 34
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert.json",
+      "seq": 34
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO md VALUES (2,20),(1,30)（多行中后行主键冲突）"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "来源",
+   "normal": [
+    "VALUES",
+    "VALUE",
+    "VALUES ROW()",
+    "SET",
+    "SELECT",
+    "TABLE"
+   ],
+   "boundary": [
+    "空列清单 + 空 VALUES ()"
+   ],
+   "abnormal": [
+    "值个数与列数不符"
+   ],
+   "note": "VALUES ROW() 与 TABLE 自 8.0.19 起可用"
+  },
+  {
+   "axis": "列映射",
+   "normal": [
+    "省略（全列）",
+    "显式子集",
+    "逆序"
+   ],
+   "boundary": [
+    "空列表"
+   ],
+   "abnormal": [
+    "未知列",
+    "生成列显式非 DEFAULT"
+   ],
+   "note": "未知列 1054，生成列 3105"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "常量",
+    "表达式",
+    "NULL",
+    "DEFAULT",
+    "DEFAULT(col)"
+   ],
+   "boundary": [
+    "引用已赋值列",
+    "引用未赋值列",
+    "引用自增列"
+   ],
+   "abnormal": [
+    "越界",
+    "超长",
+    "尾部非数字",
+    "非法日期"
+   ],
+   "note": "引用未赋值列在 8.0.22 写入 NULL/隐式默认值"
+  },
+  {
+   "axis": "行数",
+   "normal": [
+    "单行",
+    "多行"
+   ],
+   "boundary": [
+    "多行中部分行冲突或越界"
+   ],
+   "abnormal": [
+    "多行值个数不一致"
+   ],
+   "note": "多行时 LAST_INSERT_ID() 返回首个生成值"
+  },
+  {
+   "axis": "sql_mode",
+   "normal": [
+    "严格（STRICT_TRANS_TABLES）",
+    "非严格（空）"
+   ],
+   "boundary": [
+    "IGNORE 修饰符"
+   ],
+   "abnormal": [
+    "严格模式下写入非法值"
+   ],
+   "note": "同一语句在两种模式下结果与错误码不同"
+  },
+  {
+   "axis": "对象",
+   "normal": [
+    "InnoDB 表",
+    "可插入视图"
+   ],
+   "boundary": [
+    "分区表 + PARTITION",
+    "生成列"
+   ],
+   "abnormal": [
+    "不可插入视图",
+    "未知表"
+   ],
+   "note": "分区不匹配 1748，不可插入视图 1471"
+  },
+  {
+   "axis": "优先级",
+   "normal": [
+    "默认",
+    "LOW_PRIORITY",
+    "HIGH_PRIORITY"
+   ],
+   "boundary": [
+    "与 IGNORE 组合"
+   ],
+   "abnormal": [
+    "同时写两个优先级修饰符"
+   ],
+   "note": "只对表级锁引擎有实际作用"
+  },
+  {
+   "axis": "触发器",
+   "normal": [
+    "无",
+    "BEFORE INSERT",
+    "AFTER INSERT",
+    "两者同时"
+   ],
+   "boundary": [
+    "多行插入"
+   ],
+   "abnormal": [
+    "冲突行与 ODKU 更新路径"
+   ],
+   "note": "单行插入 BI→AI；ODKU 冲突路径见 ODKU 条目"
+  }
+ ],
+ "combinable": [
+  "可与 PARTITION、IGNORE、ON DUPLICATE KEY UPDATE、AS 行别名、触发器、生成列组合",
+  "可与事务、外键参照动作组合",
+  "可与错误处理/触发器/Ignore 组合；ON DUPLICATE KEY UPDATE 与 IGNORE 组合时降级语义见 ODKU 条目"
+ ],
+ "exclusive": [
+  "DELAYED 与 LOW_PRIORITY/HIGH_PRIORITY 不能同时出现（实测 1064）",
+  "生成列显式写入只允许 DEFAULT",
+  "列清单不能使用通配符 *（1064）",
+  "WITH 不能写在 INSERT 之前，只能位于 SELECT 部分前"
+ ],
+ "version_limits": [
+  "INSERT ... VALUES ROW() 与 INSERT ... TABLE 自 MySQL 8.0.19 引入，8.0.22 可用（8.0.19 release notes）",
+  "ON DUPLICATE KEY UPDATE 的行/列别名（AS new）自 8.0.19 引入；VALUES(col) 自 8.0.20 起弃用，8.0.22 仍可用但带 1287 警告",
+  "DELAYED 在 8.0 被接受但忽略，并给 3005 警告",
+  "refman/8.0 的 insert.html 未标注 8.0.23 及之后新增语法",
+  "INSERT INTO t VALUES ROW() 的空行构造器在 8.0.22 可用，与 () VALUES () 同效（E2 insert-extra seq 6-7）",
+  "列清单通配符 INSERT INTO t(*) 在 8.0.22 报 1064；MySQL 8.0.32 发布说明提到通配列标识符的解析缺陷已移除，属目标版本之后的变化",
+  "WITH 必须写在 SELECT 之前（INSERT INTO t WITH cte AS (...) SELECT ...）；WITH cte INSERT ... 在 8.0.22 报 1064（E2 insert-extra seq 32,34）"
+ ],
+ "exclusions": [
+  {
+   "feature": "不可见列 INVISIBLE 列定义与引用",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-23.html",
+   "note": "8.0.22 实测 CREATE TABLE ... c INT INVISIBLE 报 1064（E2 version-misc seq 12），INSERT 的可见列/隐式列清单语义不包含不可见列"
+  },
+  {
+   "feature": "自动生成不可见主键 GIPK（sql_generate_invisible_primary_key）",
+   "introduced": "8.0.30",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-30.html",
+   "note": "8.0.22 该会话变量不存在（1193，E2 version-misc seq 13），无列清单 INSERT 不会遇到 GIPK"
+  },
+  {
+   "feature": "SELECT 源/子查询中的 EXCEPT 与 INTERSECT",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-31.html",
+   "note": "8.0.22 INSERT ... SELECT 的源使用 EXCEPT/INTERSECT 报 1064（E2 version-misc seq 9,10）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/E/insert-basic.json",
+   "work/evidence/E/insert-value-ref.json",
+   "work/evidence/E/insert-modes.json",
+   "work/evidence/E/insert-ignore.json",
+   "work/evidence/E2/insert-extra.json",
+   "work/evidence/R1/E-dml/r1-insert.json"
+  ],
+  "notes": "覆盖最小形式/多行/ROW()/空列空值/DEFAULT、值列表列引用、严格与非严格模式、类型转换、生成列、分区、优先级、视图、冲突与自增；批量行大小与 max_allowed_packet 未测；两处手册与实测不一致已记入 unknown；E2 新增覆盖：空行构造器 ROW()/()、通配列清单负例、多行分区不匹配整句失败、非严格/触发器/MyISAM 优先级、INSERT SELECT 的 WITH 位置与两连接锁"
+ },
+ "omissions": [
+  "未测：批量插入的行大小与 max_allowed_packet 上限",
+  "未测：MyISAM 上 LOW_PRIORITY/HIGH_PRIORITY 的并发等待效果",
+  "未测：INSERT ... VALUES 显式写 VIRTUAL 生成列（SET 形式已实测 3105）",
+  "未测：info 串（Records/Duplicates/Warnings）在客户端的取值",
+  "未测：INSERT ... IGNORE 下死锁/锁等待超时是否可降级（外键失败已实测可降级，见 INSERT IGNORE 条目）"
+ ],
+ "next": [
+  "补 MyISAM 并发等待与优先级分支",
+  "补 VIRTUAL 生成列的 VALUES/SELECT 显式写入负例",
+  "如需客户端 info 串，扩展 probe 记录协议 info"
+ ],
+ "notes_for_integrator": "需要复核两处手册与实测分歧：①值列表引用未赋值列手册称不合法，实测被接受并写 NULL/隐式默认值（insert-value-ref.json）；②'1999.0e-2' 的类型转换手册示例值与实测不一致（insert-modes.json seq 15/29/30）。另：多行 NULL 入 NOT NULL 的隐式默认值行为只在非严格模式成立。 E2 补充：空白/默认行构造器 VALUES ROW() 在 8.0.22 可用；列通配符 * 1064；多行分区不匹配整句 1748 原子失败；WITH 只能位于 SELECT 前（E2 insert-extra seq 6-9,32-34,46-49）。",
+ "card": {
+  "form": "INSERT [LOW_PRIORITY|HIGH_PRIORITY] [IGNORE] [INTO] t [PARTITION (p)] [(cols)] {VALUES|VALUE} (vals)[,(vals)] | VALUES ROW(...)[,ROW(...)] | SET col=expr[,...] [AS new[(a,b)]] [ON DUPLICATE KEY UPDATE ...]",
+  "aliases": "INSERT INTO|INSERT VALUES|INSERT VALUE",
+  "axes": "来源=VALUES|VALUE|VALUES ROW|SET|SELECT|TABLE|空列空值；列映射=省略|显式|逆序|子集|生成列；输入=常量|表达式|NULL|DEFAULT|DEFAULT(col)|引用已赋值列|引用未赋值列|越界|超长；行数=单行|多行；模式=严格|非严格|IGNORE；对象=InnoDB|分区表|可插入视图|不可插入视图；优先级=默认|LOW_PRIORITY|HIGH_PRIORITY；行构造器=非空|空 ROW()；触发器=无|BEFORE|AFTER|两者；模式=严格|非严格",
+  "variants": "INSERT INTO t(a,b) VALUES (1,DEFAULT),(2,NULL) 并对照空列空值；交换列顺序并同步交换值；把 VALUES (1,2) 改成 VALUES ROW(1,2)；在值列表里引用已赋值列与未赋值列；同一语句在严格与非严格 sql_mode 下各跑一次；给分区表加 PARTITION (p0) 与不指定对照；把 VALUES ROW(1,2) 换成空 ROW() 或 () VALUES ()；用多行 PARTITION 语句混入不匹配行并切换 IGNORE；在 MyISAM 表上测 LOW_PRIORITY 与 HIGH_PRIORITY",
+  "check": "检查列值、列序、默认值、自增值、LAST_INSERT_ID()、affected、警告与错误码，以及批次部分写入时的最终行集；核对 1748 整句原子失败、3005/触发器日志与优先级接受情况",
+  "limits": "生成列显式写入只允许 DEFAULT（否则 3105，IGNORE 也不能降级）；值个数必须与列数一致（1136）；引用未赋值列在 8.0.22 写入 NULL 或隐式默认值；多行 NULL 入 NOT NULL 的隐式默认值只在非严格模式成立；VALUES ROW() 与行别名自 8.0.19 起可用；批量行大小与 max_allowed_packet 上限未测；空 ROW() 可用，列通配符 * 报 1064；WITH 只能位于 SELECT 前；不可见列(8.0.23)/GIPK(8.0.30) 不属于 8.0.22"
+ }
+}

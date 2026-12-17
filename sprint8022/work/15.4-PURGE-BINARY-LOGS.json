@@ -1,0 +1,372 @@
+{
+ "id": "15.4-PURGE-BINARY-LOGS",
+ "name": "PURGE BINARY LOGS",
+ "category": "复制",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.4.1.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/purge-binary-logs.html",
+   "topic": "PURGE {BINARY | MASTER} LOGS {TO 'log_name' | BEFORE datetime_expr}；删除索引文件中指定日志名/时间之前的二进制日志并从索引移除；BINARY 与 MASTER 同义；需 BINLOG_ADMIN 权限；未启用 --log-bin 时语句无效果；BEFORE 参数应求值为 DATETIME；副本正在读取的日志及之后的日志不会被删并给警告；未连接的副本若所需日志被删将无法复制；从 8.0.28 起在 LOCK INSTANCE FOR BACKUP 生效时禁止执行；日志缺失时可能报错需手工修 .index；binlog_expire_logs_seconds 自动过期"
+  },
+  {
+   "section": "7.4.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/binary-log.html",
+   "topic": "二进制日志与索引文件"
+  },
+  {
+   "section": "15.4.1.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/reset-master.html",
+   "topic": "RESET MASTER 与 PURGE 的区别"
+  }
+ ],
+ "syntax": "PURGE { BINARY | MASTER } LOGS { TO 'log_name' | BEFORE datetime_expr }；BINARY/MASTER 同义；TO 后为字符串日志名，BEFORE 后为求值为 DATETIME 的表达式。",
+ "optional_items": [
+  {
+   "item": "BINARY | MASTER",
+   "meaning": "同义关键字",
+   "range": "8.0.22 实测两者均被接受",
+   "version": "8.0.22",
+   "source": "15.4.1.1"
+  },
+  {
+   "item": "TO 'log_name'",
+   "meaning": "删除指定日志文件之前的日志（保留该文件）",
+   "range": "必须字符串；传数字 1064",
+   "version": "8.0.22",
+   "source": "15.4.1.1"
+  },
+  {
+   "item": "BEFORE datetime_expr",
+   "meaning": "删除早于指定时间的日志；表达式可为 NOW()",
+   "range": "非法日期产生警告 1292 但仍成功（本实例 binlog 关闭）",
+   "version": "8.0.22",
+   "source": "15.4.1.1"
+  },
+  {
+   "item": "binlog 未启用",
+   "meaning": "语句无效果（不报错）",
+   "range": "8.0.22 实测均返回成功",
+   "version": "8.0.22",
+   "source": "15.4.1.1"
+  },
+  {
+   "item": "BINLOG_ADMIN 权限",
+   "meaning": "执行需 BINLOG_ADMIN",
+   "range": "未用受限账户测试",
+   "version": "8.0.22",
+   "source": "15.4.1.1"
+  },
+  {
+   "item": "LOCK INSTANCE FOR BACKUP 交互",
+   "meaning": "8.0.28 起在该锁生效时禁止 PURGE BINARY LOGS",
+   "range": "8.0.28+；8.0.22 无此限制",
+   "version": "8.0.28+",
+   "source": "15.4.1.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "PURGE {BINARY|MASTER} LOGS TO 'log_name' / BEFORE datetime_expr",
+   "subject": "语法形式与 binlog 关闭时的无效果",
+   "preconditions": [
+    "BINLOG_ADMIN 权限",
+    "本实例未启用 binlog"
+   ],
+   "setup": [],
+   "action": "PURGE BINARY LOGS TO 'mysql-bin.010'",
+   "variations": [
+    {
+     "axis": "BEFORE 字面量",
+     "replace": "PURGE BINARY LOGS BEFORE '2020-01-01 00:00:00'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "MASTER 同义",
+     "replace": "PURGE MASTER LOGS TO 'mysql-bin.010'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "BEFORE 表达式",
+     "replace": "PURGE MASTER LOGS BEFORE NOW()",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空日志名",
+     "replace": "PURGE BINARY LOGS TO '' 成功",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "binlog 未启用时各合法形式均返回成功（无实际删除）",
+    "无需报错"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      105,
+      106,
+      107,
+      108,
+      113
+     ],
+     "proves": "binlog 未启用的实例上 PURGE BINARY LOGS TO/BEFORE、PURGE MASTER LOGS 同义形式与 BEFORE NOW() 均返回成功；空日志名也成功（无日志可删）"
+    }
+   ],
+   "unknown": [
+    "binlog 启用时的实际删除、索引改写与副本读取保护未验证"
+   ],
+   "branch_id": "15.4-PURGE-BINARY-LOGS#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "PURGE BINARY LOGS 语法错误与参数边界",
+   "subject": "错误路径",
+   "preconditions": [
+    "隔离实例（binlog 关闭）"
+   ],
+   "setup": [],
+   "action": "PURGE BINARY LOGS",
+   "variations": [
+    {
+     "axis": "缺目标",
+     "replace": "报 1064",
+     "kind": "负例"
+    },
+    {
+     "axis": "TO 后非字符串",
+     "replace": "PURGE BINARY LOGS TO 123 报 1064",
+     "kind": "负例"
+    },
+    {
+     "axis": "非法日期",
+     "replace": "PURGE BINARY LOGS BEFORE 'notadate' 产生 Warning 1292 但语句成功（binlog 关闭无删除）",
+     "kind": "边界"
+    },
+    {
+     "axis": "缺 BINARY/MASTER",
+     "replace": "PURGE LOGS TO 'x' 报 1064",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "1064 与非法日期的 Warning 1292"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      109,
+      110,
+      111,
+      112
+     ],
+     "proves": "缺目标、TO 非字符串、缺 BINARY 均报 1064；非法日期产生 1292 警告但语句成功"
+    }
+   ],
+   "unknown": [
+    "binlog 启用时非法日期/不存在日志名的行为可能不同"
+   ],
+   "branch_id": "15.4-PURGE-BINARY-LOGS#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "binlog 启用环境的实际删除与副本保护",
+   "subject": "复制语义",
+   "preconditions": [
+    "启用 log_bin",
+    "存在多个 binary log 文件",
+    "BINLOG_ADMIN",
+    "可能有副本读取日志"
+   ],
+   "setup": [],
+   "action": "PURGE BINARY LOGS TO 'xxx' / BEFORE '...'",
+   "variations": [
+    {
+     "axis": "无副本",
+     "replace": "删除目标之前日志并更新 .index",
+     "kind": "未执行"
+    },
+    {
+     "axis": "副本正在读取",
+     "replace": "保留在用及之后日志并产生警告",
+     "kind": "未执行"
+    },
+    {
+     "axis": "未连接副本",
+     "replace": "删除其未读日志后副本无法复制",
+     "kind": "未执行"
+    },
+    {
+     "axis": "LOCK INSTANCE FOR BACKUP",
+     "replace": "8.0.28+ 禁止；8.0.22 未限制（未构造）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "SHOW BINARY LOGS 文件列表",
+    "磁盘文件删除",
+    ".index 内容",
+    "副本状态与警告"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 实例未启用 binlog；实际删除/副本保护/LOCK INSTANCE FOR BACKUP 交互未测"
+   ],
+   "branch_id": "15.4-PURGE-BINARY-LOGS#B3",
+   "citation": "candidate"
+  },
+  {
+   "form": "PURGE BINARY LOGS 权限与索引文件损坏",
+   "subject": "权限与环境",
+   "preconditions": [
+    "BINLOG_ADMIN；.index 中列出的日志文件可能被外部删除"
+   ],
+   "setup": [],
+   "action": "PURGE BINARY LOGS（权限/损坏索引场景）",
+   "variations": [
+    {
+     "axis": "权限不足",
+     "replace": "未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "日志文件被 rm 后",
+     "replace": "文档：报错，需手工编辑 .index 再重试",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "权限错误与索引修复前后行为"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "permissions/索引损坏分支未测"
+   ],
+   "branch_id": "15.4-PURGE-BINARY-LOGS#B4",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "关键字",
+   "normal": [
+    "PURGE BINARY LOGS",
+    "PURGE MASTER LOGS"
+   ],
+   "boundary": [],
+   "abnormal": [
+    "PURGE LOGS（缺 BINARY/MASTER，1064）"
+   ],
+   "note": "BINARY/MASTER 同义"
+  },
+  {
+   "axis": "目标形式",
+   "normal": [
+    "TO 'log_name'",
+    "BEFORE 'datetime'"
+   ],
+   "boundary": [
+    "BEFORE NOW() 表达式",
+    "空日志名"
+   ],
+   "abnormal": [
+    "缺目标（1064）",
+    "TO 非字符串（1064）",
+    "非法日期（1292 警告，binlog 关闭时仍成功）"
+   ],
+   "note": "BEFORE 求值 DATETIME"
+  },
+  {
+   "axis": "环境",
+   "normal": [
+    "binlog 关闭（无效果）"
+   ],
+   "boundary": [
+    "binlog 启用无副本",
+    "binlog 启用有副本"
+   ],
+   "abnormal": [
+    "索引日志文件缺失（未测）"
+   ],
+   "note": "实际删除需启用 binlog"
+  },
+  {
+   "axis": "副本/备份锁",
+   "normal": [
+    "无副本"
+   ],
+   "boundary": [
+    "副本在用日志（保留+警告）",
+    "未连接副本（风险）"
+   ],
+   "abnormal": [
+    "LOCK INSTANCE FOR BACKUP 8.0.28+ 禁止（8.0.22 未限制）"
+   ],
+   "note": "复制保护未实测"
+  },
+  {
+   "axis": "权限",
+   "normal": [
+    "root"
+   ],
+   "boundary": [
+    "BINLOG_ADMIN 权限账户"
+   ],
+   "abnormal": [
+    "无权限（未测）"
+   ],
+   "note": "权限分支未测"
+  }
+ ],
+ "combinable": [
+  "与 SHOW BINARY LOGS、SHOW REPLICA STATUS、RESET MASTER、binlog_expire_logs_seconds、副本复制组合",
+  "与 LOCK INSTANCE FOR BACKUP（8.0.28+ 交互）"
+ ],
+ "exclusive": [
+  "TO 与 BEFORE 二选一",
+  "BINARY 与 MASTER 同义但不能省略",
+  "binlog 未启用时无效果",
+  "8.0.28+ 在备份锁生效时禁止；8.0.22 无此限制"
+ ],
+ "version_limits": [
+  "8.0.22：未启用 --log-bin 时 PURGE BINARY LOGS 无效果（实测合法形式均成功）",
+  "手册：从 8.0.28 起，LOCK INSTANCE FOR BACKUP 生效时禁止 PURGE BINARY LOGS；8.0.22 尚无此限制",
+  "手册未列出 8.0.23+ 新增语法；无排除项"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/tools.json"
+  ],
+  "notes": "已验证 binlog 关闭环境语法形式、无效果、错误 1064 与非法日期警告 1292；实际删除/副本保护/权限/索引损坏未测"
+ },
+ "omissions": [
+  "未在启用 binlog 的实例验证实际日志删除与 .index 更新",
+  "未验证副本读取保护与警告",
+  "未验证 LOCK INSTANCE FOR BACKUP 交互",
+  "未验证 BINLOG_ADMIN 权限不足",
+  "未验证索引文件缺失报错"
+ ],
+ "next": [
+  "在启用 binlog 的隔离实例制造多个日志文件后 PURGE TO/BEFORE 并查 SHOW BINARY LOGS",
+  "模拟副本读取保护",
+  "用受限账户验证 BINLOG_ADMIN 权限",
+  "核对 8.0.22 是否已支持 LOCK INSTANCE FOR BACKUP 及交互"
+ ],
+ "notes_for_integrator": "①binlog 未启用时 PURGE BINARY LOGS/MASTER LOGS 的合法形式返回成功（无效果），不能据此判断语法或语义；②TO 必须字符串，BEFORE 可表达式；非法日期产生 1292 警告仍成功；③手册的 8.0.28 LOCK INSTANCE FOR BACKUP 禁止条款不适用于 8.0.22；④实际删除/副本保护未测。",
+ "card": {
+  "form": "PURGE {BINARY | MASTER} LOGS { TO 'log_name' | BEFORE datetime_expr }",
+  "aliases": "PURGE MASTER LOGS",
+  "axes": "关键字=BINARY|MASTER；目标=TO|BEFORE 字面量|BEFORE 表达式；环境=binlog 关闭|binlog 启用无副本|有副本；参数=合法|缺目标|TO 非字符串|非法日期；权限=root|BINLOG_ADMIN",
+  "variants": "把 TO 改为 BEFORE 字面量或 NOW() 表达式；把 BINARY 改为 MASTER；在 binlog 关闭环境观察无效果成功；去掉目标或把 TO 后改为数字观察 1064；改为非法日期观察 1292；在启用 binlog 环境观察实际删除与副本保护",
+  "check": "语句成功/错误 1064/警告 1292、SHOW BINARY LOGS 文件列表、.index、副本状态",
+  "limits": "需 BINLOG_ADMIN；TO 与 BEFORE 二选一；binlog 未启用无效果；8.0.28+ 备份锁下禁止（8.0.22 无）；副本在用日志被保留并警告"
+ }
+}

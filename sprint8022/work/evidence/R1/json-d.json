@@ -1,0 +1,1964 @@
+{
+ "label": "R1 JSON 补测 3：JSON_VALUE 子句拆分与边界、JSON_ARRAY_INSERT/JSON_SEARCH 参数顺序、JSON_UNQUOTE 细则、NO_BACKSLASH_ESCAPES 正确写法、嵌套深度上限、Schema 非法 pattern、多值索引排序规则语法与唯一索引 NULL 行为",
+ "run_id": "probe-20261216T011138Z-fa4696",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-upvliq87/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.82
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "jv-empty-null",
+   "sql": "SELECT JSON_VALUE('{\"a\":1}','$.b' NULL ON EMPTY)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null
+    ]
+   ],
+   "columns": [
+    "JSON_VALUE('{\"a\":1}','$.b' NULL ON EMPTY)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "jv-empty-error",
+   "sql": "SELECT JSON_VALUE('{\"a\":1}','$.b' ERROR ON EMPTY)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3966,
+   "message": "No value was found by 'json_value' on the specified path.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3966,
+     "No value was found by 'json_value' on the specified path."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "jv-empty-default",
+   "sql": "SELECT JSON_VALUE('{\"a\":1}','$.b' DEFAULT 'x' ON EMPTY), JSON_VALUE('{\"a\":1}','$.b' RETURNING UNSIGNED DEFAULT 0 ON EMPTY)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "x",
+     0
+    ]
+   ],
+   "columns": [
+    "JSON_VALUE('{\"a\":1}','$.b' DEFAULT 'x' ON EMPTY)",
+    "JSON_VALUE('{\"a\":1}','$.b' RETURNING UNSIGNED DEFAULT 0 ON EMPTY)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "jv-error-null",
+   "sql": "SELECT JSON_VALUE('{\"a\":\"x\"}','$.a' RETURNING UNSIGNED NULL ON ERROR)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null
+    ]
+   ],
+   "columns": [
+    "JSON_VALUE('{\"a\":\"x\"}','$.a' RETURNING UNSIGNED NULL ON ERROR)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "jv-error-error",
+   "sql": "SELECT JSON_VALUE('{\"a\":\"x\"}','$.a' RETURNING UNSIGNED ERROR ON ERROR)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1690,
+   "message": "UNSIGNED value is out of range in 'json_value'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1690,
+     "UNSIGNED value is out of range in 'json_value'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "jv-error-default",
+   "sql": "SELECT JSON_VALUE('{\"a\":\"x\"}','$.a' RETURNING UNSIGNED DEFAULT 0 ON ERROR)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "JSON_VALUE('{\"a\":\"x\"}','$.a' RETURNING UNSIGNED DEFAULT 0 ON ERROR)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "jv-error-order",
+   "sql": "SELECT JSON_VALUE('{\"a\":1}','$.a' RETURNING UNSIGNED NULL ON ERROR DEFAULT 0 ON EMPTY)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'DEFAULT 0 ON EMPTY)' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'DEFAULT 0 ON EMPTY)' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "jv-both",
+   "sql": "SELECT JSON_VALUE('{\"a\":\"x\"}','$.b' RETURNING UNSIGNED DEFAULT 1 ON EMPTY DEFAULT 2 ON ERROR)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "JSON_VALUE('{\"a\":\"x\"}','$.b' RETURNING UNSIGNED DEFAULT 1 ON EMPTY DEFAULT 2 ON ERROR)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "jv-year",
+   "sql": "SELECT JSON_VALUE('{\"a\":2020}','$.a' RETURNING YEAR), JSON_VALUE('{\"a\":\"20\"}','$.a' RETURNING YEAR)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2020,
+     null
+    ]
+   ],
+   "columns": [
+    "JSON_VALUE('{\"a\":2020}','$.a' RETURNING YEAR)",
+    "JSON_VALUE('{\"a\":\"20\"}','$.a' RETURNING YEAR)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "jv-date",
+   "sql": "SELECT JSON_VALUE('{\"a\":\"2020-01-02\"}','$.a' RETURNING DATE), JSON_VALUE('{\"a\":\"2020-01-02 03:04:05\"}','$.a' RETURNING DATETIME), JSON_VALUE('{\"a\":\"03:04:05\"}','$.a' RETURNING TIME)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "2020-01-02",
+     "2020-01-02 03:04:05",
+     "3:04:05"
+    ]
+   ],
+   "columns": [
+    "JSON_VALUE('{\"a\":\"2020-01-02\"}','$.a' RETURNING DATE)",
+    "JSON_VALUE('{\"a\":\"2020-01-02 03:04:05\"}','$.a' RETURNING DATETIME)",
+    "JSON_VALUE('{\"a\":\"03:04:05\"}','$.a' RETURNING TIME)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "jv-json-null",
+   "sql": "SELECT JSON_VALUE('{\"a\":null}','$.a') IS NULL, JSON_VALUE('{\"a\":null}','$.a' ERROR ON EMPTY) IS NULL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     1
+    ]
+   ],
+   "columns": [
+    "JSON_VALUE('{\"a\":null}','$.a') IS NULL",
+    "JSON_VALUE('{\"a\":null}','$.a' ERROR ON EMPTY) IS NULL"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "jv-array-unsigned",
+   "sql": "SELECT JSON_VALUE('{\"a\":[1,2]}','$.a' RETURNING UNSIGNED)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null
+    ]
+   ],
+   "columns": [
+    "JSON_VALUE('{\"a\":[1,2]}','$.a' RETURNING UNSIGNED)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "jv-array-unsigned-error",
+   "sql": "SELECT JSON_VALUE('{\"a\":[1,2]}','$.a' RETURNING UNSIGNED ERROR ON ERROR)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1690,
+   "message": "UNSIGNED value is out of range in 'json_value'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1690,
+     "UNSIGNED value is out of range in 'json_value'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "jv-multi-error",
+   "sql": "SELECT JSON_VALUE('[1,2,3]','$[*]' ERROR ON ERROR)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3967,
+   "message": "More than one value was found by 'json_value' on the specified path.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3967,
+     "More than one value was found by 'json_value' on the specified path."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "jv-path-var",
+   "sql": "SET @p = '$.a'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "jv-path-var2",
+   "sql": "SELECT JSON_VALUE('{\"a\":1}', @p)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '@p)' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '@p)' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "jv-path-prep",
+   "sql": "PREPARE s FROM 'SELECT JSON_VALUE(?, ?)'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '?)' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '?)' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.47
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "jv-path-prep2",
+   "sql": "SET @a = '{\"a\":1}', @p2 = '$.a'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "jv-path-prep3",
+   "sql": "EXECUTE s USING @a, @p2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1243,
+   "message": "Unknown prepared statement handler (s) given to EXECUTE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1243,
+     "Unknown prepared statement handler (s) given to EXECUTE"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "jv-index",
+   "sql": "CREATE TABLE jvi(id INT AUTO_INCREMENT PRIMARY KEY, j JSON, INDEX i1((JSON_VALUE(j, '$.id' RETURNING UNSIGNED)))) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.0
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "jv-index-ins",
+   "sql": "INSERT INTO jvi(j) VALUES ('{\"id\":123}'), ('{\"id\":124}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 2.44
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "jv-index-explain",
+   "sql": "EXPLAIN SELECT id FROM jvi WHERE JSON_VALUE(j, '$.id' RETURNING UNSIGNED) = 123",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     "SIMPLE",
+     "jvi",
+     null,
+     "ref",
+     "i1",
+     "i1",
+     "9",
+     "const",
+     1,
+     100.0,
+     null
+    ]
+   ],
+   "columns": [
+    "id",
+    "select_type",
+    "table",
+    "partitions",
+    "type",
+    "possible_keys",
+    "key",
+    "key_len",
+    "ref",
+    "rows",
+    "filtered",
+    "Extra"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Note",
+     1003,
+     "/* select#1 */ select `d`.`jvi`.`id` AS `id` from `d`.`jvi` where (json_value(`j`, _utf8mb4'$.id' returning unsigned) = 123)"
+    ]
+   ],
+   "row_count": -1,
+   "duration_ms": 0.66
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "jv-index-select",
+   "sql": "SELECT id FROM jvi WHERE JSON_VALUE(j, '$.id' RETURNING UNSIGNED) = 123",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "ai-1",
+   "sql": "SELECT JSON_ARRAY_INSERT('[1,2]','$[1]',3)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "[1, 3, 2]"
+    ]
+   ],
+   "columns": [
+    "JSON_ARRAY_INSERT('[1,2]','$[1]',3)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "ai-2",
+   "sql": "SELECT JSON_ARRAY_INSERT('[1,2]','$[5]',3)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "[1, 2, 3]"
+    ]
+   ],
+   "columns": [
+    "JSON_ARRAY_INSERT('[1,2]','$[5]',3)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "ai-3",
+   "sql": "SELECT JSON_ARRAY_INSERT('{\"a\":1}','$.a',2)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3165,
+   "message": "A path expression is not a path to a cell in an array.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3165,
+     "A path expression is not a path to a cell in an array."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "ai-4",
+   "sql": "SELECT JSON_ARRAY_INSERT('[1,2]','$[0]',3,'$[0]',4)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "[4, 3, 1, 2]"
+    ]
+   ],
+   "columns": [
+    "JSON_ARRAY_INSERT('[1,2]','$[0]',3,'$[0]',4)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "aa-null",
+   "sql": "SELECT JSON_ARRAY_APPEND(NULL,'$',1), JSON_ARRAY_INSERT(NULL,'$[0]',1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null,
+     null
+    ]
+   ],
+   "columns": [
+    "JSON_ARRAY_APPEND(NULL,'$',1)",
+    "JSON_ARRAY_INSERT(NULL,'$[0]',1)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "search-escape",
+   "sql": "SELECT JSON_SEARCH('[\"a%c\",\"abc\"]', 'one', 'a\\%c'), JSON_SEARCH('[\"a%c\",\"abc\"]', 'all', 'a\\%c'), JSON_SEARCH('[\"a%c\",\"abc\"]', 'one', 'a%c')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "\"$[0]\"",
+     "\"$[0]\"",
+     "\"$[0]\""
+    ]
+   ],
+   "columns": [
+    "JSON_SEARCH('[\"a%c\",\"abc\"]', 'one', 'a\\%c')",
+    "JSON_SEARCH('[\"a%c\",\"abc\"]', 'all', 'a\\%c')",
+    "JSON_SEARCH('[\"a%c\",\"abc\"]', 'one', 'a%c')"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "search-path",
+   "sql": "SELECT JSON_SEARCH('{\"a\":\"abc\",\"b\":\"abc\"}', 'all', 'abc', NULL, '$.a'), JSON_SEARCH('{\"a\":\"abc\",\"b\":\"abc\"}', 'all', 'abc', NULL, '$.a', '$.b')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "\"$.a\"",
+     "[\"$.a\", \"$.b\"]"
+    ]
+   ],
+   "columns": [
+    "JSON_SEARCH('{\"a\":\"abc\",\"b\":\"abc\"}', 'all', 'abc', NULL, '$.a')",
+    "JSON_SEARCH('{\"a\":\"abc\",\"b\":\"abc\"}', 'all', 'abc', NULL, '$.a', '$.b')"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "search-escape-null",
+   "sql": "SELECT JSON_SEARCH('[\"abc\"]', 'one', 'abc', NULL)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "\"$[0]\""
+    ]
+   ],
+   "columns": [
+    "JSON_SEARCH('[\"abc\"]', 'one', 'abc', NULL)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "search-escape-bad",
+   "sql": "SELECT JSON_SEARCH('[\"abc\"]', 'one', 'abc', 'ab')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1210,
+   "message": "Incorrect arguments to ESCAPE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1210,
+     "Incorrect arguments to ESCAPE"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "search-nested",
+   "sql": "SELECT JSON_SEARCH('{\"x\":{\"y\":\"abc\"}}', 'one', 'abc')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "\"$.x.y\""
+    ]
+   ],
+   "columns": [
+    "JSON_SEARCH('{\"x\":{\"y\":\"abc\"}}', 'one', 'abc')"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "search-type",
+   "sql": "SELECT JSON_SEARCH('[1,2]', 'one', '1')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null
+    ]
+   ],
+   "columns": [
+    "JSON_SEARCH('[1,2]', 'one', '1')"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "unquote-plain",
+   "sql": "SELECT JSON_UNQUOTE('plain'), JSON_UNQUOTE('\"a b\"'), JSON_UNQUOTE('\"a\\\\nb\"'), JSON_UNQUOTE('\"a\\\\u0041b\"')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "plain",
+     "a b",
+     "a\nb",
+     "aAb"
+    ]
+   ],
+   "columns": [
+    "JSON_UNQUOTE('plain')",
+    "JSON_UNQUOTE('\"a b\"')",
+    "JSON_UNQUOTE('\"a\\\\nb\"')",
+    "JSON_UNQUOTE('\"a\\\\u0041b\"')"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "unquote-invalid",
+   "sql": "SELECT JSON_UNQUOTE('\"abc'), JSON_UNQUOTE('\"a\\\\qb\"')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3141,
+   "message": "Invalid JSON text in argument 1 to function json_unquote: \"Invalid escape character in string.\" at position 2.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3141,
+     "Invalid JSON text in argument 1 to function json_unquote: \"Invalid escape character in string.\" at position 2."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "unquote-number",
+   "sql": "SELECT JSON_UNQUOTE(1), JSON_UNQUOTE('1')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3064,
+   "message": "Incorrect type for argument 1 in function json_unquote.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3064,
+     "Incorrect type for argument 1 in function json_unquote."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "unquote-json-col",
+   "sql": "SELECT JSON_UNQUOTE(CAST('\"a\\\\nb\"' AS JSON))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "a\nb"
+    ]
+   ],
+   "columns": [
+    "JSON_UNQUOTE(CAST('\"a\\\\nb\"' AS JSON))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "quote-unicode",
+   "sql": "SELECT JSON_QUOTE('\\u00e9'), JSON_QUOTE('\\t')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "\"u00e9\"",
+     "\"\\t\""
+    ]
+   ],
+   "columns": [
+    "JSON_QUOTE('\\u00e9')",
+    "JSON_QUOTE('\\t')"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "depth-99",
+   "sql": "SELECT JSON_DEPTH(CONCAT(REPEAT('[',99), REPEAT(']',99)))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     99
+    ]
+   ],
+   "columns": [
+    "JSON_DEPTH(CONCAT(REPEAT('[',99), REPEAT(']',99)))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "depth-100",
+   "sql": "SELECT JSON_DEPTH(CONCAT(REPEAT('[',100), REPEAT(']',100)))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     100
+    ]
+   ],
+   "columns": [
+    "JSON_DEPTH(CONCAT(REPEAT('[',100), REPEAT(']',100)))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "depth-101",
+   "sql": "SELECT JSON_DEPTH(CONCAT(REPEAT('[',101), REPEAT(']',101)))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3157,
+   "message": "The JSON document exceeds the maximum depth.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3157,
+     "The JSON document exceeds the maximum depth."
+    ],
+    [
+     "Error",
+     3141,
+     "Invalid JSON text in argument 1 to function json_depth: \"Terminate parsing due to Handler error.\" at position 101."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "depth-101-insert",
+   "sql": "CREATE TABLE dj(j JSON) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.55
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "depth-101-insert2",
+   "sql": "INSERT INTO dj VALUES (CONCAT(REPEAT('[',101), REPEAT(']',101)))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3157,
+   "message": "The JSON document exceeds the maximum depth.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3157,
+     "The JSON document exceeds the maximum depth."
+    ],
+    [
+     "Error",
+     3140,
+     "Invalid JSON text: \"Terminate parsing due to Handler error.\" at position 101 in value for column 'dj.j'."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "depth-100-insert",
+   "sql": "INSERT INTO dj VALUES (CONCAT(REPEAT('[',100), REPEAT(']',100)))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "depth-100-read",
+   "sql": "SELECT JSON_DEPTH(j), JSON_STORAGE_SIZE(j) FROM dj",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     100,
+     698
+    ]
+   ],
+   "columns": [
+    "JSON_DEPTH(j)",
+    "JSON_STORAGE_SIZE(j)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "schema-pattern-ok",
+   "sql": "SELECT JSON_SCHEMA_VALID('{\"type\":\"string\",\"pattern\":\"^a\"}','\"abc\"'), JSON_SCHEMA_VALID('{\"type\":\"string\",\"pattern\":\"^b\"}','\"abc\"')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     0
+    ]
+   ],
+   "columns": [
+    "JSON_SCHEMA_VALID('{\"type\":\"string\",\"pattern\":\"^a\"}','\"abc\"')",
+    "JSON_SCHEMA_VALID('{\"type\":\"string\",\"pattern\":\"^b\"}','\"abc\"')"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "schema-pattern-bad",
+   "sql": "SELECT JSON_SCHEMA_VALID('{\"type\":\"string\",\"pattern\":\"[\"}','\"abc\"')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "JSON_SCHEMA_VALID('{\"type\":\"string\",\"pattern\":\"[\"}','\"abc\"')"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.13
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "schema-nested",
+   "sql": "SELECT JSON_SCHEMA_VALID('{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\",\"minimum\":1}}}','{\"a\":0}'), JSON_SCHEMA_VALID('{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\",\"minimum\":1}}}','{\"a\":2}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0,
+     1
+    ]
+   ],
+   "columns": [
+    "JSON_SCHEMA_VALID('{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\",\"minimum\":1}}}','{\"a\":0}')",
+    "JSON_SCHEMA_VALID('{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\",\"minimum\":1}}}','{\"a\":2}')"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "schema-report-ok",
+   "sql": "SELECT JSON_SCHEMA_VALIDATION_REPORT('{\"type\":\"number\"}','1')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "{\"valid\": true}"
+    ]
+   ],
+   "columns": [
+    "JSON_SCHEMA_VALIDATION_REPORT('{\"type\":\"number\"}','1')"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 53,
+   "conn": "c1",
+   "label": "schema-doc-not-json",
+   "sql": "SELECT JSON_SCHEMA_VALID('{\"type\":\"number\"}','abc')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3141,
+   "message": "Invalid JSON text in argument 2 to function json_schema_valid: \"Invalid value.\" at position 0.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3141,
+     "Invalid JSON text in argument 2 to function json_schema_valid: \"Invalid value.\" at position 0."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 54,
+   "conn": "c1",
+   "label": "schema-id-keyword",
+   "sql": "SELECT JSON_SCHEMA_VALID('{\"type\":\"object\",\"id\":\"http://x\",\"$schema\":\"http://json-schema.org/draft-04/schema#\",\"description\":\"d\"}','{}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "JSON_SCHEMA_VALID('{\"type\":\"object\",\"id\":\"http://x\",\"$schema\":\"http://json-schema.org/draft-04/schema#\",\"description\":\"d\"}','{}')"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 55,
+   "conn": "c1",
+   "label": "mv11-create",
+   "sql": "CREATE TABLE mv11(id INT AUTO_INCREMENT PRIMARY KEY, j JSON, KEY k((CAST(j->'$.tags' AS CHAR(20) ARRAY)))) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.76
+  },
+  {
+   "seq": 56,
+   "conn": "c1",
+   "label": "mv11-ins",
+   "sql": "INSERT INTO mv11(j) VALUES ('{\"tags\":[\"a\",\"b\"]}'), ('{\"tags\":[\"A\"]}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 0.5
+  },
+  {
+   "seq": 57,
+   "conn": "c1",
+   "label": "mv11-explain",
+   "sql": "EXPLAIN SELECT id FROM mv11 WHERE 'a' MEMBER OF(j->'$.tags')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     "SIMPLE",
+     "mv11",
+     null,
+     "ref",
+     "k",
+     "k",
+     "83",
+     "const",
+     1,
+     100.0,
+     "Using where"
+    ]
+   ],
+   "columns": [
+    "id",
+    "select_type",
+    "table",
+    "partitions",
+    "type",
+    "possible_keys",
+    "key",
+    "key_len",
+    "ref",
+    "rows",
+    "filtered",
+    "Extra"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Note",
+     1003,
+     "/* select#1 */ select `d`.`mv11`.`id` AS `id` from `d`.`mv11` where json'\"a\"' member of (cast(json_extract(`j`,_utf8mb4'$.tags') as char(20) array))"
+    ]
+   ],
+   "row_count": -1,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 58,
+   "conn": "c1",
+   "label": "mv11-select",
+   "sql": "SELECT id FROM mv11 WHERE 'a' MEMBER OF(j->'$.tags')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 59,
+   "conn": "c1",
+   "label": "mv11-select-upper",
+   "sql": "SELECT id FROM mv11 WHERE 'A' MEMBER OF(j->'$.tags')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 60,
+   "conn": "c1",
+   "label": "mv12c",
+   "sql": "CREATE TABLE mv12c(id INT AUTO_INCREMENT PRIMARY KEY, j JSON, KEY k((CAST((j->'$.tags') COLLATE utf8mb4_0900_as_cs AS CHAR(20) ARRAY)))) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.76
+  },
+  {
+   "seq": 61,
+   "conn": "c1",
+   "label": "mv12d",
+   "sql": "CREATE TABLE mv12d(id INT AUTO_INCREMENT PRIMARY KEY, j JSON, KEY k((CAST(j->'$.tags' AS CHAR(20) ARRAY)) COLLATE utf8mb4_0900_as_cs)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'COLLATE utf8mb4_0900_as_cs)) ENGINE=InnoDB' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'COLLATE utf8mb4_0900_as_cs)) ENGINE=InnoDB' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 62,
+   "conn": "c1",
+   "label": "mv12e",
+   "sql": "CREATE TABLE mv12e(id INT AUTO_INCREMENT PRIMARY KEY, j JSON, KEY k((CAST(j->'$.tags' AS CHAR(20) CHARACTER SET utf8mb4 ARRAY)))) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1235,
+   "message": "This version of MySQL doesn't yet support 'specifying charset for multi-valued index'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1235,
+     "This version of MySQL doesn't yet support 'specifying charset for multi-valued index'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 63,
+   "conn": "c1",
+   "label": "mv12f",
+   "sql": "CREATE TABLE mv12f(id INT AUTO_INCREMENT PRIMARY KEY, j JSON, KEY k((CAST(j->'$.tags' AS CHAR(20) COLLATE utf8mb4_0900_as_cs ARRAY)))) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'COLLATE utf8mb4_0900_as_cs ARRAY)))) ENGINE=InnoDB' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'COLLATE utf8mb4_0900_as_cs ARRAY)))) ENGINE=InnoDB' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 64,
+   "conn": "c1",
+   "label": "mv-unique-null",
+   "sql": "CREATE TABLE mvu(id INT AUTO_INCREMENT PRIMARY KEY, j JSON, UNIQUE KEY u((CAST(j->'$.z' AS UNSIGNED ARRAY)))) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.66
+  },
+  {
+   "seq": 65,
+   "conn": "c1",
+   "label": "mv-unique-null-ins1",
+   "sql": "INSERT INTO mvu(j) VALUES ('{\"z\":[]}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.44
+  },
+  {
+   "seq": 66,
+   "conn": "c1",
+   "label": "mv-unique-null-ins2",
+   "sql": "INSERT INTO mvu(j) VALUES ('{\"z\":[]}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 67,
+   "conn": "c1",
+   "label": "mv-unique-null-ins3",
+   "sql": "INSERT INTO mvu(j) VALUES ('{\"other\":1}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 68,
+   "conn": "c1",
+   "label": "mv-unique-null-ins4",
+   "sql": "INSERT INTO mvu(j) VALUES ('{\"other\":2}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 69,
+   "conn": "c1",
+   "label": "mv-unique-null-ins5",
+   "sql": "INSERT INTO mvu(j) VALUES (NULL)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 70,
+   "conn": "c1",
+   "label": "mv-unique-null-ins6",
+   "sql": "INSERT INTO mvu(j) VALUES ('{\"z\":[1]}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 71,
+   "conn": "c1",
+   "label": "mv-unique-null-ins7",
+   "sql": "INSERT INTO mvu(j) VALUES ('{\"z\":[1]}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1062,
+   "message": "Duplicate entry '[1]' for key 'mvu.u'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1062,
+     "Duplicate entry '[1]' for key 'mvu.u'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 72,
+   "conn": "c1",
+   "label": "mv-unique-null-read",
+   "sql": "SELECT id, j FROM mvu ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 6,
+   "rows": [
+    [
+     1,
+     "{\"z\": []}"
+    ],
+    [
+     2,
+     "{\"z\": []}"
+    ],
+    [
+     3,
+     "{\"other\": 1}"
+    ],
+    [
+     4,
+     "{\"other\": 2}"
+    ],
+    [
+     5,
+     null
+    ],
+    [
+     6,
+     "{\"z\": [1]}"
+    ]
+   ],
+   "columns": [
+    "id",
+    "j"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 73,
+   "conn": "c1",
+   "label": "mv-key-part-null",
+   "sql": "CREATE TABLE mvn(id INT AUTO_INCREMENT PRIMARY KEY, j JSON NOT NULL, KEY k((CAST(j->'$.z' AS UNSIGNED ARRAY)))) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.51
+  },
+  {
+   "seq": 74,
+   "conn": "c1",
+   "label": "mv-key-part-null-ins",
+   "sql": "INSERT INTO mvn(j) VALUES ('{\"other\":1}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 75,
+   "conn": "c1",
+   "label": "mv-key-part-null-select",
+   "sql": "SELECT id FROM mvn WHERE 1 MEMBER OF(j->'$.z')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 76,
+   "conn": "c1",
+   "label": "mv-scalar-cast",
+   "sql": "CREATE TABLE mvs(id INT AUTO_INCREMENT PRIMARY KEY, j JSON, KEY k((CAST(j->'$.a' AS CHAR(10) ARRAY)))) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.47
+  },
+  {
+   "seq": 77,
+   "conn": "c1",
+   "label": "mv-scalar-cast-ins",
+   "sql": "INSERT INTO mvs(j) VALUES ('{\"a\":\"x\"}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 78,
+   "conn": "c1",
+   "label": "mv-scalar-cast-select",
+   "sql": "SELECT id FROM mvs WHERE 'x' MEMBER OF(j->'$.a')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 79,
+   "conn": "c1",
+   "label": "mv-bool",
+   "sql": "CREATE TABLE mvb(id INT AUTO_INCREMENT PRIMARY KEY, j JSON, KEY k((CAST(j->'$.b' AS UNSIGNED ARRAY)))) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.32
+  },
+  {
+   "seq": 80,
+   "conn": "c1",
+   "label": "mv-bool-ins",
+   "sql": "INSERT INTO mvb(j) VALUES ('{\"b\":[true,false]}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 81,
+   "conn": "c1",
+   "label": "mv-bool-select",
+   "sql": "SELECT id FROM mvb WHERE 1 MEMBER OF(j->'$.b')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 82,
+   "conn": "c1",
+   "label": "mv-string-num",
+   "sql": "CREATE TABLE mvsn(id INT AUTO_INCREMENT PRIMARY KEY, j JSON, KEY k((CAST(j->'$.z' AS UNSIGNED ARRAY)))) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.47
+  },
+  {
+   "seq": 83,
+   "conn": "c1",
+   "label": "mv-string-num-ins",
+   "sql": "INSERT INTO mvsn(j) VALUES ('{\"z\":[\"1\",2]}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 84,
+   "conn": "c1",
+   "label": "mv-string-num-select",
+   "sql": "SELECT id FROM mvsn WHERE 1 MEMBER OF(j->'$.z')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.14
+  }
+ ]
+}

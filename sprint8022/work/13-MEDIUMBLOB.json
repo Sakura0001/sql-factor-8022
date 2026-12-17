@@ -1,0 +1,528 @@
+{
+ "id": "13-MEDIUMBLOB",
+ "name": "MEDIUMBLOB",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "13.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/string-type-syntax.html",
+   "topic": "字符串类型语法：BLOB/TEXT 的字节与字符长度单位、四档容量与长度前缀字节数、BLOB[(M)]/TEXT[(M)] 的 M 含义、TEXT 可带 CHARACTER SET/COLLATE 而 BLOB 不行、CHARACTER SET binary 使 TEXT 变 BLOB、BINARY 属性自 8.0.17 起弃用、ASCII/UNICODE 自 8.0.28 起弃用"
+  },
+  {
+   "section": "13.3.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/blob.html",
+   "topic": "BLOB/TEXT 四档容量、二进制串与非二进制串的比较排序、非严格模式截断警告、TEXT 尾部空格截断恒给警告、插入不补齐读出不剥离、索引必须给前缀、TEXT 索引比较补空格、不能有 DEFAULT、max_sort_length、内部临时表落盘、max_allowed_packet"
+  },
+  {
+   "section": "13.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/data-type-defaults.html",
+   "topic": "8.0.13 起的表达式默认值：BLOB/TEXT/GEOMETRY/JSON 只能写表达式默认值，DEFAULT(col) 不适用于表达式默认值列"
+  },
+  {
+   "section": "13.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/storage-requirements.html",
+   "topic": "BLOB/TEXT 的 L+1/L+2/L+3/L+4 字节存储与行大小只计 9~12 字节"
+  },
+  {
+   "section": "10.3.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/column-indexes.html",
+   "topic": "BLOB/TEXT 索引必须指定前缀长度；前缀长度对 TEXT 按字符、对 BLOB 按字节；InnoDB DYNAMIC/COMPRESSED 前缀上限 3072 字节"
+  },
+  {
+   "section": "15.1.15",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-index.html",
+   "topic": "BLOB/TEXT 前缀键值、只能用于 InnoDB/MyISAM/BLACKHOLE、FULLTEXT 只支持 CHAR/VARCHAR/TEXT 且不支持前缀"
+  },
+  {
+   "section": "15.1.20.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/silent-column-changes.html",
+   "topic": "静默列变更：CHARACTER SET binary 把 TEXT 变 BLOB；非严格模式下超长 VARCHAR/VARBINARY 转 TEXT/BLOB"
+  },
+  {
+   "section": "7.1.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/server-system-variables.html",
+   "topic": "max_allowed_packet（全局与会话，会话值只读）与 max_sort_length（会话可改）"
+  },
+  {
+   "section": "7.1.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/sql-mode.html",
+   "topic": "严格模式决定超长写入是报错还是截断警告"
+  },
+  {
+   "section": "13.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/other-vendor-data-types.html",
+   "topic": "LONG VARBINARY→MEDIUMBLOB、LONG VARCHAR/LONG→MEDIUMTEXT 的映射"
+  }
+ ],
+ "syntax": "MEDIUMBLOB。最大 16,777,215（2^24-1）字节，3 字节长度前缀。不接受 (M)（写 MEDIUMBLOB(10) 报 1064），不接受 CHARACTER SET；LONG VARBINARY 是其兼容别名，建表后原写法被丢弃。",
+ "optional_items": [
+  {
+   "item": "(M)",
+   "meaning": "不存在",
+   "range": "MEDIUMBLOB(10) 报 1064",
+   "version": "8.0.22",
+   "source": "13.3.1"
+  },
+  {
+   "item": "LONG VARBINARY",
+   "meaning": "其他厂商类型映射到 MEDIUMBLOB",
+   "range": "建表后 DESCRIBE 报 mediumblob",
+   "version": "8.0.22",
+   "source": "13.9"
+  },
+  {
+   "item": "CHARACTER SET / COLLATE",
+   "meaning": "不接受字符集子句",
+   "range": "CHARACTER SET 报 1064；COLLATE 非 binary 报 1253",
+   "version": "8.0.22",
+   "source": "13.3.1"
+  },
+  {
+   "item": "DEFAULT (expr)",
+   "meaning": "表达式默认值",
+   "range": "字面量报 1101",
+   "version": "8.0.13 起",
+   "source": "13.6"
+  },
+  {
+   "item": "索引前缀 col(N)",
+   "meaning": "BLOB 类列建普通索引必须给前缀长度，按字节计；REDUNDANT 上限 767、DYNAMIC/COMPRESSED 上限 3072",
+   "range": "1..列类型上限；MEDIUMBLOB 自身上限 16777215 字节",
+   "version": "8.0.22",
+   "source": "13.3.4 / 8.0.22 实测 string-deep seq 44"
+  }
+ ],
+ "branches": [
+  {
+   "form": "MEDIUMBLOB",
+   "subject": "表 tb3 的列 v",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE tb3(v MEDIUMBLOB) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO tb3 VALUES (REPEAT(X'42',16777215))",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "REPEAT(X'42',16777216)（超一字节）",
+     "kind": "边界"
+    },
+    {
+     "axis": "读回",
+     "replace": "SELECT OCTET_LENGTH(v), MD5(v) FROM tb3",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "MEDIUMBLOB(10)",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "LONG VARBINARY",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "information_schema 报 mediumblob、CHARACTER_MAXIMUM_LENGTH=16777215、无字符集",
+    "16777215 字节写入成功并读回",
+    "16777216 字节报 1406",
+    "MEDIUMBLOB(10) 报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/blob-family.json",
+     "seq": [
+      5,
+      7,
+      21,
+      22,
+      23,
+      32
+     ],
+     "proves": "MEDIUMBLOB 列元数据为 mediumblob/16777215/无字符集；16777215 字节值写入并读回；16777216 字节报 1406；MEDIUMBLOB(10) 报 1064"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/blob-rest.json",
+     "seq": [
+      41,
+      42,
+      43,
+      44,
+      45,
+      46
+     ],
+     "proves": "R2 复测：MEDIUMBLOB 元数据 16777215、无字符集；16777215 字节写入成功并按 MD5 读回；16777216 字节报 1406；MEDIUMBLOB(10) 报 1064"
+    }
+   ],
+   "unknown": [
+    "LONG VARBINARY 别名未单独实测，仅依据 13.9"
+   ],
+   "branch_id": "13-MEDIUMBLOB#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "MEDIUMBLOB 元数据 16777215、无字符集；16777215 字节写入成功并按 MD5 读回；16777216 字节报 1406；MEDIUMBLOB(10) 报 1064"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/blob-family.json",
+      "seq": 21
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 41
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 42
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 43
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 44
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 45
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 46
+     }
+    ],
+    "basis": "R2/types-rest/blob-rest.json 第42步 expect_rows 证明 MEDIUMBLOB 元数据，第43-44步 expect 证明 16777215 字节写入成功并按 MD5 读回，第45-46步 expect_errno=1406/1064 证明上界越界与 MEDIUMBLOB(10) 被拒；旧 S1 第21步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "MEDIUMBLOB 与相邻档位的选型对照",
+   "subject": "BLOB(M) 形式的 bm65536 与 b16777215",
+   "preconditions": [
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE bm65536(v BLOB(65536)) ENGINE=InnoDB"
+   ],
+   "action": "SELECT TABLE_NAME, COLUMN_TYPE, CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME LIKE 'bm%' ORDER BY TABLE_NAME",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "BLOB(65536) / BLOB(16777215) / BLOB(16777216)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "TINYBLOB / BLOB / LONGBLOB 直接声明",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "BLOB(65536) 与 BLOB(16777215) 都被建成 mediumblob",
+    "BLOB(16777216) 建成 longblob",
+    "直接声明 MEDIUMBLOB 与经 BLOB(M) 得到的 mediumblob 在元数据上不可区分"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/blob-family.json",
+     "seq": [
+      29,
+      30
+     ],
+     "proves": "BLOB(65536) 建成 mediumblob"
+    },
+    {
+     "run": "work/evidence/S1/blob-text-extra.json",
+     "seq": [
+      12,
+      13,
+      14
+     ],
+     "proves": "BLOB(16777215)→mediumblob、BLOB(16777216)→longblob"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-MEDIUMBLOB#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "MEDIUMBLOB 的索引与默认值",
+   "subject": "表 ix1/df1/df2 的列 v",
+   "preconditions": [
+    "InnoDB DYNAMIC 行格式"
+   ],
+   "setup": [
+    "CREATE TABLE ix1(v BLOB, KEY(v)) ENGINE=InnoDB",
+    "CREATE TABLE df1(v BLOB DEFAULT 'abc') ENGINE=InnoDB",
+    "CREATE TABLE df2(v BLOB DEFAULT ('abc')) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO df2 () VALUES (); SELECT HEX(v), OCTET_LENGTH(v) FROM df2",
+   "variations": [
+    {
+     "axis": "索引",
+     "replace": "MEDIUMBLOB 列建无前缀索引",
+     "kind": "负例"
+    },
+    {
+     "axis": "默认值",
+     "replace": "DEFAULT 'abc' 字面量",
+     "kind": "负例"
+    },
+    {
+     "axis": "读回",
+     "replace": "大值用 OCTET_LENGTH/MD5 而不是 HEX 整列",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "无前缀索引报 1170",
+    "字面量默认值报 1101，表达式默认值可用",
+    "16MB 级值读回必须用聚合函数，避免把整列写进日志"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/blob-family.json",
+     "seq": [
+      34,
+      38,
+      39,
+      40,
+      41
+     ],
+     "proves": "BLOB/TEXT 家族索引无前缀报 1170；字面量默认值报 1101；表达式默认值可建并读回 616263（以 BLOB 列为载体，MEDIUMBLOB 行为同族）"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/blob-rest.json",
+     "seq": [
+      47,
+      48,
+      49,
+      50,
+      51
+     ],
+     "proves": "R2 复测：MEDIUMBLOB 无前缀索引报 1170；字面量默认值报 1101、表达式默认值可建并读回 616263/3"
+    }
+   ],
+   "unknown": [
+    "MEDIUMBLOB 列上的前缀索引与默认值未单独以 MEDIUMBLOB 声明复测，本分支以同族 BLOB 列实测类推"
+   ],
+   "branch_id": "13-MEDIUMBLOB#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "MEDIUMBLOB 无前缀索引报 1170；字面量默认值报 1101、表达式默认值可建并读回 616263/3"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/blob-family.json",
+      "seq": 40
+     },
+     {
+      "run": "work/evidence/S1/blob-family.json",
+      "seq": 41
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 47
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 48
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 49
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 50
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 51
+     }
+    ],
+    "basis": "R2/types-rest/blob-rest.json 第47步 expect_errno=1170 证明无前缀索引被拒，第48-51步 expect 证明默认值规则与表达式默认值读回；旧 S1 第40/41步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "MEDIUMBLOB 的 LONG VARBINARY 别名、前缀上限与收缩 ALTER",
+   "subject": "表 lg(b LONG VARBINARY)、rf6(v MEDIUMBLOB, KEY(v(768))) ROW_FORMAT=REDUNDANT、sh_mb",
+   "preconditions": [
+    "InnoDB REDUNDANT 行格式；默认严格模式"
+   ],
+   "setup": [
+    "CREATE TABLE lg(a LONG VARCHAR, b LONG VARBINARY, c LONG)",
+    "CREATE TABLE rf6(v MEDIUMBLOB, KEY(v(768))) ENGINE=InnoDB ROW_FORMAT=REDUNDANT",
+    "CREATE TABLE sh_mb(v MEDIUMBLOB)"
+   ],
+   "action": "CREATE TABLE rf6(v MEDIUMBLOB, KEY(v(768))) ENGINE=InnoDB ROW_FORMAT=REDUNDANT",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "CREATE TABLE lg(b LONG VARBINARY) 后查 information_schema",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "向 sh_mb 写 300 字节后 ALTER 为 TINYBLOB",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "LONG VARBINARY 映射为 mediumblob（列元数据）",
+    "MEDIUMBLOB 上 KEY(v(768)) REDUNDANT 报 1071 max 767（前缀按字节计）",
+    "MEDIUMBLOB 存 300 字节后收缩为 TINYBLOB 在严格模式报 1406"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/string-deep.json",
+     "seq": [
+      11,
+      12,
+      44,
+      69,
+      70,
+      71
+     ],
+     "proves": "seq 11-12 LONG VARBINARY 映射为 mediumblob；seq 44 MEDIUMBLOB KEY(v(768)) REDUNDANT 报 1071 max 767；seq 69-71 建 MEDIUMBLOB 表写入 300 字节后 ALTER 为 TINYBLOB 报 1406"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-MEDIUMBLOB#B4",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "MEDIUMBLOB",
+    "BLOB(65536)",
+    "LONG VARBINARY"
+   ],
+   "boundary": [
+    "BLOB(16777215)"
+   ],
+   "abnormal": [
+    "MEDIUMBLOB(10)",
+    "CHARACTER SET utf8mb4"
+   ],
+   "note": "不接受 (M) 与字符集子句"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "X'42'",
+    "REPEAT(X'42',16777215)",
+    "X''",
+    "NULL"
+   ],
+   "boundary": [
+    "16777215 字节满长"
+   ],
+   "abnormal": [
+    "16777216 字节"
+   ],
+   "note": "超一字节即报 1406"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "OCTET_LENGTH",
+    "MD5",
+    "HEX(LEFT(v,2))"
+   ],
+   "boundary": [
+    "16MB 值的 MD5"
+   ],
+   "abnormal": [
+    "把 16MB 原始字节整列读出"
+   ],
+   "note": "大值禁止整列 HEX 读回"
+  },
+  {
+   "axis": "语境",
+   "normal": [
+    "严格模式",
+    "前缀索引",
+    "表达式默认值"
+   ],
+   "boundary": [
+    "max_allowed_packet=64MB 默认"
+   ],
+   "abnormal": [
+    "无前缀索引",
+    "字面量默认值",
+    "MEMORY 引擎"
+   ],
+   "note": "写入 16MB 值依赖 max_allowed_packet"
+  }
+ ],
+ "combinable": [
+  "可与前缀索引、CHECK、生成列、分区键组合",
+  "可与 DEFAULT (expr)、NOT NULL 组合",
+  "可与其它 BLOB/TEXT 档位互相 ALTER"
+ ],
+ "exclusive": [
+  "MEDIUMBLOB 不接受 (M)，与 BLOB[(M)] 的写法不同",
+  "容量 16777215 字节，与 MEDIUMTEXT 的字符数语义不同"
+ ],
+ "version_limits": [
+  "8.0.22：MEDIUMBLOB 上限 16777215 字节，3 字节长度前缀",
+  "8.0.13 起可用表达式默认值",
+  "13.9：LONG VARBINARY 映射为 MEDIUMBLOB",
+  "ASCII / UNICODE 列属性弃用（8.0.28 起）：8.0.22 仍可用，本轮未实测"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S1/blob-family.json",
+   "work/evidence/S1/blob-text-extra.json",
+   "work/evidence/A/string-deep.json"
+  ],
+  "notes": "已实测：元数据、16777215/16777216 字节边界、MEDIUMBLOB(10) 报 1064、经 BLOB(M) 得到 mediumblob 的选型对照。索引与默认值分支以同族 BLOB 列实测类推，未以 MEDIUMBLOB 声明单独复测。手册与实测分歧：13.3.4 的“不能有 DEFAULT”与 13.6 的表达式默认值冲突，实测以后者为准。 深化：新增 string-deep：LONG VARBINARY 别名、MEDIUMBLOB 的 768 前缀越限与收缩 ALTER；原 unknown 的 LONG VARBINARY 已测。"
+ },
+ "omissions": [
+  "未测：MEDIUMBLOB 声明下的正向前缀索引与默认值、SELECT INTO OUTFILE、分区键、max_allowed_packet 对 16MB 写入的实际限制"
+ ],
+ "next": [
+  "以 MEDIUMBLOB 声明补测正向前缀索引（767 字节）与表达式默认值",
+  "补测 max_allowed_packet 对 16MB 写入的实际限制",
+  "补测 OUTFILE 与分区键"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：13.6、13.7、10.3.5、15.1.15、13.9、7.1.8。 深化：新增 MEDIUMBLOB 分支与 string-deep 证据；omissions 收窄。",
+ "card": {
+  "form": "MEDIUMBLOB",
+  "aliases": "LONG VARBINARY",
+  "axes": "声明=MEDIUMBLOB|BLOB(65536)|BLOB(16777215)|LONG VARBINARY；输入=空字节串|16777215字节满长|NULL|16777216字节；读回=OCTET_LENGTH|MD5|HEX首尾字节；语境=严格模式|前缀索引|表达式默认值|MEMORY引擎",
+  "variants": "用 16777215 与 16777216 字节值对照写入结果与错误码；把声明换成 BLOB(65536) 与 BLOB(16777215) 观察都落成 mediumblob；给列加 MEDIUMBLOB(10) 与 CHARACTER SET utf8mb4 观察 1064；把索引写成无前缀与有前缀对照 1170；建 LONG VARBINARY 列查映射；在 REDUNDANT 表上用 MEDIUMBLOB 建 768 字节前缀索引查 1071；把 300 字节 MEDIUMBLOB 收缩为 TINYBLOB",
+  "check": "核对 COLUMN_TYPE/CHARACTER_MAXIMUM_LENGTH、OCTET_LENGTH 与 MD5、写入前后行数、警告与错误码（1406/1170/1101/1064）",
+  "limits": "上限 16777215 字节；不接受 (M) 与 CHARACTER SET；索引必须给前缀；字面量默认值被拒；写入受 max_allowed_packet 限制；LONG VARBINARY 映射为 mediumblob；MEDIUMBLOB 的 KEY(v(768)) 在 REDUNDANT 下报 1071（前缀按字节计，上限 767）；收缩为 TINYBLOB 严格模式 1406"
+ }
+}

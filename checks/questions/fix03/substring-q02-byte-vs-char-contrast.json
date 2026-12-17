@@ -1,0 +1,120 @@
+{
+  "id": "q02",
+  "title": "同一输入、同一参数下 BINARY(5) 与 utf8mb4 VARCHAR(5) 的字节 / 字符计量对照",
+  "intent": "同一输入 A中、同一参数（起点 -1、长度 1）在两种列类型上必须给出不同结果：BINARY(5) 补齐后末字节是 0x00，VARCHAR 按字符取到「中」。用对照查询证明差异只来自列类型决定的计量单位。",
+  "hit": {
+    "args": [
+      "--package",
+      "F-str-substring",
+      "--case-cond",
+      "fac.F-str-substring.alias=lvl.F-str-substring.alias.substring",
+      "--case-cond",
+      "fac.F-str-substring.start-position=lvl.F-str-substring.start-position.neg-one",
+      "--case-cond",
+      "fac.F-str-substring.length=lvl.F-str-substring.length.one",
+      "--case-cond",
+      "fac.shared.column-type=lvl.shared.column-type.binary-5",
+      "--entity-cond",
+      "subject:function_call:^SUBSTRING\\(b, -1, 1\\)$",
+      "--with-steps"
+    ],
+    "must_include": [
+      "cas.F-str-substring.grid-binary-5.0021"
+    ],
+    "must_exclude": [
+      "cas.F-str-substring.grid-varbinary-5.0085",
+      "cas.F-str-substring.grid-varchar-5-utf8mb4.0149"
+    ],
+    "expect_empty": false,
+    "step_facts": [
+      {
+        "step_id_endswith": ".s03",
+        "phase": "read",
+        "rows_contains": "\"v\": \"00\""
+      },
+      {
+        "step_id_endswith": ".s05",
+        "phase": "observe",
+        "rows_contains": "\"v\": 5"
+      }
+    ]
+  },
+  "miss": {
+    "args": [
+      "--package",
+      "F-str-substring",
+      "--case-cond",
+      "fac.F-str-substring.alias=lvl.F-str-substring.alias.substring",
+      "--case-cond",
+      "fac.F-str-substring.start-position=lvl.F-str-substring.start-position.neg-one",
+      "--case-cond",
+      "fac.F-str-substring.length=lvl.F-str-substring.length.one",
+      "--case-cond",
+      "fac.shared.column-type=lvl.shared.column-type.varchar-5-utf8mb4",
+      "--entity-cond",
+      "subject:function_call:^SUBSTRING\\(b, -1, 1\\)$",
+      "--with-steps"
+    ],
+    "must_exclude": [
+      "cas.F-str-substring.grid-binary-5.0021"
+    ],
+    "must_include": [
+      "cas.F-str-substring.grid-varchar-5-utf8mb4.0149"
+    ],
+    "expect_empty": false,
+    "step_facts": [
+      {
+        "step_id_endswith": ".s03",
+        "phase": "read",
+        "rows_contains": "\"v\": \"E4B8AD\""
+      },
+      {
+        "step_id_endswith": ".s05",
+        "phase": "observe",
+        "rows_contains": "\"v\": 2"
+      }
+    ]
+  },
+  "contrast": {
+    "a_args": [
+      "--package",
+      "F-str-substring",
+      "--case-cond",
+      "fac.F-str-substring.alias=lvl.F-str-substring.alias.substring",
+      "--case-cond",
+      "fac.F-str-substring.start-position=lvl.F-str-substring.start-position.neg-one",
+      "--case-cond",
+      "fac.F-str-substring.length=lvl.F-str-substring.length.one",
+      "--case-cond",
+      "fac.shared.column-type=lvl.shared.column-type.binary-5"
+    ],
+    "b_args": [
+      "--package",
+      "F-str-substring",
+      "--case-cond",
+      "fac.F-str-substring.alias=lvl.F-str-substring.alias.substring",
+      "--case-cond",
+      "fac.F-str-substring.start-position=lvl.F-str-substring.start-position.neg-one",
+      "--case-cond",
+      "fac.F-str-substring.length=lvl.F-str-substring.length.one",
+      "--case-cond",
+      "fac.shared.column-type=lvl.shared.column-type.varchar-5-utf8mb4"
+    ],
+    "a_minus_b_must_include": [
+      "cas.F-str-substring.grid-binary-5.0021"
+    ],
+    "b_minus_a_must_include": [
+      "cas.F-str-substring.grid-varchar-5-utf8mb4.0149"
+    ],
+    "note": "A−B 只剩 BINARY(5) 的用例，B−A 只剩 VARCHAR(5) 的用例：参数与输入完全相同，差异只来自列类型决定的计量单位（字节 / 字符）。"
+  },
+  "reverse": {
+    "case_ids": [
+      "cas.F-str-substring.grid-binary-5.0021",
+      "cas.F-str-substring.grid-varchar-5-utf8mb4.0149"
+    ]
+  },
+  "exclusion_basis": "两次查询的四条条件中只有 fac.shared.column-type 不同；A−B 与 B−A 各自只剩对应列类型的用例，说明列类型条件确实在起区分作用，而不是靠参数或输入值碰巧不同。",
+  "cannot_conclude": "只能推出「在该输入 A中 与该参数下，BINARY(5) 按字节取到补齐的 0x00，utf8mb4 VARCHAR(5) 按字符取到「中」」；不能把「二进制按字节、文本按字符」推广到本库未测的列类型（如 CHAR、TEXT、BLOB）、其它字符集或 gb18030 等多字节编码，也不能推出连接字符集不同时的行为。",
+  "notes": "s05 的 OCTET_LENGTH / CHAR_LENGTH 实测（BINARY(5) 为 5/5，VARCHAR(5) 为 4/2）是本对照的单位依据。"
+}

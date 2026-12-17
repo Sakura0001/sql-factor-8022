@@ -1,0 +1,1128 @@
+{
+ "id": "15.2-CALL",
+ "name": "CALL",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.2.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/call.html",
+   "topic": "CALL 语法骨架、无参省略括号、OUT/INOUT 回传方式、PREPARE 占位符、CLIENT_MULTI_RESULTS 与多结果集处理"
+  },
+  {
+   "section": "15.6.7.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/conditions-and-parameters.html",
+   "topic": "未处理异常或 RESIGNAL 后 OUT/INOUT 的修改值不回传给调用者"
+  },
+  {
+   "section": "E2 深化",
+   "url": "https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/call.html",
+   "topic": "多结果集与最终状态结果、EXIT/CONTINUE 处理器后的 OUT/INOUT 回传、嵌套例程局部变量、BEFORE 触发器 NEW 实参"
+  }
+ ],
+ "syntax": "CALL sp_name([parameter[, parameter] ...]) ；等价写法 CALL sp_name[()]（无参过程可省略括号）。sp_name 可带库名限定；parameter 是 IN/OUT/INOUT 形参对应的实参，实参只能是字面量/表达式（IN）、用户变量（OUT/INOUT 必须是变量；在另一例程内还可用例程参数或局部变量；在 BEFORE 触发器内可用 NEW 伪变量）。PREPARE 'CALL p(?,?)' + EXECUTE ... USING 可为三类参数传占位符。",
+ "optional_items": [
+  {
+   "item": "sp_name",
+   "meaning": "已定义的存储过程名",
+   "range": "[db.]proc_name；必须是 PROCEDURE，函数不能 CALL",
+   "version": "8.0.22",
+   "source": "15.2.1"
+  },
+  {
+   "item": "parameter 列表",
+   "meaning": "与过程签名一一对应的实参",
+   "range": "0..N，N 为过程形参数；个数不符报 1318",
+   "version": "8.0.22",
+   "source": "15.2.1"
+  },
+  {
+   "item": "括号",
+   "meaning": "无参过程可省略",
+   "range": "CALL p 与 CALL p() 等价",
+   "version": "8.0.22",
+   "source": "15.2.1"
+  },
+  {
+   "item": "OUT/INOUT 实参",
+   "meaning": "回传通道",
+   "range": "必须是用户变量（或例程参数/局部变量/BEFORE 触发器的 NEW）；传常量报 1414",
+   "version": "8.0.22",
+   "source": "15.2.1"
+  },
+  {
+   "item": "占位符 ?",
+   "meaning": "预备语句中的参数",
+   "range": "PREPARE/EXECUTE ... USING 可用于 IN/OUT/INOUT",
+   "version": "8.0.22",
+   "source": "15.2.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CALL p0 / CALL p0()",
+   "subject": "无参存储过程 p0",
+   "preconditions": [
+    "已 CREATE PROCEDURE p0()",
+    "会话默认库 d",
+    "记录 sql_mode"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE PROCEDURE p0() BEGIN SELECT 1; END"
+   ],
+   "action": "CALL p0",
+   "variations": [
+    {
+     "axis": "括号",
+     "replace": "CALL p0()",
+     "kind": "单因素"
+    },
+    {
+     "axis": "例程对象",
+     "replace": "CALL nosuch()",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "例程对象",
+     "replace": "CALL t（表名）",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "过程内 SELECT 的结果集内容与列数",
+    "CALL 自身的调用状态结果（probe 只记录首个结果集）",
+    "errno 与 message",
+    "CALL 之后同一连接是否仍可执行普通语句"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/call-basic.json",
+     "seq": [
+      9,
+      10
+     ],
+     "proves": "CALL p0 与 CALL p0() 都成功并各自返回过程内 SELECT 1 的结果 [[1]]"
+    },
+    {
+     "run": "work/evidence/E/call-basic.json",
+     "seq": [
+      19,
+      22
+     ],
+     "proves": "未定义过程与把表名当过程名都报 1305（PROCEDURE d.nosuch / d.t does not exist）"
+    },
+    {
+     "run": "work/evidence/R2/dml-rest/r2-call.json",
+     "seq": [
+      5,
+      6,
+      7
+     ],
+     "proves": "R2 新运行：创建 p0 后 CALL p0 与 CALL p0() 均返回结果集 [[1]]（seq6/7 显式 expect_errno=0 与 expect_rows=[[1]]）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-CALL#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CALL p0 与 CALL p0() 均成功并返回过程内 SELECT 的结果集 [[1]]"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/call-basic.json",
+      "seq": 9
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml-rest/r2-call.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-call.json",
+      "seq": 7
+     }
+    ],
+    "basis": "R2 新运行 r2-call.json：seq6/7 分别执行 CALL p0 与 CALL p0()，显式 expect_errno=0 且 expect_rows=[[1]]，均与记录一致；旧 E/call-basic 第9/10步无显式预期，仅作旧执行参照。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "CALL p(@out, @inout)",
+   "subject": "带 OUT/INOUT 形参的过程 p",
+   "preconditions": [
+    "过程体内用 SELECT ... INTO 与 SET 给参数赋值",
+    "INOUT 实参调用前需初始化"
+   ],
+   "setup": [
+    "CREATE PROCEDURE p(OUT ver VARCHAR(25), INOUT incr INT) BEGIN SELECT VERSION() INTO ver; SET incr = incr + 1; END",
+    "SET @inc=10"
+   ],
+   "action": "CALL p(@ver, @inc)",
+   "variations": [
+    {
+     "axis": "实参形态",
+     "replace": "不初始化 @inc2 直接 CALL p(@v2, @i2)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "实参形态",
+     "replace": "CALL p('x', 1)（常量作 OUT）",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "参数个数",
+     "replace": "CALL pins() / CALL pins(1,2)",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "CALL 之后 SELECT @ver, @inc 的值与类型",
+    "未初始化 INOUT 的结果（NULL 参与运算）",
+    "常量作 OUT 时的 errno",
+    "参数个数不符时的 errno 与 message"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/call-basic.json",
+     "seq": [
+      11,
+      12,
+      13
+     ],
+     "proves": "SET @inc=10 后 CALL p(@ver,@inc) 成功，SELECT @ver,@inc 得到 8.0.22 与 11，OUT/INOUT 都回传"
+    },
+    {
+     "run": "work/evidence/E/call-basic.json",
+     "seq": [
+      24,
+      25
+     ],
+     "proves": "未初始化的 INOUT 用户变量 @i2 调用后仍为 NULL（NULL+1=NULL），OUT 仍被赋值"
+    },
+    {
+     "run": "work/evidence/E/call-basic.json",
+     "seq": [
+      20,
+      21,
+      23
+     ],
+     "proves": "参数个数不符报 1318，常量作 OUT 实参报 1414"
+    },
+    {
+     "run": "work/evidence/R2/dml-rest/r2-call.json",
+     "seq": [
+      6,
+      7,
+      9,
+      10,
+      11
+     ],
+     "proves": "R2 新运行：定义 OUT/INOUT 过程并 SET @inc=10 后，CALL p(@ver,@inc) 成功，@ver=42、@inc=11 读回"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-CALL#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CALL p(@ver,@inc) 成功调用，OUT 参数 @ver 被赋值为 42，INOUT 参数 @inc 从 10 递增为 11"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/call-basic.json",
+      "seq": 12
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml-rest/r2-call.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-call.json",
+      "seq": 11
+     }
+    ],
+    "basis": "R2 新运行 r2-call.json：seq10 目标 CALL p(@ver,@inc) 显式 expect_errno=0；seq11 SELECT @ver,@inc 显式 expect_rows=[[42,11]]，证明 OUT 与 INOUT 均回传。旧 E/call-basic 第12/13步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "CALL p_err(@out)（过程内 SIGNAL/未处理异常）",
+   "subject": "过程 pout_err / pinout_err / pout_resignal 的 OUT、INOUT 参数",
+   "preconditions": [
+    "过程体先给参数赋值，再触发未处理异常或经 CONTINUE HANDLER RESIGNAL"
+   ],
+   "setup": [
+    "CREATE PROCEDURE pout_err(OUT x INT) BEGIN SET x = 42; SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='boom'; END",
+    "SET @y=NULL"
+   ],
+   "action": "CALL pout_err(@y)",
+   "variations": [
+    {
+     "axis": "参数方向",
+     "replace": "CALL pinout_err(@z)（INOUT，调用前 @z=5）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "异常处理",
+     "replace": "CALL pout_resignal(@w)（CONTINUE HANDLER 内 RESIGNAL）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "CALL pout_ok(@x)（无异常）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "CALL 的 errno 与 message",
+    "调用后 SELECT @y/@z/@w 是否等于过程内赋值",
+    "对照分支 @x 是否为 42"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/call-errors.json",
+     "seq": [
+      13,
+      14,
+      16,
+      17
+     ],
+     "proves": "无异常时 OUT 回传 42；过程内 SIGNAL 报 1644 后 @y 仍为 NULL，改动不回传"
+    },
+    {
+     "run": "work/evidence/E/call-errors.json",
+     "seq": [
+      18,
+      19,
+      20
+     ],
+     "proves": "INOUT @z=5，过程内 SET x=x+1 后 SIGNAL 报 1644，调用后 @z 仍是 5"
+    },
+    {
+     "run": "work/evidence/E/call-errors.json",
+     "seq": [
+      21,
+      22
+     ],
+     "proves": "CONTINUE HANDLER 内 RESIGNAL 的错误同样使 OUT 不回传（@w 为 NULL）"
+    },
+    {
+     "run": "work/evidence/E2/call-do-handler-import-extra.json",
+     "seq": [
+      10,
+      11,
+      14,
+      15
+     ],
+     "proves": "EXIT HANDLER 捕获异常后 OUT 参数保留处理器的赋值并回传；CONTINUE HANDLER 后过程继续且 OUT 为最终值"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-CALL#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/call-errors.json",
+      "seq": 16
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/E/call-errors.json",
+      "seq": 16
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CALL p_err(@out)（过程内 SIGNAL/未处理异常）；动作：CALL pout_err(@y)"
+    ]
+   }
+  },
+  {
+   "form": "CALL prs()（过程内返回结果集）",
+   "subject": "过程内 SELECT 产生的结果集",
+   "preconditions": [
+    "客户端需启用 CLIENT_MULTI_RESULTS（PyMySQL 默认启用）",
+    "probe 每个步骤只 fetch 首个结果集"
+   ],
+   "setup": [
+    "CREATE PROCEDURE prs() BEGIN SELECT id, v FROM t ORDER BY id; END",
+    "CREATE PROCEDURE ptwo() BEGIN SELECT 1; SELECT 2; END"
+   ],
+   "action": "CALL prs()",
+   "variations": [
+    {
+     "axis": "结果集个数",
+     "replace": "CALL ptwo()（两个 SELECT）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "后续语句",
+     "replace": "CALL 之后立刻执行 SELECT 99",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "记录到的结果集列与行",
+    "第二个结果集是否被记录（probe 限制）",
+    "CALL 之后连接是否仍可用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/call-basic.json",
+     "seq": [
+      17,
+      18
+     ],
+     "proves": "CALL prs() 记录到过程内 SELECT 的结果集，且之后 SELECT 1 仍成功"
+    },
+    {
+     "run": "work/evidence/E/call-errors.json",
+     "seq": [
+      23,
+      24
+     ],
+     "proves": "两个 SELECT 的过程只记录到首个结果集 [[1]]，之后 SELECT 99 成功"
+    },
+    {
+     "run": "work/evidence/E2/call-do-handler-import-extra.json",
+     "seq": [
+      7
+     ],
+     "proves": "CALL p_multi() 返回两个 SELECT 结果集，probe 记录首个结果集 rows=[[1]]，extra_results 含第二结果集 rows=[[2,3]] 与最终空结果集状态 affected=0"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-call.json",
+     "seq": [
+      4,
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "R1 显式断言：CALL prs() 返回过程内结果集 [[1,10],[2,20]]，之后 SELECT 1 成功；多结果集只记录首个 [[1]]"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-CALL#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/call-basic.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-call.json",
+      "seq": 15
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-call.json",
+      "seq": 15
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CALL prs()（过程内返回结果集）"
+    ]
+   }
+  },
+  {
+   "form": "CALL pins(3)（过程内 INSERT）",
+   "subject": "过程内 DML 对表 t 的影响",
+   "preconditions": [
+    "t(id INT PRIMARY KEY, v INT) InnoDB",
+    "外层事务状态需记录"
+   ],
+   "setup": [
+    "CREATE PROCEDURE pins(IN a INT) BEGIN INSERT INTO t VALUES (a, a*10); END",
+    "INSERT INTO t VALUES (1,10),(2,20)"
+   ],
+   "action": "CALL pins(3)",
+   "variations": [
+    {
+     "axis": "事务",
+     "replace": "START TRANSACTION 后 CALL pins(2) 再 ROLLBACK",
+     "kind": "单因素"
+    },
+    {
+     "axis": "约束冲突",
+     "replace": "CALL pins(1)（主键重复）",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "调用方式",
+     "replace": "PREPARE s FROM 'CALL pins(?)' 后 EXECUTE s USING @x",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "表 t 的行集与行数",
+    "ROLLBACK 后行是否恢复",
+    "主键重复时的 errno 与表状态",
+    "预备语句调用后的行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/call-basic.json",
+     "seq": [
+      14,
+      15
+     ],
+     "proves": "CALL pins(3) 后表 t 由 2 行变 3 行且新增 (3,30)"
+    },
+    {
+     "run": "work/evidence/E/call-errors.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "事务内 CALL pins(2) 使 COUNT 变 2，ROLLBACK 后回到 1，过程内 DML 随外层事务回滚"
+    },
+    {
+     "run": "work/evidence/E/call-errors.json",
+     "seq": [
+      31,
+      32
+     ],
+     "proves": "过程内主键重复报 1062 且表行数不变（语句级失败）"
+    },
+    {
+     "run": "work/evidence/E/call-basic.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29
+     ],
+     "proves": "PREPARE/EXECUTE ... USING 调 CALL 成功并插入 (9,90)"
+    },
+    {
+     "run": "work/evidence/R2/dml-rest/r2-call.json",
+     "seq": [
+      12,
+      13,
+      14
+     ],
+     "proves": "R2 新运行：CALL pins(3) 后 t 读回新增 (3,30)，共三行（seq13 显式 errno=0，seq14 显式 expect_rows 匹配）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-CALL#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CALL pins(3) 执行成功，过程内 INSERT 使表 t 由 2 行变为 3 行并读回 (1,10),(2,20),(3,30)"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/call-basic.json",
+      "seq": 14
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml-rest/r2-call.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-call.json",
+      "seq": 14
+     }
+    ],
+    "basis": "R2 新运行 r2-call.json：seq13 CALL pins(3) 显式 expect_errno=0；seq14 读回 t 显式 expect_rows=[[1,10],[2,20],[3,30]]，证明过程内 INSERT 生效。旧 E/call-basic 第14/15步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "CALL p(...) 之后取 ROW_COUNT()",
+   "subject": "调用者会话的 ROW_COUNT()",
+   "preconditions": [
+    "手册称调用者可取到例程内最后一条语句的影响行数",
+    "probe 在每步后自动执行 SHOW WARNINGS"
+   ],
+   "setup": [
+    "CREATE PROCEDURE pins(IN a INT) BEGIN INSERT INTO t VALUES (a, a*10); END"
+   ],
+   "action": "CALL pins(1)",
+   "variations": [
+    {
+     "axis": "取值位置",
+     "replace": "在过程体内 SET @rc = ROW_COUNT() 后再 CALL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "取值位置",
+     "replace": "CALL 之后下一步 SELECT ROW_COUNT()",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "过程内捕获的 @rc",
+    "CALL 之后下一步的 ROW_COUNT() 值",
+    "probe 记录里的 affected 字段"
+   ],
+   "status": "candidate",
+   "evidence": [
+    {
+     "run": "work/evidence/E/rowcount-artifact.json",
+     "seq": [
+      11,
+      12
+     ],
+     "proves": "在过程体内紧跟 INSERT 捕获 ROW_COUNT() 得到 1"
+    },
+    {
+     "run": "work/evidence/E/rowcount-artifact.json",
+     "seq": [
+      7,
+      8
+     ],
+     "proves": "普通 DELETE 之后下一步 SELECT ROW_COUNT() 得到 -1，说明 probe 每步后的 SHOW WARNINGS 会覆盖 ROW_COUNT()"
+    }
+   ],
+   "unknown": [
+    "调用者侧 ROW_COUNT() 无法用本工具测得（每步后自动 SHOW WARNINGS 会把它置为 -1），手册结论未在调用者侧验证"
+   ],
+   "branch_id": "15.2-CALL#B6",
+   "citation": "candidate"
+  },
+  {
+   "form": "CALL p_multi()（过程内两条 SELECT）",
+   "subject": "CALL 的多结果集与最终调用状态结果",
+   "preconditions": [
+    "过程返回两个结果集",
+    "客户端需启用 CLIENT_MULTI_RESULTS 并读尽所有结果集"
+   ],
+   "setup": [
+    "CREATE PROCEDURE p_multi() BEGIN SELECT 1 AS a; SELECT 2 AS b, 3 AS c; END"
+   ],
+   "action": "CALL p_multi()",
+   "variations": [
+    {
+     "axis": "结果集数",
+     "replace": "过程内只放一条 SELECT（如 CALL prs()）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "参数",
+     "replace": "带 OUT/INOUT 参数后再返回结果集",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "首个结果集、extra_results 中后续结果集与最终状态结果",
+    "extra_results 中每项的 rows/columns/affected",
+    "是否需要继续 nextset 直到结束"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/call-do-handler-import-extra.json",
+     "seq": [
+      7
+     ],
+     "proves": "首个结果集 rows=[[1]]，extra_results[0] 为第二个 SELECT 的 rows=[[2,3]]、columns=[b,c]，extra_results[1] 为 CALL 最终状态结果（rows=None, columns=[], affected=0）"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-call.json",
+     "seq": [
+      6,
+      19
+     ],
+     "proves": "R1 显式断言：CALL p_multi() 首个结果集为 [[1]]，后续结果集与最终状态记录于 extra_results"
+    }
+   ],
+   "unknown": [
+    "客户端未启用 CLIENT_MULTI_RESULTS 或未读尽结果集时的错误码未测"
+   ],
+   "branch_id": "15.2-CALL#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/call-do-handler-import-extra.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-call.json",
+      "seq": 19
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-call.json",
+      "seq": 19
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CALL p_multi()（过程内两条 SELECT）"
+    ]
+   }
+  },
+  {
+   "form": "CALL p_exit(@e) / CALL p_cont(@c)（带 EXIT/CONTINUE HANDLER）",
+   "subject": "条件处理器对 OUT/INOUT 参数回传的影响",
+   "preconditions": [
+    "过程声明 EXIT 或 CONTINUE HANDLER",
+    "调用前 @e/@c 已初始化"
+   ],
+   "setup": [
+    "CREATE PROCEDURE p_exit(OUT x INT) BEGIN DECLARE EXIT HANDLER FOR SQLEXCEPTION SET x=99; SET x=1; SIGNAL SQLSTATE '45000'; END",
+    "CREATE PROCEDURE p_cont(OUT x INT) BEGIN DECLARE CONTINUE HANDLER FOR SQLEXCEPTION SET x=77; SET x=1; SIGNAL SQLSTATE '45000'; SET x=2; END"
+   ],
+   "action": "CALL p_exit(@e)",
+   "variations": [
+    {
+     "axis": "处理器",
+     "replace": "CALL p_cont(@c)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "异常",
+     "replace": "移除 SIGNAL 正常结束对照",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "CALL 返回 errno/affected",
+    "@e 与 @c 的最终值（99/2）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/call-do-handler-import-extra.json",
+     "seq": [
+      10,
+      11,
+      14,
+      15
+     ],
+     "proves": "EXIT HANDLER 中 SET x=99 后过程结束，@e=99 回传；CONTINUE HANDLER 后继续执行 SET x=2，@c=2 回传"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-call.json",
+     "seq": [
+      9,
+      20,
+      21,
+      10,
+      22,
+      23
+     ],
+     "proves": "R1 显式断言：EXIT HANDLER 使 @e=99；CONTINUE HANDLER 后继续执行使 @c=2"
+    }
+   ],
+   "unknown": [
+    "未处理异常与 RESIGNAL 路径不回传的既有证据见 call-errors.json；更多嵌套处理器未测"
+   ],
+   "branch_id": "15.2-CALL#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/call-do-handler-import-extra.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-call.json",
+      "seq": 20
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-call.json",
+      "seq": 20
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CALL p_exit(@e) / CALL p_cont(@c)（带 EXIT/CONTINUE HANDLER）"
+    ]
+   }
+  },
+  {
+   "form": "CALL p_outer(@o)（嵌套例程局部变量 INOUT）与 BEFORE 触发器 CALL p_set(NEW.v)",
+   "subject": "嵌套例程局部变量、例程参数与触发器 NEW 伪变量作为实参",
+   "preconditions": [
+    "p_outer 声明局部变量 v DEFAULT 5 并 CALL p_inner(v)",
+    "trig 表 BEFORE INSERT 触发器 CALL p_set(NEW.v)"
+   ],
+   "setup": [
+    "CREATE PROCEDURE p_inner(INOUT a INT) BEGIN SET a=a+1; END",
+    "CREATE PROCEDURE p_outer(OUT o INT) BEGIN DECLARE v INT DEFAULT 5; CALL p_inner(v); SET o=v; END",
+    "CREATE PROCEDURE p_set(INOUT a INT) BEGIN SET a=a+1; END",
+    "CREATE TRIGGER tr_bi BEFORE INSERT ON trig FOR EACH ROW CALL p_set(NEW.v)"
+   ],
+   "action": "CALL p_outer(@o)",
+   "variations": [
+    {
+     "axis": "上下文",
+     "replace": "INSERT INTO trig VALUES (1,10)（触发器内 CALL p_set(NEW.v)）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "参数方向",
+     "replace": "把过程参数改为 IN 或 OUT 对照",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "@o 是否为 6",
+    "触发器执行后 trig.v 是否变为 11",
+    "错误码与警告"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/call-do-handler-import-extra.json",
+     "seq": [
+      18,
+      19,
+      22,
+      23,
+      24
+     ],
+     "proves": "嵌套例程中局部变量作 INOUT 实参，@o=6；BEFORE INSERT 触发器内 CALL p_set(NEW.v) 将 NEW.v 从 10 改为 11，插入后 trig.v=11"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-call.json",
+     "seq": [
+      11,
+      12,
+      24,
+      25,
+      26,
+      27,
+      28
+     ],
+     "proves": "R1 显式断言：嵌套过程局部变量 INOUT 回传 @o=6；触发器内 CALL p_set 将 NEW.v 改为 11"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-CALL#B9",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/call-do-handler-import-extra.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-call.json",
+      "seq": 24
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-call.json",
+      "seq": 24
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CALL p_outer(@o)（嵌套例程局部变量 INOUT）与 BEFORE 触发器 CALL p_set(NEW.v)"
+    ]
+   }
+  },
+  {
+   "form": "CALL p0(1)（实参个数不符）",
+   "subject": "CALL 的实参个数检查",
+   "preconditions": [
+    "已 CREATE PROCEDURE p0() BEGIN SELECT 1; END"
+   ],
+   "setup": [
+    "CREATE PROCEDURE p0() BEGIN SELECT 1; END"
+   ],
+   "action": "CALL p0(1)",
+   "variations": [
+    {
+     "axis": "正确零实参",
+     "replace": "CALL p0()",
+     "kind": "单因素"
+    },
+    {
+     "axis": "无括号",
+     "replace": "CALL p0",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno 是否为 1318",
+    "过程是否未执行",
+    "后续同一连接能否继续执行普通语句"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-call.json",
+     "seq": [
+      3,
+      29
+     ],
+     "proves": "R1 显式断言：向无参过程传入 1 个实参报 1318"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-CALL#B10",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-call.json",
+      "seq": 29
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-call.json",
+      "seq": 29
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CALL p0(1)（实参个数不符）"
+    ]
+   }
+  },
+  {
+   "form": "CALL pout(5)（OUT 实参不是变量）",
+   "subject": "CALL 的 OUT 实参须为变量",
+   "preconditions": [
+    "已 CREATE PROCEDURE pout(OUT x INT) SET x=1"
+   ],
+   "setup": [
+    "CREATE PROCEDURE pout(OUT x INT) SET x=1"
+   ],
+   "action": "CALL pout(5)",
+   "variations": [
+    {
+     "axis": "用户变量",
+     "replace": "CALL pout(@x)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "IN 参数常量",
+     "replace": "CALL pins(1)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno 是否为 1414",
+    "过程是否未执行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-call.json",
+     "seq": [
+      13,
+      30
+     ],
+     "proves": "R1 显式断言：OUT 参数传常量 5 报 1414"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-CALL#B11",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-call.json",
+      "seq": 30
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-call.json",
+      "seq": 30
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CALL pout(5)（OUT 实参不是变量）"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "参数方向",
+   "normal": [
+    "IN",
+    "OUT",
+    "INOUT"
+   ],
+   "boundary": [
+    "无参",
+    "单参"
+   ],
+   "abnormal": [
+    "个数不符",
+    "常量作 OUT/INOUT"
+   ],
+   "note": "OUT/INOUT 实参必须是变量"
+  },
+  {
+   "axis": "实参形态",
+   "normal": [
+    "用户变量（已初始化）",
+    "字面量（IN）"
+   ],
+   "boundary": [
+    "未初始化用户变量",
+    "NULL"
+   ],
+   "abnormal": [
+    "常量作 OUT",
+    "不存在的变量名"
+   ],
+   "note": "未初始化 INOUT 传入 NULL"
+  },
+  {
+   "axis": "例程对象",
+   "normal": [
+    "当前库过程",
+    "带库名限定的过程"
+   ],
+   "boundary": [
+    "无参过程省略括号"
+   ],
+   "abnormal": [
+    "未定义过程",
+    "函数名",
+    "表名"
+   ],
+   "note": "均报 1305"
+  },
+  {
+   "axis": "结果集",
+   "normal": [
+    "0 个",
+    "1 个"
+   ],
+   "boundary": [
+    "多个"
+   ],
+   "abnormal": [
+    "客户端未读尽结果集"
+   ],
+   "note": "probe 只记录首个结果集"
+  },
+  {
+   "axis": "异常",
+   "normal": [
+    "无异常"
+   ],
+   "boundary": [
+    "过程内警告"
+   ],
+   "abnormal": [
+    "未处理异常",
+    "RESIGNAL"
+   ],
+   "note": "异常时 OUT/INOUT 不回传"
+  }
+ ],
+ "combinable": [
+  "可与 PREPARE/EXECUTE、事务、触发器内 NEW 伪变量组合",
+  "可与例程内的 DML/DDL 组合",
+  "可与条件处理器、嵌套例程、BEFORE 触发器 NEW 伪变量、多结果集客户端读取组合"
+ ],
+ "exclusive": [
+  "不能调用存储函数（报 1305）",
+  "OUT/INOUT 不能传常量或表达式"
+ ],
+ "version_limits": [
+  "refman/8.0 的 call.html 未标注任何 8.0.23 及之后新增语法，本条目未发现需要排除的版本项",
+  "手册示例里的版本号是 8.0.46（滚动手册），不代表 8.0.22 行为差异，仅说明示例输出",
+  "CLIENT_MULTI_RESULTS 默认开启；未开启时含结果集或预备语句的过程无法正确取回",
+  "CALL 的多结果集需客户端读尽；probe 现记录 extra_results，8.0.22 实测 p_multi 的首结果集、第二结果集与最终状态结果（E2 call-do-handler-import seq 7）",
+  "EXIT HANDLER 捕获异常后 OUT 参数回传处理器的赋值；CONTINUE HANDLER 后过程继续执行，OUT 为最终值（E2 seq 10-15）",
+  "BEFORE 触发器内可把 NEW 列作为实参传给 INOUT 过程参数并修改 NEW 值（E2 seq 22-24）",
+  "CREATE PROCEDURE ... IF NOT EXISTS 自 MySQL 8.0.29 才有，8.0.22 不支持"
+ ],
+ "exclusions": [
+  {
+   "feature": "CREATE PROCEDURE ... IF NOT EXISTS",
+   "introduced": "8.0.29",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-29.html",
+   "note": "8.0.22 的 CREATE PROCEDURE 语法无 IF NOT EXISTS，属于调用目标例程的创建侧版本差异"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/E/call-basic.json",
+   "work/evidence/E/call-errors.json",
+   "work/evidence/E/rowcount-artifact.json",
+   "work/evidence/E2/call-do-handler-import-extra.json",
+   "work/evidence/R1/E-dml/r1-call.json"
+  ],
+  "notes": "覆盖无参/有参调用、OUT/INOUT 回传、异常时不回传、参数与对象负例、过程内 DML 与事务回滚、预备语句调用；多结果集只记录首个结果集，调用者侧 ROW_COUNT() 因工具副作用无法测；E2 新增覆盖多结果集 extra_results 记录、EXIT/CONTINUE 处理器参数回传、嵌套例程局部变量、BEFORE 触发器 NEW 实参"
+ },
+ "omissions": [
+  "未测：权限不足时的错误码",
+  "未测：另一种客户端/协议（未开启 CLIENT_MULTI_RESULTS）行为",
+  "未测：例程元数据变更后的自动重解析并发场景"
+ ],
+ "next": [
+  "补权限不足的调用错误码",
+  "扩展客户端执行器测未启用 CLIENT_MULTI_RESULTS 的失败码"
+ ],
+ "notes_for_integrator": "需要复核：call.html 示例输出为 8.0.46，引用时不要当作 8.0.22 的输出。ROW_COUNT() 在 probe 下的 -1 是工具副作用（见 rowcount-artifact.json），不要写成 CALL 的语义结论。 E2 重要：probe 已记录 extra_results，多结果集可验证；EXIT/CONTINUE 处理器后参数均回传；嵌套例程与 BEFORE 触发器 NEW 实参可用（E2 call-do-handler-import seq 7,10-15,18-24）。",
+ "card": {
+  "form": "CALL [db.]proc([arg[,arg...]])，无参时可写 CALL proc",
+  "aliases": "-",
+  "axes": "参数方向=IN|OUT|INOUT|无参；实参形态=已初始化用户变量|未初始化用户变量|字面量|常量作OUT；例程对象=当前库过程|带库名过程|未定义过程|函数名；结果集=0个|1个|多个；异常=无|SIGNAL|RESIGNAL；参数回传=正常结束|EXIT HANDLER|CONTINUE HANDLER|未处理异常；调用上下文=顶层|嵌套例程|BEFORE 触发器",
+  "variants": "无参时比较 CALL p 和 CALL p()；INOUT 先设 @n 再 CALL p(@n) 并读回 @n；过程内连续两条 SELECT 观察多结果集；过程内先赋值再 SIGNAL 比较 @out 是否回传；过程内连续两条 SELECT 并用会读取 extra_results 的执行器观察；用 EXIT 与 CONTINUE HANDLER 后读回 OUT 变量；从嵌套例程局部变量与 BEFORE 触发器 NEW 列作实参",
+  "check": "读尽各结果集后核对用户变量值与类型、errno、过程内 DML 的表状态、ROLLBACK 后数据以及后续查询可用性；核对 extra_results 后续结果集、CALL 最终状态结果、处理器后的参数值与触发器 NEW 修改",
+  "limits": "需已有过程与 EXECUTE 权限；OUT/INOUT 实参必须是变量；多结果集依赖 CLIENT_MULTI_RESULTS；未处理异常或 RESIGNAL 时 OUT/INOUT 不回传；probe 只记录首个结果集且每步后的 SHOW WARNINGS 会覆盖 ROW_COUNT()；EXIT/CONTINUE 捕获后参数会回传；BEFORE 触发器可用 NEW 作实参；CREATE PROCEDURE IF NOT EXISTS 为 8.0.29+"
+ }
+}

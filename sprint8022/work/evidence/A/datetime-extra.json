@@ -1,0 +1,249 @@
+{
+ "label": "DATETIME→DATE 转换舍入补充（列赋值 vs CAST）",
+ "run_id": "probe-20261215T101225Z-f0c764",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-rxj8rwgc/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.5
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "create",
+   "sql": "CREATE TABLE dd(a DATE) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.42
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "ins_cast_dt",
+   "sql": "INSERT INTO dd SELECT CAST('1999-12-31 23:59:59.500' AS DATETIME(3))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.39
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "ins_literal",
+   "sql": "INSERT INTO dd VALUES ('1999-12-31 23:59:59.500')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "ins_cast_dt2",
+   "sql": "INSERT INTO dd SELECT CAST('1999-12-31 23:59:59.499' AS DATETIME(3))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Note",
+     1292,
+     "Incorrect date value: '1999-12-31 23:59:59' for column 'a' at row 1"
+    ]
+   ],
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "read",
+   "sql": "SELECT CAST(a AS CHAR) FROM dd ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     "1999-12-31"
+    ],
+    [
+     "2000-01-01"
+    ],
+    [
+     "2000-01-01"
+    ]
+   ],
+   "columns": [
+    "CAST(a AS CHAR)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "create_dt",
+   "sql": "CREATE TABLE dt(a DATETIME(3)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.57
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "ins_dt",
+   "sql": "INSERT INTO dt VALUES ('1999-12-31 23:59:59.500'),('1999-12-31 23:59:59.499')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.49
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "select_cast",
+   "sql": "SELECT CAST(a AS CHAR), CAST(a AS DATE), DATE(a) FROM dt ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     "1999-12-31 23:59:59.499",
+     "1999-12-31",
+     "1999-12-31"
+    ],
+    [
+     "1999-12-31 23:59:59.500",
+     "1999-12-31",
+     "1999-12-31"
+    ]
+   ],
+   "columns": [
+    "CAST(a AS CHAR)",
+    "CAST(a AS DATE)",
+    "DATE(a)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "update_date",
+   "sql": "UPDATE dd SET a = (SELECT CAST(a AS DATE) FROM dt LIMIT 1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.33
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "read2",
+   "sql": "SELECT CAST(a AS CHAR) FROM dd ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     "1999-12-31"
+    ],
+    [
+     "1999-12-31"
+    ],
+    [
+     "1999-12-31"
+    ]
+   ],
+   "columns": [
+    "CAST(a AS CHAR)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  }
+ ]
+}

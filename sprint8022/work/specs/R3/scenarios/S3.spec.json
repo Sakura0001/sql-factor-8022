@@ -1,0 +1,137 @@
+{
+ "label": "R3 scenario S3: DECIMAL(5,2) 的舍入、严格模式越界和非严格模式写入怎么验证？",
+ "connect": {
+  "autocommit": true
+ },
+ "steps": [
+  {
+   "label": "setup.db",
+   "sql": "CREATE DATABASE r3s3",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.use",
+   "sql": "USE r3s3",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.d52",
+   "sql": "CREATE TABLE d52(a DECIMAL(5,2)) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.d52_meta",
+   "sql": "SELECT COLUMN_TYPE, NUMERIC_PRECISION, NUMERIC_SCALE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='d52'",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     "decimal(5,2)",
+     5,
+     2
+    ]
+   ]
+  },
+  {
+   "label": "action.base",
+   "sql": "INSERT INTO d52 VALUES (-999.99),(999.99),(0),(NULL)",
+   "expect_errno": 0
+  },
+  {
+   "label": "action.round",
+   "sql": "INSERT INTO d52 VALUES (1.005),(1.004),(-1.005)",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.d52_rows",
+   "sql": "SELECT a, CAST(a AS CHAR), a IS NULL FROM d52 ORDER BY a",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     null,
+     null,
+     1
+    ],
+    [
+     "-999.99",
+     "-999.99",
+     0
+    ],
+    [
+     "-1.01",
+     "-1.01",
+     0
+    ],
+    [
+     "0.00",
+     "0.00",
+     0
+    ],
+    [
+     "1.00",
+     "1.00",
+     0
+    ],
+    [
+     "1.01",
+     "1.01",
+     0
+    ],
+    [
+     "999.99",
+     "999.99",
+     0
+    ]
+   ]
+  },
+  {
+   "label": "assert.d52_count",
+   "sql": "SELECT COUNT(*), COUNT(a), SUM(a IS NULL) FROM d52",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     7,
+     6,
+     "1"
+    ]
+   ]
+  },
+  {
+   "label": "action.strict_1000",
+   "sql": "INSERT INTO d52 VALUES (1000)",
+   "expect_errno": 1264
+  },
+  {
+   "label": "action.strict_over",
+   "sql": "INSERT INTO d52 VALUES (999.995)",
+   "expect_errno": 1264
+  },
+  {
+   "label": "variation.nonstrict_mode",
+   "sql": "SET SESSION sql_mode=''",
+   "expect_errno": 0
+  },
+  {
+   "label": "variation.ns_table",
+   "sql": "CREATE TABLE dec_ns(a DECIMAL(5,2)) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "variation.ns_insert",
+   "sql": "INSERT INTO dec_ns VALUES (1000),(999.995)",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.ns_rows",
+   "sql": "SELECT a FROM dec_ns ORDER BY a",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     "999.99"
+    ],
+    [
+     "999.99"
+    ]
+   ]
+  }
+ ]
+}

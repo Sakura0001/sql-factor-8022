@@ -1,0 +1,30 @@
+"""Verify the A03 card builder rejects bad logs and reproduces all cards from the real log."""
+import json, subprocess, sys, tempfile
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[3]
+BUILDER = ROOT / 'phase2-work/a03/tools/build_result_cards_a03.py'
+LOG = ROOT / 'phase2-work/a03/logs/command-results.json'
+CARDS = ['S01','S02','S03','S04','T-VARCHAR','T-BINARY','T-VARBINARY','F-SUBSTRING','F-LENGTH','F-CHAR_LENGTH','X01','X02','G1']
+orig = json.loads(LOG.read_text())
+out = {}
+for mode in ['ok','missing','failed','old-zip','old-digest']:
+    d = json.loads(json.dumps(orig))
+    if mode == 'missing': d['commands'].pop()
+    if mode == 'failed': d['commands'][2]['exit_code'] = 1
+    if mode == 'old-zip': d['release_sha256'] = '1' * 64
+    if mode == 'old-digest': d['clean_digest'] = '2' * 64
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / 'log.json'; p.write_text(json.dumps(d, ensure_ascii=False))
+        dest = Path(td) / 'out'
+        r = subprocess.run([sys.executable, '-B', str(BUILDER), '--log', str(p), '--out-root', str(dest)], cwd=ROOT, capture_output=True, text=True, timeout=120)
+        files = list(dest.glob('*/result.json'))
+        if mode == 'ok':
+            same = len(files) == 13 and all(json.loads(f.read_text()) == json.loads((ROOT/'phase2-work/a03'/f.parent.name/'result.json').read_text()) for f in files)
+            out[mode] = {'exit': r.returncode, 'cards': len(files), 'same_as_actual': same}
+            assert r.returncode == 0 and same
+        else:
+            out[mode] = {'exit': r.returncode, 'cards_written': len(files), 'last': (r.stderr or r.stdout).strip().splitlines()[-1:]}
+            assert r.returncode != 0 and not files
+(ROOT/'phase2-work/a03/logs/build-cards-negative.json').write_text(json.dumps(out, ensure_ascii=False, indent=2) + '\n')
+print(json.dumps(out, ensure_ascii=False))
+print('PASS: ok reproduces 13 cards; missing/failed/old-zip/old-digest rejected with 0 cards')

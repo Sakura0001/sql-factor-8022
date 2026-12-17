@@ -1,0 +1,1496 @@
+{
+ "label": "CREATE TABLE LIKE 结构/索引/约束/生成列/选项保留与负例分支（隔离实例 8.0.22）",
+ "run_id": "probe-20261215T102152Z-2021e7",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-9inosop0/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.64
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE parent(id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.97
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "session",
+   "sql": "INSERT INTO parent VALUES (1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.74
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "session",
+   "sql": "SELECT @@sql_mode",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION"
+    ]
+   ],
+   "columns": [
+    "@@sql_mode"
+   ],
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "src",
+   "sql": "CREATE TABLE src(id INT NOT NULL AUTO_INCREMENT PRIMARY KEY COMMENT 'id col', b VARCHAR(20) CHARACTER SET latin1 COLLATE latin1_bin NOT NULL DEFAULT 'x' COMMENT 'b col', c INT DEFAULT (1+2), d TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, gv INT GENERATED ALWAYS AS (b IS NOT NULL) VIRTUAL, gs INT GENERATED ALWAYS AS (c*2) STORED, e ENUM('a','b') DEFAULT 'a', KEY k_b (b(4)), UNIQUE KEY uq_c (c), KEY k_expr ((c+1)), KEY k_inv (b) INVISIBLE, KEY k_desc (id DESC), FULLTEXT KEY ft_b (b), CONSTRAINT chk_c CHECK (c > 0), CONSTRAINT fk_src FOREIGN KEY (id) REFERENCES parent(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_cs COMMENT='src comment' AUTO_INCREMENT=50 ROW_FORMAT=DYNAMIC",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 11.91
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "src-show",
+   "sql": "SHOW CREATE TABLE src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "src",
+     "CREATE TABLE `src` (\n  `id` int NOT NULL AUTO_INCREMENT COMMENT 'id col',\n  `b` varchar(20) CHARACTER SET latin1 COLLATE latin1_bin NOT NULL DEFAULT 'x' COMMENT 'b col',\n  `c` int DEFAULT ((1 + 2)),\n  `d` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `gv` int GENERATED ALWAYS AS ((`b` is not null)) VIRTUAL,\n  `gs` int GENERATED ALWAYS AS ((`c` * 2)) STORED,\n  `e` enum('a','b') COLLATE utf8mb4_0900_as_cs DEFAULT 'a',\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `uq_c` (`c`),\n  KEY `k_b` (`b`(4)),\n  KEY `k_inv` (`b`) /*!80000 INVISIBLE */,\n  KEY `k_desc` (`id` DESC),\n  KEY `k_expr` (((`c` + 1))),\n  FULLTEXT KEY `ft_b` (`b`),\n  CONSTRAINT `fk_src` FOREIGN KEY (`id`) REFERENCES `parent` (`id`) ON DELETE CASCADE,\n  CONSTRAINT `chk_c` CHECK ((`c` > 0))\n) ENGINE=InnoDB AUTO_INCREMENT=50 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_cs ROW_FORMAT=DYNAMIC COMMENT='src comment'"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "warnings": [],
+   "duration_ms": 0.56
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "src-stat",
+   "sql": "SELECT INDEX_NAME, NON_UNIQUE, COLUMN_NAME, SUB_PART, INDEX_TYPE, IS_VISIBLE, EXPRESSION, COLLATION FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='src' ORDER BY INDEX_NAME, SEQ_IN_INDEX",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 7,
+   "rows": [
+    [
+     "ft_b",
+     1,
+     "b",
+     null,
+     "FULLTEXT",
+     "YES",
+     null,
+     null
+    ],
+    [
+     "k_b",
+     1,
+     "b",
+     4,
+     "BTREE",
+     "YES",
+     null,
+     "A"
+    ],
+    [
+     "k_desc",
+     1,
+     "id",
+     null,
+     "BTREE",
+     "YES",
+     null,
+     "D"
+    ],
+    [
+     "k_expr",
+     1,
+     null,
+     null,
+     "BTREE",
+     "YES",
+     "(`c` + 1)",
+     "A"
+    ],
+    [
+     "k_inv",
+     1,
+     "b",
+     null,
+     "BTREE",
+     "NO",
+     null,
+     "A"
+    ],
+    [
+     "PRIMARY",
+     0,
+     "id",
+     null,
+     "BTREE",
+     "YES",
+     null,
+     "A"
+    ],
+    [
+     "uq_c",
+     0,
+     "c",
+     null,
+     "BTREE",
+     "YES",
+     null,
+     "A"
+    ]
+   ],
+   "columns": [
+    "INDEX_NAME",
+    "NON_UNIQUE",
+    "COLUMN_NAME",
+    "SUB_PART",
+    "INDEX_TYPE",
+    "IS_VISIBLE",
+    "EXPRESSION",
+    "COLLATION"
+   ],
+   "warnings": [],
+   "duration_ms": 1.79
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "src-constraints",
+   "sql": "SELECT CONSTRAINT_NAME, CONSTRAINT_TYPE, ENFORCED FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='src' ORDER BY CONSTRAINT_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": [
+    [
+     "chk_c",
+     "CHECK",
+     "YES"
+    ],
+    [
+     "fk_src",
+     "FOREIGN KEY",
+     "YES"
+    ],
+    [
+     "PRIMARY",
+     "PRIMARY KEY",
+     "YES"
+    ],
+    [
+     "uq_c",
+     "UNIQUE",
+     "YES"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "CONSTRAINT_TYPE",
+    "ENFORCED"
+   ],
+   "warnings": [],
+   "duration_ms": 0.47
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "src-checks",
+   "sql": "SELECT CONSTRAINT_NAME, CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "chk_c",
+     "(`c` > 0)"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "CHECK_CLAUSE"
+   ],
+   "warnings": [],
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "src-fk",
+   "sql": "SELECT CONSTRAINT_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA='d' AND TABLE_NAME='src' AND REFERENCED_TABLE_NAME IS NOT NULL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "fk_src",
+     "id",
+     "parent",
+     "id"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "COLUMN_NAME",
+    "REFERENCED_TABLE_NAME",
+    "REFERENCED_COLUMN_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 0.57
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "src-insert",
+   "sql": "INSERT INTO src(id,b,c) VALUES (1,'hello',5)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.39
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "like",
+   "sql": "CREATE TABLE new1 LIKE src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 10.68
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "new1-show",
+   "sql": "SHOW CREATE TABLE new1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "new1",
+     "CREATE TABLE `new1` (\n  `id` int NOT NULL AUTO_INCREMENT COMMENT 'id col',\n  `b` varchar(20) CHARACTER SET latin1 COLLATE latin1_bin NOT NULL DEFAULT 'x' COMMENT 'b col',\n  `c` int DEFAULT ((1 + 2)),\n  `d` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `gv` int GENERATED ALWAYS AS ((`b` is not null)) VIRTUAL,\n  `gs` int GENERATED ALWAYS AS ((`c` * 2)) STORED,\n  `e` enum('a','b') COLLATE utf8mb4_0900_as_cs DEFAULT 'a',\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `uq_c` (`c`),\n  KEY `k_b` (`b`(4)),\n  KEY `k_inv` (`b`) /*!80000 INVISIBLE */,\n  KEY `k_desc` (`id` DESC),\n  KEY `k_expr` (((`c` + 1))),\n  FULLTEXT KEY `ft_b` (`b`),\n  CONSTRAINT `new1_chk_1` CHECK ((`c` > 0))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_cs ROW_FORMAT=DYNAMIC COMMENT='src comment'"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "warnings": [],
+   "duration_ms": 0.5
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "new1-columns",
+   "sql": "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, EXTRA, CHARACTER_SET_NAME, COLLATION_NAME, COLUMN_COMMENT, GENERATION_EXPRESSION FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='new1' ORDER BY ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 7,
+   "rows": [
+    [
+     "id",
+     "int",
+     "NO",
+     null,
+     "auto_increment",
+     null,
+     null,
+     "id col",
+     ""
+    ],
+    [
+     "b",
+     "varchar(20)",
+     "NO",
+     "x",
+     "",
+     "latin1",
+     "latin1_bin",
+     "b col",
+     ""
+    ],
+    [
+     "c",
+     "int",
+     "YES",
+     "(1 + 2)",
+     "DEFAULT_GENERATED",
+     null,
+     null,
+     "",
+     ""
+    ],
+    [
+     "d",
+     "timestamp",
+     "YES",
+     "CURRENT_TIMESTAMP",
+     "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     null,
+     null,
+     "",
+     ""
+    ],
+    [
+     "gv",
+     "int",
+     "YES",
+     null,
+     "VIRTUAL GENERATED",
+     null,
+     null,
+     "",
+     "(`b` is not null)"
+    ],
+    [
+     "gs",
+     "int",
+     "YES",
+     null,
+     "STORED GENERATED",
+     null,
+     null,
+     "",
+     "(`c` * 2)"
+    ],
+    [
+     "e",
+     "enum('a','b')",
+     "YES",
+     "a",
+     "",
+     "utf8mb4",
+     "utf8mb4_0900_as_cs",
+     "",
+     ""
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME",
+    "COLUMN_TYPE",
+    "IS_NULLABLE",
+    "COLUMN_DEFAULT",
+    "EXTRA",
+    "CHARACTER_SET_NAME",
+    "COLLATION_NAME",
+    "COLUMN_COMMENT",
+    "GENERATION_EXPRESSION"
+   ],
+   "warnings": [],
+   "duration_ms": 0.84
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "new1-stat",
+   "sql": "SELECT INDEX_NAME, NON_UNIQUE, COLUMN_NAME, SUB_PART, INDEX_TYPE, IS_VISIBLE, EXPRESSION, COLLATION FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='new1' ORDER BY INDEX_NAME, SEQ_IN_INDEX",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 7,
+   "rows": [
+    [
+     "ft_b",
+     1,
+     "b",
+     null,
+     "FULLTEXT",
+     "YES",
+     null,
+     null
+    ],
+    [
+     "k_b",
+     1,
+     "b",
+     4,
+     "BTREE",
+     "YES",
+     null,
+     "A"
+    ],
+    [
+     "k_desc",
+     1,
+     "id",
+     null,
+     "BTREE",
+     "YES",
+     null,
+     "D"
+    ],
+    [
+     "k_expr",
+     1,
+     null,
+     null,
+     "BTREE",
+     "YES",
+     "(`c` + 1)",
+     "A"
+    ],
+    [
+     "k_inv",
+     1,
+     "b",
+     null,
+     "BTREE",
+     "NO",
+     null,
+     "A"
+    ],
+    [
+     "PRIMARY",
+     0,
+     "id",
+     null,
+     "BTREE",
+     "YES",
+     null,
+     "A"
+    ],
+    [
+     "uq_c",
+     0,
+     "c",
+     null,
+     "BTREE",
+     "YES",
+     null,
+     "A"
+    ]
+   ],
+   "columns": [
+    "INDEX_NAME",
+    "NON_UNIQUE",
+    "COLUMN_NAME",
+    "SUB_PART",
+    "INDEX_TYPE",
+    "IS_VISIBLE",
+    "EXPRESSION",
+    "COLLATION"
+   ],
+   "warnings": [],
+   "duration_ms": 0.46
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "new1-constraints",
+   "sql": "SELECT CONSTRAINT_NAME, CONSTRAINT_TYPE, ENFORCED FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='new1' ORDER BY CONSTRAINT_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "new1_chk_1",
+     "CHECK",
+     "YES"
+    ],
+    [
+     "PRIMARY",
+     "PRIMARY KEY",
+     "YES"
+    ],
+    [
+     "uq_c",
+     "UNIQUE",
+     "YES"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "CONSTRAINT_TYPE",
+    "ENFORCED"
+   ],
+   "warnings": [],
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "new1-checks",
+   "sql": "SELECT CONSTRAINT_NAME, CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "chk_c",
+     "(`c` > 0)"
+    ],
+    [
+     "new1_chk_1",
+     "(`c` > 0)"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "CHECK_CLAUSE"
+   ],
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "new1-fk",
+   "sql": "SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA='d' AND TABLE_NAME='new1' AND REFERENCED_TABLE_NAME IS NOT NULL",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     0
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.28,
+   "rows_ok": true
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "new1-tables",
+   "sql": "SELECT ENGINE, TABLE_COLLATION, TABLE_COMMENT, CREATE_OPTIONS, ROW_FORMAT, AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' AND TABLE_NAME='new1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "InnoDB",
+     "utf8mb4_0900_as_cs",
+     "src comment",
+     "row_format=DYNAMIC",
+     "Dynamic",
+     1
+    ]
+   ],
+   "columns": [
+    "ENGINE",
+    "TABLE_COLLATION",
+    "TABLE_COMMENT",
+    "CREATE_OPTIONS",
+    "ROW_FORMAT",
+    "AUTO_INCREMENT"
+   ],
+   "warnings": [],
+   "duration_ms": 0.81
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "new1-rows",
+   "sql": "SELECT COUNT(*) FROM new1",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     0
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.12,
+   "rows_ok": true
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "src-rows",
+   "sql": "SELECT COUNT(*) FROM src",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.31,
+   "rows_ok": true
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "new1-insert",
+   "sql": "INSERT INTO new1(b,c) VALUES ('world',7)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "new1-after-insert",
+   "sql": "SELECT id,b,c,gv,gs FROM new1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     "world",
+     7,
+     1,
+     14
+    ]
+   ],
+   "columns": [
+    "id",
+    "b",
+    "c",
+    "gv",
+    "gs"
+   ],
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "new1-check-enforced",
+   "sql": "INSERT INTO new1(b,c) VALUES ('bad',-1)",
+   "expect_errno": 3819,
+   "expect_rows": null,
+   "errno": 3819,
+   "message": "Check constraint 'new1_chk_1' is violated.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3819,
+     "Check constraint 'new1_chk_1' is violated."
+    ]
+   ],
+   "duration_ms": 0.13,
+   "errno_ok": true
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "new1-fk-not-enforced",
+   "sql": "INSERT INTO new1(id,b,c) VALUES (999,'fk',1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "like-myisam",
+   "sql": "CREATE TABLE m_src(a INT, b VARCHAR(20), KEY k(b)) ENGINE=MyISAM ROW_FORMAT=FIXED DELAY_KEY_WRITE=1 COMMENT='my comment'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.89
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "like-myisam-new",
+   "sql": "CREATE TABLE m_new LIKE m_src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.86
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "like-myisam-show",
+   "sql": "SHOW CREATE TABLE m_new",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "m_new",
+     "CREATE TABLE `m_new` (\n  `a` int DEFAULT NULL,\n  `b` varchar(20) DEFAULT NULL,\n  KEY `k` (`b`)\n) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci DELAY_KEY_WRITE=1 ROW_FORMAT=FIXED COMMENT='my comment'"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "like-temp-source",
+   "sql": "CREATE TEMPORARY TABLE t_src(a INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "like-temp-source-new",
+   "sql": "CREATE TABLE t_new LIKE t_src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.35
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "like-temp-source-show",
+   "sql": "SHOW CREATE TABLE t_new",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "t_new",
+     "CREATE TABLE `t_new` (\n  `a` int DEFAULT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "like-into-temp",
+   "sql": "CREATE TEMPORARY TABLE t_new2 LIKE src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1796,
+   "message": "Cannot create FULLTEXT index on temporary InnoDB table",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1796,
+     "Cannot create FULLTEXT index on temporary InnoDB table"
+    ],
+    [
+     "Error",
+     1031,
+     "Table storage engine for 't_new2' doesn't have this option"
+    ]
+   ],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "like-into-temp-show",
+   "sql": "SHOW CREATE TABLE t_new2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.t_new2' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.t_new2' doesn't exist"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "like-view",
+   "sql": "CREATE VIEW v_src AS SELECT id FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "like-view-new",
+   "sql": "CREATE TABLE v_new LIKE v_src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1347,
+   "message": "'d.v_src' is not BASE TABLE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1347,
+     "'d.v_src' is not BASE TABLE"
+    ]
+   ],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "like-missing",
+   "sql": "CREATE TABLE x_new LIKE no_such_table",
+   "expect_errno": 1146,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.no_such_table' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.no_such_table' doesn't exist"
+    ]
+   ],
+   "duration_ms": 0.12,
+   "errno_ok": true
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "like-existing",
+   "sql": "CREATE TABLE new1 LIKE src",
+   "expect_errno": 1050,
+   "expect_rows": null,
+   "errno": 1050,
+   "message": "Table 'new1' already exists",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1050,
+     "Table 'new1' already exists"
+    ]
+   ],
+   "duration_ms": 0.1,
+   "errno_ok": true
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "like-existing-if-not-exists",
+   "sql": "CREATE TABLE IF NOT EXISTS new1 LIKE src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [
+    [
+     "Note",
+     1050,
+     "Table 'new1' already exists"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "like-parenthesized",
+   "sql": "CREATE TABLE new2 (LIKE src)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 9.25
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "like-parenthesized-show",
+   "sql": "SHOW CREATE TABLE new2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "new2",
+     "CREATE TABLE `new2` (\n  `id` int NOT NULL AUTO_INCREMENT COMMENT 'id col',\n  `b` varchar(20) CHARACTER SET latin1 COLLATE latin1_bin NOT NULL DEFAULT 'x' COMMENT 'b col',\n  `c` int DEFAULT ((1 + 2)),\n  `d` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `gv` int GENERATED ALWAYS AS ((`b` is not null)) VIRTUAL,\n  `gs` int GENERATED ALWAYS AS ((`c` * 2)) STORED,\n  `e` enum('a','b') COLLATE utf8mb4_0900_as_cs DEFAULT 'a',\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `uq_c` (`c`),\n  KEY `k_b` (`b`(4)),\n  KEY `k_inv` (`b`) /*!80000 INVISIBLE */,\n  KEY `k_desc` (`id` DESC),\n  KEY `k_expr` (((`c` + 1))),\n  FULLTEXT KEY `ft_b` (`b`),\n  CONSTRAINT `new2_chk_1` CHECK ((`c` > 0))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_cs ROW_FORMAT=DYNAMIC COMMENT='src comment'"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "warnings": [],
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "lock-tables",
+   "sql": "LOCK TABLES src READ",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "like-under-lock",
+   "sql": "CREATE TABLE new3 LIKE src",
+   "expect_errno": 1100,
+   "expect_rows": null,
+   "errno": 1100,
+   "message": "Table 'new3' was not locked with LOCK TABLES",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1100,
+     "Table 'new3' was not locked with LOCK TABLES"
+    ]
+   ],
+   "duration_ms": 0.07,
+   "errno_ok": true
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "unlock",
+   "sql": "UNLOCK TABLES",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.06
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "like-system-ts",
+   "sql": "CREATE TABLE ts_src(a INT) ENGINE=InnoDB TABLESPACE=innodb_system",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.98
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "like-system-ts-new",
+   "sql": "CREATE TABLE ts_new LIKE ts_src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.02
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "like-system-ts-show",
+   "sql": "SHOW CREATE TABLE ts_new",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "ts_new",
+     "CREATE TABLE `ts_new` (\n  `a` int DEFAULT NULL\n) /*!50100 TABLESPACE `innodb_system` */ ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "like-system-ts-meta",
+   "sql": "SELECT NAME, SPACE_TYPE, ROW_FORMAT FROM information_schema.INNODB_TABLES WHERE NAME='d/ts_new'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "d/ts_new",
+     "System",
+     "Dynamic"
+    ]
+   ],
+   "columns": [
+    "NAME",
+    "SPACE_TYPE",
+    "ROW_FORMAT"
+   ],
+   "warnings": [],
+   "duration_ms": 1.56
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "like-partitioned",
+   "sql": "CREATE TABLE p_src(a INT) PARTITION BY HASH(a) PARTITIONS 2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.23
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "like-partitioned-new",
+   "sql": "CREATE TABLE p_new LIKE p_src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.36
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "like-partitioned-show",
+   "sql": "SHOW CREATE TABLE p_new",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "p_new",
+     "CREATE TABLE `p_new` (\n  `a` int DEFAULT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci\n/*!50100 PARTITION BY HASH (`a`)\nPARTITIONS 2 */"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "warnings": [],
+   "duration_ms": 0.59
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "like-partitioned-meta",
+   "sql": "SELECT COUNT(*) FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='p_new' AND PARTITION_NAME IS NOT NULL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.75
+  },
+  {
+   "seq": 53,
+   "conn": "c1",
+   "label": "like-qualified",
+   "sql": "CREATE TABLE new4 LIKE d.src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 9.96
+  },
+  {
+   "seq": 54,
+   "conn": "c1",
+   "label": "like-qualified-show",
+   "sql": "SHOW CREATE TABLE new4",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "new4",
+     "CREATE TABLE `new4` (\n  `id` int NOT NULL AUTO_INCREMENT COMMENT 'id col',\n  `b` varchar(20) CHARACTER SET latin1 COLLATE latin1_bin NOT NULL DEFAULT 'x' COMMENT 'b col',\n  `c` int DEFAULT ((1 + 2)),\n  `d` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `gv` int GENERATED ALWAYS AS ((`b` is not null)) VIRTUAL,\n  `gs` int GENERATED ALWAYS AS ((`c` * 2)) STORED,\n  `e` enum('a','b') COLLATE utf8mb4_0900_as_cs DEFAULT 'a',\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `uq_c` (`c`),\n  KEY `k_b` (`b`(4)),\n  KEY `k_inv` (`b`) /*!80000 INVISIBLE */,\n  KEY `k_desc` (`id` DESC),\n  KEY `k_expr` (((`c` + 1))),\n  FULLTEXT KEY `ft_b` (`b`),\n  CONSTRAINT `new4_chk_1` CHECK ((`c` > 0))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_cs ROW_FORMAT=DYNAMIC COMMENT='src comment'"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "warnings": [],
+   "duration_ms": 0.55
+  },
+  {
+   "seq": 55,
+   "conn": "c1",
+   "label": "like-cross-db",
+   "sql": "CREATE DATABASE d2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 56,
+   "conn": "c1",
+   "label": "like-cross-db-new",
+   "sql": "CREATE TABLE d2.new5 LIKE d.src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 8.84
+  },
+  {
+   "seq": 57,
+   "conn": "c1",
+   "label": "like-cross-db-show",
+   "sql": "SHOW CREATE TABLE d2.new5",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "new5",
+     "CREATE TABLE `new5` (\n  `id` int NOT NULL AUTO_INCREMENT COMMENT 'id col',\n  `b` varchar(20) CHARACTER SET latin1 COLLATE latin1_bin NOT NULL DEFAULT 'x' COMMENT 'b col',\n  `c` int DEFAULT ((1 + 2)),\n  `d` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `gv` int GENERATED ALWAYS AS ((`b` is not null)) VIRTUAL,\n  `gs` int GENERATED ALWAYS AS ((`c` * 2)) STORED,\n  `e` enum('a','b') COLLATE utf8mb4_0900_as_cs DEFAULT 'a',\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `uq_c` (`c`),\n  KEY `k_b` (`b`(4)),\n  KEY `k_inv` (`b`) /*!80000 INVISIBLE */,\n  KEY `k_desc` (`id` DESC),\n  KEY `k_expr` (((`c` + 1))),\n  FULLTEXT KEY `ft_b` (`b`),\n  CONSTRAINT `new5_chk_1` CHECK ((`c` > 0))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_cs ROW_FORMAT=DYNAMIC COMMENT='src comment'"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "warnings": [],
+   "duration_ms": 0.54
+  },
+  {
+   "seq": 58,
+   "conn": "c1",
+   "label": "final-list",
+   "sql": "SELECT TABLE_NAME, ENGINE, TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' ORDER BY TABLE_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 13,
+   "rows": [
+    [
+     "m_new",
+     "MyISAM",
+     "my comment"
+    ],
+    [
+     "m_src",
+     "MyISAM",
+     "my comment"
+    ],
+    [
+     "new1",
+     "InnoDB",
+     "src comment"
+    ],
+    [
+     "new2",
+     "InnoDB",
+     "src comment"
+    ],
+    [
+     "new4",
+     "InnoDB",
+     "src comment"
+    ],
+    [
+     "p_new",
+     "InnoDB",
+     ""
+    ],
+    [
+     "p_src",
+     "InnoDB",
+     ""
+    ],
+    [
+     "parent",
+     "InnoDB",
+     ""
+    ],
+    [
+     "src",
+     "InnoDB",
+     "src comment"
+    ],
+    [
+     "t_new",
+     "InnoDB",
+     ""
+    ],
+    [
+     "ts_new",
+     "InnoDB",
+     ""
+    ],
+    [
+     "ts_src",
+     "InnoDB",
+     ""
+    ],
+    [
+     "v_src",
+     null,
+     "VIEW"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "ENGINE",
+    "TABLE_COMMENT"
+   ],
+   "warnings": [],
+   "duration_ms": 0.77
+  }
+ ]
+}

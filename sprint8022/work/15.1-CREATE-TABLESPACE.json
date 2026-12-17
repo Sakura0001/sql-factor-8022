@@ -1,0 +1,543 @@
+{
+ "id": "15.1-CREATE-TABLESPACE",
+ "name": "CREATE TABLESPACE",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 4,
+ "manual": [
+  {
+   "section": "15.1.21",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-tablespace.html",
+   "topic": "语法按引擎区分：InnoDB 与 NDB 共用 ADD DATAFILE / AUTOEXTEND_SIZE / ENGINE；InnoDB 独有 FILE_BLOCK_SIZE 与 ENCRYPTION；NDB 独有 USE LOGFILE GROUP / EXTENT_SIZE / INITIAL_SIZE / MAX_SIZE / NODEGROUP / WAIT / COMMENT；ENGINE_ATTRIBUTE 保留；UNDO 关键字自 8.0.14 起用于创建撤销表空间；InnoDB 通用表空间是共享表空间、支持所有行格式、创建后用 CREATE TABLE ... TABLESPACE 加入表；InnoDB 表空间只支持单个数据文件且文件名必须带 .ibd；省略 ADD DATAFILE 时隐式生成 128 位 UUID 文件名；8.0.17 起不允许循环目录引用；表空间创建在数据目录之外时目录必须已存在于 innodb_directories；NDB 必须指定 ADD DATAFILE 与已存在的日志文件组；AUTOEXTEND_SIZE 在 8.0.23 之前被忽略；MAX_SIZE / NODEGROUP / WAIT / COMMENT 当前被忽略；ENCRYPTION 自 8.0.13 起支持、8.0.16 起默认受 default_table_encryption 控制、需要 keyring；ENGINE 标准版只支持 InnoDB；ENGINE_ATTRIBUTE 自 8.0.21 起；表空间名不能含 / 也不能以 innodb_ 开头；不支持创建临时通用表空间"
+  }
+ ],
+ "syntax": "CREATE [UNDO] TABLESPACE tablespace_name [ADD DATAFILE 'file_name'] [AUTOEXTEND_SIZE [=] value] [FILE_BLOCK_SIZE = value] [ENCRYPTION [=] {'Y'|'N'}] [USE LOGFILE GROUP logfile_group] [EXTENT_SIZE [=] n] [INITIAL_SIZE [=] n] [MAX_SIZE [=] n] [NODEGROUP [=] id] [WAIT] [COMMENT [=] 'string'] [ENGINE [=] engine_name] [ENGINE_ATTRIBUTE [=] 'string']",
+ "optional_items": [
+  {
+   "item": "UNDO",
+   "meaning": "创建撤销表空间（8.0.14 起）",
+   "range": "可选",
+   "version": "8.0.14 引入，8.0.22 可用",
+   "source": "15.1.21"
+  },
+  {
+   "item": "ADD DATAFILE 'file_name'",
+   "meaning": "数据文件名；NDB 必需，InnoDB 仅撤销表空间必需；InnoDB 文件名必须带 .ibd",
+   "range": "可选（InnoDB 通用表空间）",
+   "version": "8.0.22",
+   "source": "15.1.21"
+  },
+  {
+   "item": "AUTOEXTEND_SIZE [=] value",
+   "meaning": "表空间满时的扩展量；8.0.23 之前被忽略",
+   "range": "4MB 的倍数",
+   "version": "8.0.23 引入（8.0.22 语法可接受但被忽略）",
+   "source": "15.1.21"
+  },
+  {
+   "item": "FILE_BLOCK_SIZE = value",
+   "meaning": "InnoDB 表空间文件块大小",
+   "range": "InnoDB 专用",
+   "version": "8.0.22",
+   "source": "15.1.21"
+  },
+  {
+   "item": "ENCRYPTION [=] {'Y'|'N'}",
+   "meaning": "InnoDB 通用表空间页级加密；需要 keyring 插件",
+   "range": "InnoDB 专用",
+   "version": "8.0.13 引入",
+   "source": "15.1.21"
+  },
+  {
+   "item": "USE LOGFILE GROUP / EXTENT_SIZE / INITIAL_SIZE / MAX_SIZE / NODEGROUP / WAIT / COMMENT",
+   "meaning": "NDB 专用选项；MAX_SIZE / NODEGROUP / WAIT / COMMENT 当前被忽略",
+   "range": "NDB 专用",
+   "version": "8.0.22",
+   "source": "15.1.21"
+  },
+  {
+   "item": "ENGINE [=] engine_name",
+   "meaning": "使用该表空间的存储引擎；标准版只支持 InnoDB",
+   "range": "InnoDB / NDB",
+   "version": "8.0.22",
+   "source": "15.1.21"
+  },
+  {
+   "item": "ENGINE_ATTRIBUTE [=] 'string'",
+   "meaning": "表空间属性，必须是合法 JSON 或空串；保留供将来使用",
+   "range": "字符串字面量",
+   "version": "8.0.21 引入",
+   "source": "15.1.21"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE TABLESPACE ts（省略 ADD DATAFILE）",
+   "subject": "InnoDB 通用表空间 ts_min",
+   "preconditions": [
+    "标准版 MySQL 8.0.22，InnoDB",
+    "仅在实例自身数据目录内创建文件，不指定外部路径",
+    "记录 @@innodb_file_per_table、@@default_storage_engine、@@default_table_encryption、@@innodb_undo_directory"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE TABLESPACE ts_min",
+   "variations": [
+    {
+     "axis": "数据文件",
+     "replace": "ADD DATAFILE 'ts_file_b.ibd'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "数据文件",
+     "replace": "ADD DATAFILE 'ts_noext_b'（无 .ibd 扩展名）",
+     "kind": "负例（3121）"
+    },
+    {
+     "axis": "块大小",
+     "replace": "FILE_BLOCK_SIZE=8192",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "ENGINE=InnoDB 与 ENGINE=NDB",
+     "kind": "单因素 + 负例（1286）"
+    }
+   ],
+   "observe": [
+    "information_schema.INNODB_TABLESPACES 的 NAME / SPACE_TYPE / ROW_FORMAT / PAGE_SIZE / FILE_SIZE / STATE",
+    "information_schema.FILES 的 FILE_NAME 与 FILE_TYPE",
+    "隐式生成的数据文件名是否为 UUID",
+    "无 .ibd 扩展名的 errno",
+    "FILE_BLOCK_SIZE 后的 ROW_FORMAT 与 FILE_SIZE"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-tablespace.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      16,
+      17
+     ],
+     "proves": "省略 ADD DATAFILE 时创建 General 表空间并隐式生成 UUID 命名的 .ibd 文件；显式 ADD DATAFILE 可建；无 .ibd 扩展名报 3121；FILE_BLOCK_SIZE=8192 后 ROW_FORMAT 变 Compressed、FILE_SIZE 变为 57344；ENGINE=NDB 报 1286"
+    }
+   ],
+   "unknown": [
+    "按任务分配本条目应先做文档整理；本轮只在隔离实例自身数据目录内创建了 InnoDB 表空间，未指定外部路径，也未验证存储层行为"
+   ],
+   "branch_id": "15.1-CREATE-TABLESPACE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "加密、ENGINE_ATTRIBUTE 与 AUTOEXTEND_SIZE",
+   "subject": "ts_encn / ts_ency / ts_ea / ts_ae",
+   "preconditions": [
+    "同 B1",
+    "本实例无 keyring 插件"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE TABLESPACE ts_encn ADD DATAFILE 'ts_encn_b.ibd' ENCRYPTION='N'",
+   "variations": [
+    {
+     "axis": "加密",
+     "replace": "ENCRYPTION='Y'",
+     "kind": "负例（3185）"
+    },
+    {
+     "axis": "属性",
+     "replace": "ENGINE_ATTRIBUTE='{\"key\":\"value\"}' 与非法 JSON",
+     "kind": "单因素 + 负例（3980）"
+    },
+    {
+     "axis": "版本",
+     "replace": "AUTOEXTEND_SIZE=4M（8.0.22 应被忽略）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "ENCRYPTION='N' 是否可建、'Y' 的 errno",
+    "ENGINE_ATTRIBUTE 是否被接受、非法 JSON 的 errno",
+    "AUTOEXTEND_SIZE 在 8.0.22 是否被接受且 INNODB_TABLESPACES 是否有该列"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-tablespace.json",
+     "seq": [
+      14,
+      15,
+      21,
+      22,
+      18,
+      19,
+      20
+     ],
+     "proves": "ENCRYPTION='N' 可建、'Y' 报 3185（无 keyring）；ENGINE_ATTRIBUTE 合法 JSON 可建、非法 JSON 报 3980；AUTOEXTEND_SIZE=4M 在 8.0.22 被接受且表空间建成，但 INNODB_TABLESPACES 没有 AUTOEXTEND_SIZE 列（1054）"
+    }
+   ],
+   "unknown": [
+    "手册称 AUTOEXTEND_SIZE 在 8.0.23 之前被忽略，实测语句被接受且表空间正常建成；是否真正被忽略只能从无该元数据列推断"
+   ],
+   "branch_id": "15.1-CREATE-TABLESPACE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "UNDO 表空间",
+   "subject": "undo_b / undo_c",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE UNDO TABLESPACE undo_b ADD DATAFILE 'undo_b.ibu'",
+   "variations": [
+    {
+     "axis": "数据文件",
+     "replace": "省略 ADD DATAFILE",
+     "kind": "负例（1064）"
+    },
+    {
+     "axis": "类型",
+     "replace": "不带 UNDO 的普通表空间",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SPACE_TYPE 是否为 Undo",
+    "省略 ADD DATAFILE 的 errno"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-tablespace.json",
+     "seq": [
+      23,
+      24,
+      25
+     ],
+     "proves": "CREATE UNDO TABLESPACE 带 ADD DATAFILE 可建且 SPACE_TYPE=Undo；省略 ADD DATAFILE 报 1064"
+    }
+   ],
+   "unknown": [
+    "撤销表空间的实际使用与回收未验证"
+   ],
+   "branch_id": "15.1-CREATE-TABLESPACE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "命名与重复",
+   "subject": "ts_min 重名、含斜杠、innodb_ 前缀、64/65 字符",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE TABLESPACE ts_min",
+   "variations": [
+    {
+     "axis": "命名",
+     "replace": "含斜杠的表空间名",
+     "kind": "负例（1064）"
+    },
+    {
+     "axis": "命名",
+     "replace": "innodb_ 前缀",
+     "kind": "负例（3119）"
+    },
+    {
+     "axis": "长度",
+     "replace": "64 字符与 65 字符",
+     "kind": "边界（65 报 1059）"
+    }
+   ],
+   "observe": [
+    "重名的 errno",
+    "斜杠与保留前缀的 errno",
+    "名字长度边界"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-tablespace.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "重名报 1813；含斜杠的名字在解析层报 1064；innodb_ 前缀报 3119；64 字符可建、65 字符报 1059"
+    }
+   ],
+   "unknown": [
+    "手册称表空间名可加引号，B2 已在不含斜杠时验证带引号名字可创建；本分支原带斜杠测试在解析层失败、未单独测试的差异已部分解决"
+   ],
+   "branch_id": "15.1-CREATE-TABLESPACE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "NDB 专用选项与建表、删除",
+   "subject": "ts_ndbopt / ts_t / DROP TABLESPACE",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE TABLESPACE ts_ndbopt ADD DATAFILE 'ts_ndbopt_b.ibd' USE LOGFILE GROUP lg1 EXTENT_SIZE=1M INITIAL_SIZE=2M MAX_SIZE=4M NODEGROUP=1 WAIT COMMENT='x'",
+   "variations": [
+    {
+     "axis": "选项",
+     "replace": "去掉 NDB 专用选项的普通 InnoDB 表空间",
+     "kind": "单因素"
+    },
+    {
+     "axis": "使用",
+     "replace": "CREATE TABLE ... TABLESPACE=ts_min 后写入",
+     "kind": "单因素"
+    },
+    {
+     "axis": "删除",
+     "replace": "DROP TABLESPACE（表空间非空 / 空 / 不存在）",
+     "kind": "负例（3120 / 3510）与单因素"
+    }
+   ],
+   "observe": [
+    "带 NDB 专用选项的语句在 InnoDB 上是否被接受",
+    "表是否落入该表空间（INNODB_TABLES.SPACE_TYPE）",
+    "非空表空间的删除 errno",
+    "删除后元数据是否消失"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-tablespace.json",
+     "seq": [
+      31,
+      32,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44
+     ],
+     "proves": "带 USE LOGFILE GROUP 等 NDB 专用选项的语句在 InnoDB 上被接受并建成 General 表空间；表可放入该表空间并写入 1 行；非空表空间删除报 3120，删表后可删除，删除不存在的表空间报 3510"
+    }
+   ],
+   "unknown": [
+    "手册把这些选项标为 NDB only，实测 InnoDB 接受；是否真正被忽略未验证",
+    "SHOW CREATE TABLESPACE 在 8.0.22 不存在（1064）"
+   ],
+   "branch_id": "15.1-CREATE-TABLESPACE#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "带引号的合法表空间名",
+   "subject": "ts_quoted 与 ts_q2",
+   "preconditions": [
+    "InnoDB",
+    "记录 @@log_bin"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE TABLESPACE `ts_quoted` ADD DATAFILE 'ts_quoted.ibd' ENGINE=InnoDB",
+   "variations": [
+    {
+     "axis": "引用方式",
+     "replace": "不带反引号的 ts_q2",
+     "kind": "对照"
+    },
+    {
+     "axis": "名字字符",
+     "replace": "表空间名含斜杠",
+     "kind": "负例候选（见原分支）"
+    }
+   ],
+   "observe": [
+    "创建 errno",
+    "information_schema.INNODB_TABLESPACES 中的 NAME"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/admin-objects.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "反引号引用的带连字符表空间名 ts_quoted 创建成功并出现在 INNODB_TABLESPACES；不带引号的 ts_q2 也创建成功并同样可查"
+    }
+   ],
+   "unknown": [
+    "特殊字符表空间名对后续 CREATE TABLE ... TABLESPACE 的引用方式未测"
+   ],
+   "branch_id": "15.1-CREATE-TABLESPACE#B6",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "类型",
+   "normal": [
+    "InnoDB 通用表空间",
+    "InnoDB UNDO 表空间"
+   ],
+   "boundary": [
+    "省略 ADD DATAFILE（隐式 UUID 文件名）"
+   ],
+   "abnormal": [
+    "NDB（本实例无 NDB，1286）"
+   ],
+   "note": "UNDO 自 8.0.14 起"
+  },
+  {
+   "axis": "数据文件",
+   "normal": [
+    "显式 .ibd",
+    "隐式生成"
+   ],
+   "boundary": [
+    "无扩展名（3121）",
+    "外部路径（需 innodb_directories）"
+   ],
+   "abnormal": [
+    "UNDO 省略 ADD DATAFILE（1064）"
+   ],
+   "note": "InnoDB 表空间只支持单个数据文件"
+  },
+  {
+   "axis": "选项",
+   "normal": [
+    "FILE_BLOCK_SIZE",
+    "ENCRYPTION='N'",
+    "ENGINE=InnoDB",
+    "ENGINE_ATTRIBUTE"
+   ],
+   "boundary": [
+    "AUTOEXTEND_SIZE（8.0.22 被接受但无元数据列）"
+   ],
+   "abnormal": [
+    "ENCRYPTION='Y'（3185）",
+    "非法 JSON（3980）",
+    "NDB 专用选项在 InnoDB 上被接受"
+   ],
+   "note": "MAX_SIZE/NODEGROUP/WAIT/COMMENT 当前被忽略"
+  },
+  {
+   "axis": "命名",
+   "normal": [
+    "短名",
+    "64 字符"
+   ],
+   "boundary": [
+    "带引号"
+   ],
+   "abnormal": [
+    "重名（1813）",
+    "含斜杠（1064）",
+    "innodb_ 前缀（3119）",
+    "65 字符（1059）"
+   ],
+   "note": "名字区分大小写"
+  },
+  {
+   "axis": "生命周期",
+   "normal": [
+    "创建",
+    "建表放入",
+    "DROP"
+   ],
+   "boundary": [
+    "表空间非空（3120）"
+   ],
+   "abnormal": [
+    "删除不存在的表空间（3510）"
+   ],
+   "note": "不支持临时通用表空间"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE TABLE ... TABLESPACE、ALTER TABLE ... TABLESPACE、DROP TABLESPACE 组合",
+  "可与 CREATE LOGFILE GROUP（15.1.16）组合（NDB）",
+  "可与 information_schema.INNODB_TABLESPACES / INNODB_TABLES / FILES 对照"
+ ],
+ "exclusive": [
+  "InnoDB 表空间只支持单个数据文件且文件名必须带 .ibd",
+  "表空间名不能含 / 也不能以 innodb_ 开头",
+  "不支持创建临时通用表空间",
+  "NDB 表空间必须指定 ADD DATAFILE 与已存在的日志文件组",
+  "加密表空间需要 keyring 插件"
+ ],
+ "version_limits": [
+  "UNDO 关键字自 8.0.14 起",
+  "ENCRYPTION 自 8.0.13 起、8.0.16 起默认受 default_table_encryption 控制",
+  "8.0.17 起不允许循环目录引用",
+  "AUTOEXTEND_SIZE 自 8.0.23 起生效（8.0.22 语法可接受但被忽略，INNODB_TABLESPACES 无该列）",
+  "ENGINE_ATTRIBUTE 自 8.0.21 起",
+  "MAX_SIZE / NODEGROUP / WAIT / COMMENT 当前被忽略"
+ ],
+ "exclusions": [
+  {
+   "feature": "AUTOEXTEND_SIZE 的实际生效与 INNODB_TABLESPACES.AUTOEXTEND_SIZE 列",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/create-tablespace.html",
+   "note": "手册写明 8.0.23 之前被忽略；实测 8.0.22 语句被接受但 INNODB_TABLESPACES 查询 AUTOEXTEND_SIZE 报 1054（run work/evidence/B/create-tablespace.json，label autoextend-column-8.0.23）。注意与 CREATE TABLE 的表选项 AUTOEXTEND_SIZE 不同：后者在 8.0.22 直接报 1064"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/B/create-tablespace.json",
+   "work/evidence/B2/admin-objects.json"
+  ],
+  "notes": "按任务分配本条目应先做文档整理；本轮只在隔离实例自身数据目录内创建了 InnoDB 通用与 UNDO 表空间并观察元数据与错误码，未验证存储层行为；NDB 分支未执行。分支状态一律记为 observed B2 新增：不带斜杠的带引号表空间名可创建并在 INNODB_TABLESPACES 中可见。"
+ },
+ "omissions": [
+  "NDB 表空间未测",
+  "外部路径与 innodb_directories 未测",
+  "加密表空间（需 keyring）未测",
+  "撤销表空间的实际使用未验证",
+  "ALTER TABLESPACE 未测",
+  "带引号表空间名已验证；特殊字符名字的后续引用方式未测"
+ ],
+ "next": [
+  "补含特殊字符表空间名的创建与引用",
+  "补 FILE_BLOCK_SIZE/加密表空间（需 keyring）",
+  "补 ALTER TABLESPACE 与外部路径"
+ ],
+ "notes_for_integrator": "按分配本条目应先做文档整理，实际只在隔离实例内创建了 InnoDB 表空间（文件落在实例自身数据目录），分支记 observed；两点需复核：① NDB 专用选项（USE LOGFILE GROUP/EXTENT_SIZE 等）在 InnoDB 上被接受并建成表空间；② CREATE TABLESPACE 的 AUTOEXTEND_SIZE 在 8.0.22 语法可接受（与 CREATE TABLE 表选项的 1064 不同），INNODB_TABLESPACES 无该列 B2 补充：不带斜杠的带引号表空间名可创建并出现在 INNODB_TABLESPACES。",
+ "card": {
+  "form": "CREATE [UNDO] TABLESPACE ts [ADD DATAFILE 'f.ibd'] [AUTOEXTEND_SIZE [=] n] [FILE_BLOCK_SIZE = n] [ENCRYPTION [=] 'Y'|'N'] [USE LOGFILE GROUP g] [EXTENT_SIZE [=] n] [INITIAL_SIZE [=] n] [MAX_SIZE [=] n] [NODEGROUP [=] id] [WAIT] [COMMENT [=] 's'] [ENGINE [=] InnoDB|NDB] [ENGINE_ATTRIBUTE [=] 'json']",
+  "aliases": "-",
+  "axes": "类型=InnoDB 通用|InnoDB UNDO|NDB；文件=指定|省略（隐式 UUID）|无 .ibd 扩展名|外部路径；参数=FILE_BLOCK_SIZE|ENCRYPTION|ENGINE_ATTRIBUTE|AUTOEXTEND_SIZE|NDB 专用选项；命名=新名|重复|含斜杠|innodb_ 前缀|64 字符|65 字符；生命周期=创建|建表放入|删除非空|删除空|删除不存在；名字引用=裸名|反引号引号",
+  "variants": "通用空间改变块大小并比较 ROW_FORMAT 与 FILE_SIZE；UNDO 独立指定数据文件与省略对照；把 ENCRYPTION 在 N 与 Y 间切换对照 keyring 缺失；把命名换成含斜杠、innodb_ 前缀与超长对照；建表放入表空间后分别删除表空间与表；带引号且不含斜杠的表空间名与裸名对照创建与 INNODB_TABLESPACES 记录",
+  "check": "对照 information_schema.INNODB_TABLESPACES / INNODB_TABLES / FILES 的名称、类型、行格式、页大小、文件大小与状态、后续建表是否落入该表空间、删除时的错误码；新增核对带引号表空间名创建成功与 INNODB_TABLESPACES.NAME",
+  "limits": "按引擎与空间类型区分；InnoDB 只支持单数据文件且必须 .ibd；表空间名不能含 / 或以 innodb_ 开头；加密需 keyring；AUTOEXTEND_SIZE 在 8.0.22 被忽略；NDB 专用选项在 InnoDB 上实测被接受；本轮仅在实例数据目录内创建；8.0.22 中不含斜杠的带引号表空间名可创建；含斜杠仍被解析层拒绝"
+ }
+}

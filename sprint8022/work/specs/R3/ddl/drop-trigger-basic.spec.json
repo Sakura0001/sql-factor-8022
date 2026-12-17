@@ -1,0 +1,21 @@
+{
+ "label": "R3 content DDL DROP TRIGGER basic: BEFORE INSERT trigger removed, later insert no longer rewritten, repeat 1360, IF EXISTS 0, missing name 1064",
+ "connect": {"autocommit": true},
+ "steps": [
+  {"label": "setup.db", "sql": "CREATE DATABASE r3dt1", "expect_errno": 0},
+  {"label": "setup.use", "sql": "USE r3dt1", "expect_errno": 0},
+  {"label": "setup.table", "sql": "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, a INT) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "setup.trigger", "sql": "CREATE TRIGGER trg_bi BEFORE INSERT ON t FOR EACH ROW SET NEW.a = NEW.a + 1", "expect_errno": 0},
+  {"label": "pre.trigger_count", "sql": "SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='r3dt1' AND TRIGGER_NAME='trg_bi'", "expect_errno": 0, "expect_rows": [[1]]},
+  {"label": "pre.insert_through_trigger", "sql": "INSERT INTO t(a) VALUES (10)", "expect_errno": 0},
+  {"label": "pre.trigger_effect", "sql": "SELECT a FROM t WHERE id=1", "expect_errno": 0, "expect_rows": [[11]]},
+  {"label": "action.drop", "sql": "DROP TRIGGER trg_bi", "expect_errno": 0},
+  {"label": "post.trigger_gone", "sql": "SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='r3dt1' AND TRIGGER_NAME='trg_bi'", "expect_errno": 0, "expect_rows": [[0]]},
+  {"label": "post.insert_without_trigger", "sql": "INSERT INTO t(a) VALUES (10)", "expect_errno": 0},
+  {"label": "post.no_rewrite", "sql": "SELECT a FROM t WHERE id=2", "expect_errno": 0, "expect_rows": [[10]]},
+  {"label": "negative.show_create", "sql": "SHOW CREATE TRIGGER trg_bi", "expect_errno": 1360},
+  {"label": "negative.repeat_drop", "sql": "DROP TRIGGER trg_bi", "expect_errno": 1360},
+  {"label": "action.if_exists_missing", "sql": "DROP TRIGGER IF EXISTS trg_bi", "expect_errno": 0},
+  {"label": "negative.missing_name", "sql": "DROP TRIGGER", "expect_errno": 1064}
+ ]
+}

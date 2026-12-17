@@ -1,0 +1,436 @@
+{
+ "id": "15.6-CASE",
+ "name": "CASE",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.6.5.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/case.html",
+   "topic": "CASE 语句两种形式（带 case_value 的简单式与只有 search_condition 的搜索式）、ELSE 可选、无匹配且无 ELSE 报 Case not found、statement_list 不能为空、不能写 ELSE NULL、必须以 END CASE 结束、与 CASE 表达式（运算符）的区别"
+  },
+  {
+   "section": "15.6.7.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/signal.html",
+   "topic": "SIGNAL 可在 CASE 分支内产生条件并由 DECLARE HANDLER 按类/具体条件捕获；SIGNAL 不在处理器上下文也允许"
+  }
+ ],
+ "syntax": "CASE case_value WHEN when_value THEN statement_list [WHEN when_value THEN statement_list] ... [ELSE statement_list] END CASE；或 CASE WHEN search_condition THEN statement_list [WHEN search_condition THEN statement_list] ... [ELSE statement_list] END CASE。简单式把 case_value 依次与 when_value 用 = 比较；搜索式依次求 search_condition 直到为真；无匹配且没有 ELSE 时报 1339；每个 statement_list 至少一条语句；不能用 ELSE NULL；必须写 END CASE（写 END 报语法错误）。",
+ "optional_items": [
+  {
+   "item": "case_value",
+   "meaning": "被比较的表达式",
+   "range": "可以是变量、列、子查询结果；与 when_value 用 = 比较，NULL 永远不匹配；会发生类型转换",
+   "version": "8.0.22",
+   "source": "15.6.5.1"
+  },
+  {
+   "item": "WHEN ... THEN statement_list",
+   "meaning": "分支",
+   "range": "至少一个 WHEN；statement_list 不能为空（写 THEN END CASE 或 THEN ; 都报 1064）",
+   "version": "8.0.22",
+   "source": "15.6.5.1"
+  },
+  {
+   "item": "ELSE statement_list",
+   "meaning": "兜底分支",
+   "range": "可省略；省略且无匹配时报 1339；不能用 ELSE NULL（1064）；需要“什么都不做”时写空的 BEGIN ... END 块",
+   "version": "8.0.22",
+   "source": "15.6.5.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CASE p WHEN 1 THEN ... ELSE ... END CASE",
+   "subject": "带 case_value 的简单式",
+   "preconditions": [
+    "宿主是存储过程",
+    "CASE 语句只能出现在存储程序体内"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE pc1(p INT) BEGIN CASE p WHEN 1 THEN SET @r='one'; WHEN 2 THEN SET @r='two'; ELSE SET @r='other'; END CASE; END",
+   "variations": [
+    {
+     "axis": "模式",
+     "replace": "CASE WHEN p>10 THEN ... WHEN p>0 THEN ... ELSE ... END CASE（搜索式）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "ELSE",
+     "replace": "去掉 ELSE 后用不匹配的值调用",
+     "kind": "单因素"
+    },
+    {
+     "axis": "ELSE",
+     "replace": "ELSE BEGIN END;（空块兜底）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "比较",
+     "replace": "case_value 为 NULL / when_value 为 NULL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "比较",
+     "replace": "case_value 为字符串 '1'、when_value 为整数 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法",
+     "replace": "THEN 后不写语句 / ELSE NULL / 用 END 代替 END CASE / 不写 WHEN",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "简单式与搜索式都按顺序命中第一个分支",
+    "无匹配且无 ELSE 时 CALL 报 1339 Case not found for CASE statement",
+    "ELSE BEGIN END; 可以让无匹配情况“什么都不做”",
+    "NULL 与 NULL 不相等：简单式与搜索式都落到 ELSE；WHEN 引用变量自身为 NULL 同样不匹配",
+    "字符串 '1' 与整数 1 按 = 比较会匹配（类型转换）",
+    "THEN 后空语句列表、ELSE NULL、END 代替 END CASE、没有 WHEN 都报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/case.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      42,
+      43,
+      44
+     ],
+     "proves": "简单式与搜索式三种取值分别命中 one/two/other、big/small/nonpos；无 ELSE 且不匹配报 1339；ELSE BEGIN END 可兜底；NULL 三种写法都落到 ELSE；'1' 与 1 匹配 int-match；空 THEN、ELSE NULL、END 代替 END CASE、无 WHEN 均 1064"
+    }
+   ],
+   "unknown": [
+    "未测：case_value 是 BLOB/JSON 等特殊类型时的比较行为"
+   ],
+   "branch_id": "15.6-CASE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "CASE WHEN (@n:=@n+1) > 0 THEN ... WHEN (@n:=@n+1) > 0 THEN ... END CASE",
+   "subject": "分支求值顺序与短路",
+   "preconditions": [
+    "用带副作用的表达式记录条件求值次数"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE pc13() BEGIN SET @n=0; CASE WHEN (@n:=@n+1) > 0 THEN SET @r='first'; WHEN (@n:=@n+1) > 0 THEN SET @r='second'; ELSE SET @r='else'; END CASE; END",
+   "variations": [
+    {
+     "axis": "顺序",
+     "replace": "把第一个条件改成恒假，观察第二个条件是否被求值",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句列表",
+     "replace": "THEN 里放多条语句",
+     "kind": "单因素"
+    },
+    {
+     "axis": "嵌套",
+     "replace": "THEN 里再嵌一个 CASE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "命中第一个分支后不再求值后面的条件（@n=1）",
+    "THEN 中可以写多条语句，全部执行",
+    "CASE 可以嵌套，内层 CASE 的 ELSE 独立于外层"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/case.json",
+     "seq": [
+      39,
+      40,
+      41,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54
+     ],
+     "proves": "第一个条件为真时 @n=1（后续条件未求值）；THEN 多语句同时生效（@a=1,@b=2）；嵌套 CASE 三种组合分别得到 1-1/1-x/x"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-CASE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "CASE ... END CASE 作为函数体 / 触发器体",
+   "subject": "不同宿主中的 CASE 语句",
+   "preconditions": [
+    "宿主分别是存储函数与触发器"
+   ],
+   "setup": [
+    "CREATE TABLE tcase(id INT PRIMARY KEY, a INT) ENGINE=InnoDB"
+   ],
+   "action": "CREATE FUNCTION fc1(n INT) RETURNS VARCHAR(10) DETERMINISTIC BEGIN CASE n WHEN 0 THEN RETURN 'zero'; WHEN 1 THEN RETURN 'one'; ELSE RETURN 'many'; END CASE; END",
+   "variations": [
+    {
+     "axis": "宿主",
+     "replace": "CREATE TRIGGER ... FOR EACH ROW BEGIN CASE WHEN NEW.a IS NULL THEN ... END CASE; END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "取值",
+     "replace": "case_value 来自 SELECT ... INTO 的变量",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "用 CASE 表达式（运算符）而不是 CASE 语句",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "函数体内每个分支直接 RETURN，函数返回对应字符串",
+    "触发器体内用 CASE 改写 NEW.a：NULL→-1、>100→100、其它保持",
+    "case_value 可以来自子查询/SELECT INTO 的结果",
+    "CASE 表达式写 SET @r = CASE WHEN ... END（没有 END CASE），与语句形式互不通用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/case.json",
+     "seq": [
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      71,
+      72
+     ],
+     "proves": "函数 CASE 分支返回 zero/many；触发器 CASE 把 NULL 改成 -1、500 截成 100、7 保持；SELECT COUNT(*) INTO v 后 CASE 命中 three；CASE 表达式形式可执行；定义文本保留在 SHOW CREATE PROCEDURE 与 ROUTINES 中"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-CASE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "CASE 分支内 SIGNAL 与处理器的交互（候选）",
+   "subject": "CASE WHEN/简单式分支内 SIGNAL 后的处理器命中与流程",
+   "preconditions": [
+    "存储过程内 CASE 与 DECLARE CONTINUE/EXIT HANDLER 组合"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE c_sig(p INT) BEGIN DECLARE CONTINUE HANDLER FOR SQLSTATE '45000' SET @csig=1; CASE p WHEN 1 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='case'; ELSE SET @r='else'; END CASE; SET @after=1; END",
+   "variations": [
+    {
+     "axis": "处理器",
+     "replace": "去掉 CONTINUE 处理器后 p=1 调用",
+     "kind": "单因素"
+    },
+    {
+     "axis": "动作",
+     "replace": "SIGNAL 后在同一 THEN 分支继续写 SET @r=1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "在存储函数/触发器的 CASE 分支内 SIGNAL",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "CONTINUE 处理器是否捕获并继续 CASE 之后的语句",
+    "无处理器时 CALL 是否返回 1644 并终止过程",
+    "信号后的同分支语句是否执行（应不执行）"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未执行：CASE 分支内 SIGNAL 的处理器交互；仅据手册与过程内 SIGNAL 规则提出候选"
+   ],
+   "branch_id": "15.6-CASE#B4",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "模式",
+   "normal": [
+    "简单式（带 case_value）",
+    "搜索式（只有 WHEN 条件）"
+   ],
+   "boundary": [
+    "case_value 来自子查询"
+   ],
+   "abnormal": [
+    "没有 WHEN 1064",
+    "用 END 代替 END CASE 1064"
+   ],
+   "note": "两种形式不能混写"
+  },
+  {
+   "axis": "匹配",
+   "normal": [
+    "命中第一个 WHEN",
+    "命中后续 WHEN",
+    "落入 ELSE"
+   ],
+   "boundary": [
+    "类型转换匹配（'1' vs 1）"
+   ],
+   "abnormal": [
+    "无匹配且无 ELSE 1339",
+    "NULL 不匹配"
+   ],
+   "note": "简单式用 = 比较，NULL 永不匹配"
+  },
+  {
+   "axis": "语句列表",
+   "normal": [
+    "单条语句",
+    "多条语句",
+    "嵌套 CASE"
+   ],
+   "boundary": [
+    "空 BEGIN END 块作为 ELSE"
+   ],
+   "abnormal": [
+    "THEN 后为空 1064",
+    "ELSE NULL 1064"
+   ],
+   "note": "statement_list 不能为空"
+  },
+  {
+   "axis": "宿主",
+   "normal": [
+    "存储过程",
+    "存储函数",
+    "触发器"
+   ],
+   "boundary": [
+    "函数分支里直接 RETURN"
+   ],
+   "abnormal": [
+    "存储程序之外单独发送 1064"
+   ],
+   "note": "CASE 语句只能出现在存储程序体内"
+  },
+  {
+   "axis": "求值",
+   "normal": [
+    "按顺序求值",
+    "命中后短路"
+   ],
+   "boundary": [
+    "带副作用的条件表达式"
+   ],
+   "abnormal": [
+    "无 ELSE 时 1339"
+   ],
+   "note": "后续 WHEN 不再求值"
+  }
+ ],
+ "combinable": [
+  "与 IF/LOOP/WHILE/REPEAT 组合（THEN 里放循环或嵌套 CASE）",
+  "与 DECLARE 局部变量、SELECT ... INTO 组合提供 case_value",
+  "与 CASE 表达式（14.5 流控制函数）对照",
+  "与 SHOW CREATE PROCEDURE / information_schema.ROUTINES 组合核对定义文本",
+  "与 SIGNAL/DECLARE HANDLER 组合：CASE 分支内 SIGNAL 用户定义条件，按 SQLSTATE 类由处理器捕获（待实测）"
+ ],
+ "exclusive": [
+  "CASE 语句必须以 END CASE 结束，不能写 END",
+  "不能写 ELSE NULL，需要空分支时用空的 BEGIN ... END 块",
+  "statement_list 不能为空",
+  "CASE 语句与 CASE 表达式是两套语法，不能互换"
+ ],
+ "version_limits": [
+  "8.0.22 中简单式比较使用 = 并发生类型转换（实测 '1' 与 1 匹配）",
+  "8.0.22 中无匹配且无 ELSE 的错误码是 1339 Case not found for CASE statement"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S2/case.json",
+   "work/evidence/F2/signal.json"
+  ],
+  "notes": "已实测：两种形式、无 ELSE 的 1339、空 BEGIN END 兜底、NULL 比较、类型转换、空语句列表/ELSE NULL/END CASE 缺失/无 WHEN 的 1064、求值顺序与短路、多语句与嵌套、函数与触发器宿主、CASE 表达式对照。未实测：特殊类型比较、事件宿主"
+ },
+ "omissions": [
+  "未展开：事件体内的 CASE（仅在 IF/LOOP 条目验证过事件定义保存）",
+  "未展开：CASE 分支中触发异常并被处理器捕获的行为",
+  "未展开：case_value 为 BLOB/JSON 的比较",
+  "未测：CASE 分支内 SIGNAL 与处理器的交互（候选分支）"
+ ],
+ "next": [
+  "补测 CASE 分支内语句报错时与 DECLARE HANDLER 的交互",
+  "补测事件体内的 CASE 定义保存"
+ ],
+ "notes_for_integrator": "-",
+ "card": {
+  "form": "CASE [值] WHEN 条件 THEN 语句 [ELSE 语句] END CASE",
+  "aliases": "CASE STATEMENT",
+  "axes": "模式=简单式|搜索式；匹配=命中首项|命中后续|落入 ELSE|无匹配|NULL；分支=单语句|多语句|嵌套|空 BEGIN END；语法=END CASE|END|ELSE NULL|空 THEN；宿主=过程|函数|触发器",
+  "variants": "改变模式，对比简单式与搜索式；改变匹配，对比命中、无匹配与 NULL；改变分支，对比单语句、多语句与空 BEGIN END；改变语法，对比 END CASE、END 与 ELSE NULL；改变宿主，对比过程、函数与触发器",
+  "check": "记录执行分支、会话变量取值、条件求值次数、错误码 1339/1064、定义文本是否保留",
+  "limits": "存储程序内使用；CASE 语句与 CASE 表达式不可互换；statement_list 不能为空；事件宿主未测"
+ }
+}

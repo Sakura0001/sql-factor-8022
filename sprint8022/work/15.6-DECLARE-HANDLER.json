@@ -1,0 +1,859 @@
+{
+ "id": "15.6-DECLARE-HANDLER",
+ "name": "DECLARE HANDLER",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.6.7.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/declare-handler.html",
+   "topic": "DECLARE handler_action HANDLER FOR condition_value [, ...] statement；动作 CONTINUE/EXIT/UNDO；条件为错误号、SQLSTATE、条件名、SQLWARNING、NOT FOUND、SQLEXCEPTION；声明必须在变量或条件之后；未声明处理器时的默认动作；处理器作用域不含处理器体及外层标签"
+  },
+  {
+   "section": "15.6.7.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/handler-scope.html",
+   "topic": "处理器只在声明它的块内生效；最内层作用域优先；同一作用域内 MySQL 错误号 > SQLSTATE > 类处理器，SQLEXCEPTION > SQLWARNING；同一优先级可能不确定"
+  },
+  {
+   "section": "15.6.7.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/declare-condition.html",
+   "topic": "条件名必须先声明；条件声明在游标与处理器之前；条件名可用于 HANDLER"
+  },
+  {
+   "section": "15.6.7.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/diagnostics-area.html",
+   "topic": "处理器激活时诊断区压栈并复制；处理器结束弹栈"
+  },
+  {
+   "section": "27.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/stored-program-restrictions.html",
+   "topic": "存储程序内语句限制；SIGNAL/RESIGNAL/GET DIAGNOSTICS 允许但不可预处理"
+  }
+ ],
+ "syntax": "DECLARE {CONTINUE | EXIT | UNDO} HANDLER FOR condition_value [, condition_value] ... statement；condition_value: mysql_error_code | SQLSTATE [VALUE] sqlstate_value | condition_name | SQLWARNING | NOT FOUND | SQLEXCEPTION。statement 可为单条语句或 BEGIN ... END 复合语句（可为空块）。UNDO 动作在 MySQL 中不支持（8.0.22 报 1064）。声明必须位于变量与条件声明之后；游标声明必须位于处理器之前。",
+ "optional_items": [
+  {
+   "item": "handler_action CONTINUE",
+   "meaning": "执行处理器语句后继续执行后续语句",
+   "range": "可用于任意条件；与 EXIT 对照验证",
+   "version": "8.0.22",
+   "source": "15.6.7.2"
+  },
+  {
+   "item": "handler_action EXIT",
+   "meaning": "终止声明该处理器的 BEGIN ... END 复合语句",
+   "range": "即使条件发生在内层块也终止声明块；之后的外层语句继续；未指定处理器时 SQLEXCEPTION 默认等同 EXIT",
+   "version": "8.0.22",
+   "source": "15.6.7.2"
+  },
+  {
+   "item": "handler_action UNDO",
+   "meaning": "手册标注 Not supported",
+   "range": "8.0.22 实测 CREATE 报 1064 语法错误",
+   "version": "8.0.22",
+   "source": "15.6.7.2"
+  },
+  {
+   "item": "condition_value（具体/类/多条件）",
+   "meaning": "MySQL 错误号、SQLSTATE [VALUE]、条件名，或 SQLWARNING（01 类）、NOT FOUND（02 类）、SQLEXCEPTION（非 00/01/02 类）",
+   "range": "可逗号分隔多个条件；错误号 0 报 1525，SQLSTATE '00000' 报 1407；同一处理器多条件实测均可触发",
+   "version": "8.0.22",
+   "source": "15.6.7.2"
+  },
+  {
+   "item": "处理器 statement",
+   "meaning": "单条语句或 BEGIN ... END 复合语句",
+   "range": "可为空 BEGIN END 用于忽略条件；处理器体不能使用引用声明块外层标签的 ITERATE/LEAVE（手册）",
+   "version": "8.0.22",
+   "source": "15.6.7.2"
+  },
+  {
+   "item": "声明位置",
+   "meaning": "必须在变量或条件声明之后；游标声明之前",
+   "range": "处理器在变量之前报 1337；处理器在游标之前创建游标报 1338；游标之后声明处理器成功",
+   "version": "8.0.22",
+   "source": "15.6.7.2"
+  },
+  {
+   "item": "作用域与优先级",
+   "meaning": "处理器仅对其声明块内后续语句生效，不处理处理器体自身抛出的条件；内层作用域优先；同层具体优先于类处理器",
+   "range": "同一优先级可能不确定；外层标签不在处理器作用域内",
+   "version": "8.0.22",
+   "source": "15.6.7.6"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DECLARE CONTINUE HANDLER FOR 1051 / SQLSTATE ... / 条件名",
+   "subject": "三种具体条件形式的 CONTINUE 处理器：DROP TABLE 不存在表与 SIGNAL",
+   "preconditions": [
+    "宿主存储过程",
+    "处理器声明位于块首变量声明之后"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE h_basic() BEGIN DECLARE CONTINUE HANDLER FOR 1051 SET @h1=1; DROP TABLE no_such; SET @h1a=@h1; END",
+   "variations": [
+    {
+     "axis": "条件形式",
+     "replace": "DECLARE CONTINUE HANDLER FOR SQLSTATE VALUE '42S02'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件形式",
+     "replace": "DECLARE no_such CONDITION FOR 1051; DECLARE CONTINUE HANDLER FOR no_such",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件形式",
+     "replace": "DECLARE CONTINUE HANDLER FOR SQLWARNING（由 SIGNAL '01000' 触发）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件形式",
+     "replace": "DECLARE CONTINUE HANDLER FOR NOT FOUND（由 SELECT INTO 无行触发）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "过程创建是否成功",
+    "条件触发后 @h1/@h1a 是否置位且后续语句继续执行",
+    "SQLWARNING/NOT FOUND 类处理器是否命中"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      26,
+      27,
+      28
+     ],
+     "proves": "CONTINUE HANDLER FOR 1051 捕获 DROP TABLE 不存在表，CALL 后 @h1=1、@h1a=1，说明处理器执行后继续执行"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      29,
+      30,
+      31
+     ],
+     "proves": "CONTINUE HANDLER FOR SQLSTATE VALUE '42S02' 生效，@h2=1"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      32,
+      33,
+      34
+     ],
+     "proves": "条件名形式的 CONTINUE HANDLER FOR ns 生效，@h3=1"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      35,
+      36,
+      37
+     ],
+     "proves": "SQLWARNING 处理器捕获 SIGNAL '01000'，@h4=1 且后续 @h4b=2，说明警告类未终止"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      38,
+      39,
+      40
+     ],
+     "proves": "NOT FOUND 处理器捕获 SELECT ... INTO 无行，@h5=1 且后续语句执行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-DECLARE-HANDLER#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "CONTINUE 与 EXIT 动作语义及声明块边界",
+   "subject": "处理器动作对执行流的影响，条件发生在内层块时 EXIT 的终止范围",
+   "preconditions": [
+    "处理器声明在 BEGIN ... END 块首",
+    "条件由 SIGNAL 或 DROP TABLE 触发"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE h_exit() BEGIN DECLARE EXIT HANDLER FOR 1051 BEGIN SET @e1=1; END; BEGIN DROP TABLE no_such; SET @e2=1; END; SET @e3=1; END",
+   "variations": [
+    {
+     "axis": "动作",
+     "replace": "同一过程改用 CONTINUE 处理器后比较 @e2/@e3",
+     "kind": "单因素"
+    },
+    {
+     "axis": "动作",
+     "replace": "DECLARE EXIT HANDLER FOR NOT FOUND 由 SELECT ... INTO 无行触发",
+     "kind": "单因素"
+    },
+    {
+     "axis": "动作",
+     "replace": "DECLARE UNDO HANDLER FOR 1051",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "动作",
+     "replace": "CONTINUE HANDLER FOR SQLEXCEPTION 后 SIGNAL '45000' 再继续",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "EXIT 处理器是否终止声明块（内层后续语句与外层后续语句是否执行）",
+    "CONTINUE 处理器是否继续后续语句",
+    "UNDO 动作的创建错误码",
+    "NOT FOUND 的 EXIT 处理"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      80,
+      81,
+      82
+     ],
+     "proves": "外层声明 EXIT HANDLER FOR 1051，条件在内层块发生：@e1=1，而内层 @e2 与外层 @e3 均未被设置，证明 EXIT 终止声明它的复合语句且范围覆盖内层"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      41,
+      42,
+      43
+     ],
+     "proves": "CONTINUE HANDLER FOR SQLEXCEPTION 捕获 SIGNAL '45000' 后继续，@h6=1、@h6b=2"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      83,
+      84,
+      85
+     ],
+     "proves": "EXIT HANDLER FOR NOT FOUND 由 SELECT ... INTO 无行触发，@nf=1 且后续 @nfafter 未设置"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      51
+     ],
+     "proves": "DECLARE UNDO HANDLER FOR 1051 报 1064 语法错误"
+    }
+   ],
+   "unknown": [
+    "未测：EXIT 处理器在声明块外层还有可执行语句时的完整执行链（仅在单层/两层块观察）"
+   ],
+   "branch_id": "15.6-DECLARE-HANDLER#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "未声明处理器时的默认动作",
+   "subject": "无处理器时 SQLWARNING、NOT FOUND、SQLEXCEPTION 的默认行为",
+   "preconditions": [
+    "过程内不声明对应处理器"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE h_noexc() BEGIN SIGNAL SQLSTATE '45000'; SET @after=1; END",
+   "variations": [
+    {
+     "axis": "条件类",
+     "replace": "SIGNAL SQLSTATE '01000'（警告）后继续 SET @w=1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件类",
+     "replace": "SELECT ... INTO 无行（普通 NOT FOUND 条件，无 SIGNAL）后继续",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件类",
+     "replace": "SIGNAL SQLSTATE '02000'（由 SIGNAL 产生的 NOT FOUND）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件类",
+     "replace": "SIGNAL SQLSTATE '40000'（40 类当作普通异常）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "CALL 是否报错及错误码",
+    "后续 SET 是否执行",
+    "警告是否继续传播",
+    "SIGNAL 产生的 02000 是否按 EXIT 终止"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      89,
+      90,
+      91
+     ],
+     "proves": "无处理器时 SIGNAL '45000' 使 CALL 报 1644，后续 @after 未设置（默认终止）"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      86,
+      87,
+      88
+     ],
+     "proves": "无处理器时 SIGNAL '01000' 不终止过程，后续 @w=1"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      92,
+      93,
+      94,
+      95,
+      96
+     ],
+     "proves": "普通 SELECT INTO 无行（p=0）继续执行 @nfa=1；SIGNAL '02000'（p=1）使 CALL 报 1643 且 @nfb 未设置，验证普通 NOT FOUND 继续而 SIGNAL 产生的 NOT FOUND 终止"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      8,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "SQLEXCEPTION 类处理器同样捕获 SIGNAL '40000'（默认消息 Unhandled user-defined exception condition），说明 40 类按普通异常处理"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-DECLARE-HANDLER#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "条件类缩写与多条件列表",
+   "subject": "SQLWARNING、NOT FOUND、SQLEXCEPTION、逗号分隔多条件",
+   "preconditions": [
+    "处理器声明在块首"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE h_multi() BEGIN DECLARE CONTINUE HANDLER FOR 1051, SQLSTATE '45000' BEGIN SET @h7=@h7+1; END; DROP TABLE no_such; SIGNAL SQLSTATE '45000'; END",
+   "variations": [
+    {
+     "axis": "条件数",
+     "replace": "一个处理器只写 1051",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件数",
+     "replace": "一个处理器写 SQLWARNING, NOT FOUND",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件值",
+     "replace": "DECLARE CONTINUE HANDLER FOR 0",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "条件值",
+     "replace": "DECLARE CONTINUE HANDLER FOR SQLSTATE '00000'",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "多个条件是否共享同一个处理器（计数器是否累加到 2）",
+    "非法条件值的错误码 1525/1407"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      47,
+      48,
+      49,
+      50
+     ],
+     "proves": "同一处理器 FOR 1051, SQLSTATE '45000' 被两个不同条件分别触发，@h7=2，证明逗号多条件列表生效"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      57
+     ],
+     "proves": "处理器条件写 0 报 1525 Incorrect CONDITION value: '0'"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      58
+     ],
+     "proves": "处理器条件写 SQLSTATE '00000' 报 1407 Bad SQLSTATE"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      44,
+      45,
+      46
+     ],
+     "proves": "手册 handlerdemo：CONTINUE HANDLER FOR SQLSTATE '23000' 在两次重复键后继续执行到 @x=3，@x2=1"
+    }
+   ],
+   "unknown": [
+    "未逐一验证 SQLWARNING, NOT FOUND 同时列在一个处理器中的触发组合"
+   ],
+   "branch_id": "15.6-DECLARE-HANDLER#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "处理器作用域、优先级与嵌套",
+   "subject": "内层/外层处理器可见性、同层具体性优先级、处理器体不处理自身条件",
+   "preconditions": [
+    "多级 BEGIN ... END 块与多个处理器"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE h_prec1() BEGIN DECLARE CONTINUE HANDLER FOR 1051 SET @p=1; DECLARE CONTINUE HANDLER FOR SQLSTATE '42S02' SET @p=2; DECLARE CONTINUE HANDLER FOR SQLEXCEPTION SET @p=3; DROP TABLE no_such; END",
+   "variations": [
+    {
+     "axis": "优先级",
+     "replace": "去掉 1051 处理器，仅保留 SQLSTATE '42S02' 与 SQLEXCEPTION",
+     "kind": "单因素"
+    },
+    {
+     "axis": "优先级",
+     "replace": "外层 SQLSTATE 处理器 + 内层 SQLEXCEPTION 处理器，条件在内层发生",
+     "kind": "单因素"
+    },
+    {
+     "axis": "作用域",
+     "replace": "内层声明处理器、外层 DROP TABLE（条件在外层发生）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "作用域",
+     "replace": "内层声明处理器、外层块末尾之后条件发生",
+     "kind": "单因素"
+    },
+    {
+     "axis": "处理器体",
+     "replace": "处理器体内再次 SIGNAL 同一 SQLSTATE",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "同一块中错误号 > SQLSTATE > SQLEXCEPTION 的实际命中",
+    "最内层作用域是否压过外层更具体条件",
+    "处理器体抛出的条件是否被同块处理器捕获"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      68,
+      69,
+      70
+     ],
+     "proves": "同一块同时声明 1051、SQLSTATE '42S02'、SQLEXCEPTION 处理器时 DROP TABLE 命中 @p=1（MySQL 错误号优先）"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      71,
+      72,
+      73
+     ],
+     "proves": "仅 SQLSTATE '42S02' 与 SQLEXCEPTION 时命中 @p=2（SQLSTATE 优先于类处理器）"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      74,
+      75,
+      76
+     ],
+     "proves": "内层 SQLEXCEPTION 处理器压过外层 SQLSTATE '42S02' 处理器，命中 @p=5"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      77,
+      78,
+      79
+     ],
+     "proves": "内层处理器对外层条件不可见，外层 SQLEXCEPTION 处理器命中 @p=6"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      62,
+      63
+     ],
+     "proves": "内层块声明的 1051 处理器不作用于外层 DROP TABLE，CALL 报未处理 1051"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      64,
+      65,
+      66,
+      67
+     ],
+     "proves": "处理器体内再次 SIGNAL 同一 SQLSTATE '45000' 不被同块处理器捕获，CALL 报 1644，@h9=1 而 @hafter 未设置"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics-supp.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34
+     ],
+     "proves": "内层 EXIT 处理器处理条件后外层不触发；内层块后的语句继续执行"
+    }
+   ],
+   "unknown": [
+    "同一优先级有多个可用处理器时的选择顺序手册称不确定，未特意构造多个同优先级处理器"
+   ],
+   "branch_id": "15.6-DECLARE-HANDLER#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "声明位置与块首约束",
+   "subject": "处理器声明相对于变量、条件、游标的位置",
+   "preconditions": [
+    "块内同时存在变量/条件/游标/处理器"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE h_order1() BEGIN DECLARE CONTINUE HANDLER FOR 1051 SET @x=1; DECLARE v INT; END",
+   "variations": [
+    {
+     "axis": "位置",
+     "replace": "处理器之后再声明变量",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "位置",
+     "replace": "处理器之后再声明游标",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "位置",
+     "replace": "变量、游标、处理器顺序",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "变量、条件、处理器顺序",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "处理器先于变量报 1337",
+    "处理器先于游标报 1338",
+    "游标之后再声明处理器成功",
+    "条件之后再声明处理器成功"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      52
+     ],
+     "proves": "处理器之后声明变量报 1337"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      53
+     ],
+     "proves": "处理器之后声明游标报 1338 Cursor declaration after handler declaration"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      54,
+      55,
+      56
+     ],
+     "proves": "变量→游标→处理器顺序可创建并成功调用，@h8=1"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      100,
+      101,
+      102
+     ],
+     "proves": "条件→处理器顺序可创建并成功捕获 1051，@h11=1"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-DECLARE-HANDLER#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "存储函数/存储过程中的处理器与复合处理器体（宿主）",
+   "subject": "函数内处理器、空 BEGIN END 处理器体、复合处理器体",
+   "preconditions": [
+    "存储函数/过程可用"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE FUNCTION h_f1() RETURNS INT DETERMINISTIC BEGIN DECLARE CONTINUE HANDLER FOR SQLSTATE '45000' SET @hf=1; SIGNAL SQLSTATE '45000'; RETURN 7; END",
+   "variations": [
+    {
+     "axis": "宿主",
+     "replace": "存储过程内的复合 BEGIN ... END 处理器体",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "存储函数内处理器捕获后 RETURN",
+     "kind": "单因素"
+    },
+    {
+     "axis": "处理器体",
+     "replace": "空处理器体 BEGIN END 忽略条件",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "触发器/事件体内声明处理器",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "函数内处理器是否捕获并继续 RETURN",
+    "空处理器体是否吞掉条件且继续",
+    "触发器/事件宿主是否接受"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      97,
+      98,
+      99
+     ],
+     "proves": "存储函数 h_f1 内 CONTINUE HANDLER FOR SQLSTATE '45000' 捕获 SIGNAL 后继续并返回 7，@hf=1"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      59,
+      60,
+      61
+     ],
+     "proves": "DECLARE CONTINUE HANDLER FOR SQLWARNING BEGIN END 空块处理器吞掉 SIGNAL '01000' 且后续 @h10=1"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      47,
+      48,
+      49,
+      50
+     ],
+     "proves": "复合处理器体 BEGIN SET @h7=@h7+1; END 被两条条件分别执行"
+    }
+   ],
+   "unknown": [
+    "未测：触发器与事件体内的处理器声明与触发",
+    "未测：处理器体内使用 LEAVE/ITERATE 引用外层标签的限制（手册称非法，本轮未在 F2 复测）"
+   ],
+   "branch_id": "15.6-DECLARE-HANDLER#B7",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "handler_action",
+   "normal": [
+    "CONTINUE",
+    "EXIT"
+   ],
+   "boundary": [
+    "CONTINUE 与 EXIT 对同一条件的对照"
+   ],
+   "abnormal": [
+    "UNDO（8.0.22 创建报 1064）"
+   ],
+   "note": "EXIT 终止声明处理器的 BEGIN ... END 块，即使条件发生在内层"
+  },
+  {
+   "axis": "condition_value",
+   "normal": [
+    "MySQL 错误号",
+    "SQLSTATE [VALUE]",
+    "条件名",
+    "SQLWARNING",
+    "NOT FOUND",
+    "SQLEXCEPTION"
+   ],
+   "boundary": [
+    "逗号分隔多条件",
+    "同一优先级多个处理器"
+   ],
+   "abnormal": [
+    "错误号 0（1525）",
+    "SQLSTATE '00000'（1407）"
+   ],
+   "note": "同一作用域错误号 > SQLSTATE > 类处理器；最内层作用域优先"
+  },
+  {
+   "axis": "声明位置",
+   "normal": [
+    "变量/条件之后",
+    "游标之前"
+   ],
+   "boundary": [
+    "游标之后声明处理器"
+   ],
+   "abnormal": [
+    "处理器之后声明变量（1337）",
+    "处理器之后声明游标（1338）"
+   ],
+   "note": "顺序：变量 → 条件 → 游标 → 处理器"
+  },
+  {
+   "axis": "作用域",
+   "normal": [
+    "本块后续语句",
+    "内层块继承外层属性（外层可见）"
+   ],
+   "boundary": [
+    "内层声明最内层优先",
+    "处理器体自身条件不归本块处理器"
+   ],
+   "abnormal": [
+    "处理器未在外层作用域（条件向外传播/报错）"
+   ],
+   "note": "处理器只对声明后语句生效，不处理处理器体条件"
+  },
+  {
+   "axis": "未声明处理器时的默认",
+   "normal": [
+    "SQLWARNING 继续",
+    "普通 NOT FOUND 继续"
+   ],
+   "boundary": [
+    "SIGNAL/RESIGNAL 产生的 NOT FOUND 按 EXIT"
+   ],
+   "abnormal": [
+    "SQLEXCEPTION 默认终止"
+   ],
+   "note": "手册 15.6.7.2 默认动作"
+  },
+  {
+   "axis": "处理器体",
+   "normal": [
+    "单条语句",
+    "BEGIN ... END 复合语句"
+   ],
+   "boundary": [
+    "空 BEGIN END 忽略条件"
+   ],
+   "abnormal": [
+    "处理器体引用外层标签的 ITERATE/LEAVE（手册 1308）"
+   ],
+   "note": "本轮实测单条、复合、空块；外层标签限制未在 F2 复测"
+  },
+  {
+   "axis": "宿主",
+   "normal": [
+    "存储过程",
+    "存储函数"
+   ],
+   "boundary": [
+    "触发器/事件（候选）"
+   ],
+   "abnormal": [
+    "存储程序之外不可声明"
+   ],
+   "note": "仅过程与函数在 F2 实测；触发器/事件待测"
+  }
+ ],
+ "combinable": [
+  "与 DECLARE CONDITION 组合，用命名条件声明处理器",
+  "与 SIGNAL/RESIGNAL 组合，处理警告/未找到/异常并向外传播",
+  "与 GET DIAGNOSTICS（CURRENT/STACKED）组合，在处理器内读取原始条件",
+  "与游标 FETCH 组合，用 NOT FOUND 处理器结束遍历",
+  "与嵌套 BEGIN ... END、游标、变量声明组合验证声明顺序与作用域"
+ ],
+ "exclusive": [
+  "UNDO 动作不支持（8.0.22 报 1064）",
+  "处理器必须在变量与条件声明之后、游标声明之前，否则 1337/1338",
+  "处理器只处理声明块内、声明之后的语句产生的条件，不处理处理器体自身产生的条件",
+  "处理器无法处理声明块之外或已结束块中的条件",
+  "错误号 0 与 SQLSTATE '00000' 不能作为处理器条件（1525/1407）"
+ ],
+ "version_limits": [
+  "摆动手册 15.6.7.2 未标注 8.0.23 及之后新增语法，本条目按 8.0.22 实测",
+  "8.0.22 实测：UNDO 处理器报 1064；处理器条件 0 报 1525；SQLSTATE '00000' 报 1407",
+  "8.0.22 实测：处理器先于变量报 1337，先于游标报 1338；游标/条件之后声明处理器成功",
+  "8.0.22 实测：未处理 SIGNAL '02000' 报 1643（按 EXIT），普通 SELECT INTO 无行继续；未处理 SIGNAL '45000' 报 1644 并终止",
+  "8.0.22 实测：EXIT 处理器终止声明它的块（即使条件在内层），CONTINUE 继续"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F2/conditions.json",
+   "work/evidence/F2/signal.json",
+   "work/evidence/F2/diagnostics.json",
+   "work/evidence/F2/diagnostics-supp.json"
+  ],
+  "notes": "已实测：CONTINUE/EXIT 动作、SQLSTATE/VALUE/条件名/错误号/SQLWARNING/NOT FOUND/SQLEXCEPTION/多条件、UNDO 不支持和非法条件值、声明顺序、未处理默认动作、同层与跨层优先级、处理器体不处理自身条件、函数内处理器、空与复合处理器体。未实测：触发器/事件宿主、处理器体内外层标签限制、多条件类组合的逐项触发。"
+ },
+ "omissions": [
+  "未测：触发器与事件体内的处理器声明/触发",
+  "未测：处理器体内引用外层块标签的 ITERATE/LEAVE 行为（仅手册 1308 说明）",
+  "未测：同一优先级多个处理器并存时的确定性选择",
+  "未测：处理器对游标读取循环的完整标准写法（已有 S2 游标证据，F2 未重复）"
+ ],
+ "next": [
+  "补触发器/事件宿主中的 DECLARE HANDLER 验证",
+  "补处理器体引用外层标签的 1308 复测",
+  "补 SQLWARNING, NOT FOUND 同时列在一个处理器中的触发组合"
+ ],
+ "notes_for_integrator": "15.6.7.2 declare-handler.html 与 15.6.7.1 declare-condition.html 已在 source/subpages.tsv；15.6.7.6 handler-scope.html 与 15.6.7.7 diagnostics-area.html 若要被本领域引用需补 subpages。手册 15.6.7.2 列 UNDO 为动作但注明 Not supported，实测 8.0.22 CREATE 时即报 1064。",
+ "card": {
+  "form": "DECLARE {CONTINUE|EXIT|UNDO} HANDLER FOR condition_value [, ...] statement",
+  "aliases": "-",
+  "axes": "动作=CONTINUE|EXIT|UNDO；条件=MySQL错误号|SQLSTATE|条件名|SQLWARNING|NOT FOUND|SQLEXCEPTION|多条件；位置=变量之后|游标之前|游标之后|处理器之后；作用域=本块|内层块|处理器体；处理器体=单条语句|BEGIN END|空块；宿主=过程|函数|触发器|事件",
+  "variants": "把 CONTINUE 改为 EXIT 后观察内层与外层后续语句是否执行；把条件由错误号改为 SQLSTATE VALUE 或条件名；在同一块同时声明 1051、SQLSTATE '42S02'、SQLEXCEPTION 观察命中顺序；把处理器移到变量/游标之后观察 1337/1338；去掉处理器观察 SQLWARNING、NOT FOUND、SQLEXCEPTION 的默认动作；用 SIGNAL '02000' 对比普通 SELECT INTO 无行",
+  "check": "CREATE/CALL 的 errno 与消息、处理器计数器/@变量、EXIT 后语句是否执行、声明顺序错误码 1337/1338、非法条件值 1525/1407、未处理信号错误码 1643/1644",
+  "limits": "仅存储程序内；必须在变量与条件之后、游标之前；UNDO 不支持；错误号 0/SQLSTATE '00000' 非法；处理器不处理自身及外层条件；优先级：最内层 > 错误号 > SQLSTATE > 类处理器"
+ }
+}

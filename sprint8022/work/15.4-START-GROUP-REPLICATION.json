@@ -1,0 +1,332 @@
+{
+ "id": "15.4-START-GROUP-REPLICATION",
+ "name": "START GROUP_REPLICATION",
+ "category": "复制",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.4.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/start-group-replication.html",
+   "topic": "START GROUP_REPLICATION [USER=..] [, PASSWORD=..] [, DEFAULT_AUTH=..] 语法、8.0.21 起可在语句上给分布式恢复凭据、凭据只在内存中、需要 GROUP_REPLICATION_ADMIN 权限、super_read_only 与 skip_replica_start 的影响"
+  }
+ ],
+ "syntax": "START GROUP_REPLICATION [USER='user_name'] [, PASSWORD='user_pass'] [, DEFAULT_AUTH='plugin_name']；需要 GROUP_REPLICATION_ADMIN（或已弃用的 SUPER）；USER/PASSWORD/DEFAULT_AUTH 自 8.0.21 起可用，用于 group_replication_recovery 通道的分布式恢复；凭据只保存在内存中，STOP GROUP_REPLICATION 或实例关闭后消失；给 PASSWORD 时必须给 USER；凭据优先于用 CHANGE MASTER TO 写到元数据仓库的凭据；成功启动后若 super_read_only=ON 且成员应作为主成员，会被置为 OFF",
+ "optional_items": [
+  {
+   "item": "USER",
+   "meaning": "分布式恢复用的复制账号",
+   "range": "不能为空或 NULL；给 PASSWORD 时必须给",
+   "version": "8.0.21 起",
+   "source": "15.4.3.1"
+  },
+  {
+   "item": "PASSWORD",
+   "meaning": "该账号口令",
+   "range": "不能加密，日志中会被掩码",
+   "version": "8.0.21 起",
+   "source": "15.4.3.1"
+  },
+  {
+   "item": "DEFAULT_AUTH",
+   "meaning": "认证插件名（提示性质，可被供体覆盖）",
+   "range": "省略时按 mysql_native_password",
+   "version": "8.0.21 起",
+   "source": "15.4.3.1"
+  },
+  {
+   "item": "权限",
+   "meaning": "需要 GROUP_REPLICATION_ADMIN（或已弃用 SUPER）",
+   "range": "手册 15.4.3.1；未测权限分支",
+   "version": "8.0.22",
+   "source": "15.4.3.1"
+  },
+  {
+   "item": "凭据生命周期与优先级",
+   "meaning": "USER/PASSWORD/DEFAULT_AUTH 仅保存在内存；STOP GROUP_REPLICATION 或实例关闭后消失；与 group_replication_start_on_boot 自动启动不兼容；显式凭据优先于 CHANGE MASTER TO 写入元数据仓库的 group_replication_recovery 凭据",
+   "range": "手册 15.4.3.1；未在组复制环境验证",
+   "version": "8.0.22",
+   "source": "15.4.3.1"
+  },
+  {
+   "item": "成员重加入状态",
+   "meaning": "成员重加入时在完成兼容性检查前可能显示 OFFLINE 或 ERROR；追赶组事务时为 RECOVERING",
+   "range": "手册 15.4.3.1；未在组复制环境验证",
+   "version": "8.0.22",
+   "source": "15.4.3.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "START GROUP_REPLICATION",
+   "subject": "未安装组复制插件的实例",
+   "preconditions": [
+    "隔离实例未安装 group_replication 插件"
+   ],
+   "setup": [
+    "SELECT PLUGIN_NAME, PLUGIN_STATUS FROM information_schema.plugins WHERE PLUGIN_NAME LIKE 'group%'"
+   ],
+   "action": "START GROUP_REPLICATION",
+   "variations": [
+    {
+     "axis": "凭据",
+     "replace": "START GROUP_REPLICATION USER='repl', PASSWORD='placeholder', DEFAULT_AUTH='mysql_native_password'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "凭据",
+     "replace": "只给 PASSWORD（3971）",
+     "kind": "负例"
+    },
+    {
+     "axis": "写法",
+     "replace": "START GROUP_REPLICATION FOO=1（1064）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "errno（3092/3971/1064）",
+    "information_schema.plugins 中是否存在 group_replication",
+    "相关系统变量是否存在（1193）"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-start-stop-reset.json",
+     "seq": [
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64
+     ],
+     "proves": "未安装插件时裸语句与带凭据语句都报 3092；只给 PASSWORD 报 3971；未知选项报 1064；group_replication_components_stop_timeout 报 1193；plugins 表中没有 group_replication 行"
+    }
+   ],
+   "unknown": [
+    "真实加入组、分布式恢复、super_read_only 变化均未测（本实例无组复制插件、无拓扑）"
+   ],
+   "branch_id": "15.4-START-GROUP-REPLICATION#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "START GROUP_REPLICATION USER='repl', PASSWORD='placeholder'",
+   "subject": "凭据子句的解析规则",
+   "preconditions": [
+    "无（仅解析层）"
+   ],
+   "setup": [
+    "SELECT 1"
+   ],
+   "action": "START GROUP_REPLICATION USER='repl', PASSWORD='placeholder'",
+   "variations": [
+    {
+     "axis": "凭据",
+     "replace": "USER='' PASSWORD='placeholder'",
+     "kind": "边界"
+    },
+    {
+     "axis": "凭据",
+     "replace": "只给 USER",
+     "kind": "单因素"
+    },
+    {
+     "axis": "凭据",
+     "replace": "只给 DEFAULT_AUTH",
+     "kind": "单因素"
+    },
+    {
+     "axis": "写法",
+     "replace": "USER 与 PASSWORD 之间用空格而非逗号",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "errno 与错误文本（3971 等）"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "USER=''、只给 USER、只给 DEFAULT_AUTH 与空格分隔的写法未执行；本轮只验证了裸语句、带全部凭据、只给 PASSWORD 与未知选项四种"
+   ],
+   "branch_id": "15.4-START-GROUP-REPLICATION#B2",
+   "citation": "candidate"
+  },
+  {
+   "form": "依赖变量与前置条件",
+   "subject": "group_replication_* 系统变量与 skip_replica_start",
+   "preconditions": [
+    "需要已安装 group_replication 插件"
+   ],
+   "setup": [
+    "SELECT @@group_replication_start_on_boot"
+   ],
+   "action": "SELECT @@group_replication_components_stop_timeout",
+   "variations": [
+    {
+     "axis": "变量",
+     "replace": "@@group_replication_start_on_boot",
+     "kind": "单因素"
+    },
+    {
+     "axis": "变量",
+     "replace": "@@skip_replica_start / @@skip_slave_start",
+     "kind": "单因素"
+    },
+    {
+     "axis": "变量",
+     "replace": "@@super_read_only",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "变量是否存在（未安装插件时 1193）",
+    "启动前后 super_read_only 的变化"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "插件未安装，所有 group_replication_* 变量均不可读；需在安装插件的实例上补测"
+   ],
+   "branch_id": "15.4-START-GROUP-REPLICATION#B3",
+   "citation": "candidate"
+  },
+  {
+   "form": "分布式恢复凭据的生命周期与优先级（文档）",
+   "subject": "START GROUP_REPLICATION 上 USER/PASSWORD 与元数据仓库凭据",
+   "preconditions": [
+    "需要真实 Group Replication 组与 recovery 通道",
+    "本实例未安装 group_replication 插件"
+   ],
+   "setup": [
+    "组复制正常运行，group_replication_recovery 通道已用 CHANGE MASTER TO 配置凭据",
+    "执行 START GROUP_REPLICATION USER=... PASSWORD=...；随后 STOP GROUP_REPLICATION；再次不带凭据 START"
+   ],
+   "action": "START GROUP_REPLICATION USER='repl', PASSWORD='placeholder'",
+   "variations": [
+    {
+     "axis": "优先级",
+     "replace": "同时存在 CHANGE MASTER TO 写入 recovery 通道的凭据与语句上显式凭据",
+     "kind": "单因素"
+    },
+    {
+     "axis": "生命周期",
+     "replace": "STOP GROUP_REPLICATION 或重启后再次 START（凭据已清除，需重新提供）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "自动启动",
+     "replace": "group_replication_start_on_boot=ON 时依赖显式凭据（不兼容，预期失败/无凭据）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "显式凭据是否覆盖元数据仓库凭据",
+    "STOP 后凭据是否从内存清除",
+    "start_on_boot=ON 时是否还能用显式凭据自动启动"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "需要真实组复制拓扑；本轮未执行"
+   ],
+   "branch_id": "15.4-START-GROUP-REPLICATION#B4",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "凭据子句",
+   "normal": [
+    "无凭据",
+    "USER+PASSWORD",
+    "USER+PASSWORD+DEFAULT_AUTH"
+   ],
+   "boundary": [
+    "只给 USER",
+    "只给 DEFAULT_AUTH"
+   ],
+   "abnormal": [
+    "只给 PASSWORD（3971）",
+    "USER=''",
+    "未知选项（1064）"
+   ],
+   "note": "凭据只保存在内存"
+  },
+  {
+   "axis": "实例状态",
+   "normal": [
+    "插件已安装且配置正确"
+   ],
+   "boundary": [
+    "已加入组后再次启动"
+   ],
+   "abnormal": [
+    "插件未安装/配置不正确（3092）"
+   ],
+   "note": "本实例只能覆盖“未安装插件”一侧"
+  },
+  {
+   "axis": "相关变量",
+   "normal": [
+    "group_replication_start_on_boot",
+    "super_read_only",
+    "skip_replica_start"
+   ],
+   "boundary": [
+    "skip_slave_start（8.0.24 起）"
+   ],
+   "abnormal": [
+    "变量不存在（1193）"
+   ],
+   "note": "8.0.22 无 skip_replica_start/skip_slave_start 变量"
+  }
+ ],
+ "combinable": [
+  "与 STOP GROUP_REPLICATION、CHANGE MASTER TO（group_replication_recovery 通道凭据）、SET GLOBAL super_read_only 组合"
+ ],
+ "exclusive": [
+  "不能与自动启动（group_replication_start_on_boot=ON）同时使用语句级凭据",
+  "凭据优先于元数据仓库中的 group_replication_recovery 通道凭据"
+ ],
+ "version_limits": [
+  "USER/PASSWORD/DEFAULT_AUTH 自 8.0.21 起可用，8.0.22 具备",
+  "8.0.22 无 skip_replica_start 与 skip_slave_start 系统变量（8.0.24 起才有），手册中的 skip_replica_start=ON 建议在 8.0.22 只能对应启动选项",
+  "手册 15.4.3.1：START GROUP_REPLICATION 的 USER/PASSWORD/DEFAULT_AUTH 用于 group_replication_recovery，仅保存在内存且与 start_on_boot 自动启动不兼容；显式凭据优先于元数据仓库中的凭据",
+  "手册 15.4.3.1：单主模式下应使副本自动启动被跳过；8.0.22 无 skip_replica_start 系统变量（8.0.24 起），只能用启动选项"
+ ],
+ "exclusions": [
+  {
+   "feature": "skip_replica_start / skip_slave_start 系统变量",
+   "introduced": "8.0.24",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/start-group-replication.html",
+   "note": "8.0.22 只能使用 --skip-slave-start 启动选项（repl-cmt-options.json seq 2 报 1193）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R2/repl-start-stop-reset.json"
+  ],
+  "notes": "本条目只能做语法与错误码层面验证：隔离实例未安装 group_replication 插件，因此所有成功路径（加入组、分布式恢复、super_read_only 变化、凭据内存保存）均未验证。实测确认：裸语句与带完整凭据的语句都返回 3092（服务器未正确配置为组成员），只给 PASSWORD 返回 3971，未知选项返回 1064，group_replication_components_stop_timeout 返回 1193。"
+ },
+ "omissions": [
+  "未测：真实组复制启动、重加入、分布式恢复凭据、凭据与元数据仓库凭据的优先级",
+  "未测：权限不足（GROUP_REPLICATION_ADMIN）分支"
+ ],
+ "next": [
+  "在安装 group_replication 插件的隔离实例上补测启动与凭据分支",
+  "补测 super_read_only 在启动前后的变化"
+ ],
+ "notes_for_integrator": "本条目在 8.0.22 隔离实例上无法做成功路径验证，卡片 limits 需注明“成功路径未实测”。 G2 补充：权限、凭据生命周期/优先级、成员重加入状态来自手册 15.4.3.1；未执行新的复制测试。",
+ "card": {
+  "form": "START GROUP_REPLICATION [USER='u'] [, PASSWORD='p'] [, DEFAULT_AUTH='plugin']",
+  "aliases": "-",
+  "axes": "凭据=无|USER+PASSWORD|USER+PASSWORD+DEFAULT_AUTH|只给PASSWORD|只给USER；实例状态=插件未安装|已配置待加入|已在组中；变量=group_replication_start_on_boot|super_read_only|skip_replica_start",
+  "variants": "把凭据子句逐个去掉观察 3971 与 1064；在插件未安装的实例上执行观察 3092；对照 group_replication_* 变量是否存在",
+  "check": "记录 errno 与错误文本；读 information_schema.plugins 确认插件是否安装；启动前后核对 super_read_only 与成员状态",
+  "limits": "需 GROUP_REPLICATION_ADMIN；给 PASSWORD 必须给 USER（3971）；凭据只在内存、STOP 或重启后消失；8.0.22 无 skip_replica_start 变量；隔离实例未装插件时只能得到 3092"
+ }
+}

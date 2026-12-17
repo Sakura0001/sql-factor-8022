@@ -1,0 +1,596 @@
+{
+ "id": "13-MEDIUMTEXT",
+ "name": "MEDIUMTEXT",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "13.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/string-type-syntax.html",
+   "topic": "字符串类型语法：BLOB/TEXT 的字节与字符长度单位、四档容量与长度前缀字节数、BLOB[(M)]/TEXT[(M)] 的 M 含义、TEXT 可带 CHARACTER SET/COLLATE 而 BLOB 不行、CHARACTER SET binary 使 TEXT 变 BLOB、BINARY 属性自 8.0.17 起弃用、ASCII/UNICODE 自 8.0.28 起弃用"
+  },
+  {
+   "section": "13.3.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/blob.html",
+   "topic": "BLOB/TEXT 四档容量、二进制串与非二进制串的比较排序、非严格模式截断警告、TEXT 尾部空格截断恒给警告、插入不补齐读出不剥离、索引必须给前缀、TEXT 索引比较补空格、不能有 DEFAULT、max_sort_length、内部临时表落盘、max_allowed_packet"
+  },
+  {
+   "section": "13.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/data-type-defaults.html",
+   "topic": "8.0.13 起的表达式默认值：BLOB/TEXT/GEOMETRY/JSON 只能写表达式默认值，DEFAULT(col) 不适用于表达式默认值列"
+  },
+  {
+   "section": "13.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/storage-requirements.html",
+   "topic": "BLOB/TEXT 的 L+1/L+2/L+3/L+4 字节存储与行大小只计 9~12 字节"
+  },
+  {
+   "section": "10.3.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/column-indexes.html",
+   "topic": "BLOB/TEXT 索引必须指定前缀长度；前缀长度对 TEXT 按字符、对 BLOB 按字节；InnoDB DYNAMIC/COMPRESSED 前缀上限 3072 字节"
+  },
+  {
+   "section": "15.1.15",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-index.html",
+   "topic": "BLOB/TEXT 前缀键值、只能用于 InnoDB/MyISAM/BLACKHOLE、FULLTEXT 只支持 CHAR/VARCHAR/TEXT 且不支持前缀"
+  },
+  {
+   "section": "15.1.20.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/silent-column-changes.html",
+   "topic": "静默列变更：CHARACTER SET binary 把 TEXT 变 BLOB；非严格模式下超长 VARCHAR/VARBINARY 转 TEXT/BLOB"
+  },
+  {
+   "section": "7.1.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/server-system-variables.html",
+   "topic": "max_allowed_packet（全局与会话，会话值只读）与 max_sort_length（会话可改）"
+  },
+  {
+   "section": "7.1.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/sql-mode.html",
+   "topic": "严格模式决定超长写入是报错还是截断警告"
+  },
+  {
+   "section": "13.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/other-vendor-data-types.html",
+   "topic": "LONG VARBINARY→MEDIUMBLOB、LONG VARCHAR/LONG→MEDIUMTEXT 的映射"
+  },
+  {
+   "section": "12.3.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/charset-column.html",
+   "topic": "列字符集与排序规则的推导：列级 > 表级 > 库级 > 服务器默认"
+  },
+  {
+   "section": "28.3.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-collations-table.html",
+   "topic": "COLLATIONS.PAD_ATTRIBUTE：PAD SPACE 与 NO PAD 决定尾部空格是否影响比较"
+  },
+  {
+   "section": "14.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/fulltext-search.html",
+   "topic": "FULLTEXT 只支持 CHAR/VARCHAR/TEXT，且不支持前缀索引"
+  }
+ ],
+ "syntax": "MEDIUMTEXT [CHARACTER SET charset_name] [COLLATE collation_name]。最大 16,777,215（2^24-1）字节，3 字节长度前缀。不接受 (M)（MEDIUMTEXT(10) 报 1064）。LONG 与 LONG VARCHAR 是其兼容别名（13.9），建表后原写法被丢弃。实测边界按字节判定。",
+ "optional_items": [
+  {
+   "item": "CHARACTER SET / CHARSET",
+   "meaning": "列字符集",
+   "range": "任意支持字符集；写 CHARACTER SET binary 会把 TEXT 静默变成 BLOB",
+   "version": "8.0.22",
+   "source": "13.3.1 / 15.1.20.7"
+  },
+  {
+   "item": "COLLATE",
+   "meaning": "列排序规则",
+   "range": "必须是该字符集的排序规则；latin1_general_cs/utf8mb4_bin 为 PAD SPACE，utf8mb4_0900_ai_ci 为 NO PAD",
+   "version": "8.0.22",
+   "source": "13.3.1 / 28.3.6"
+  },
+  {
+   "item": "BINARY 属性",
+   "meaning": "等价于该字符集的 _bin 排序规则",
+   "range": "8.0.17 起弃用，8.0.22 可用并给 1287 警告",
+   "version": "8.0.22（弃用未移除）",
+   "source": "13.3.1"
+  },
+  {
+   "item": "DEFAULT (expr)",
+   "meaning": "表达式默认值",
+   "range": "DEFAULT 'abc' 报 1101；DEFAULT ('abc') 可用；DEFAULT(col) 报 3773",
+   "version": "8.0.13 起",
+   "source": "13.6"
+  },
+  {
+   "item": "索引前缀 col(N)",
+   "meaning": "必须给前缀，N 按字符",
+   "range": "无前缀报 1170；utf8mb4 下 N=768 可建（768×4=3072 字节），N=769 报 1071",
+   "version": "8.0.22",
+   "source": "10.3.5 / 15.1.15"
+  },
+  {
+   "item": "FULLTEXT",
+   "meaning": "全文索引",
+   "range": "TEXT 支持；写前缀 v(10) 被接受但前缀被静默丢弃（SHOW CREATE 为 FULLTEXT KEY `v` (`v`)，SUB_PART 为 NULL）",
+   "version": "8.0.22",
+   "source": "15.1.15 / 14.9"
+  },
+  {
+   "item": "LONG / LONG VARCHAR",
+   "meaning": "其他厂商类型映射到 MEDIUMTEXT",
+   "range": "建表后 DESCRIBE 报 mediumtext",
+   "version": "8.0.22",
+   "source": "13.9"
+  }
+ ],
+ "branches": [
+  {
+   "form": "MEDIUMTEXT",
+   "subject": "表 tt3 的列 v",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "连接字符集 utf8mb4",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE tt3(v MEDIUMTEXT) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO tt3 VALUES (REPEAT('b',16777215))",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "REPEAT('b',16777216)",
+     "kind": "边界"
+    },
+    {
+     "axis": "读回",
+     "replace": "SELECT CHAR_LENGTH(v), OCTET_LENGTH(v), MD5(v) FROM tt3",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "MEDIUMTEXT(10)",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "TEXT(65536) CHARACTER SET latin1（对照：被建成 mediumtext）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "information_schema 报 mediumtext、utf8mb4/utf8mb4_0900_ai_ci、CHARACTER_MAXIMUM_LENGTH=16777215、CHARACTER_OCTET_LENGTH=16777215",
+    "16777215 字节写入成功并按 MD5 读回",
+    "16777216 字节报 1406",
+    "MEDIUMTEXT(10) 报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/text-family.json",
+     "seq": [
+      5,
+      7,
+      32,
+      33,
+      34,
+      24
+     ],
+     "proves": "MEDIUMTEXT 元数据为 mediumtext/utf8mb4/utf8mb4_0900_ai_ci/16777215/16777215；16777215 字节值写入并读回；16777216 字节报 1406；MEDIUMTEXT(10) 报 1064"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/text-rest.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "R2 复测：MEDIUMTEXT 元数据 utf8mb4/utf8mb4_0900_ai_ci、最大长度/字节长度 16777215；16777215 字符写入成功并按 MD5 读回；16777216 字符报 1406；MEDIUMTEXT(10) 报 1064"
+    }
+   ],
+   "unknown": [
+    "LONG / LONG VARCHAR 别名未单独实测，仅依据 13.9"
+   ],
+   "branch_id": "13-MEDIUMTEXT#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "MEDIUMTEXT 元数据 utf8mb4/utf8mb4_0900_ai_ci、最大长度/字节长度 16777215；16777215 字符写入成功并按 MD5 读回；16777216 字符报 1406；MEDIUMTEXT(10) 报 1064"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/text-family.json",
+      "seq": 32
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 21
+     }
+    ],
+    "basis": "R2/types-rest/text-rest.json 第17步 expect_rows 证明 MEDIUMTEXT 元数据，第18-19步 expect 证明 16777215 字符写入成功并按 MD5 读回，第20-21步 expect_errno=1406/1064 证明越界与 MEDIUMTEXT(10) 被拒；旧 S1 第32步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "MEDIUMTEXT 与 TEXT(M) 的选型对照",
+   "subject": "表 tm65535/tm65536/l65536/u16384 的列 v",
+   "preconditions": [
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE l65536(v TEXT(65536) CHARACTER SET latin1) ENGINE=InnoDB",
+    "CREATE TABLE u16384(v TEXT(16384) CHARACTER SET utf8mb4) ENGINE=InnoDB"
+   ],
+   "action": "SELECT TABLE_NAME, COLUMN_TYPE, CHARACTER_SET_NAME, CHARACTER_MAXIMUM_LENGTH, CHARACTER_OCTET_LENGTH FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' ORDER BY TABLE_NAME",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "latin1 下 TEXT(65536)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "utf8mb4 下 TEXT(65535) 与 TEXT(16384)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "直接声明 MEDIUMTEXT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "latin1 的 TEXT(65536) 与 utf8mb4 的 TEXT(65535)/TEXT(16384) 都落成 mediumtext",
+    "直接声明 MEDIUMTEXT 与经 TEXT(M) 得到的 mediumtext 在元数据上不可区分"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/text-family.json",
+     "seq": [
+      20,
+      21,
+      22
+     ],
+     "proves": "utf8mb4 下 TEXT(65535) 与 TEXT(65536) 建成 mediumtext"
+    },
+    {
+     "run": "work/evidence/S1/blob-text-extra.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9,
+      10
+     ],
+     "proves": "latin1 下 TEXT(65536) 建成 mediumtext，utf8mb4 下 TEXT(16384) 建成 mediumtext"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-MEDIUMTEXT#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "MEDIUMTEXT 的索引、默认值与字符集",
+   "subject": "表 ix1/df1/df2/cs1/cs2/cs3 的列 v",
+   "preconditions": [
+    "InnoDB DYNAMIC 行格式"
+   ],
+   "setup": [
+    "CREATE TABLE ix1(v TEXT, KEY(v)) ENGINE=InnoDB",
+    "CREATE TABLE df1(v TEXT DEFAULT 'abc') ENGINE=InnoDB",
+    "CREATE TABLE df2(v TEXT DEFAULT ('abc')) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO df2 () VALUES (); SELECT v, CHAR_LENGTH(v) FROM df2",
+   "variations": [
+    {
+     "axis": "索引",
+     "replace": "MEDIUMTEXT 列建无前缀索引",
+     "kind": "负例"
+    },
+    {
+     "axis": "默认值",
+     "replace": "DEFAULT 'abc' 字面量 / DEFAULT(col)",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "CHARACTER SET latin1 / utf8mb4_bin / binary",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "无前缀索引报 1170",
+    "字面量默认值报 1101，表达式默认值可用，DEFAULT(col) 报 3773",
+    "CHARACTER SET binary 把列变成 BLOB 族"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/text-family.json",
+     "seq": [
+      52,
+      65,
+      66,
+      67,
+      68,
+      69,
+      40,
+      42
+     ],
+     "proves": "TEXT 族索引无前缀报 1170；字面量默认值报 1101、表达式默认值可用、DEFAULT(col) 报 3773；CHARACTER SET binary 把 TEXT 建成 blob（以同族 TEXT 列实测，MEDIUMTEXT 行为类推）"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/text-rest.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29
+     ],
+     "proves": "R2 复测：MEDIUMTEXT 无前缀索引报 1170；字面量默认值 1101、表达式默认值可建并读回 abc/3；DEFAULT(v) 报 3773；CHARACTER SET binary 建成 mediumblob（字符集 NULL）"
+    }
+   ],
+   "unknown": [
+    "MEDIUMTEXT 声明下的前缀索引、默认值与字符集未单独复测，以同族 TEXT 列实测类推"
+   ],
+   "branch_id": "13-MEDIUMTEXT#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "MEDIUMTEXT 无前缀索引报 1170；字面量默认值 1101、表达式默认值可建并读回 abc/3；DEFAULT(v) 报 3773；CHARACTER SET binary 建成 mediumblob（字符集 NULL）"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/text-family.json",
+      "seq": 67
+     },
+     {
+      "run": "work/evidence/S1/text-family.json",
+      "seq": 68
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 28
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 29
+     }
+    ],
+    "basis": "R2/types-rest/text-rest.json 第22步 expect_errno=1170 证明无前缀索引被拒，第23-27步 expect 证明默认值规则与 DEFAULT(v) 3773，第28-29步 expect 证明 CHARACTER SET binary 建成 mediumblob；旧 S1 第67/68步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "MEDIUMTEXT 的 LONG/LONG VARCHAR 别名、前缀上限与收缩 ALTER",
+   "subject": "表 lg(a LONG VARCHAR, c LONG)、rf7(v MEDIUMTEXT, KEY(v(768))) ROW_FORMAT=REDUNDANT、sh_m",
+   "preconditions": [
+    "InnoDB REDUNDANT 行格式；默认严格模式"
+   ],
+   "setup": [
+    "CREATE TABLE lg(a LONG VARCHAR, b LONG VARBINARY, c LONG)",
+    "CREATE TABLE rf7(v MEDIUMTEXT, KEY(v(768))) ENGINE=InnoDB ROW_FORMAT=REDUNDANT",
+    "CREATE TABLE sh_m(v MEDIUMTEXT)"
+   ],
+   "action": "ALTER TABLE sh_m MODIFY v TINYTEXT",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "LONG VARCHAR 与 LONG 的映射",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "MEDIUMTEXT 上 KEY(v(768)) REDUNDANT",
+     "kind": "负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "向 sh_m 写 300 字符后 ALTER 为 TINYTEXT",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "LONG 与 LONG VARCHAR 都映射为 mediumtext",
+    "MEDIUMTEXT 的 KEY(v(768)) 在 REDUNDANT 下报 1071 max 767（utf8mb4 下按字符数再乘字节宽度）",
+    "MEDIUMTEXT 存 300 字符后收缩为 TINYTEXT 在严格模式报 1406"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/string-deep.json",
+     "seq": [
+      11,
+      12,
+      45,
+      63,
+      64,
+      65
+     ],
+     "proves": "seq 11-12 LONG/LONG VARCHAR 映射为 mediumtext；seq 45 MEDIUMTEXT KEY(v(768)) REDUNDANT 报 1071 max 767；seq 63-65 建 MEDIUMTEXT 表存 300 字符后 ALTER 为 TINYTEXT 报 1406"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-MEDIUMTEXT#B4",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "MEDIUMTEXT",
+    "TEXT(65536) CHARACTER SET latin1",
+    "LONG VARCHAR",
+    "CHARACTER SET / COLLATE"
+   ],
+   "boundary": [
+    "TEXT(16384) CHARACTER SET utf8mb4"
+   ],
+   "abnormal": [
+    "MEDIUMTEXT(10)",
+    "CHARACTER SET binary",
+    "无前缀索引",
+    "字面量默认值"
+   ],
+   "note": "不接受 (M)"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "'b'",
+    "''",
+    "NULL",
+    "多字节字符"
+   ],
+   "boundary": [
+    "16777215 字节满长"
+   ],
+   "abnormal": [
+    "16777216 字节",
+    "latin1 列写 emoji"
+   ],
+   "note": "边界按字节判定"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "CHAR_LENGTH",
+    "OCTET_LENGTH",
+    "MD5",
+    "IS NULL"
+   ],
+   "boundary": [
+    "16MB 值的 MD5"
+   ],
+   "abnormal": [
+    "把 16MB 原文整列读出"
+   ],
+   "note": "大值用 OCTET_LENGTH/MD5"
+  },
+  {
+   "axis": "语境",
+   "normal": [
+    "严格模式",
+    "非严格模式",
+    "前缀索引",
+    "表达式默认值"
+   ],
+   "boundary": [
+    "FULLTEXT 索引",
+    "max_allowed_packet=64MB"
+   ],
+   "abnormal": [
+    "DEFAULT(col)",
+    "MEMORY 引擎"
+   ],
+   "note": "写入 16MB 值依赖 max_allowed_packet"
+  }
+ ],
+ "combinable": [
+  "可与 CHARACTER SET/COLLATE/BINARY 属性组合",
+  "可与前缀索引、FULLTEXT 索引、CHECK、生成列、分区键组合",
+  "可与 TEXT/TINYTEXT/LONGTEXT 互相 ALTER"
+ ],
+ "exclusive": [
+  "MEDIUMTEXT 不接受 (M)，与 TEXT[(M)] 写法不同",
+  "容量 16777215 字节，与 MEDIUMBLOB 的二进制语义不同"
+ ],
+ "version_limits": [
+  "8.0.22：MEDIUMTEXT 上限 16777215 字节，3 字节长度前缀",
+  "8.0.13 起可用表达式默认值",
+  "8.0.17 起 BINARY 属性弃用但可用（1287 警告）",
+  "13.9：LONG / LONG VARCHAR 映射为 MEDIUMTEXT",
+  "ASCII / UNICODE 列属性弃用（8.0.28 起）：8.0.22 仍可用，本轮未实测"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S1/text-family.json",
+   "work/evidence/S1/blob-text-extra.json",
+   "work/evidence/A/string-deep.json"
+  ],
+  "notes": "已实测：元数据、16777215/16777216 字节边界、MEDIUMTEXT(10) 报 1064、经 TEXT(M) 得到 mediumtext 的选型对照。索引与默认值分支以同族 TEXT 列实测类推。手册与实测分歧：13.3.4 的“不能有 DEFAULT”与 13.6 冲突，实测以后者为准。 深化：新增 string-deep：LONG/LONG VARCHAR 别名、MEDIUMTEXT 前缀越限与收缩 ALTER；原 unknown 的 LONG 别名已测。"
+ },
+ "omissions": [
+  "未测：MEDIUMTEXT 声明下的正向前缀索引、默认值与 FULLTEXT、1253 字符集/OUTFILE、分区键、max_allowed_packet 对 16MB 写入的实际限制"
+ ],
+ "next": [
+  "以 MEDIUMTEXT 声明补测正向前缀索引、默认值与 FULLTEXT",
+  "补测 LONG 系列别名在 DESCRIBE 的结果",
+  "补测 max_allowed_packet 与分区键"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：13.6、13.7、10.3.5、15.1.15、15.1.20.7、7.1.8、12.3.5、28.3.6、14.9、13.9。 深化：新增 MEDIUMTEXT 分支与 string-deep 证据；omissions 收窄。",
+ "card": {
+  "form": "MEDIUMTEXT [CHARACTER SET cs] [COLLATE co]",
+  "aliases": "LONG|LONG VARCHAR",
+  "axes": "声明=MEDIUMTEXT|TEXT(65536) latin1|TEXT(16384) utf8mb4|LONG VARCHAR|CHARACTER SET binary；输入=空串|NULL|16777215字节满长|16777216字节；读回=CHAR_LENGTH|OCTET_LENGTH|MD5|IS NULL；语境=严格模式|前缀索引|FULLTEXT|表达式默认值|MEMORY引擎",
+  "variants": "用 16777215 与 16777216 字节值对照写入结果与错误码；把声明换成 TEXT(65536) latin1 与 TEXT(16384) utf8mb4 观察都落成 mediumtext；给列加 MEDIUMTEXT(10) 观察 1064；把索引写成无前缀与有前缀对照 1170；建 LONG/LONG VARCHAR 列查映射；在 REDUNDANT 表上给 MEDIUMTEXT 建 768 字符前缀索引查 1071；把 300 字符 MEDIUMTEXT 收缩为 TINYTEXT",
+  "check": "核对 COLUMN_TYPE/CHARACTER_SET_NAME/COLLATION_NAME/CHARACTER_MAXIMUM_LENGTH/CHARACTER_OCTET_LENGTH、CHAR_LENGTH 与 OCTET_LENGTH、MD5、警告与错误码（1406/1170/1101/3773/1064/1163）",
+  "limits": "上限 16777215 字节；不接受 (M)；索引必须给前缀且按字符计；字面量默认值被拒；写入受 max_allowed_packet 限制；MEMORY 引擎不支持；LONG/LONG VARCHAR 映射为 mediumtext；MEDIUMTEXT 的 KEY(v(768)) REDUNDANT 报 1071；收缩为 TINYTEXT 严格模式 1406"
+ }
+}

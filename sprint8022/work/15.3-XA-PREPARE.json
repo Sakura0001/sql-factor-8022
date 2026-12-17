@@ -1,0 +1,783 @@
+{
+ "id": "15.3-XA-PREPARE",
+ "name": "XA PREPARE",
+ "category": "事务与锁",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.3.8.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/xa-statements.html",
+   "topic": "XA PREPARE xid 语法；PREPARED 状态的事务会出现在 XA RECOVER 输出中"
+  },
+  {
+   "section": "15.3.8.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/xa-states.html",
+   "topic": "XA PREPARE 使分支由 IDLE 进入 PREPARED；PREPARED 后可 XA COMMIT 或 XA ROLLBACK；8.0.28 及之前分支仍绑定发起连接；8.0.29 起 detached XA"
+  },
+  {
+   "section": "15.3.8.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/xa-restrictions.html",
+   "topic": "XA 仅支持 InnoDB；XA PREPARE 与 binlog 两段记录；8.0.30 之前的意外停止风险"
+  }
+ ],
+ "syntax": "XA PREPARE xid；xid 必须与对应 XA START/XA END 的 xid 一致；成功后将分支由 IDLE 置为 PREPARED，此时 XA RECOVER 会列出该分支；PREPARED 状态下可执行 XA COMMIT 或 XA ROLLBACK；语句没有可选项",
+ "optional_items": [
+  {
+   "item": "xid",
+   "meaning": "gtrid [, bqual [, formatID ]]，须与 XA START/XA END 一致",
+   "range": "未知 xid 报 1399（NON-EXISTING）；ACTIVE 状态报 1399（ACTIVE）；重复 PREPARE 报 1399（PREPARED）",
+   "version": "8.0.22",
+   "source": "15.3.8.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "XA PREPARE 'x1'",
+   "subject": "c1 的 IDLE 分支 x1 与 XA RECOVER 输出",
+   "preconditions": [
+    "分支处于 IDLE 状态",
+    "d.t 为 InnoDB"
+   ],
+   "setup": [
+    "XA START 'x1'",
+    "INSERT INTO t VALUES (1)",
+    "XA END 'x1'"
+   ],
+   "action": "XA PREPARE 'x1'",
+   "variations": [
+    {
+     "axis": "后续",
+     "replace": "PREPARE 后 XA COMMIT（提交）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "后续",
+     "replace": "PREPARE 后 XA ROLLBACK（回滚）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "xid",
+     "replace": "三段 xid 'g1','b1',7",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "XA PREPARE 是否成功",
+    "XA RECOVER 的四列输出（formatID/gtrid_length/bqual_length/data）",
+    "COMMIT 后写入是否可见",
+    "ROLLBACK 后写入是否被撤销"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "XA PREPARE 后 XA RECOVER 列出 [1,2,0,'x1']、CONVERT XID 给出 0x7831，XA COMMIT 后写入可见"
+    },
+    {
+     "run": "work/evidence/F1/xa-recover2.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "XA PREPARE 后 XA ROLLBACK 成功且写入被撤销"
+    },
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "三段 xid 的 PREPARE 成功，XA RECOVER 显示 formatID=7、gtrid_length=2、bqual_length=2、data='g1b1'"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-XA-PREPARE#B1",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/xa-basic.json",
+      "seq": 9
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "XA PREPARE 'x1'"
+    ]
+   }
+  },
+  {
+   "form": "XA PREPARE 的状态错误",
+   "subject": "ACTIVE、PREPARED 与未知 xid 下的 XA PREPARE",
+   "preconditions": [
+    "分支处于不同状态"
+   ],
+   "setup": [
+    "XA START 'z1'",
+    "INSERT INTO t VALUES (1)",
+    "XA END 'z1'",
+    "XA PREPARE 'z1'"
+   ],
+   "action": "XA PREPARE 'z1'",
+   "variations": [
+    {
+     "axis": "状态",
+     "replace": "ACTIVE 状态下直接 XA PREPARE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "PREPARED 状态下重复 XA PREPARE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "标识",
+     "replace": "未知 xid 的 XA PREPARE 'nope'",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "错误码是否为 1399 及错误信息中的状态名",
+    "失败后分支状态是否保持不变"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      48,
+      49,
+      50,
+      51
+     ],
+     "proves": "ACTIVE 状态下 XA PREPARE、XA COMMIT、XA ROLLBACK 均报 1399（ACTIVE 状态）"
+    },
+    {
+     "run": "work/evidence/F1/xa-states.json",
+     "seq": [
+      8,
+      9
+     ],
+     "proves": "PREPARED 状态下重复 XA PREPARE 报 1399（PREPARED 状态）"
+    },
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      44,
+      45,
+      46,
+      47
+     ],
+     "proves": "未知 xid 的 XA PREPARE 报 1399（NON-EXISTING），未知 xid 的 XA COMMIT/ROLLBACK 报 1397"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-XA-PREPARE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "PREPARED 分支的可见性与跨连接提交",
+   "subject": "c2 准备的分支 xk，以及 c1 在 c2 存活与被 KILL 两种情况下的提交",
+   "preconditions": [
+    "c2 已把 CONNECTION_ID() 写入表 cid",
+    "c1 无自有 XA 分支"
+   ],
+   "setup": [
+    "c2: INSERT INTO cid VALUES (CONNECTION_ID())",
+    "c2: XA START 'xk'",
+    "c2: INSERT INTO t VALUES (20)",
+    "c2: XA END 'xk'",
+    "c2: XA PREPARE 'xk'"
+   ],
+   "action": "XA COMMIT 'xk'",
+   "variations": [
+    {
+     "axis": "发起会话状态",
+     "replace": "发起会话仍存活时由另一连接 XA COMMIT（1397）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "发起会话状态",
+     "replace": "发起会话被 KILL 后由另一连接 XA COMMIT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "观察",
+     "replace": "PREPARE 后另一连接读取该行（不可见）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "发起会话状态",
+     "replace": "发起会话被 KILL 后由另一连接 XA ROLLBACK 该 PREPARED 分支",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "PREPARED 分支的写入对其他会话是否可见",
+    "发起会话存活时另一连接提交的错误码",
+    "发起会话被 KILL 后另一连接能否提交",
+    "提交后 XA RECOVER 是否清空"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-kill.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "c2 PREPARE 后 c1 的 XA RECOVER 列出 xk 且读不到该行；c1 KILL c2 之后 XA RECOVER 仍列出 xk，c1 的 XA COMMIT 'xk' 成功、行 20 可见、XA RECOVER 清空，c2 后续语句返回 2006"
+    },
+    {
+     "run": "work/evidence/F1/xa-recover2.json",
+     "seq": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "发起会话 c1 存活时，另一连接 c2 的 XA COMMIT 'xc' 报 1397 XAER_NOTA，仍需 c1 自己提交"
+    },
+    {
+     "run": "work/evidence/F1/xa-kill.json",
+     "seq": [
+      21,
+      22,
+      23
+     ],
+     "proves": "提交后再 XA ROLLBACK 同 xid 报 1397，XA RECOVER 为空"
+    },
+    {
+     "run": "work/evidence/F2/xa-supp3.json",
+     "seq": [
+      17,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "两分支均 PREPARED 时 c1 提交自己的 'gx','bx',7；c1 SELECT cid 后 KILL c2（c2 发起 'gx','by',7），XA RECOVER 仍列出 gxby；c1 执行 XA ROLLBACK 'gx','by',7 成功，RECOVER 为空，t 行数 1（仅提交分支），证明 KILL 发起会话后另一连接可回滚该分支"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-XA-PREPARE#B3",
+   "citation": "restricted"
+  },
+  {
+   "form": "XA RECOVER 输出形式与多分支",
+   "subject": "多个 PREPARED 分支、CONVERT XID 与非打印字节",
+   "preconditions": [
+    "不同会话各自准备分支"
+   ],
+   "setup": [
+    "XA START 'g2','b1',9",
+    "INSERT INTO t VALUES (9)",
+    "XA END 'g2','b1',9",
+    "XA PREPARE 'g2','b1',9"
+   ],
+   "action": "XA RECOVER",
+   "variations": [
+    {
+     "axis": "显示",
+     "replace": "XA RECOVER CONVERT XID",
+     "kind": "单因素"
+    },
+    {
+     "axis": "xid 字节",
+     "replace": "gtrid 含非打印字节（X'0078FF'、X'00'）",
+     "kind": "边界"
+    },
+    {
+     "axis": "分支数",
+     "replace": "两个会话各准备一个分支后 XA RECOVER",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "四列输出与十六进制呈现",
+    "非打印字节在原始输出中的客户端解码问题",
+    "多分支是否全部列出"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-recover2.json",
+     "seq": [
+      39,
+      40,
+      52
+     ],
+     "proves": "XA RECOVER 列出 g2b1（formatID=9），CONVERT XID 给出 0x67326231；两个会话的分支同时被列出"
+    },
+    {
+     "run": "work/evidence/F1/xa-hex-xid.json",
+     "seq": [
+      7,
+      8,
+      9,
+      12,
+      14,
+      15,
+      16,
+      17
+     ],
+     "proves": "含非打印字节的 gtrid 在原始 XA RECOVER 输出中导致客户端解码错误（probe 记为 errno=-1 并重连），CONVERT XID 可正常给出 0x0078FF 与 0x00；两个非打印分支同时被列出"
+    },
+    {
+     "run": "work/evidence/F1/xa-formatid-max.json",
+     "seq": [
+      6,
+      7
+     ],
+     "proves": "formatID=4294967295 的分支在 XA RECOVER 中原样显示"
+    },
+    {
+     "run": "work/evidence/F1/xa-xid-forms.json",
+     "seq": [
+      11,
+      12,
+      13,
+      17,
+      18,
+      22,
+      23
+     ],
+     "proves": "十六进制、位值与 64 字节 bqual 分支的 RECOVER/CONVERT XID 输出"
+    }
+   ],
+   "unknown": [
+    "非打印字节在原始 XA RECOVER 输出中的服务端行为本身未改变，客户端解码失败属于工具侧现象"
+   ],
+   "branch_id": "15.3-XA-PREPARE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "PREPARED 之后发起会话的受限状态",
+   "subject": "持有 PREPARED 分支的会话执行其他语句",
+   "preconditions": [
+    "c1 持有 PREPARED 分支"
+   ],
+   "setup": [
+    "XA START 'g2','b1',9",
+    "XA END 'g2','b1',9",
+    "XA PREPARE 'g2','b1',9"
+   ],
+   "action": "INSERT INTO t VALUES (10)（对照 XA START / XA PREPARE / XA END / XA ROLLBACK 在 PREPARED 状态下的表现）",
+   "variations": [
+    {
+     "axis": "语句类型",
+     "replace": "XA START 新分支",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句类型",
+     "replace": "XA PREPARE / XA END / XA START 同 xid",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句类型",
+     "replace": "XA RECOVER（仍可执行）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "普通 DML 是否报 1399（PREPARED 状态）",
+    "新 XA 分支是否被拒绝",
+    "XA RECOVER 是否仍可执行",
+    "提交或回滚后是否恢复"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-recover2.json",
+     "seq": [
+      34,
+      35,
+      36,
+      39,
+      57
+     ],
+     "proves": "持有 PREPARED 分支时 XA START 新分支与普通 INSERT 均报 1399（PREPARED 状态），XA RECOVER 仍可执行，XA ROLLBACK 清理后恢复"
+    },
+    {
+     "run": "work/evidence/F1/xa-states.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "PREPARED 状态下 XA PREPARE、XA END、XA START 同 xid 均报 1399，XA COMMIT 成功后恢复"
+    },
+    {
+     "run": "work/evidence/F1/xa-hex-xid.json",
+     "seq": [
+      12,
+      13
+     ],
+     "proves": "持有 PREPARED 分支时回滚另一分支的 XA ROLLBACK 也报 1399"
+    },
+    {
+     "run": "work/evidence/F2/xa-supp2.json",
+     "seq": [
+      17,
+      18
+     ],
+     "proves": "两个会话各 PREPARED 一个分支时 XA RECOVER 同时列出两行；c2 持有 PREPARED 分支时执行普通 SELECT 1 被 1399 XAER_RMFAIL（global transaction is in the PREPARED state）阻止"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-XA-PREPARE#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "XA 事务内的非事务表写入与保存点",
+   "subject": "MEMORY 表写入与 XA 事务内保存点",
+   "preconditions": [
+    "d.m 为 MEMORY 引擎",
+    "分支处于 ACTIVE 状态"
+   ],
+   "setup": [
+    "XA START 'xm'"
+   ],
+   "action": "INSERT INTO m VALUES (1)",
+   "variations": [
+    {
+     "axis": "引擎",
+     "replace": "写入 InnoDB 表后 XA ROLLBACK（完全撤销）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "保存点",
+     "replace": "XA 事务内 SAVEPOINT + ROLLBACK TO SAVEPOINT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "非事务表写入是否被接受",
+    "XA ROLLBACK 是否产生告警 1196",
+    "保存点回滚是否只撤销保存点之后的写入"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      72,
+      73,
+      74,
+      75
+     ],
+     "proves": "XA 事务内写 MEMORY 表被接受，XA ROLLBACK 产生告警 1196（非事务表无法回滚）"
+    },
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83
+     ],
+     "proves": "XA 事务内 SAVEPOINT 与 ROLLBACK TO SAVEPOINT 可用，单阶段提交后只保留保存点之前的行"
+    },
+    {
+     "run": "work/evidence/R2/readback/xa.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "R2 读回复测：XA 内 MEMORY 表写入不可回滚与 XA 保存点回滚"
+    }
+   ],
+   "unknown": [
+    "非 InnoDB 引擎在 XA PREPARE 阶段的具体处理未单独测（MEMORY 分支未走到 PREPARE）"
+   ],
+   "branch_id": "15.3-XA-PREPARE#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "XA 事务内写 MEMORY 表 m 成功；XA ROLLBACK 后 m 仍保留 1 行（该步记录 Warning 1196：非事务表无法回滚）",
+     "XA 事务内 SAVEPOINT + ROLLBACK TO SAVEPOINT 只撤销保存点之后的写入；单阶段提交后 InnoDB 表 t 只剩 5 一行"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 16
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R2/readback/xa.json",
+      "seq": 18
+     }
+    ],
+    "basis": "R2/readback/xa.json#5-#8 在 XA START/END/ROLLBACK 中写入 MEMORY 表 m，显式 expect_errno=0，回滚步 warnings 记录 1196，#9 读 m COUNT(*) 显式 [[1]]；#10-#16 SAVEPOINT/ROLLBACK TO 后单阶段提交，#17 读 t WHERE a IN (5,6) 显式 [[1]]、#18 总行数 [[1]]。旧 #83 只证明 t 的保存点行为，未证明目标 MEMORY 表写入，故补充新运行。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "分支状态",
+   "normal": [
+    "IDLE（正常准备）"
+   ],
+   "boundary": [
+    "PREPARED（重复准备）",
+    "含非打印字节的 xid"
+   ],
+   "abnormal": [
+    "ACTIVE（1399）",
+    "未知 xid（1399 NON-EXISTING）",
+    "已提交/已回滚的 xid（1397）"
+   ],
+   "note": "错误信息中带状态名"
+  },
+  {
+   "axis": "xid 组成",
+   "normal": [
+    "单段",
+    "三段",
+    "十六进制",
+    "位值"
+   ],
+   "boundary": [
+    "64 字节 bqual",
+    "formatID 上界",
+    "非打印字节 gtrid"
+   ],
+   "abnormal": [
+    "与 XA START 不一致的 xid（未单独构造）"
+   ],
+   "note": "XA RECOVER 的四列输出可核对"
+  },
+  {
+   "axis": "发起会话状态",
+   "normal": [
+    "存活且自行提交",
+    "存活且自行回滚"
+   ],
+   "boundary": [
+    "被 KILL 后由其他连接提交",
+    "客户端重连后分支仍在"
+   ],
+   "abnormal": [
+    "存活时由其他连接提交（1397）"
+   ],
+   "note": "8.0.22 分支仍绑定发起连接"
+  },
+  {
+   "axis": "观察方式",
+   "normal": [
+    "XA RECOVER",
+    "XA RECOVER CONVERT XID",
+    "其他会话读该行"
+   ],
+   "boundary": [
+    "多分支同时列出",
+    "非打印字节的原始输出"
+   ],
+   "abnormal": [
+    "客户端解码失败（工具侧）"
+   ],
+   "note": "CONVERT XID 可规避非打印字节问题"
+  },
+  {
+   "axis": "事务内容",
+   "normal": [
+    "InnoDB 写入",
+    "XA 内保存点"
+   ],
+   "boundary": [
+    "非事务表写入（1196 告警）"
+   ],
+   "abnormal": [
+    "把 XA PREPARE 当作提交（写入仍不可见）"
+   ],
+   "note": "PREPARED 不等于提交"
+  }
+ ],
+ "combinable": [
+  "可与 XA START/XA END/XA COMMIT/XA ROLLBACK 组成完整状态机",
+  "可与 SAVEPOINT / ROLLBACK TO SAVEPOINT 组合",
+  "可与 XA RECOVER / XA RECOVER CONVERT XID 配合观察"
+ ],
+ "exclusive": [
+  "PREPARED 状态下发起会话不能执行普通语句或其他 XA 语句（1399）",
+  "ACTIVE 状态下不能 XA PREPARE",
+  "PREPARED 分支不能由存活的发起会话以外的其他连接提交（1397）",
+  "非 InnoDB 引擎不提供两阶段语义"
+ ],
+ "version_limits": [
+  "15.3.8.1 手册未标注 XA PREPARE 在 8.0.23 及之后有新增语法项；本条目按 8.0.22 实测",
+  "8.0.22 实测：发起会话存活时其他连接不能提交其 PREPARED 分支（1397），发起会话被 KILL 后其他连接可以提交",
+  "8.0.22 实测：持有 PREPARED 分支的会话执行普通语句或其他 XA 语句报 1399",
+  "8.0.28 及之前 PREPARED 分支绑定发起连接；8.0.29 起 detached XA 事务（xa_detach_on_prepare）"
+ ],
+ "exclusions": [
+  {
+   "feature": "xa_detach_on_prepare 系统变量与 detached XA 事务（PREPARE 后分支与会话分离，可由其他连接直接提交）",
+   "introduced": "8.0.29",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/xa-states.html",
+   "note": "8.0.22 无该变量（work/evidence/F1/_selfcheck.json seq 4 报 1193）；8.0.22 上必须等发起会话消失后其他连接才能提交"
+  },
+  {
+   "feature": "XA PREPARE 作为两阶段提交实现、对意外停止的 binlog 韧性",
+   "introduced": "8.0.30",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/xa-restrictions.html",
+   "note": "8.0.22 之前 XA PREPARE/COMMIT/ROLLBACK 中途意外停止可能导致实例与 binlog 不一致"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F1/xa-basic.json",
+   "work/evidence/F1/xa-states.json",
+   "work/evidence/F1/xa-kill.json",
+   "work/evidence/F1/xa-recover2.json",
+   "work/evidence/F1/xa-hex-xid.json",
+   "work/evidence/F1/xa-formatid-max.json",
+   "work/evidence/F1/xa-xid-forms.json",
+   "work/evidence/F2/xa-supp3.json",
+   "work/evidence/F2/xa-supp.json",
+   "work/evidence/F2/xa-supp2.json"
+  ],
+  "notes": "覆盖最小形式、状态错误、跨连接可见性与提交、多分支与 CONVERT XID、非打印字节、会话受限状态、非事务表与保存点；xa-recover2.json 第 35 步之后 c1 持有 PREPARED 分支，仅引用其状态相关步骤"
+ },
+ "omissions": [
+  "未测：发起会话被 KILL 后另一连接的 XA ROLLBACK",
+  "未测：XA PREPARE 与 binlog/GTID 的关系（实例未核对 binlog）",
+  "未测：非 InnoDB 分支走到 XA PREPARE 的处理",
+  "未测：XA_RECOVER_ADMIN 权限不足时的表现"
+ ],
+ "next": [
+  "补开启 binlog 的实例上 XA PREPARE 的日志行为",
+  "补 XA_RECOVER_ADMIN 权限分支"
+ ],
+ "notes_for_integrator": "关键版本差异：8.0.22 上 PREPARED 分支绑定发起连接，其他连接提交报 1397（run xa-recover2.json seq 28），发起会话被 KILL 后其他连接可提交（run xa-kill.json seq 14-18）；含非打印字节的 xid 在原始 XA RECOVER 输出中会触发 probe 客户端解码错误并重连（run xa-hex-xid.json seq 8/14/17），引用时需注意 errno=-1 的记录含义；F2 已补 KILL 后另一连接 XA ROLLBACK 成功（xa-supp3 seq 19-26）；F2 xa-supp2 显示 8.0.22 持有 PREPARED 分支的会话执行普通语句也被 1399 阻止（seq 18）",
+ "card": {
+  "form": "XA PREPARE xid",
+  "aliases": "-",
+  "axes": "分支状态=IDLE|PREPARED|ACTIVE|未知 xid；xid 组成=单段|三段|十六进制|位值|非打印字节；发起会话=存活自行提交|存活时他人提交|被 KILL 后他人提交|客户端重连；观察方式=XA RECOVER|CONVERT XID|其他会话读该行|多分支；事务内容=InnoDB 写入|XA 内保存点|非事务表写入",
+  "variants": "把分支状态由 IDLE 改为 ACTIVE、PREPARED 与未知 xid，观察 1399 与状态名；把发起会话由存活改为被 KILL，观察另一连接的 XA COMMIT 是否成功；把 xid 改为非打印字节与多分支，观察 XA RECOVER 与 CONVERT XID 的输出差异；把事务内容改为非事务表写入与保存点，观察 1196 告警与部分回滚",
+  "check": "XA PREPARE 是否成功、XA RECOVER 四列与 CONVERT XID 十六进制、其他会话是否可见该行、跨连接提交的错误码 1397/1399、提交后 XA RECOVER 是否清空",
+  "limits": "只能对 IDLE 分支执行；8.0.22 上 PREPARED 分支绑定发起连接且发起会话被限制（1399）；存活时其他连接不能提交（1397），发起会话消失后可提交；非事务表写入无法回滚（1196）；8.0.29 起才有 detached XA"
+ }
+}

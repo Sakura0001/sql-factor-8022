@@ -1,0 +1,488 @@
+{
+ "id": "15.1-DROP-EVENT",
+ "name": "DROP EVENT",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.1.25",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/drop-event.html",
+   "topic": "DROP EVENT 语法、IF EXISTS、错误码与所需权限"
+  }
+ ],
+ "syntax": "DROP EVENT [IF EXISTS] event_name。事件立即停止生效并从服务器完全删除；需要事件所属库的 EVENT 权限；事件不存在时报错，加 IF EXISTS 时改为告警。",
+ "optional_items": [
+  {
+   "item": "IF EXISTS",
+   "meaning": "事件不存在时不报错",
+   "range": "8.0.22 实测产生 Note 1305 Event <name> does not exist",
+   "version": "8.0.22",
+   "source": "15.1.25"
+  },
+  {
+   "item": "event_name",
+   "meaning": "目标事件",
+   "range": "可用 db.event 限定；不存在报 1539（手册写 1517）",
+   "version": "8.0.22",
+   "source": "15.1.25"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DROP EVENT e1",
+   "subject": "事件 d.e1",
+   "preconditions": [
+    "event_scheduler=OFF，避免把调度器自动清理误判为 DROP 效果",
+    "记录删除前 information_schema.EVENTS"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "SET @@global.event_scheduler=OFF",
+    "CREATE EVENT e1 ON SCHEDULE EVERY 1 HOUR DO SELECT 1",
+    "CREATE EVENT e2 ON SCHEDULE EVERY 1 HOUR DISABLE DO SELECT 1"
+   ],
+   "action": "DROP EVENT e1",
+   "variations": [
+    {
+     "axis": "状态",
+     "replace": "删除处于 DISABLED 的事件 e2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称",
+     "replace": "DROP EVENT d.nosuch（库限定）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "保护",
+     "replace": "DROP EVENT IF EXISTS nosuch",
+     "kind": "单因素"
+    },
+    {
+     "axis": "保护",
+     "replace": "DROP EVENT nosuch（不带 IF EXISTS）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "对象类型",
+     "replace": "DROP EVENT t（名字与基表相同）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "information_schema.EVENTS 中该事件是否消失（实测 e1 删除后只剩 e2）",
+    "ENABLED 与 DISABLED 事件都可被删除",
+    "不存在事件报 1539 Unknown event（手册写 1517）",
+    "IF EXISTS 时产生 Note 1305 Event nosuch does not exist",
+    "对存在的事件加 IF EXISTS 仍正常删除"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/drop-event-routines.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "删除后 EVENTS 视图只剩另一事件；未知事件报 1539；IF EXISTS 产生 Note 1305；库限定与同名基表同样报 1539"
+    },
+    {
+     "run": "work/evidence/C2/ddl-object-gaps.json",
+     "seq": [
+      39
+     ],
+     "proves": "seq 39 证明对带库名限定的现有事件 d2.ev2 执行 DROP EVENT d2.ev2 成功"
+    }
+   ],
+   "unknown": [
+    "事件正在执行时被 DROP 的行为未测（需要开启调度器并构造长事件体）"
+   ],
+   "branch_id": "15.1-DROP-EVENT#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP EVENT IF EXISTS nosuch",
+   "subject": "不存在的事件与告警级别",
+   "preconditions": [
+    "当前库 d 中无 nosuch"
+   ],
+   "setup": [
+    "USE d"
+   ],
+   "action": "DROP EVENT IF EXISTS nosuch",
+   "variations": [
+    {
+     "axis": "保护",
+     "replace": "去掉 IF EXISTS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "告警",
+     "replace": "执行后 SHOW WARNINGS",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "语句是否成功（实测 errno=0）",
+    "SHOW WARNINGS 的级别与错误码（实测 Note 1305）",
+    "不带 IF EXISTS 时的错误码（实测 1539）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/drop-event-routines.json",
+     "seq": [
+      9,
+      10,
+      11
+     ],
+     "proves": "不带 IF EXISTS 报 1539；带 IF EXISTS 成功并产生 Note 1305"
+    },
+    {
+     "run": "work/evidence/C2/ddl-object-gaps.json",
+     "seq": [
+      78
+     ],
+     "proves": "seq 78 证明 DROP EVENT IF EXISTS d2.nosuch 成功并产生 Note 1305 'Event nosuch does not exist'"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-EVENT#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP EVENT 在事件调度器开启时的行为",
+   "subject": "正在排队或执行的事件",
+   "preconditions": [
+    "event_scheduler=ON",
+    "事件体为长耗时语句"
+   ],
+   "setup": [
+    "SET @@global.event_scheduler=ON",
+    "CREATE EVENT e_long ON SCHEDULE EVERY 1 SECOND DO <长语句>"
+   ],
+   "action": "在事件执行期间 DROP EVENT e_long",
+   "variations": [
+    {
+     "axis": "时序",
+     "replace": "事件未开始执行时删除",
+     "kind": "单因素候选"
+    },
+    {
+     "axis": "状态",
+     "replace": "删除 DISABLE ON SLAVE 状态的事件",
+     "kind": "单因素候选"
+    }
+   ],
+   "observe": [
+    "事件是否立即停止",
+    "是否留下半执行副作用",
+    "EVENTS 视图是否立即清空"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "需要开启调度器并等待触发，probe 未提供定时等待，按 BRIEF 标为候选"
+   ],
+   "branch_id": "15.1-DROP-EVENT#B3",
+   "citation": "candidate"
+  },
+  {
+   "form": "DROP EVENT d2.nosuch",
+   "subject": "不存在事件的错误码与 IF EXISTS 降级",
+   "preconditions": [
+    "事件 d2.nosuch 不存在"
+   ],
+   "setup": [
+    "CREATE DATABASE d2"
+   ],
+   "action": "DROP EVENT d2.nosuch",
+   "variations": [
+    {
+     "axis": "选项",
+     "replace": "DROP EVENT d2.nosuch",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "IF EXISTS",
+     "replace": "DROP EVENT IF EXISTS d2.nosuch",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "不存在的事件报 1539 Unknown event 'nosuch'",
+    "IF EXISTS 成功并产生 Note 1305 Event nosuch does not exist（注意与直接报错 1539 不同）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/ddl-object-gaps.json",
+     "seq": [
+      77,
+      78
+     ],
+     "proves": "seq 77 证明直接删除不存在事件报 1539；seq 78 证明 IF EXISTS 成功并产生 Note 1305"
+    }
+   ],
+   "unknown": [
+    "错误码 1539 与 IF EXISTS 的 1305 并存是手册未强调的差异，需集成人确认文档说明"
+   ],
+   "branch_id": "15.1-DROP-EVENT#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP EVENT e1（ENABLED）/ DROP EVENT e2（DISABLED）",
+   "subject": "临时事件 r4de.e1 与 e2 删除前后 information_schema.EVENTS，event_scheduler=OFF",
+   "preconditions": [
+    "SET @@global.event_scheduler=OFF 后确认值为 OFF，不启动调度器",
+    "e1（ENABLED）与 e2（DISABLED）在本轮临时库 r4de 创建",
+    "删除前记录 EVENTS"
+   ],
+   "setup": [
+    "SET @@global.event_scheduler=OFF",
+    "CREATE DATABASE r4de",
+    "USE r4de",
+    "CREATE EVENT e1 ON SCHEDULE EVERY 1 HOUR DO SELECT 1",
+    "CREATE EVENT e2 ON SCHEDULE EVERY 1 HOUR DISABLE DO SELECT 1"
+   ],
+   "action": "DROP EVENT e1；随后 DROP EVENT e2",
+   "variations": [
+    {"axis": "状态", "replace": "DROP EVENT e1（ENABLED）", "kind": "单因素"},
+    {"axis": "状态", "replace": "DROP EVENT e2（DISABLE）", "kind": "单因素"}
+   ],
+   "observe": [
+    "删除前 EVENTS 为 e1/ENABLED、e2/DISABLED",
+    "删除 e1 后 EVENTS 只剩 e2；删除 e2 后 EVENTS 计数为 0",
+    "运行前后 event_scheduler 均为 OFF，只观察元数据不启动调度器"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/ddl/drop-event.json",
+     "seq": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+     "proves": "seq 1-2 确认 event_scheduler=OFF；seq 5-6 创建 e1/e2；seq 7 EVENTS 为 e1/ENABLED、e2/DISABLED；seq 8 删除 e1 成功、seq 9 EVENTS 只剩 e2；seq 10 删除 DISABLED 的 e2 成功、seq 11 EVENTS 计数 0；seq 12 调度器仍为 OFF"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-EVENT#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "event_scheduler 在 DROP EVENT 前后均为 OFF",
+     "删除前 EVENTS 中 e1=ENABLED、e2=DISABLED；DROP EVENT e1 后 EVENTS 只剩 e2",
+     "DISABLED 的 e2 同样可被 DROP EVENT 删除，之后 EVENTS 计数为 0"
+    ],
+    "target_steps": [
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 8},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 10}
+    ],
+    "criteria_steps": [
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 1},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 2},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 5},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 6},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 7},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 8},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 9},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 10},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 11},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 12}
+    ],
+    "basis": "R4 新运行 probe-20261216T061028Z-ceaaa4，显式 expect_errno/expect_rows 全部匹配；EVENTS 前后读回与调度器 OFF 读回支持上述事实。",
+    "reviewed": "r4-content-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DROP EVENT 缺失/IF EXISTS/库限定/同名基表边界",
+   "subject": "不存在事件 1539、IF EXISTS 降级为 Note 1305、库限定与同名基表，调度器保持关闭",
+   "preconditions": [
+    "event_scheduler 保持 OFF",
+    "r4de.nosuch 不存在；t 是本轮创建的基表；q 与 qe 是事件"
+   ],
+   "setup": [
+    "CREATE TABLE t(a INT)",
+    "CREATE EVENT q ON SCHEDULE EVERY 1 HOUR DO SELECT 1",
+    "CREATE EVENT qe ON SCHEDULE EVERY 1 HOUR DO SELECT 1"
+   ],
+   "action": "DROP EVENT nosuch；DROP EVENT IF EXISTS nosuch；DROP EVENT r4de.nosuch；DROP EVENT IF EXISTS r4de.nosuch；DROP EVENT t；DROP EVENT IF EXISTS q；DROP EVENT r4de.qe",
+   "variations": [
+    {"axis": "缺失", "replace": "DROP EVENT nosuch", "kind": "非法候选"},
+    {"axis": "IF EXISTS 缺失", "replace": "DROP EVENT IF EXISTS nosuch", "kind": "单因素"},
+    {"axis": "库限定缺失", "replace": "DROP EVENT r4de.nosuch", "kind": "非法候选"},
+    {"axis": "库限定 IF EXISTS", "replace": "DROP EVENT IF EXISTS r4de.nosuch", "kind": "单因素"},
+    {"axis": "对象类型", "replace": "DROP EVENT t（t 是基表）", "kind": "非法候选"},
+    {"axis": "IF EXISTS 已存在", "replace": "DROP EVENT IF EXISTS q", "kind": "单因素"},
+    {"axis": "库限定已存在", "replace": "DROP EVENT r4de.qe", "kind": "单因素"}
+   ],
+   "observe": [
+    "缺失事件（当前库或库限定）报 1539；同名基表 t 报 1539",
+    "IF EXISTS 删除缺失事件返回 0，步骤 warnings 记录 Note 1305 'Event nosuch does not exist'",
+    "IF EXISTS 删除已存在 q 成功且 EVENTS 中 q 计数 0；库限定删除已存在 qe 成功且计数 0",
+    "最终调度器仍为 OFF"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/ddl/drop-event.json",
+     "seq": [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25],
+     "proves": "seq 13 缺失事件报 1539；seq 14 IF EXISTS 缺失返回 0 且 warnings 为 Note 1305 'Event nosuch does not exist'；seq 15 库限定缺失报 1539；seq 16 IF EXISTS 库限定缺失返回 0 且 warnings 为 Note 1305；seq 18 同名基表 t 报 1539；seq 20 IF EXISTS 删除已存在 q 成功、seq 21 计数 0；seq 23 库限定删除 qe 成功、seq 24 计数 0；seq 25 调度器仍为 OFF"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-EVENT#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "DROP EVENT 不存在事件报 1539（当前库与库限定均如此）；对同名基表 t 执行 DROP EVENT 同样报 1539",
+     "8.0.22 支持 DROP EVENT IF EXISTS：删除不存在事件返回 0，步骤 warnings 记录 Note 1305 'Event nosuch does not exist'",
+     "DROP EVENT IF EXISTS 删除已存在事件 q 成功且 EVENTS 中 q 计数为 0",
+     "显式库限定 DROP EVENT r4de.qe 删除已存在事件成功且计数为 0，event_scheduler 最终仍为 OFF"
+    ],
+    "target_steps": [
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 13},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 14},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 15},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 16},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 18},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 20},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 23}
+    ],
+    "criteria_steps": [
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 13},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 14},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 15},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 16},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 17},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 18},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 19},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 20},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 21},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 22},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 23},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 24},
+     {"run": "work/evidence/R4/ddl/drop-event.json", "seq": 25}
+    ],
+    "basis": "R4 新运行 probe-20261216T061028Z-ceaaa4，显式 expect_errno/expect_rows 全部匹配；IF EXISTS 的 Note 1305 记录在对应步骤 warnings 字段；事件调度器始终 OFF。",
+    "reviewed": "r4-content-ddl",
+    "source": "review"
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "事件状态",
+   "normal": [
+    "ENABLED",
+    "DISABLED"
+   ],
+   "boundary": [
+    "SLAVESIDE_DISABLED"
+   ],
+   "abnormal": [
+    "事件正在执行"
+   ],
+   "note": "删除对状态不敏感"
+  },
+  {
+   "axis": "名称",
+   "normal": [
+    "当前库事件名",
+    "db.event 限定名"
+   ],
+   "boundary": [
+    "与基表同名"
+   ],
+   "abnormal": [
+    "不存在的事件",
+    "不存在的库"
+   ],
+   "note": "不存在一律报 1539"
+  },
+  {
+   "axis": "保护",
+   "normal": [
+    "IF EXISTS",
+    "无"
+   ],
+   "boundary": [
+    "对存在的事件加 IF EXISTS"
+   ],
+   "abnormal": [
+    "不带 IF EXISTS 删不存在事件"
+   ],
+   "note": "IF EXISTS 把错误降级为 Note 1305"
+  },
+  {
+   "axis": "变更后状态",
+   "normal": [
+    "EVENTS 视图清空",
+    "事件不再被调度"
+   ],
+   "boundary": [
+    "同名事件被重新创建"
+   ],
+   "abnormal": [
+    "残留副作用"
+   ],
+   "note": "删除后对象完全消失"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE EVENT / ALTER EVENT 组合观察生命周期",
+  "可与 information_schema.EVENTS、SHOW EVENTS 对照",
+  "可与只读库（READ ONLY）下的事件删除被拒场景组合"
+ ],
+ "exclusive": [
+  "需要事件所属库的 EVENT 权限",
+  "DROP EVENT 不能删除别的库的事件除非使用 db.event 限定且有该库权限"
+ ],
+ "version_limits": [
+  "8.0.22 实测：未知事件报 1539 Unknown event（手册 15.1.25 的示例写的是 1517）",
+  "8.0.22 实测：IF EXISTS 时产生的是 Note 1305 'Event <name> does not exist'",
+  "DROP EVENT 属于原子 DDL 支持的非表类语句",
+  "8.0.22 实测：不存在事件直接 DROP 报 1539，IF EXISTS 时产生 Note 1305（消息为 Event <name> does not exist）",
+  "8.0.22 实测：event_scheduler=OFF 下 DROP EVENT 只改 EVENTS 元数据，删除前后调度器保持 OFF；同名基表不能当作事件删除（1539）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/C/drop-event-routines.json",
+   "work/evidence/C2/ddl-object-gaps.json"
+  ],
+  "notes": "已实测删除启用/禁用事件、未知事件、IF EXISTS 告警、库限定名与同名基表；未测调度器开启时删除正在执行的事件、权限分支 C2 补充：带库名限定删除现有事件、不存在事件 1539、IF EXISTS 的 Note 1305。"
+ },
+ "omissions": [
+  "未展开：事件执行中删除的行为",
+  "未展开：缺 EVENT 权限时的报错",
+  "本轮在 event_scheduler=OFF 下只测对象元数据，未开启调度器；执行中删除的 B3 仍保留 candidate"
+ ],
+ "next": [
+  "在独立核准实例上按需验证 event_scheduler 开启时的执行中删除（当前不启动调度器）",
+  "复核手册 1517 与实测 1539 的差异"
+ ],
+ "notes_for_integrator": "手册 15.1.25 写未知事件为 ERROR 1517，8.0.22 实测为 1539；IF EXISTS 的告警码为 1305 而非 1539，建议以实测为准 C2 再次确认 DROP EVENT 不存在 1539 与 IF EXISTS Note 1305。",
+ "card": {
+  "form": "DROP EVENT [IF EXISTS] [db.]e",
+  "aliases": "-",
+  "axes": "状态=ENABLED|DISABLED|SLAVESIDE_DISABLED|执行中；名称=当前库|db.限定|与基表同名|不存在；保护=IF EXISTS|无；变更后=EVENTS 清空|告警级别",
+  "variants": "按库限定删除禁用事件并核对 EVENTS；对已消失事件比较 IF EXISTS 有无的 errno 与告警级别；删除与基表同名的事件观察错误码",
+  "check": "核对 information_schema.EVENTS、SHOW WARNINGS 的级别与错误码，以及删除前事件是否写入过数据",
+  "limits": "仅自建事件，避免把调度器自动清理归因到 DROP；8.0.22 未知事件实测报 1539，IF EXISTS 产生 Note 1305"
+ }
+}

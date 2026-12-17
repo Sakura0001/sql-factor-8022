@@ -1,0 +1,1741 @@
+{
+ "label": "R2 types-rest 复核：BLOB/LONGBLOB/MEDIUMBLOB/TINYBLOB 元数据、读写、索引、默认值与错误码",
+ "run_id": "probe-20261216T045358Z-7a843d",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-5mak_n84/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.85
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "blob_meta_create",
+   "sql": "CREATE TABLE tb2(v BLOB) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.84,
+   "errno_ok": true
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "blob_meta",
+   "sql": "SELECT COLUMN_TYPE, DATA_TYPE, CHARACTER_SET_NAME, CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE table_schema=DATABASE() AND table_name='tb2'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "blob",
+     "blob",
+     null,
+     65535
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "blob",
+     "blob",
+     null,
+     65535
+    ]
+   ],
+   "columns": [
+    "COLUMN_TYPE",
+    "DATA_TYPE",
+    "CHARACTER_SET_NAME",
+    "CHARACTER_MAXIMUM_LENGTH"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.94,
+   "rows_ok": true
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "blob_ins_65535",
+   "sql": "INSERT INTO tb2 VALUES (REPEAT(X'41',65535))",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 3.92,
+   "errno_ok": true
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "blob_read",
+   "sql": "SELECT OCTET_LENGTH(v), MD5(v) FROM tb2",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     65535,
+     "e35d3ef6c54525c9d7ccc457b820d2d3"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     65535,
+     "e35d3ef6c54525c9d7ccc457b820d2d3"
+    ]
+   ],
+   "columns": [
+    "OCTET_LENGTH(v)",
+    "MD5(v)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.42,
+   "rows_ok": true
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "blob_ins_65536",
+   "sql": "INSERT INTO tb2 VALUES (REPEAT(X'41',65536))",
+   "expect_errno": 1406,
+   "expect_rows": null,
+   "errno": 1406,
+   "message": "Data too long for column 'v' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1406,
+     "Data too long for column 'v' at row 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.44,
+   "errno_ok": true
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "blobM_create",
+   "sql": "CREATE TABLE bm255(v BLOB(255)) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.8,
+   "errno_ok": true
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "blobM_create",
+   "sql": "CREATE TABLE bm256(v BLOB(256)) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.4,
+   "errno_ok": true
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "blobM_create",
+   "sql": "CREATE TABLE bm65535(v BLOB(65535)) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.27,
+   "errno_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "blobM_create",
+   "sql": "CREATE TABLE bm65536(v BLOB(65536)) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.28,
+   "errno_ok": true
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "blobM_create",
+   "sql": "CREATE TABLE bm16m(v BLOB(16777216)) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.25,
+   "errno_ok": true
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "blobM_meta",
+   "sql": "SELECT TABLE_NAME, COLUMN_TYPE, DATA_TYPE, CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE table_schema=DATABASE() AND TABLE_NAME LIKE 'bm%' ORDER BY TABLE_NAME",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "bm16m",
+     "longblob",
+     "longblob",
+     4294967295
+    ],
+    [
+     "bm255",
+     "tinyblob",
+     "tinyblob",
+     255
+    ],
+    [
+     "bm256",
+     "blob",
+     "blob",
+     65535
+    ],
+    [
+     "bm65535",
+     "blob",
+     "blob",
+     65535
+    ],
+    [
+     "bm65536",
+     "mediumblob",
+     "mediumblob",
+     16777215
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 5,
+   "rows": [
+    [
+     "bm16m",
+     "longblob",
+     "longblob",
+     4294967295
+    ],
+    [
+     "bm255",
+     "tinyblob",
+     "tinyblob",
+     255
+    ],
+    [
+     "bm256",
+     "blob",
+     "blob",
+     65535
+    ],
+    [
+     "bm65535",
+     "blob",
+     "blob",
+     65535
+    ],
+    [
+     "bm65536",
+     "mediumblob",
+     "mediumblob",
+     16777215
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "COLUMN_TYPE",
+    "DATA_TYPE",
+    "CHARACTER_MAXIMUM_LENGTH"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.76,
+   "rows_ok": true
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "blob_cs_neg",
+   "sql": "CREATE TABLE bc(v BLOB CHARACTER SET utf8mb4) ENGINE=InnoDB",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'CHARACTER SET utf8mb4) ENGINE=InnoDB' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'CHARACTER SET utf8mb4) ENGINE=InnoDB' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.18,
+   "errno_ok": true
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "blob_collate_neg",
+   "sql": "CREATE TABLE bcl(v BLOB COLLATE utf8mb4_bin) ENGINE=InnoDB",
+   "expect_errno": 1253,
+   "expect_rows": null,
+   "errno": 1253,
+   "message": "COLLATION 'utf8mb4_bin' is not valid for CHARACTER SET 'binary'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1253,
+     "COLLATION 'utf8mb4_bin' is not valid for CHARACTER SET 'binary'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17,
+   "errno_ok": true
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "blob_collate_binary",
+   "sql": "CREATE TABLE bcl2(v BLOB COLLATE binary) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.4,
+   "errno_ok": true
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "blob_collate_binary_meta",
+   "sql": "SELECT DATA_TYPE, CHARACTER_SET_NAME, COLLATION_NAME FROM information_schema.COLUMNS WHERE table_schema=DATABASE() AND table_name='bcl2'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "blob",
+     null,
+     null
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "blob",
+     null,
+     null
+    ]
+   ],
+   "columns": [
+    "DATA_TYPE",
+    "CHARACTER_SET_NAME",
+    "COLLATION_NAME"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.43,
+   "rows_ok": true
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "blob_ix_noprefix",
+   "sql": "CREATE TABLE bi1(v BLOB, KEY(v)) ENGINE=InnoDB",
+   "expect_errno": 1170,
+   "expect_rows": null,
+   "errno": 1170,
+   "message": "BLOB/TEXT column 'v' used in key specification without a key length",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1170,
+     "BLOB/TEXT column 'v' used in key specification without a key length"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.22,
+   "errno_ok": true
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "blob_ix_prefix10",
+   "sql": "CREATE TABLE bi2(v BLOB, KEY(v(10))) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.55,
+   "errno_ok": true
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "blob_ix_prefix3073",
+   "sql": "CREATE TABLE bi3(v BLOB, KEY(v(3073))) ENGINE=InnoDB",
+   "expect_errno": 1071,
+   "expect_rows": null,
+   "errno": 1071,
+   "message": "Specified key was too long; max key length is 3072 bytes",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1071,
+     "Specified key was too long; max key length is 3072 bytes"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.4,
+   "errno_ok": true
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "blob_default_literal",
+   "sql": "CREATE TABLE bd1(v BLOB DEFAULT 'abc') ENGINE=InnoDB",
+   "expect_errno": 1101,
+   "expect_rows": null,
+   "errno": 1101,
+   "message": "BLOB, TEXT, GEOMETRY or JSON column 'v' can't have a default value",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1101,
+     "BLOB, TEXT, GEOMETRY or JSON column 'v' can't have a default value"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.18,
+   "errno_ok": true
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "blob_default_expr",
+   "sql": "CREATE TABLE bd2(v BLOB DEFAULT ('abc')) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.88,
+   "errno_ok": true
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "blob_default_ins",
+   "sql": "INSERT INTO bd2 () VALUES ()",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.45,
+   "errno_ok": true
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "blob_default_read",
+   "sql": "SELECT HEX(v), OCTET_LENGTH(v) FROM bd2",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "616263",
+     3
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "616263",
+     3
+    ]
+   ],
+   "columns": [
+    "HEX(v)",
+    "OCTET_LENGTH(v)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22,
+   "rows_ok": true
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "blob_uq_create",
+   "sql": "CREATE TABLE bu1(v BLOB, UNIQUE KEY(v(2))) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.5,
+   "errno_ok": true
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "blob_uq_ins_a",
+   "sql": "INSERT INTO bu1 VALUES ('a')",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.3,
+   "errno_ok": true
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "blob_uq_ins_a_space",
+   "sql": "INSERT INTO bu1 VALUES ('a ')",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.2,
+   "errno_ok": true
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "blob_uq_read",
+   "sql": "SELECT HEX(v), OCTET_LENGTH(v) FROM bu1 ORDER BY OCTET_LENGTH(v)",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "61",
+     1
+    ],
+    [
+     "6120",
+     2
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "61",
+     1
+    ],
+    [
+     "6120",
+     2
+    ]
+   ],
+   "columns": [
+    "HEX(v)",
+    "OCTET_LENGTH(v)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2,
+   "rows_ok": true
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "longblob_create",
+   "sql": "CREATE TABLE tb4(v LONGBLOB) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.76,
+   "errno_ok": true
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "longblob_meta",
+   "sql": "SELECT COLUMN_TYPE, DATA_TYPE, CHARACTER_SET_NAME, CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE table_schema=DATABASE() AND table_name='tb4'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "longblob",
+     "longblob",
+     null,
+     4294967295
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "longblob",
+     "longblob",
+     null,
+     4294967295
+    ]
+   ],
+   "columns": [
+    "COLUMN_TYPE",
+    "DATA_TYPE",
+    "CHARACTER_SET_NAME",
+    "CHARACTER_MAXIMUM_LENGTH"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.45,
+   "rows_ok": true
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "longblob_ins_16m",
+   "sql": "INSERT INTO tb4 VALUES (REPEAT(X'43',16777216))",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 62.3,
+   "errno_ok": true
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "longblob_read_16m",
+   "sql": "SELECT OCTET_LENGTH(v), MD5(v) FROM tb4",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     16777216,
+     "1fbfabdaafff31967f9a95f3a3d3c642"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     16777216,
+     "1fbfabdaafff31967f9a95f3a3d3c642"
+    ]
+   ],
+   "columns": [
+    "OCTET_LENGTH(v)",
+    "MD5(v)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 23.99,
+   "rows_ok": true
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "longblob_ins_2m",
+   "sql": "INSERT INTO tb4 VALUES (REPEAT(X'44',2097152))",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 9.32,
+   "errno_ok": true
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "longblob_read_count",
+   "sql": "SELECT COUNT(*), MAX(OCTET_LENGTH(v)) FROM tb4",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     2,
+     16777216
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2,
+     16777216
+    ]
+   ],
+   "columns": [
+    "COUNT(*)",
+    "MAX(OCTET_LENGTH(v))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.47,
+   "rows_ok": true
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "longblob_M_neg",
+   "sql": "CREATE TABLE lneg(v LONGBLOB(10)) ENGINE=InnoDB",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '(10)) ENGINE=InnoDB' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '(10)) ENGINE=InnoDB' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16,
+   "errno_ok": true
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "longblob_ix_noprefix",
+   "sql": "CREATE TABLE li1(v LONGBLOB, KEY(v)) ENGINE=InnoDB",
+   "expect_errno": 1170,
+   "expect_rows": null,
+   "errno": 1170,
+   "message": "BLOB/TEXT column 'v' used in key specification without a key length",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1170,
+     "BLOB/TEXT column 'v' used in key specification without a key length"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.3,
+   "errno_ok": true
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "longblob_default_literal",
+   "sql": "CREATE TABLE ld1(v LONGBLOB DEFAULT 'abc') ENGINE=InnoDB",
+   "expect_errno": 1101,
+   "expect_rows": null,
+   "errno": 1101,
+   "message": "BLOB, TEXT, GEOMETRY or JSON column 'v' can't have a default value",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1101,
+     "BLOB, TEXT, GEOMETRY or JSON column 'v' can't have a default value"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.14,
+   "errno_ok": true
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "longblob_default_expr",
+   "sql": "CREATE TABLE ld2(v LONGBLOB DEFAULT ('abc')) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.38,
+   "errno_ok": true
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "longblob_default_ins",
+   "sql": "INSERT INTO ld2 () VALUES ()",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.33,
+   "errno_ok": true
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "longblob_default_read",
+   "sql": "SELECT HEX(v), OCTET_LENGTH(v) FROM ld2",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "616263",
+     3
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "616263",
+     3
+    ]
+   ],
+   "columns": [
+    "HEX(v)",
+    "OCTET_LENGTH(v)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.15,
+   "rows_ok": true
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "mediumblob_create",
+   "sql": "CREATE TABLE tb3(v MEDIUMBLOB) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.16,
+   "errno_ok": true
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "mediumblob_meta",
+   "sql": "SELECT COLUMN_TYPE, DATA_TYPE, CHARACTER_SET_NAME, CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE table_schema=DATABASE() AND table_name='tb3'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "mediumblob",
+     "mediumblob",
+     null,
+     16777215
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "mediumblob",
+     "mediumblob",
+     null,
+     16777215
+    ]
+   ],
+   "columns": [
+    "COLUMN_TYPE",
+    "DATA_TYPE",
+    "CHARACTER_SET_NAME",
+    "CHARACTER_MAXIMUM_LENGTH"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.41,
+   "rows_ok": true
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "mediumblob_ins_16777215",
+   "sql": "INSERT INTO tb3 VALUES (REPEAT(X'42',16777215))",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 59.46,
+   "errno_ok": true
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "mediumblob_read",
+   "sql": "SELECT OCTET_LENGTH(v), MD5(v) FROM tb3",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     16777215,
+     "cb6640b3cd8bf6b7938b479d5ac3ee90"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     16777215,
+     "cb6640b3cd8bf6b7938b479d5ac3ee90"
+    ]
+   ],
+   "columns": [
+    "OCTET_LENGTH(v)",
+    "MD5(v)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 23.69,
+   "rows_ok": true
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "mediumblob_ins_16777216",
+   "sql": "INSERT INTO tb3 VALUES (REPEAT(X'42',16777216))",
+   "expect_errno": 1406,
+   "expect_rows": null,
+   "errno": 1406,
+   "message": "Data too long for column 'v' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1406,
+     "Data too long for column 'v' at row 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 36.37,
+   "errno_ok": true
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "mediumblob_M_neg",
+   "sql": "CREATE TABLE mneg(v MEDIUMBLOB(10)) ENGINE=InnoDB",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '(10)) ENGINE=InnoDB' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '(10)) ENGINE=InnoDB' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.18,
+   "errno_ok": true
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "mediumblob_ix_noprefix",
+   "sql": "CREATE TABLE mi1(v MEDIUMBLOB, KEY(v)) ENGINE=InnoDB",
+   "expect_errno": 1170,
+   "expect_rows": null,
+   "errno": 1170,
+   "message": "BLOB/TEXT column 'v' used in key specification without a key length",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1170,
+     "BLOB/TEXT column 'v' used in key specification without a key length"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.32,
+   "errno_ok": true
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "mediumblob_default_literal",
+   "sql": "CREATE TABLE md1(v MEDIUMBLOB DEFAULT 'abc') ENGINE=InnoDB",
+   "expect_errno": 1101,
+   "expect_rows": null,
+   "errno": 1101,
+   "message": "BLOB, TEXT, GEOMETRY or JSON column 'v' can't have a default value",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1101,
+     "BLOB, TEXT, GEOMETRY or JSON column 'v' can't have a default value"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.14,
+   "errno_ok": true
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "mediumblob_default_expr",
+   "sql": "CREATE TABLE md2(v MEDIUMBLOB DEFAULT ('abc')) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.69,
+   "errno_ok": true
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "mediumblob_default_ins",
+   "sql": "INSERT INTO md2 () VALUES ()",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.37,
+   "errno_ok": true
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "mediumblob_default_read",
+   "sql": "SELECT HEX(v), OCTET_LENGTH(v) FROM md2",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "616263",
+     3
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "616263",
+     3
+    ]
+   ],
+   "columns": [
+    "HEX(v)",
+    "OCTET_LENGTH(v)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19,
+   "rows_ok": true
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "tinyblob_create",
+   "sql": "CREATE TABLE tb1(v TINYBLOB) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.42,
+   "errno_ok": true
+  },
+  {
+   "seq": 53,
+   "conn": "c1",
+   "label": "tinyblob_meta",
+   "sql": "SELECT COLUMN_TYPE, DATA_TYPE, CHARACTER_SET_NAME, CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS WHERE table_schema=DATABASE() AND table_name='tb1'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "tinyblob",
+     "tinyblob",
+     null,
+     255
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "tinyblob",
+     "tinyblob",
+     null,
+     255
+    ]
+   ],
+   "columns": [
+    "COLUMN_TYPE",
+    "DATA_TYPE",
+    "CHARACTER_SET_NAME",
+    "CHARACTER_MAXIMUM_LENGTH"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.47,
+   "rows_ok": true
+  },
+  {
+   "seq": 54,
+   "conn": "c1",
+   "label": "tinyblob_ins_255",
+   "sql": "INSERT INTO tb1 VALUES (REPEAT(X'FF',255))",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.35,
+   "errno_ok": true
+  },
+  {
+   "seq": 55,
+   "conn": "c1",
+   "label": "tinyblob_read_255",
+   "sql": "SELECT OCTET_LENGTH(v), HEX(LEFT(v,2)), HEX(RIGHT(v,2)), v IS NULL FROM tb1",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     255,
+     "FFFF",
+     "FFFF",
+     0
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     255,
+     "FFFF",
+     "FFFF",
+     0
+    ]
+   ],
+   "columns": [
+    "OCTET_LENGTH(v)",
+    "HEX(LEFT(v,2))",
+    "HEX(RIGHT(v,2))",
+    "v IS NULL"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.28,
+   "rows_ok": true
+  },
+  {
+   "seq": 56,
+   "conn": "c1",
+   "label": "tinyblob_ins_misc",
+   "sql": "INSERT INTO tb1 VALUES (X''), (NULL), (0x00), (X'4100')",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 4,
+   "duration_ms": 0.39,
+   "errno_ok": true
+  },
+  {
+   "seq": 57,
+   "conn": "c1",
+   "label": "tinyblob_read_misc",
+   "sql": "SELECT OCTET_LENGTH(v), HEX(v), v IS NULL FROM tb1 WHERE OCTET_LENGTH(v) < 10 OR v IS NULL ORDER BY OCTET_LENGTH(v), v",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     null,
+     null,
+     1
+    ],
+    [
+     0,
+     "",
+     0
+    ],
+    [
+     1,
+     "00",
+     0
+    ],
+    [
+     2,
+     "4100",
+     0
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": [
+    [
+     null,
+     null,
+     1
+    ],
+    [
+     0,
+     "",
+     0
+    ],
+    [
+     1,
+     "00",
+     0
+    ],
+    [
+     2,
+     "4100",
+     0
+    ]
+   ],
+   "columns": [
+    "OCTET_LENGTH(v)",
+    "HEX(v)",
+    "v IS NULL"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.25,
+   "rows_ok": true
+  },
+  {
+   "seq": 58,
+   "conn": "c1",
+   "label": "tinyblob_M_neg",
+   "sql": "CREATE TABLE tneg(v TINYBLOB(10)) ENGINE=InnoDB",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '(10)) ENGINE=InnoDB' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '(10)) ENGINE=InnoDB' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16,
+   "errno_ok": true
+  },
+  {
+   "seq": 59,
+   "conn": "c1",
+   "label": "tinyblob_ix_noprefix",
+   "sql": "CREATE TABLE ti1(v TINYBLOB, KEY(v)) ENGINE=InnoDB",
+   "expect_errno": 1170,
+   "expect_rows": null,
+   "errno": 1170,
+   "message": "BLOB/TEXT column 'v' used in key specification without a key length",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1170,
+     "BLOB/TEXT column 'v' used in key specification without a key length"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.25,
+   "errno_ok": true
+  },
+  {
+   "seq": 60,
+   "conn": "c1",
+   "label": "tinyblob_ix_prefix10",
+   "sql": "CREATE TABLE ti2(v TINYBLOB, KEY(v(10))) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.86,
+   "errno_ok": true
+  },
+  {
+   "seq": 61,
+   "conn": "c1",
+   "label": "tinyblob_ix_prefix3073",
+   "sql": "CREATE TABLE ti3(v TINYBLOB, KEY(v(3073))) ENGINE=InnoDB",
+   "expect_errno": 1071,
+   "expect_rows": null,
+   "errno": 1071,
+   "message": "Specified key was too long; max key length is 255 bytes",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1071,
+     "Specified key was too long; max key length is 255 bytes"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.25,
+   "errno_ok": true
+  },
+  {
+   "seq": 62,
+   "conn": "c1",
+   "label": "tinyblob_default_literal",
+   "sql": "CREATE TABLE td1(v TINYBLOB DEFAULT 'abc') ENGINE=InnoDB",
+   "expect_errno": 1101,
+   "expect_rows": null,
+   "errno": 1101,
+   "message": "BLOB, TEXT, GEOMETRY or JSON column 'v' can't have a default value",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1101,
+     "BLOB, TEXT, GEOMETRY or JSON column 'v' can't have a default value"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.14,
+   "errno_ok": true
+  },
+  {
+   "seq": 63,
+   "conn": "c1",
+   "label": "tinyblob_default_expr",
+   "sql": "CREATE TABLE td2(v TINYBLOB DEFAULT ('abc')) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.24,
+   "errno_ok": true
+  },
+  {
+   "seq": 64,
+   "conn": "c1",
+   "label": "tinyblob_default_ins",
+   "sql": "INSERT INTO td2 () VALUES ()",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.37,
+   "errno_ok": true
+  },
+  {
+   "seq": 65,
+   "conn": "c1",
+   "label": "tinyblob_default_read",
+   "sql": "SELECT HEX(v), OCTET_LENGTH(v) FROM td2",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "616263",
+     3
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "616263",
+     3
+    ]
+   ],
+   "columns": [
+    "HEX(v)",
+    "OCTET_LENGTH(v)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18,
+   "rows_ok": true
+  },
+  {
+   "seq": 66,
+   "conn": "c1",
+   "label": "tinyblob_nn_create",
+   "sql": "CREATE TABLE tnn(v TINYBLOB NOT NULL) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.35,
+   "errno_ok": true
+  },
+  {
+   "seq": 67,
+   "conn": "c1",
+   "label": "tinyblob_nn_null",
+   "sql": "INSERT INTO tnn VALUES (NULL)",
+   "expect_errno": 1048,
+   "expect_rows": null,
+   "errno": 1048,
+   "message": "Column 'v' cannot be null",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1048,
+     "Column 'v' cannot be null"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.3,
+   "errno_ok": true
+  },
+  {
+   "seq": 68,
+   "conn": "c1",
+   "label": "tinyblob_nn_omitted",
+   "sql": "INSERT INTO tnn () VALUES ()",
+   "expect_errno": 1364,
+   "expect_rows": null,
+   "errno": 1364,
+   "message": "Field 'v' doesn't have a default value",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1364,
+     "Field 'v' doesn't have a default value"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.13,
+   "errno_ok": true
+  }
+ ]
+}

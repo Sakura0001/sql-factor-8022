@@ -1,0 +1,366 @@
+{
+ "id": "15.6-OPEN",
+ "name": "OPEN",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.6.6.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/open.html",
+   "topic": "OPEN cursor_name 语法；打开一个已声明的游标"
+  },
+  {
+   "section": "15.6.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/cursors.html",
+   "topic": "游标生命周期：声明 → OPEN → FETCH → CLOSE；游标属性"
+  },
+  {
+   "section": "15.6.6.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/declare-cursor.html",
+   "topic": "游标声明与作用域、底层查询的解析时机"
+  }
+ ],
+ "syntax": "OPEN cursor_name。打开一个已声明的游标并执行其绑定的 SELECT；游标必须已声明且当前未打开；重复打开报 1325；未声明的游标报 1324；打开后用 FETCH 取行；CLOSE 之后可以再次 OPEN（重新从第一行开始）；底层表在 OPEN 时解析，表不存在报 1146；游标可以在声明它的块及其内层块中打开。",
+ "optional_items": [
+  {
+   "item": "cursor_name",
+   "meaning": "要打开的游标名",
+   "range": "必须已声明（未声明报 1324）；必须当前未打开（已打开报 1325）；大小写不敏感",
+   "version": "8.0.22",
+   "source": "15.6.6.4"
+  }
+ ],
+ "branches": [
+  {
+   "form": "OPEN c",
+   "subject": "打开已声明的游标",
+   "preconditions": [
+    "游标已声明",
+    "记录 OPEN 之后的第一次 FETCH 结果"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, data VARCHAR(16)) ENGINE=InnoDB",
+    "INSERT INTO t1 VALUES (1,'a'),(2,'b'),(3,'c')"
+   ],
+   "action": "CREATE PROCEDURE po1() BEGIN DECLARE v1 INT; DECLARE v2 VARCHAR(16); DECLARE c CURSOR FOR SELECT id, data FROM t1 ORDER BY id; OPEN c; FETCH c INTO v1, v2; SET @r = CONCAT(v1,':',v2); CLOSE c; END",
+   "variations": [
+    {
+     "axis": "结果集",
+     "replace": "游标查空表（OPEN 成功，第一次 FETCH 触发 NOT FOUND）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "重复",
+     "replace": "连续 OPEN 两次",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "CLOSE 之后再次 OPEN",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "读完全部行后 CLOSE 再 OPEN",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名字",
+     "replace": "OPEN 未声明的游标",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "OPEN 后第一次 FETCH 取到第一行（1:a）",
+    "空结果集也能 OPEN 成功，第一次 FETCH 触发 NOT FOUND（处理器把 done 置 1，变量保持 NULL）",
+    "连续 OPEN 两次报 1325 Cursor is already open",
+    "CLOSE 之后再次 OPEN 重新从第一行开始；读完全部行后重开也回到第一行",
+    "未声明的游标在创建时报 1324 Undefined CURSOR"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/cursor-open-fetch-close.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      66,
+      67,
+      68
+     ],
+     "proves": "基本 OPEN 后取到 1:a；重复 OPEN 报 1325；未声明游标 1324；CLOSE 后重开取到第一行；空表 OPEN 成功且第一次 FETCH 触发 NOT FOUND（done=1、v 为 NULL）；读完全部行后重开回到第一行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-OPEN#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "OPEN c（在不同块中）",
+   "subject": "游标作用域与打开位置",
+   "preconditions": [
+    "游标声明在外层块或内层块"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, data VARCHAR(16)) ENGINE=InnoDB",
+    "INSERT INTO t1 VALUES (1,'a'),(2,'b'),(3,'c')"
+   ],
+   "action": "CREATE PROCEDURE po6() BEGIN DECLARE v INT; DECLARE c CURSOR FOR SELECT id FROM t1 ORDER BY id; BEGIN OPEN c; FETCH c INTO v; CLOSE c; END; SET @r = v; END",
+   "variations": [
+    {
+     "axis": "作用域",
+     "replace": "在内层块声明并打开游标，在外层块再 OPEN",
+     "kind": "单因素"
+    },
+    {
+     "axis": "作用域",
+     "replace": "外层声明的游标在内层块打开，内层块结束后外层再 OPEN",
+     "kind": "边界"
+    },
+    {
+     "axis": "解析时机",
+     "replace": "游标绑定的表在过程创建后被 DROP，再 OPEN",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "外层声明的游标可以在内层块 OPEN/FETCH/CLOSE",
+    "内层块声明的游标在外层不可见，创建时报 1324",
+    "外层声明的游标在内层块打开且未关闭时，内层块结束后仍处于打开状态（再次 OPEN 报 1325）——隐式关闭发生在声明它的块结束时",
+    "底层表被删除后 OPEN 报 1146"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/cursor-open-fetch-close.json",
+     "seq": [
+      18,
+      19,
+      20,
+      21,
+      60,
+      61,
+      62,
+      69,
+      70,
+      71,
+      72
+     ],
+     "proves": "内层块可打开外层游标；内层声明的游标在外层 1324；外层声明的游标在内层打开后未关闭，回到外层再 OPEN 报 1325；底层表被 DROP 后 OPEN 报 1146"
+    }
+   ],
+   "unknown": [
+    "未测：OPEN 期间并发修改底层表时游标结果集是否变化（asensitive 行为）"
+   ],
+   "branch_id": "15.6-OPEN#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "OPEN c（查询在打开时出错 / 游标查视图 / 循环内反复开关 / 函数内 / 事务内）",
+   "subject": "OPEN 的执行时机与宿主",
+   "preconditions": [
+    "游标已声明",
+    "分别构造查询出错、视图、循环、函数、事务场景"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, data VARCHAR(16)) ENGINE=InnoDB",
+    "INSERT INTO t1 VALUES (1,'a'),(2,'b'),(3,'c')",
+    "CREATE VIEW v1 AS SELECT id, data FROM t1"
+   ],
+   "action": "CREATE PROCEDURE po10() BEGIN DECLARE v INT; DECLARE c CURSOR FOR SELECT id FROM t1 WHERE id = (SELECT 1 UNION SELECT 2); OPEN c; FETCH c INTO v; CLOSE c; END",
+   "variations": [
+    {
+     "axis": "查询",
+     "replace": "游标查视图 v1（OPEN 后取到 1:a）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "结构",
+     "replace": "在循环里反复 OPEN/FETCH/CLOSE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "存储函数内 OPEN 并 RETURN",
+     "kind": "单因素"
+    },
+    {
+     "axis": "事务",
+     "replace": "事务内 OPEN + FETCH 后 ROLLBACK，再 FETCH",
+     "kind": "单因素"
+    },
+    {
+     "axis": "处理器",
+     "replace": "在 CONTINUE HANDLER 体内 OPEN/FETCH/CLOSE",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "游标绑定的 SELECT 在 OPEN 时才真正执行：子查询返回多行时报 1242 Subquery returns more than 1 row",
+    "游标可以查视图，取到 1:a",
+    "循环内可以反复 OPEN/FETCH/CLOSE（3 轮都取到第一行）",
+    "函数内可以 OPEN 并把结果 RETURN（返回 3）",
+    "事务内 OPEN + FETCH 后 ROLLBACK，再次 FETCH 仍能取到下一行（2）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/cursor-supp.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "OPEN 时子查询返回多行报 1242；视图游标取到 1:a；循环内三轮 OPEN/FETCH/CLOSE 都取到第一行；函数内 OPEN 返回 3；事务内 ROLLBACK 后再次 FETCH 取到 2"
+    }
+   ],
+   "unknown": [
+    "处理器体内 OPEN 的用例未真正触发：SET @x = 1/0 在当前 sql_mode 下不抛错（只产生告警），处理器未被调用，故该变体未验证"
+   ],
+   "branch_id": "15.6-OPEN#B3",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "游标状态",
+   "normal": [
+    "已声明未打开"
+   ],
+   "boundary": [
+    "刚 CLOSE 之后",
+    "读完全部行之后"
+   ],
+   "abnormal": [
+    "已打开 1325",
+    "未声明 1324"
+   ],
+   "note": "OPEN 要求已声明且未打开"
+  },
+  {
+   "axis": "结果集",
+   "normal": [
+    "多行",
+    "单行"
+   ],
+   "boundary": [
+    "空表"
+   ],
+   "abnormal": [
+    "底层表不存在 1146"
+   ],
+   "note": "空结果集 OPEN 成功"
+  },
+  {
+   "axis": "作用域",
+   "normal": [
+    "在声明块中打开",
+    "在内层块打开外层游标"
+   ],
+   "boundary": [
+    "内层块结束时未关闭"
+   ],
+   "abnormal": [
+    "跨块引用内层游标 1324"
+   ],
+   "note": "隐式关闭发生在声明块结束时"
+  },
+  {
+   "axis": "解析时机",
+   "normal": [
+    "OPEN 时执行 SELECT"
+   ],
+   "boundary": [
+    "表在创建后被删"
+   ],
+   "abnormal": [
+    "表不存在 1146"
+   ],
+   "note": "创建过程时不检查表"
+  },
+  {
+   "axis": "打开后行为",
+   "normal": [
+    "第一次 FETCH 取首行",
+    "重开后回到首行"
+   ],
+   "boundary": [
+    "空结果集第一次 FETCH 即 NOT FOUND"
+   ],
+   "abnormal": [
+    "重复打开 1325"
+   ],
+   "note": "游标不可回滚定位"
+  }
+ ],
+ "combinable": [
+  "与 DECLARE CURSOR / FETCH / CLOSE 组成完整生命周期",
+  "与 NOT FOUND 处理器组合检测空结果集",
+  "与 LOOP/WHILE/REPEAT 组合遍历",
+  "与嵌套块组合验证作用域与隐式关闭时机",
+  "与 DECLARE HANDLER 声明顺序组合：变量 → 游标 → 处理器；F2 conditions seq 54-56 在同一过程内 OPEN/FETCH/CLOSE 并设置处理器"
+ ],
+ "exclusive": [
+  "OPEN 只能打开已声明且当前未打开的游标",
+  "游标名只在声明它的块及其内层可见",
+  "CLOSE 之前不能重复 OPEN",
+  "游标打开后只能单向 FETCH，不能回退或跳过"
+ ],
+ "version_limits": [
+  "8.0.22 中重复 OPEN 报 1325，未声明游标报 1324（创建时即报）",
+  "8.0.22 中底层表在 OPEN 时解析，表不存在或已被删除都报 1146",
+  "8.0.22 中隐式关闭发生在声明游标的块结束时：在内层块打开外层游标后内层块结束不会关闭它"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S2/cursor-open-fetch-close.json",
+   "work/evidence/S2/cursor-supp.json",
+   "work/evidence/F2/conditions.json"
+  ],
+  "notes": "已实测：基本打开、重复打开 1325、未声明 1324、CLOSE 后重开、空结果集、读完后重开、内层块打开外层游标、跨块引用 1324、内层块结束不关闭外层游标（1325）、底层表被删后 OPEN 1146。未实测：并发修改下 asensitive 行为、OPEN 时的锁行为 补充实测（cursor-supp.json）：OPEN 时查询报错 1242、视图游标、循环内反复开关、函数内 OPEN、事务内 ROLLBACK 后继续 FETCH。"
+ },
+ "omissions": [
+  "未展开：游标打开期间底层表被并发修改时的可见性",
+  "未展开：OPEN 时 SELECT 抛错（如除零）时的行为",
+  "未展开：游标与事务回滚的关系"
+ ],
+ "next": [
+  "补测游标打开期间另一连接修改底层表时的读取结果",
+  "补测 OPEN 时 SELECT 表达式出错的行为"
+ ],
+ "notes_for_integrator": "-",
+ "card": {
+  "form": "OPEN 游标",
+  "aliases": "-",
+  "axes": "状态=未开|已开|刚关闭|读完后；查询=空集|多行|底层表已删；作用域=声明块|内层块|跨块引用；错误=重复打开|未声明|表不存在",
+  "variants": "改变状态，对比未开、已开与刚关闭后重开；改变查询，对比空集、多行与底层表被删；改变作用域，对比声明块、内层块与跨块引用",
+  "check": "记录打开是否成功、第一次 FETCH 的行、错误码 1325/1324/1146、隐式关闭发生在哪个块结束时",
+  "limits": "存储程序内使用；必须先声明；不能重复打开；底层表在 OPEN 时才解析"
+ }
+}

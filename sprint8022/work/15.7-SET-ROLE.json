@@ -1,0 +1,418 @@
+{
+ "id": "15.7-SET-ROLE",
+ "name": "SET ROLE",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.1.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/set-role.html",
+   "topic": "SET ROLE {DEFAULT | NONE | ALL | ALL EXCEPT role [, role] ... | role [, role] ...}；只影响当前会话的激活角色集合；用户直接获得的权限不受影响；DEFAULT 激活账户默认角色（登录时若 activate_all_roles_on_login 开启则激活全部已授予角色，否则隐式 SET ROLE DEFAULT）；ALL EXCEPT 后列出的角色不必存在或已授予；显式列出的角色必须已授予；角色省略 host 默认 %；SET DEFAULT ROLE 与 SET ROLE DEFAULT 不同"
+  },
+  {
+   "section": "8.2.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/using-roles.html",
+   "topic": "角色激活、默认角色、mandatory_roles"
+  },
+  {
+   "section": "8.2.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/privilege-changes.html",
+   "topic": "权限/角色变更生效时机"
+  }
+ ],
+ "syntax": "SET ROLE { DEFAULT | NONE | ALL | ALL EXCEPT role [, role] ... | role [, role] ... }；role 为 'name' 或 'name'@'host'（省略 host 为 '%'）。",
+ "optional_items": [
+  {
+   "item": "DEFAULT",
+   "meaning": "激活当前账户的默认角色；若任一默认角色无法激活则报错且不改变当前激活角色",
+   "range": "与 SET DEFAULT ROLE 配合",
+   "version": "8.0.22",
+   "source": "15.7.1.11"
+  },
+  {
+   "item": "NONE",
+   "meaning": "清空当前会话激活角色",
+   "range": "CURRENT_ROLE() 返回 NONE",
+   "version": "8.0.22",
+   "source": "15.7.1.11"
+  },
+  {
+   "item": "ALL",
+   "meaning": "激活已授予该账户的全部角色（含 mandatory_roles）",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.1.11"
+  },
+  {
+   "item": "ALL EXCEPT role...",
+   "meaning": "激活除指定角色外的全部已授予角色；列出的角色不必存在/已授予",
+   "range": "8.0.22 实测不存在角色不报错",
+   "version": "8.0.22",
+   "source": "15.7.1.11"
+  },
+  {
+   "item": "role [, role] ...",
+   "meaning": "激活指定角色；必须已授予账户",
+   "range": "未授予/不存在报 3530",
+   "version": "8.0.22",
+   "source": "15.7.1.11"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SET ROLE NONE / role [, role] ...",
+   "subject": "激活角色集合",
+   "preconditions": [
+    "root 已 GRANT role1、role2"
+   ],
+   "setup": [
+    "CREATE ROLE 'role1', 'role2'",
+    "GRANT 'role1', 'role2' TO 'root'@'localhost'"
+   ],
+   "action": "SET ROLE NONE",
+   "variations": [
+    {
+     "axis": "单角色",
+     "replace": "SET ROLE 'role1'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多角色",
+     "replace": "SET ROLE 'role1', 'role2'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "清空",
+     "replace": "SET ROLE NONE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SELECT CURRENT_ROLE() 的激活角色列表与格式（反引号 `role`@`%`，逗号分隔）",
+    "NONE 时返回 NONE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      91,
+      92,
+      93,
+      94,
+      103,
+      104
+     ],
+     "proves": "SET ROLE NONE 后 CURRENT_ROLE()='NONE'；SET ROLE 'role1' 与多角色激活成功，CURRENT_ROLE() 按顺序列出"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SET-ROLE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SET ROLE ALL / ALL EXCEPT role...",
+   "subject": "全部激活与排除",
+   "preconditions": [
+    "root 已 GRANT role1、role2"
+   ],
+   "setup": [
+    "CREATE ROLE 'role1', 'role2'",
+    "GRANT 'role1', 'role2' TO 'root'@'localhost'"
+   ],
+   "action": "SET ROLE ALL",
+   "variations": [
+    {
+     "axis": "ALL",
+     "replace": "CURRENT_ROLE() 返回两个角色",
+     "kind": "单因素"
+    },
+    {
+     "axis": "ALL EXCEPT 已授予角色",
+     "replace": "SET ROLE ALL EXCEPT 'role2' 返回 role1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "ALL EXCEPT 不存在角色",
+     "replace": "SET ROLE ALL EXCEPT 'nosuchrole' 不报错，返回两个角色",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法非法",
+     "replace": "SET ROLE 'role1' EXCEPT 'role2'（1064）；SET ROLE ALL EXCEPT（1064）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "CURRENT_ROLE() 角色集合",
+    "ALL EXCEPT 中不存在角色是否报错",
+    "EXCEPT 只能跟在 ALL 后"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      95,
+      96,
+      97,
+      98,
+      99,
+      100,
+      107,
+      108
+     ],
+     "proves": "SET ROLE ALL 激活全部已授予角色；ALL EXCEPT 'role2' 仅剩 role1；ALL EXCEPT 不存在角色不报错；非 ALL 形式的 EXCEPT 与空 EXCEPT 报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SET-ROLE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SET ROLE DEFAULT",
+   "subject": "默认角色激活",
+   "preconditions": [
+    "已通过 SET DEFAULT ROLE 设置默认角色"
+   ],
+   "setup": [
+    "CREATE ROLE 'role1'",
+    "GRANT 'role1' TO 'root'@'localhost'",
+    "SET DEFAULT ROLE 'role1' TO 'root'@'localhost'"
+   ],
+   "action": "SET ROLE DEFAULT",
+   "variations": [
+    {
+     "axis": "默认角色存在",
+     "replace": "CURRENT_ROLE() 返回 role1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "默认角色设为 NONE 后",
+     "replace": "SET DEFAULT ROLE NONE 后 SET ROLE DEFAULT，CURRENT_ROLE() 返回 NONE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "CURRENT_ROLE() 与账户默认角色一致"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      109,
+      110,
+      111,
+      112
+     ],
+     "proves": "SET DEFAULT ROLE 'role1' 后 SET ROLE DEFAULT 激活 role1；将默认角色设为 NONE 后 SET ROLE DEFAULT 使 CURRENT_ROLE()='NONE'"
+    }
+   ],
+   "unknown": [
+    "默认角色无法激活时 SET ROLE DEFAULT 报错且保持原激活集合的行为未构造（需删角色/别名等）"
+   ],
+   "branch_id": "15.7-SET-ROLE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "SET ROLE 未授予/不存在角色",
+   "subject": "依赖条件",
+   "preconditions": [
+    "角色 rungranted 未授予；nosuchrole 不存在"
+   ],
+   "setup": [
+    "CREATE ROLE 'rungranted'"
+   ],
+   "action": "SET ROLE 'rungranted'",
+   "variations": [
+    {
+     "axis": "不存在角色",
+     "replace": "SET ROLE 'nosuchrole'（3530）",
+     "kind": "负例"
+    },
+    {
+     "axis": "ALL EXCEPT 不存在角色",
+     "replace": "不报错（对照）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误码 3530 与错误信息",
+    "当前激活角色是否保持不变"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      105,
+      106
+     ],
+     "proves": "未授予角色与不存在角色均报 3530 'is not granted to root@localhost'"
+    }
+   ],
+   "unknown": [
+    "失败后 CURRENT_ROLE() 是否保持旧值未在下一步读取"
+   ],
+   "branch_id": "15.7-SET-ROLE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "SET ROLE 与直接权限/mandatory_roles/登录激活",
+   "subject": "权限与生效范围",
+   "preconditions": [
+    "用户直接授权、mandatory_roles、activate_all_roles_on_login 等环境"
+   ],
+   "setup": [],
+   "action": "SET ROLE（权限影响观察）",
+   "variations": [
+    {
+     "axis": "直接权限不受影响",
+     "replace": "文档：直接授予的权限不随 SET ROLE 变化",
+     "kind": "单因素"
+    },
+    {
+     "axis": "mandatory_roles",
+     "replace": "未在 SET ROLE 中构造 mandatory 角色",
+     "kind": "单因素"
+    },
+    {
+     "axis": "登录激活",
+     "replace": "未以目标用户重新连接",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "实际可访问对象与 CURRENT_ROLE()"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 固定 root，root 直接拥有全部权限，无法观察角色带来的权限差异；mandatory_roles 与登录激活未测"
+   ],
+   "branch_id": "15.7-SET-ROLE#B5",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "角色集合",
+   "normal": [
+    "DEFAULT",
+    "NONE",
+    "ALL",
+    "role,..."
+   ],
+   "boundary": [
+    "ALL EXCEPT 已授予角色",
+    "ALL EXCEPT 不存在角色"
+   ],
+   "abnormal": [
+    "未授予角色（3530）",
+    "角色不存在（3530）",
+    "非 ALL 的 EXCEPT（1064）",
+    "空 EXCEPT（1064）"
+   ],
+   "note": "ALL EXCEPT 后的角色不必存在或已授予"
+  },
+  {
+   "axis": "角色名",
+   "normal": [
+    "省略主机默认 %",
+    "显式 @host"
+   ],
+   "boundary": [
+    "CURRENT_ROLE() 输出带反引号"
+   ],
+   "abnormal": [
+    "非法角色名（未测）"
+   ],
+   "note": "输出格式 `role`@`%`"
+  },
+  {
+   "axis": "默认角色",
+   "normal": [
+    "已设默认角色",
+    "默认角色 NONE"
+   ],
+   "boundary": [
+    "DEFAULT 激活"
+   ],
+   "abnormal": [
+    "默认角色无法激活（未测）"
+   ],
+   "note": "与 SET DEFAULT ROLE 配合"
+  },
+  {
+   "axis": "会话范围",
+   "normal": [
+    "当前会话"
+   ],
+   "boundary": [
+    "新连接默认角色自动激活（未测）"
+   ],
+   "abnormal": [
+    "跨会话影响（文档：不跨会话）"
+   ],
+   "note": "不影响其他会话"
+  },
+  {
+   "axis": "权限环境",
+   "normal": [
+    "root 直接拥有全部权限"
+   ],
+   "boundary": [
+    "mandatory_roles"
+   ],
+   "abnormal": [
+    "无激活角色所需权限（未测）"
+   ],
+   "note": "权限效果只在非 root 会话可观察"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE ROLE、GRANT role、SET DEFAULT ROLE、DROP ROLE、REVOKE role 组合",
+  "可与 CURRENT_ROLE()、SHOW GRANTS、INFORMATION_SCHEMA.APPLICABLE_ROLES 对照",
+  "与 activate_all_roles_on_login、mandatory_roles 变量交互"
+ ],
+ "exclusive": [
+  "只有 ALL 后能跟 EXCEPT",
+  "显式列出的角色必须已授予（3530）；ALL EXCEPT 列出的角色不必",
+  "SET ROLE 只改变当前会话激活角色，不修改账户默认角色",
+  "直接授予的权限不受激活角色影响"
+ ],
+ "version_limits": [
+  "8.0.22 实测：DEFAULT/NONE/ALL/ALL EXCEPT/角色列表均可用；未授予与不存在均报 3530",
+  "SET ROLE 自 8.0.0 引入；8.0.22 无版本排除项",
+  "activate_all_roles_on_login 与 mandatory_roles 为 8.0 系统变量"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/set_show.json"
+  ],
+  "notes": "覆盖全部角色集合形式、语法边界、未授予/不存在错误；未用非 root 会话验证权限效果、mandatory_roles 影响、跨会话与登录默认激活"
+ },
+ "omissions": [
+  "未在非 root 会话验证角色带来的实际对象权限",
+  "未验证 mandatory_roles 对 SET ROLE 的影响",
+  "未验证 SET ROLE DEFAULT 激活失败时保持旧激活集合",
+  "未验证 activate_all_roles_on_login"
+ ],
+ "next": [
+  "以具备最小权限的用户登录，验证 SET ROLE 前后可访问对象",
+  "设置 mandatory_roles 后观察 SET ROLE ALL/NONE 的结果",
+  "验证登录时默认角色自动激活与 activate_all_roles_on_login"
+ ],
+ "notes_for_integrator": "①CURRENT_ROLE() 的格式为 `role1`@`%`,`role2`@`%`（带反引号）；②SET ROLE 未授予/不存在都报 3530；③ALL EXCEPT 后的角色不必存在或已授予；④probe 固定 root，权限效果未验证。",
+ "card": {
+  "form": "SET ROLE {DEFAULT | NONE | ALL | ALL EXCEPT role [, role] ... | role [, role] ...}",
+  "aliases": "-",
+  "axes": "集合=DEFAULT|NONE|ALL|角色列表|ALL EXCEPT；角色存在性=已授予|未授予|不存在；角色名=默认主机%|显式主机；会话=当前会话|新连接；环境=root 直接全权|mandatory_roles|activate_all_roles_on_login",
+  "variants": "把集合在 NONE/ALL/角色列表/DEFAULT 间切换，用 CURRENT_ROLE() 观察；加 ALL EXCEPT 已授予角色与不存在角色，观察结果差异；给未授予/不存在角色，观察 3530；写非 ALL 的 EXCEPT 或空 EXCEPT，观察 1064；设默认角色后 SET ROLE DEFAULT 观察激活",
+  "check": "SELECT CURRENT_ROLE() 的集合与格式、错误 3530/1064、直接权限是否受影响",
+  "limits": "仅影响当前会话激活角色；显式角色须已授予；ALL EXCEPT 角色不必存在；DEFAULT 激活失败则保持原集合；不改变账户默认角色"
+ }
+}

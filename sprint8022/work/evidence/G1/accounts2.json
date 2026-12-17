@@ -1,0 +1,1268 @@
+{
+ "label": "账户管理补充：COMMENT/ATTRIBUTE、随机密码与 RETAIN/REPLACE、CURRENT_USER、密码/资源/锁定边界、8.0.27 MFA 排除（MySQL 8.0.22 隔离实例）",
+ "run_id": "probe-20261216T024734Z-4e02b7",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-xc2cf3cb/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "CREATE USER COMMENT alone",
+   "sql": "CREATE USER 'ua'@'localhost' COMMENT 'hello'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.05
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "CREATE USER ATTRIBUTE alone",
+   "sql": "CREATE USER 'ub'@'localhost' ATTRIBUTE '{\"a\":1}'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.59
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "CREATE USER COMMENT+ATTRIBUTE syntax",
+   "sql": "CREATE USER 'uc'@'localhost' COMMENT 'hello' ATTRIBUTE '{\"a\":1}'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ATTRIBUTE '{\"a\":1}'' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ATTRIBUTE '{\"a\":1}'' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.33
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "CREATE USER auth ATTRIBUTE",
+   "sql": "CREATE USER 'ud'@'localhost' IDENTIFIED BY 'x' ATTRIBUTE '{\"a\":1}'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.07
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "CREATE USER no auth empty password",
+   "sql": "CREATE USER 'ue'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.44
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "CREATE USER plugin no auth",
+   "sql": "CREATE USER 'uf'@'localhost' IDENTIFIED WITH mysql_native_password",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "CREATE USER AS hash",
+   "sql": "CREATE USER 'ug'@'localhost' IDENTIFIED WITH mysql_native_password AS '*0000000000000000000000000000000000000000'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "CREATE USER host default",
+   "sql": "CREATE USER 'uh' IDENTIFIED BY 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.88
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "observe host default %",
+   "sql": "SHOW CREATE USER 'uh'@'%'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'uh'@'%' IDENTIFIED WITH 'caching_sha2_password' AS '$A$005$\\'aBy4R0f\\'\u00033Z\\n>a\u0001\\\"w\u001f0LHqrvfb56iLJNe2VgcJcpTDCVIrb.psL8rIqzsgF1g4' REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for uh@%"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "CREATE USER empty name",
+   "sql": "CREATE USER ''@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "observe anonymous",
+   "sql": "SHOW CREATE USER ''@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER ''@'localhost' IDENTIFIED WITH 'caching_sha2_password' REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for @localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "observe comment alone",
+   "sql": "SHOW CREATE USER 'ua'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'ua'@'localhost' IDENTIFIED WITH 'caching_sha2_password' REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT ATTRIBUTE '{\"comment\": \"hello\"}'"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for ua@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "observe attribute alone",
+   "sql": "SHOW CREATE USER 'ub'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'ub'@'localhost' IDENTIFIED WITH 'caching_sha2_password' REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT ATTRIBUTE '{\"a\": 1}'"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for ub@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "ALTER USER missing COMMENT",
+   "sql": "ALTER USER 'um'@'localhost' COMMENT 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation ALTER USER failed for 'um'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation ALTER USER failed for 'um'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.62
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "create um",
+   "sql": "CREATE USER 'um'@'localhost' IDENTIFIED BY 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.89
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "ALTER USER ATTRIBUTE",
+   "sql": "ALTER USER 'um'@'localhost' ATTRIBUTE '{\"k\":\"v\"}'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "observe attribute alter",
+   "sql": "SHOW CREATE USER 'um'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'um'@'localhost' IDENTIFIED WITH 'caching_sha2_password' AS '$A$005$ %\u0013l\u001d\u0012)^;\u0016\u000e0/.\u0013:\u0001\u0001u\u000ehpwRafW41go0CNv01r3Pb7rRZb0TQLmBm5GNZMC3avB' REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT ATTRIBUTE '{\"k\": \"v\"}'"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for um@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "ALTER USER ATTRIBUTE merge",
+   "sql": "ALTER USER 'um'@'localhost' ATTRIBUTE '{\"k2\":2}'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "observe attribute merge",
+   "sql": "SHOW CREATE USER 'um'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'um'@'localhost' IDENTIFIED WITH 'caching_sha2_password' AS '$A$005$ %\u0013l\u001d\u0012)^;\u0016\u000e0/.\u0013:\u0001\u0001u\u000ehpwRafW41go0CNv01r3Pb7rRZb0TQLmBm5GNZMC3avB' REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT ATTRIBUTE '{\"k\": \"v\", \"k2\": 2}'"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for um@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "ALTER USER COMMENT+ATTRIBUTE syntax",
+   "sql": "ALTER USER 'um'@'localhost' COMMENT 'c' ATTRIBUTE '{\"k\":1}'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ATTRIBUTE '{\"k\":1}'' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ATTRIBUTE '{\"k\":1}'' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "observe user attributes table",
+   "sql": "SELECT USER_NAME, ATTRIBUTE FROM INFORMATION_SCHEMA.USER_ATTRIBUTES WHERE USER_NAME IN ('ua','ub','uc','ud','um') ORDER BY USER_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1054,
+   "message": "Unknown column 'USER_NAME' in 'field list'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1054,
+     "Unknown column 'USER_NAME' in 'field list'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.59
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "SET PASSWORD TO RANDOM",
+   "sql": "SET PASSWORD FOR 'ua'@'localhost' TO RANDOM",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "ua",
+     "localhost",
+     "i[T:F<xbHVfzs9]!nPtY"
+    ]
+   ],
+   "columns": [
+    "user",
+    "host",
+    "generated password"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 2.37
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "SET PASSWORD literal after random",
+   "sql": "SET PASSWORD FOR 'ua'@'localhost' = 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.54
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "SET PASSWORD for plugin no auth",
+   "sql": "SET PASSWORD FOR 'uf'@'localhost' = 'y'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "create ul",
+   "sql": "CREATE USER 'ul'@'localhost' IDENTIFIED BY 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.54
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "SET PASSWORD RETAIN other",
+   "sql": "SET PASSWORD FOR 'ul'@'localhost' = 'new' RETAIN CURRENT PASSWORD",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.95
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "SET PASSWORD RETAIN empty current",
+   "sql": "SET PASSWORD FOR 'ue'@'localhost' = 'new' RETAIN CURRENT PASSWORD",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3878,
+   "message": "Empty password can not be retained as second password for user 'ue'@'localhost'.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3878,
+     "Empty password can not be retained as second password for user 'ue'@'localhost'."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 2.13
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "SET PASSWORD empty",
+   "sql": "SET PASSWORD FOR 'ul'@'localhost' = ''",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "SET PASSWORD REPLACE other user",
+   "sql": "SET PASSWORD FOR 'ul'@'localhost' = 'abc' REPLACE 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3893,
+   "message": "Do not specify the current password while changing it for other users.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3893,
+     "Do not specify the current password while changing it for other users."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 2.05
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "SET PASSWORD current REPLACE wrong",
+   "sql": "SET PASSWORD = 'final' REPLACE 'wrong'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3891,
+   "message": "Incorrect current password. Specify the correct password which has to be replaced.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3891,
+     "Incorrect current password. Specify the correct password which has to be replaced."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 2.37
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "ALTER USER CURRENT_USER comment",
+   "sql": "ALTER USER CURRENT_USER() COMMENT 'root comment'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "observe current user comment",
+   "sql": "SHOW CREATE USER CURRENT_USER()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'root'@'localhost' IDENTIFIED WITH 'caching_sha2_password' REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT ATTRIBUTE '{\"comment\": \"root comment\"}'"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for root@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "ALTER USER USER() comment",
+   "sql": "ALTER USER USER() COMMENT 'user() comment'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'COMMENT 'user() comment'' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'COMMENT 'user() comment'' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "observe current user comment2",
+   "sql": "SHOW CREATE USER CURRENT_USER()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'root'@'localhost' IDENTIFIED WITH 'caching_sha2_password' REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT ATTRIBUTE '{\"comment\": \"root comment\"}'"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for root@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "ALTER USER CURRENT_USER unlock",
+   "sql": "ALTER USER CURRENT_USER() ACCOUNT UNLOCK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "ALTER USER failed login unbounded",
+   "sql": "ALTER USER 'ul'@'localhost' FAILED_LOGIN_ATTEMPTS 2 PASSWORD_LOCK_TIME UNBOUNDED",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "ALTER USER lock time 0",
+   "sql": "ALTER USER 'ul'@'localhost' PASSWORD_LOCK_TIME 0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "ALTER USER failed attempts out of range",
+   "sql": "ALTER USER 'ul'@'localhost' FAILED_LOGIN_ATTEMPTS 40000",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1525,
+   "message": "Incorrect FAILED_LOGIN_ATTEMPTS value: '40000'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1525,
+     "Incorrect FAILED_LOGIN_ATTEMPTS value: '40000'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "ALTER USER expire interval 0",
+   "sql": "ALTER USER 'ul'@'localhost' PASSWORD EXPIRE INTERVAL 0 DAY",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1525,
+   "message": "Incorrect DAY value: '0'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1525,
+     "Incorrect DAY value: '0'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "ALTER USER expire interval max+1",
+   "sql": "ALTER USER 'ul'@'localhost' PASSWORD EXPIRE INTERVAL 65536 DAY",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1525,
+   "message": "Incorrect DAY value: '65536'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1525,
+     "Incorrect DAY value: '65536'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "ALTER USER history 0",
+   "sql": "ALTER USER 'ul'@'localhost' PASSWORD HISTORY 0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "ALTER USER history out of range",
+   "sql": "ALTER USER 'ul'@'localhost' PASSWORD HISTORY 40000",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "ALTER USER reuse 0",
+   "sql": "ALTER USER 'ul'@'localhost' PASSWORD REUSE INTERVAL 0 DAY",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "ALTER USER password require current",
+   "sql": "ALTER USER 'ul'@'localhost' PASSWORD REQUIRE CURRENT OPTIONAL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "ALTER USER max queries 0",
+   "sql": "ALTER USER 'ul'@'localhost' MAX_QUERIES_PER_HOUR 0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'MAX_QUERIES_PER_HOUR 0' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'MAX_QUERIES_PER_HOUR 0' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "ALTER USER max user connections 0",
+   "sql": "ALTER USER 'ul'@'localhost' MAX_USER_CONNECTIONS 0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'MAX_USER_CONNECTIONS 0' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'MAX_USER_CONNECTIONS 0' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "ALTER USER max user connections 1",
+   "sql": "ALTER USER 'ul'@'localhost' MAX_USER_CONNECTIONS 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'MAX_USER_CONNECTIONS 1' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'MAX_USER_CONNECTIONS 1' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "ALTER USER require ssl and x509",
+   "sql": "ALTER USER 'ul'@'localhost' REQUIRE SSL AND X509",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'AND X509' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'AND X509' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "ALTER USER require and resource",
+   "sql": "ALTER USER 'ul'@'localhost' REQUIRE SSL WITH MAX_USER_CONNECTIONS 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "ALTER USER issuer subject",
+   "sql": "ALTER USER 'ul'@'localhost' REQUIRE ISSUER 'CN=a' SUBJECT 'CN=b'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.47
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "ALTER USER cipher",
+   "sql": "ALTER USER 'ul'@'localhost' REQUIRE CIPHER 'ECDHE-RSA-AES128-SHA'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "ALTER USER require none",
+   "sql": "ALTER USER 'ul'@'localhost' REQUIRE NONE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 53,
+   "conn": "c1",
+   "label": "ALTER USER REPLACE other user",
+   "sql": "ALTER USER 'ul'@'localhost' IDENTIFIED BY 'abc' REPLACE 'wrong'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3893,
+   "message": "Do not specify the current password while changing it for other users.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3893,
+     "Do not specify the current password while changing it for other users."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 2.02
+  },
+  {
+   "seq": 54,
+   "conn": "c1",
+   "label": "ALTER USER discard old",
+   "sql": "ALTER USER 'ul'@'localhost' DISCARD OLD PASSWORD",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 55,
+   "conn": "c1",
+   "label": "ALTER USER retain",
+   "sql": "ALTER USER 'ul'@'localhost' IDENTIFIED BY 'bbb' RETAIN CURRENT PASSWORD",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3878,
+   "message": "Empty password can not be retained as second password for user 'ul'@'localhost'.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3878,
+     "Empty password can not be retained as second password for user 'ul'@'localhost'."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 1.93
+  },
+  {
+   "seq": 56,
+   "conn": "c1",
+   "label": "ALTER USER discard old after retain",
+   "sql": "ALTER USER 'ul'@'localhost' DISCARD OLD PASSWORD",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 57,
+   "conn": "c1",
+   "label": "ALTER USER MFA ADD 8.0.27",
+   "sql": "ALTER USER 'ul'@'localhost' ADD 2 FACTOR IDENTIFIED BY 'z'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ADD 2 FACTOR IDENTIFIED BY 'z'' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ADD 2 FACTOR IDENTIFIED BY 'z'' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 58,
+   "conn": "c1",
+   "label": "ALTER USER AND MFA 8.0.27",
+   "sql": "ALTER USER 'ul'@'localhost' IDENTIFIED BY 'x' AND IDENTIFIED BY 'y'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'AND IDENTIFIED BY 'y'' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'AND IDENTIFIED BY 'y'' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 59,
+   "conn": "c1",
+   "label": "CREATE USER combined options",
+   "sql": "CREATE USER 'uz'@'localhost' REQUIRE NONE WITH MAX_USER_CONNECTIONS 2 PASSWORD EXPIRE INTERVAL 30 DAY ACCOUNT UNLOCK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 60,
+   "conn": "c1",
+   "label": "observe combined",
+   "sql": "SHOW CREATE USER 'uz'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'uz'@'localhost' IDENTIFIED WITH 'caching_sha2_password' REQUIRE NONE WITH MAX_USER_CONNECTIONS 2 PASSWORD EXPIRE INTERVAL 30 DAY ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for uz@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 61,
+   "conn": "c1",
+   "label": "cleanup",
+   "sql": "DROP USER 'ua'@'localhost', 'ub'@'localhost', 'uc'@'localhost', 'ud'@'localhost', 'ue'@'localhost', 'uf'@'localhost', 'ug'@'localhost', 'uh'@'%', ''@'localhost', 'um'@'localhost', 'ul'@'localhost', 'uz'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation DROP USER failed for 'uc'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation DROP USER failed for 'uc'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 1.21
+  }
+ ]
+}

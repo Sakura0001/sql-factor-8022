@@ -1,0 +1,446 @@
+{
+ "id": "15.1-DROP-SPATIAL-REFERENCE-SYSTEM",
+ "name": "DROP SPATIAL REFERENCE SYSTEM",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.1.31",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/drop-spatial-reference-system.html",
+   "topic": "DROP SPATIAL REFERENCE SYSTEM 语法、SRID 范围与保留区间、被列引用时的错误"
+  },
+  {
+   "section": "13.4.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-reference-systems.html",
+   "topic": "空间参考系定义与 SRID 取值"
+  },
+  {
+   "section": "28.3.14",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-st-geometry-columns-table.html",
+   "topic": "用 ST_GEOMETRY_COLUMNS 定位引用 SRID 的列"
+  }
+ ],
+ "syntax": "DROP SPATIAL REFERENCE SYSTEM [IF EXISTS] srid；srid 为 32 位无符号整数。从数据字典中删除空间参考系定义；需要 SUPER 权限；SRID 不存在时报错，加 IF EXISTS 时改为告警；SRID 被某个表的列使用时报错；SRID 0 有效但不能用该语句删除；落在保留区间时产生告警（[0,32767] EPSG、[60000000,69999999] EPSG、[2000000000,2147483647] MySQL）。",
+ "optional_items": [
+  {
+   "item": "IF EXISTS",
+   "meaning": "SRS 不存在时不报错",
+   "range": "实测产生 Warning 3519（注意是 Warning 而不是 Note）",
+   "version": "8.0.22",
+   "source": "15.1.31"
+  },
+  {
+   "item": "srid",
+   "meaning": "空间参考系编号",
+   "range": "32 位无符号整数；0 不可删（3714）；超出范围报 1690；负数与字符串报 1064",
+   "version": "8.0.22",
+   "source": "15.1.31"
+  },
+  {
+   "item": "ST_GEOMETRY_COLUMNS 依赖查询",
+   "meaning": "删除前查询 INFORMATION_SCHEMA.ST_GEOMETRY_COLUMNS WHERE SRS_ID=n",
+   "range": "被列引用时删除报 3716；查询可列出依赖列",
+   "version": "8.0.22",
+   "source": "15.1.31"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DROP SPATIAL REFERENCE SYSTEM 100000",
+   "subject": "自定义 SRS 100000",
+   "preconditions": [
+    "隔离实例",
+    "SRS 100000 已创建且未被任何列引用"
+   ],
+   "setup": [
+    "CREATE SPATIAL REFERENCE SYSTEM 100000 NAME 'Greek copy' DEFINITION '<完整 WKT>'",
+    "SELECT SRS_ID, SRS_NAME FROM information_schema.ST_SPATIAL_REFERENCE_SYSTEMS WHERE SRS_ID=100000"
+   ],
+   "action": "DROP SPATIAL REFERENCE SYSTEM 100000",
+   "variations": [
+    {
+     "axis": "保护",
+     "replace": "DROP SPATIAL REFERENCE SYSTEM IF EXISTS 100000（重复删除）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "保护",
+     "replace": "DROP SPATIAL REFERENCE SYSTEM 100000（无 IF EXISTS 重复删除）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "依赖",
+     "replace": "有列引用该 SRID 时删除",
+     "kind": "边界"
+    },
+    {
+     "axis": "重复创建",
+     "replace": "删除后再次 CREATE 同 SRID / 重复创建同 SRID",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ST_SPATIAL_REFERENCE_SYSTEMS 中该 SRS 是否消失",
+    "重复删除无 IF EXISTS 报 3548；有 IF EXISTS 时产生 Warning 3519",
+    "重复创建同 SRID 报 3712",
+    "删除后可以重新创建同 SRID"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/drop-srs-custom.json",
+     "seq": [
+      3,
+      4,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "自定义 SRS 可创建并删除；删除后 ST_SPATIAL_REFERENCE_SYSTEMS 中不再存在；可重新创建同 SRID；重复创建报 3712"
+    },
+    {
+     "run": "work/evidence/C/drop-spatial-reference-system.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "proves": "不存在的 SRID 报 3548；加 IF EXISTS 成功并产生 Warning 3519"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-SPATIAL-REFERENCE-SYSTEM#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP SPATIAL REFERENCE SYSTEM 4120（有列引用）",
+   "subject": "被几何列引用的 SRID",
+   "preconditions": [
+    "表中存在 SRID 4120 的 POINT 列"
+   ],
+   "setup": [
+    "CREATE TABLE g(id INT, pt POINT NOT NULL SRID 4120)",
+    "SELECT * FROM information_schema.ST_GEOMETRY_COLUMNS WHERE SRS_ID=4120"
+   ],
+   "action": "DROP SPATIAL REFERENCE SYSTEM 4120",
+   "variations": [
+    {
+     "axis": "保护",
+     "replace": "DROP SPATIAL REFERENCE SYSTEM IF EXISTS 4120",
+     "kind": "单因素"
+    },
+    {
+     "axis": "依赖",
+     "replace": "ALTER TABLE g DROP COLUMN pt 之后再删除",
+     "kind": "单因素"
+    },
+    {
+     "axis": "依赖",
+     "replace": "改列的 SRID 而不是删列",
+     "kind": "单因素候选"
+    }
+   ],
+   "observe": [
+    "被列引用时报 3716 Can't modify SRID 4120. There is at least one column depending on it.（加 IF EXISTS 也是错误）",
+    "ST_GEOMETRY_COLUMNS 中该列消失后可成功删除",
+    "删除系统保留区间的 SRS 时附带 Warning 3715"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/drop-srs-column-dependency.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "有列引用时报 3716 且加 IF EXISTS 仍报错；删除该列后 ST_GEOMETRY_COLUMNS 为空且 DROP 成功并带 Warning 3715"
+    },
+    {
+     "run": "work/evidence/C/drop-srs-custom.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "自定义 SRS 被列引用时同样报 3716，删除列后可删除"
+    }
+   ],
+   "unknown": [
+    "改列 SRID 后再删除 SRS 的分支未测"
+   ],
+   "branch_id": "15.1-DROP-SPATIAL-REFERENCE-SYSTEM#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP SPATIAL REFERENCE SYSTEM 0 / 4326 / 4294967296",
+   "subject": "SRID 取值边界与保留区间",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "（无）"
+   ],
+   "action": "DROP SPATIAL REFERENCE SYSTEM 0",
+   "variations": [
+    {
+     "axis": "边界",
+     "replace": "SRID 4294967295（32 位无符号上限）",
+     "kind": "边界"
+    },
+    {
+     "axis": "边界",
+     "replace": "SRID 4294967296（超出范围）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "SRID -1 / '100000'（字符串）/ 不带 SRID",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "保留区间",
+     "replace": "删除系统 SRS 4326（EPSG 保留区间）",
+     "kind": "边界"
+    },
+    {
+     "axis": "保留区间",
+     "replace": "SRID 2000000000（MySQL 保留区间）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "SRID 0 报 3714 SRID 0 is not modifiable（加 IF EXISTS 也是错误）",
+    "超出 32 位范围报 1690；负数、字符串、缺参数报 1064",
+    "删除 EPSG 保留区间的系统 SRS 成功但带 Warning 3715",
+    "不存在的保留区间 SRID 报 3548"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/drop-spatial-reference-system.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      23,
+      24,
+      25,
+      27,
+      29,
+      31,
+      32
+     ],
+     "proves": "SRID 0 报 3714；删除 4326 成功并带 Warning 3715；4294967296 报 1690；4294967295 与 2000000000、1000 报 3548；负数/字符串/缺参数报 1064"
+    }
+   ],
+   "unknown": [
+    "该 run 在一次性隔离实例中删除了系统 SRS 4326，属于破坏性操作，不应在非隔离环境复现"
+   ],
+   "branch_id": "15.1-DROP-SPATIAL-REFERENCE-SYSTEM#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP SPATIAL REFERENCE SYSTEM 与 information_schema 列名",
+   "subject": "观察用的元数据视图",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "SHOW COLUMNS FROM information_schema.ST_SPATIAL_REFERENCE_SYSTEMS"
+   ],
+   "action": "SELECT SRS_ID, SRS_NAME, ORGANIZATION, ORGANIZATION_COORDSYS_ID, DEFINITION FROM information_schema.ST_SPATIAL_REFERENCE_SYSTEMS",
+   "variations": [
+    {
+     "axis": "列名",
+     "replace": "误用 SRS_ORGANIZATION / SRS_DEFINITION 列名",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "8.0.22 的 ST_SPATIAL_REFERENCE_SYSTEMS 列名为 SRS_NAME / SRS_ID / ORGANIZATION / ORGANIZATION_COORDSYS_ID / DEFINITION / DESCRIPTION",
+    "误用 SRS_ORGANIZATION 或 SRS_DEFINITION 报 1054"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/C/drop-srs-column-dependency.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6
+     ],
+     "proves": "SRS_ID 与 SRS_NAME 可从 ST_SPATIAL_REFERENCE_SYSTEMS 查询，ST_GEOMETRY_COLUMNS 可列出引用该 SRID 的列"
+    }
+   ],
+   "unknown": [
+    "列名清单（SRS_NAME/SRS_ID/ORGANIZATION/ORGANIZATION_COORDSYS_ID/DEFINITION/DESCRIPTION）来自一次未保存为 run 文件的 SHOW COLUMNS 查询，未作为证据引用"
+   ],
+   "branch_id": "15.1-DROP-SPATIAL-REFERENCE-SYSTEM#B4",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "依赖",
+   "normal": [
+    "无列引用"
+   ],
+   "boundary": [
+    "有列引用 3716",
+    "删除列后"
+   ],
+   "abnormal": [
+    "列仍在但 SRS 被删"
+   ],
+   "note": "IF EXISTS 不能绕过依赖检查"
+  },
+  {
+   "axis": "目标",
+   "normal": [
+    "存在的自定义 SRS"
+   ],
+   "boundary": [
+    "系统 SRS",
+    "保留区间 SRID"
+   ],
+   "abnormal": [
+    "不存在的 SRID 3548",
+    "SRID 0 3714"
+   ],
+   "note": "系统 SRS 被删后升级时可能重建"
+  },
+  {
+   "axis": "取值",
+   "normal": [
+    "普通无符号整数"
+   ],
+   "boundary": [
+    "4294967295"
+   ],
+   "abnormal": [
+    "4294967296 1690",
+    "负数 1064",
+    "字符串 1064",
+    "缺参数 1064"
+   ],
+   "note": "SRID 为 32 位无符号整数"
+  },
+  {
+   "axis": "保护",
+   "normal": [
+    "IF EXISTS",
+    "无"
+   ],
+   "boundary": [
+    "对存在的 SRS 加 IF EXISTS"
+   ],
+   "abnormal": [
+    "无 IF EXISTS 删不存在 SRS 3548"
+   ],
+   "note": "IF EXISTS 产生的是 Warning 3519"
+  },
+  {
+   "axis": "变更后状态",
+   "normal": [
+    "ST_SPATIAL_REFERENCE_SYSTEMS 中消失",
+    "ST_GEOMETRY_COLUMNS 无引用"
+   ],
+   "boundary": [
+    "可重新创建同 SRID"
+   ],
+   "abnormal": [
+    "重复创建 3712"
+   ],
+   "note": "DDL 要分清删除后的对象状态"
+  },
+  {
+   "axis": "依赖核查",
+   "normal": [
+    "ST_GEOMETRY_COLUMNS 无引用时删除",
+    "先改列 SRID 再删除"
+   ],
+   "boundary": [
+    "多个列引用同一 SRID",
+    "系统自带 SRS 删除后的升级行为"
+   ],
+   "abnormal": [
+    "被引用 3716",
+    "IF EXISTS 的 Warning 3519 级别"
+   ],
+   "note": "已有 C 证据覆盖；本轮补充手册依据"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE SPATIAL REFERENCE SYSTEM 组合观察生命周期",
+  "可与 information_schema.ST_SPATIAL_REFERENCE_SYSTEMS、ST_GEOMETRY_COLUMNS 对照",
+  "可与几何列的 SRID 属性、ALTER TABLE DROP COLUMN 组合"
+ ],
+ "exclusive": [
+  "SRID 0 不能被删除",
+  "被列引用的 SRID 不能被删除（IF EXISTS 也无效）",
+  "需要 SUPER 权限",
+  "落在保留区间的 SRID 删除时会带告警且不建议执行"
+ ],
+ "version_limits": [
+  "8.0.22 中 IF EXISTS 的告警级别是 Warning 3519（不是 Note）",
+  "8.0.22 中不存在的 SRID 报 3548；SRID 0 报 3714；被列引用报 3716；超出 32 位无符号范围报 1690",
+  "information_schema.ST_SPATIAL_REFERENCE_SYSTEMS 在 8.0.22 的列名为 ORGANIZATION / ORGANIZATION_COORDSYS_ID / DEFINITION（不是 SRS_ORGANIZATION / SRS_DEFINITION）",
+  "保留区间：[0,32767] 与 [60000000,69999999] 由 EPSG 保留，[2000000000,2147483647] 由 MySQL 保留",
+  "删除系统安装的 SRS 后，升级时 SRS 定义可能被重建"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/C/drop-spatial-reference-system.json",
+   "work/evidence/C/drop-srs-column-dependency.json",
+   "work/evidence/C/drop-srs-custom.json"
+  ],
+  "notes": "已实测自定义 SRS 的创建与删除、IF EXISTS 告警、SRID 0、超范围、被列引用 3716 与删除列后可删、保留区间告警；未测权限分支与改列 SRID 后删除。注：DS1 run 在一次性隔离实例中删除了系统 SRS 4326"
+ },
+ "omissions": [
+  "未展开：权限不足（缺 SUPER）时的报错",
+  "未展开：把列的 SRID 改掉后再删除 SRS",
+  "未展开：CREATE SPATIAL REFERENCE SYSTEM 的 DEFINITION 语法细节（本环境多次尝试简化 WKT 均报 3517，需使用含 AUTHORITY/AXIS 的完整 WKT）",
+  "未做非 SUPER 账号权限实测",
+  "未验证改列 SRID 后再删 SRS 的完整路径"
+ ],
+ "next": [
+  "用受限账号补测 SUPER 权限分支",
+  "验证改列 SRID 后删除 SRS 的路径",
+  "用受限账号补 SUPER 权限分支",
+  "构造改列 SRID 后再删 SRS 的路径"
+ ],
+ "notes_for_integrator": "CREATE SPATIAL REFERENCE SYSTEM 的 DEFINITION 必须是完整 WKT（含 AUTHORITY/AXIS 节点），简化写法在 8.0.22 报 3517；建议在 source 中注明 本轮补 ST_GEOMETRY_COLUMNS 依赖查询依据，保持既有 verified 证据。",
+ "card": {
+  "form": "DROP SPATIAL REFERENCE SYSTEM [IF EXISTS] srid",
+  "aliases": "-",
+  "axes": "依赖=有列引用|无列引用|删除列后；目标=自定义 SRS|系统 SRS|保留区间|不存在；取值=普通整数|4294967295|4294967296|负数|字符串；保护=IF EXISTS|无",
+  "variants": "比较测试列引用自定义 SRID 前后删除；重复删除切换 IF EXISTS 观察 3548 与 Warning 3519；SRID 0 与超范围值作负例",
+  "check": "对照 information_schema.ST_SPATIAL_REFERENCE_SYSTEMS 与 ST_GEOMETRY_COLUMNS 的列引用、错误码与警告级别",
+  "limits": "SRID 0 不可删；被列引用时 IF EXISTS 也无效；8.0.22 的 IF EXISTS 告警为 Warning 3519；保留区间删除带 Warning 3715"
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "label": "R4 SUBQUERIES 基础：标量子查询与 EXISTS（总览条目，与具体子条目同义判据交叉引用）",
+ "session": [
+  "CREATE DATABASE r4dml_sub_basic",
+  "USE r4dml_sub_basic"
+ ],
+ "steps": [
+  {"label": "create_t1", "sql": "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "insert_t1", "sql": "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')", "expect_errno": 0},
+  {"label": "create_t2", "sql": "CREATE TABLE t2(k INT PRIMARY KEY, w INT) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "insert_t2", "sql": "INSERT INTO t2 VALUES (1,100),(2,200),(3,300)", "expect_errno": 0},
+  {"label": "create_te", "sql": "CREATE TABLE te(x INT) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "scalar_projection", "sql": "SELECT (SELECT MAX(w) FROM t2) AS mx", "expect_rows": [[300]]},
+  {"label": "scalar_where", "sql": "SELECT id FROM t1 WHERE v = (SELECT MAX(v) FROM t1) ORDER BY id", "expect_rows": [[2]]},
+  {"label": "scalar_empty_is_null", "sql": "SELECT (SELECT MAX(w) FROM t2 WHERE k=999) IS NULL AS is_null", "expect_rows": [[1]]},
+  {"label": "exists_correlated", "sql": "SELECT id FROM t1 WHERE EXISTS (SELECT 1 FROM t2 WHERE t2.k=t1.id) ORDER BY id", "expect_rows": [[1], [2], [3]]},
+  {"label": "exists_empty_false", "sql": "SELECT EXISTS (SELECT 1 FROM te) AS c", "expect_rows": [[0]]}
+ ]
+}

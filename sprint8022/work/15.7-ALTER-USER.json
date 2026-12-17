@@ -1,0 +1,866 @@
+{
+ "id": "15.7-ALTER-USER",
+ "name": "ALTER USER",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.1.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/alter-user.html",
+   "topic": "ALTER USER 完整语法：账户认证、SSL/TLS、资源限制、密码管理、锁定、COMMENT/ATTRIBUTE、DEFAULT ROLE、CURRENT_USER()/USER()；8.0.21 起支持 COMMENT/ATTRIBUTE 且两者互斥；8.0.27 起支持多因素认证（ADD/MODIFY/DROP factor、INITIATE/FINISH REGISTRATION），不属于 8.0.22"
+  },
+  {
+   "section": "8.2.15",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/password-management.html",
+   "topic": "密码管理：REPLACE 8.0.13+；RETAIN CURRENT PASSWORD / DISCARD OLD PASSWORD 8.0.14+；随机密码 8.0.18+；FAILED_LOGIN_ATTEMPTS 0..32767、PASSWORD_LOCK_TIME 0..UNBOUNDED、PASSWORD EXPIRE INTERVAL 1..65535 DAY"
+  },
+  {
+   "section": "8.2.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/using-roles.html",
+   "topic": "ALTER USER ... DEFAULT ROLE {NONE|ALL|role...}；默认角色需已授予该账户"
+  },
+  {
+   "section": "8.2.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/privilege-changes.html",
+   "topic": "权限/账户属性变更何时对当前会话生效"
+  }
+ ],
+ "syntax": "ALTER USER [IF EXISTS] user [auth_option] [, user [auth_option]] ... [REQUIRE {NONE | tls_option [[AND] tls_option] ...}] [WITH resource_option [resource_option] ...] [password_option | lock_option] ... [COMMENT 'comment_string' | ATTRIBUTE 'json_object']；另有 ALTER USER [IF EXISTS] USER() user_func_auth_option（仅认证选项：IDENTIFIED BY ... [REPLACE ...] [RETAIN ...] | DISCARD OLD PASSWORD）、ALTER USER [IF EXISTS] user DEFAULT ROLE {NONE|ALL|role [, role] ...}、ALTER USER [IF EXISTS] CURRENT_USER() ...（8.0.22 实测可用）。auth_option: IDENTIFIED BY 'x' [REPLACE 'cur'] [RETAIN CURRENT PASSWORD] | IDENTIFIED BY RANDOM PASSWORD ... | IDENTIFIED WITH plugin [BY 'x' | BY RANDOM PASSWORD | AS 'hash'] ... | DISCARD OLD PASSWORD | ADD/MODIFY/DROP factor（8.0.27+）。resource_option: MAX_QUERIES_PER_HOUR | MAX_UPDATES_PER_HOUR | MAX_CONNECTIONS_PER_HOUR | MAX_USER_CONNECTIONS。password_option: PASSWORD EXPIRE [DEFAULT|NEVER|INTERVAL N DAY]、PASSWORD HISTORY {DEFAULT|N}、PASSWORD REUSE INTERVAL {DEFAULT|N DAY}、PASSWORD REQUIRE CURRENT [DEFAULT|OPTIONAL]、FAILED_LOGIN_ATTEMPTS N、PASSWORD_LOCK_TIME {N|UNBOUNDED}。lock_option: ACCOUNT LOCK|UNLOCK。tls_option: SSL|X509|CIPHER 'c'|ISSUER 'i'|SUBJECT 's'。",
+ "optional_items": [
+  {
+   "item": "IF EXISTS",
+   "meaning": "账户不存在时降级为 Note 3162 而非错误",
+   "range": "8.0.22 实测可用",
+   "version": "8.0.22",
+   "source": "15.7.1.1"
+  },
+  {
+   "item": "user 列表与每账户 auth_option",
+   "meaning": "可一次改多个账户；每个 auth_option 只作用于其前一个账户；其余属性全局作用于全部账户",
+   "range": "多账户已验证",
+   "version": "8.0.22",
+   "source": "15.7.1.1"
+  },
+  {
+   "item": "IDENTIFIED BY 'x' / BY RANDOM PASSWORD",
+   "meaning": "改为主插件并设明文/随机密码；默认 caching_sha2_password",
+   "range": "随机密码 8.0.18+",
+   "version": "8.0.22",
+   "source": "15.7.1.1"
+  },
+  {
+   "item": "IDENTIFIED WITH plugin [BY 'x' | AS 'hash']",
+   "meaning": "指定认证插件；BY 传明文由插件哈希；AS 存预哈希串（8.0.17+ 可写十六进制字面量不加引号）",
+   "range": "未知插件 1524",
+   "version": "8.0.22",
+   "source": "15.7.1.1"
+  },
+  {
+   "item": "REPLACE 'current_auth_string'",
+   "meaning": "改密码时校验当前密码，只能用于当前用户",
+   "range": "8.0.13+；用于 FOR 其他用户报 3893；当前用户给错报 3891",
+   "version": "8.0.22",
+   "source": "8.2.15"
+  },
+  {
+   "item": "RETAIN CURRENT PASSWORD / DISCARD OLD PASSWORD",
+   "meaning": "双密码：保留旧密码为第二密码 / 丢弃第二密码",
+   "range": "8.0.14+；空主密码保留报 3878",
+   "version": "8.0.22",
+   "source": "8.2.15"
+  },
+  {
+   "item": "REQUIRE {NONE|tls_option}",
+   "meaning": "SSL/X509/CIPHER/ISSUER/SUBJECT 约束；可多个 tls_option 用 AND 连接",
+   "range": "8.0.22 实测 REQUIRE SSL AND X509 报 1064，需按手册核查",
+   "version": "8.0.22",
+   "source": "15.7.1.1"
+  },
+  {
+   "item": "WITH resource_option",
+   "meaning": "每账户每小时查询/更新/连接数与最大并发连接",
+   "range": "ALTER USER 必须写 WITH，省略报 1064；0 表示不限",
+   "version": "8.0.22",
+   "source": "15.7.1.1"
+  },
+  {
+   "item": "password_option",
+   "meaning": "PASSWORD EXPIRE/HISTORY/REUSE INTERVAL/REQUIRE CURRENT/FAILED_LOGIN_ATTEMPTS/PASSWORD_LOCK_TIME",
+   "range": "EXPIRE INTERVAL 取值 1..65535，0/65536 报 1525；FAILED_LOGIN_ATTEMPTS 40000 报 1525",
+   "version": "8.0.22",
+   "source": "15.7.1.1"
+  },
+  {
+   "item": "ACCOUNT LOCK | ACCOUNT UNLOCK",
+   "meaning": "锁定/解锁账户",
+   "range": "与 SHOW CREATE USER 的 ACCOUNT 字段对照",
+   "version": "8.0.22",
+   "source": "15.7.1.1"
+  },
+  {
+   "item": "COMMENT 'text' | ATTRIBUTE 'json'",
+   "meaning": "用户注释与 JSON 属性（存于 INFORMATION_SCHEMA.USER_ATTRIBUTES）",
+   "range": "8.0.21+；两者互斥，同时写报 1064；ATTRIBUTE 按 JSON_MERGE_PATCH 合并",
+   "version": "8.0.22",
+   "source": "15.7.1.1"
+  },
+  {
+   "item": "DEFAULT ROLE {NONE|ALL|role...}",
+   "meaning": "设置默认激活角色",
+   "range": "角色必须已授予账户；未授予报 3530",
+   "version": "8.0.22",
+   "source": "8.2.10"
+  },
+  {
+   "item": "CURRENT_USER() / USER()",
+   "meaning": "引用当前账户",
+   "range": "CURRENT_USER() 可配 COMMENT/ACCOUNT 等；USER() 后仅允许 auth_option，写成 USER() COMMENT 报 1064",
+   "version": "8.0.22",
+   "source": "15.7.1.1"
+  },
+  {
+   "item": "ADD/MODIFY/DROP factor、INITIATE/FINISH REGISTRATION",
+   "meaning": "多因素认证",
+   "range": "8.0.27+，8.0.22 报 1064（已实测）",
+   "version": "8.0.27+ 排除",
+   "source": "15.7.1.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "ALTER USER user IDENTIFIED BY 'x' / IDENTIFIED WITH plugin BY|AS",
+   "subject": "已有账户的认证凭据与插件",
+   "preconditions": [
+    "root 连接",
+    "隔离实例",
+    "目标账户存在"
+   ],
+   "setup": [
+    "CREATE USER 'u1'@'localhost' IDENTIFIED BY 'Passw0rd!'"
+   ],
+   "action": "ALTER USER 'u1'@'localhost' IDENTIFIED BY 'NewPass1!'",
+   "variations": [
+    {
+     "axis": "认证写法",
+     "replace": "ALTER USER 'u1'@'localhost' IDENTIFIED WITH mysql_native_password BY 'x'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "认证写法",
+     "replace": "ALTER USER 'u1'@'localhost' IDENTIFIED WITH mysql_native_password AS '*2470C0C06DEE42FD1618BB99005ADCA2EC9D1E19'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "附加子句",
+     "replace": "ALTER USER 'u1'@'localhost' IDENTIFIED BY 'abc' REPLACE 'wrong'（其他用户报 3893）",
+     "kind": "负例"
+    },
+    {
+     "axis": "附加子句",
+     "replace": "ALTER USER 'ul'@'localhost' IDENTIFIED BY 'bbb' RETAIN CURRENT PASSWORD（空主密码报 3878）",
+     "kind": "边界"
+    },
+    {
+     "axis": "附加子句",
+     "replace": "ALTER USER 'ul'@'localhost' DISCARD OLD PASSWORD",
+     "kind": "单因素"
+    },
+    {
+     "axis": "随机密码",
+     "replace": "ALTER USER 'u1'@'localhost' IDENTIFIED BY RANDOM PASSWORD（文档 8.0.18+，未在本批执行）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE USER 的 IDENTIFIED WITH ... AS 哈希前缀变化",
+    "错误码 3893（REPLACE 用于他人）/3891（当前密码错）/3878（空密码保留）",
+    "DISCARD OLD PASSWORD 后第二密码状态"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      31,
+      94,
+      96,
+      54
+     ],
+     "proves": "'IDENTIFIED BY' 改写密码成功；WITH mysql_native_password BY 与 AS 哈希均成功；DISCARD OLD PASSWORD 成功"
+    },
+    {
+     "run": "work/evidence/G1/accounts2.json",
+     "seq": [
+      26,
+      27,
+      29,
+      30,
+      53,
+      54,
+      55
+     ],
+     "proves": "'SET/ALTER RETAIN' 对非空密码成功、空密码报 3878；REPLACE 用于其他用户报 3893；当前用户 REPLACE 错报 3891；DISCARD OLD PASSWORD 成功"
+    }
+   ],
+   "unknown": [
+    "只验证了 SHOW CREATE USER 显示的哈希与状态，未实际用新旧密码重新登录（probe 固定 root 连接）"
+   ],
+   "branch_id": "15.7-ALTER-USER#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER USER ... ACCOUNT LOCK|UNLOCK / PASSWORD EXPIRE / REQUIRE / WITH 资源选项",
+   "subject": "账户锁定、过期、TLS 与资源限制",
+   "preconditions": [
+    "root 连接",
+    "隔离实例"
+   ],
+   "setup": [
+    "CREATE USER 'u1'@'localhost' IDENTIFIED BY 'Passw0rd!'"
+   ],
+   "action": "ALTER USER 'u1'@'localhost' ACCOUNT LOCK",
+   "variations": [
+    {
+     "axis": "锁定",
+     "replace": "ALTER USER 'u1'@'localhost' ACCOUNT UNLOCK",
+     "kind": "单因素"
+    },
+    {
+     "axis": "过期",
+     "replace": "ALTER USER 'u1'@'localhost' PASSWORD EXPIRE / PASSWORD EXPIRE NEVER",
+     "kind": "单因素"
+    },
+    {
+     "axis": "过期区间",
+     "replace": "ALTER USER 'ul'@'localhost' PASSWORD EXPIRE INTERVAL 0 DAY（1525）/ 65536 DAY（1525）",
+     "kind": "边界"
+    },
+    {
+     "axis": "TLS",
+     "replace": "ALTER USER 'ul'@'localhost' REQUIRE SSL；REQUIRE X509；REQUIRE ISSUER 'CN=a' SUBJECT 'CN=b'；REQUIRE CIPHER '...'；REQUIRE NONE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "TLS 组合",
+     "replace": "ALTER USER 'ul'@'localhost' REQUIRE SSL AND X509（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "资源",
+     "replace": "ALTER USER 'ul'@'localhost' MAX_USER_CONNECTIONS 1（缺少 WITH，1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "资源",
+     "replace": "ALTER USER 'ul'@'localhost' WITH MAX_USER_CONNECTIONS 5 / MAX_QUERIES_PER_HOUR 0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多账户",
+     "replace": "ALTER USER 'u6'@'localhost', 'u7'@'localhost' ACCOUNT UNLOCK",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE USER 的 ACCOUNT LOCK/UNLOCK、PASSWORD EXPIRE [INTERVAL n DAY]、REQUIRE 子句、WITH MAX_* 是否回显",
+    "错误码 1064/1525"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30,
+      34,
+      35,
+      36,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102
+     ],
+     "proves": "'ACCOUNT LOCK/UNLOCK'、'PASSWORD EXPIRE' 在 SHOW CREATE USER 中反映；多账户一次解锁生效"
+    },
+    {
+     "run": "work/evidence/G1/accounts2.json",
+     "seq": [
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52
+     ],
+     "proves": "'FAILED_LOGIN_ATTEMPTS 40000' 与 'PASSWORD EXPIRE INTERVAL 0/65536' 报 1525；'PASSWORD_LOCK_TIME UNBOUNDED' 成功；资源选项缺少 WITH 报 1064；REQUIRE SSL WITH ... 成功；REQUIRE SSL AND X509 报 1064"
+    }
+   ],
+   "unknown": [
+    "REQUIRE SSL AND X509 在手册语法上看起来允许，但 8.0.22 实测 1064，机制未查明；实际 TLS 连接行为未验证"
+   ],
+   "branch_id": "15.7-ALTER-USER#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER USER user DEFAULT ROLE {NONE|ALL|role...}",
+   "subject": "账户默认角色",
+   "preconditions": [
+    "角色已存在",
+    "默认角色必须先 GRANT 给账户"
+   ],
+   "setup": [
+    "CREATE USER 'u2'@'%' IDENTIFIED BY 'Passw0rd!'",
+    "CREATE ROLE 'r1'",
+    "GRANT 'r1' TO 'u2'@'%' WITH ADMIN OPTION"
+   ],
+   "action": "ALTER USER 'u2'@'%' DEFAULT ROLE 'r1'",
+   "variations": [
+    {
+     "axis": "未授予",
+     "replace": "ALTER USER 'u2'@'%' DEFAULT ROLE 'r1'（授权前，报 3530）",
+     "kind": "负例"
+    },
+    {
+     "axis": "ALL",
+     "replace": "ALTER USER 'p2b'@'localhost' DEFAULT ROLE ALL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "NONE",
+     "replace": "ALTER USER 'p2b'@'localhost' DEFAULT ROLE NONE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多角色",
+     "replace": "DEFAULT ROLE 'r1', 'r2'（文档语法，未单独执行）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE USER 的 DEFAULT ROLE 回显",
+    "未授予报 3530"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      37,
+      38,
+      39,
+      40
+     ],
+     "proves": "'ALTER USER ... DEFAULT ROLE' 在未授予时 3530；GRANT WITH ADMIN OPTION 后成功并在 SHOW CREATE USER 回显 DEFAULT ROLE"
+    },
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      49,
+      50,
+      51,
+      52
+     ],
+     "proves": "ALTER USER DEFAULT ROLE ALL 后回显默认角色；DEFAULT ROLE NONE 后不再回显"
+    }
+   ],
+   "unknown": [
+    "SET ROLE DEFAULT 激活后的会话权限未在本分支验证（见 SET ROLE 条目）"
+   ],
+   "branch_id": "15.7-ALTER-USER#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER USER [IF EXISTS] 多账户 / IF EXISTS",
+   "subject": "账户存在性与多账户原子属性",
+   "preconditions": [
+    "root 连接",
+    "隔离实例"
+   ],
+   "setup": [
+    "CREATE USER 'u6'@'localhost' IDENTIFIED BY 'x'",
+    "CREATE USER 'u7'@'localhost' IDENTIFIED BY 'x'"
+   ],
+   "action": "ALTER USER IF EXISTS 'nosuch'@'%' IDENTIFIED BY 'x'",
+   "variations": [
+    {
+     "axis": "存在性",
+     "replace": "ALTER USER 'nosuch'@'%' IDENTIFIED BY 'x'（无 IF EXISTS，1396）",
+     "kind": "负例"
+    },
+    {
+     "axis": "多账户",
+     "replace": "ALTER USER 'u6'@'localhost', 'u7'@'localhost' ACCOUNT UNLOCK",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多账户含不存在",
+     "replace": "（文档：整条回滚；未单独执行）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "IF EXISTS 产生 Note 3162 并成功",
+    "不存在报 1396",
+    "多账户同时生效"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "proves": "IF EXISTS 不存在账户产生 Note 3162；无 IF EXISTS 报 1396；多账户同时解锁"
+    }
+   ],
+   "unknown": [
+    "多账户中含不存在账户时整条是否回滚未执行"
+   ],
+   "branch_id": "15.7-ALTER-USER#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER USER ... COMMENT 'text' | ATTRIBUTE 'json'",
+   "subject": "用户注释与属性",
+   "preconditions": [
+    "8.0.21+",
+    "账户存在",
+    "root 连接"
+   ],
+   "setup": [
+    "CREATE USER 'ua'@'localhost'",
+    "CREATE USER 'um'@'localhost' IDENTIFIED BY 'x'"
+   ],
+   "action": "ALTER USER 'um'@'localhost' ATTRIBUTE '{\"k\":\"v\"}'",
+   "variations": [
+    {
+     "axis": "注释",
+     "replace": "ALTER USER 'um'@'localhost' COMMENT 'c'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "属性合并",
+     "replace": "ALTER USER 'um'@'localhost' ATTRIBUTE '{\"k2\":2}'（按 JSON_MERGE_PATCH 合并）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "同句互斥",
+     "replace": "ALTER USER 'um'@'localhost' COMMENT 'c' ATTRIBUTE '{\"k\":1}'（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "不存在账户",
+     "replace": "ALTER USER 'um'@'localhost' COMMENT 'x'（账户不存在，1396）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE USER 末尾 ATTRIBUTE JSON 文本（注释体现在 comment 键）",
+    "原属性键被保留/覆盖",
+    "两选项同时出现报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts2.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "账户不存在报 1396；ATTRIBUTE 成功并回显 JSON；第二次 ATTRIBUTE 合并保留旧键；COMMENT+ATTRIBUTE 同句报 1064"
+    }
+   ],
+   "unknown": [
+    "INFORMATION_SCHEMA.USER_ATTRIBUTES 的列名在本批误写 USER_NAME 未取到（见 evidence seq 21，1054），不影响 SHOW CREATE USER 结论"
+   ],
+   "branch_id": "15.7-ALTER-USER#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER USER CURRENT_USER() ... / ALTER USER USER() ...",
+   "subject": "当前账户引用形式",
+   "preconditions": [
+    "root 连接",
+    "不修改 root 密码"
+   ],
+   "setup": [],
+   "action": "ALTER USER CURRENT_USER() COMMENT 'root comment'",
+   "variations": [
+    {
+     "axis": "USER() 加非认证选项",
+     "replace": "ALTER USER USER() COMMENT 'user() comment'（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "CURRENT_USER() 锁定",
+     "replace": "ALTER USER CURRENT_USER() ACCOUNT UNLOCK",
+     "kind": "单因素"
+    },
+    {
+     "axis": "USER() 认证选项",
+     "replace": "ALTER USER USER() IDENTIFIED BY 'x'（文档形式，会改 root 密码，未执行）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "CURRENT_USER() 后 COMMENT/ACCOUNT 可用，修改作用在 root@localhost",
+    "USER() 仅接受 auth_option，跟 COMMENT 报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts2.json",
+     "seq": [
+      31,
+      32,
+      33,
+      34,
+      35
+     ],
+     "proves": "CURRENT_USER() COMMENT 成功并作用到 root@localhost；USER() COMMENT 报 1064；CURRENT_USER() ACCOUNT UNLOCK 成功"
+    }
+   ],
+   "unknown": [
+    "USER() 的认证选项形式会改变 root 密码，未在隔离实例执行"
+   ],
+   "branch_id": "15.7-ALTER-USER#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER USER ... 密码策略数值边界",
+   "subject": "password_option 参数范围",
+   "preconditions": [
+    "root 连接",
+    "隔离实例"
+   ],
+   "setup": [
+    "CREATE USER 'ul'@'localhost' IDENTIFIED BY 'x'"
+   ],
+   "action": "ALTER USER 'ul'@'localhost' FAILED_LOGIN_ATTEMPTS 2 PASSWORD_LOCK_TIME UNBOUNDED",
+   "variations": [
+    {
+     "axis": "锁定时间",
+     "replace": "PASSWORD_LOCK_TIME 0 / 2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "失败次数",
+     "replace": "FAILED_LOGIN_ATTEMPTS 40000（1525）",
+     "kind": "边界"
+    },
+    {
+     "axis": "历史",
+     "replace": "PASSWORD HISTORY 0 / 40000（均成功）",
+     "kind": "边界"
+    },
+    {
+     "axis": "重用间隔",
+     "replace": "PASSWORD REUSE INTERVAL 0 DAY",
+     "kind": "单因素"
+    },
+    {
+     "axis": "过期间隔",
+     "replace": "PASSWORD EXPIRE INTERVAL 30 DAY / 65536 DAY（1525）",
+     "kind": "边界"
+    },
+    {
+     "axis": "要求当前密码",
+     "replace": "PASSWORD REQUIRE CURRENT OPTIONAL",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "参数超范围报 1525，0 对部分选项合法",
+    "SHOW CREATE USER 回显策略"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts2.json",
+     "seq": [
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44
+     ],
+     "proves": "FAILED_LOGIN_ATTEMPTS 40000 报 1525；PASSWORD_LOCK_TIME 0 成功；PASSWORD EXPIRE INTERVAL 0/65536 报 1525；PASSWORD HISTORY 0/40000 均成功；PASSWORD REUSE INTERVAL 0 DAY 成功；PASSWORD REQUIRE CURRENT OPTIONAL 成功"
+    }
+   ],
+   "unknown": [
+    "手册声称 FAILED_LOGIN_ATTEMPTS 上限 32767；HISTORY 上限未从手册确认，40000 实测成功"
+   ],
+   "branch_id": "15.7-ALTER-USER#B7",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER USER ... ADD/MODIFY/DROP factor（8.0.27+）",
+   "subject": "多因素认证语法的版本边界",
+   "preconditions": [
+    "MySQL 8.0.22"
+   ],
+   "setup": [
+    "CREATE USER 'ul'@'localhost' IDENTIFIED BY 'x'"
+   ],
+   "action": "ALTER USER 'ul'@'localhost' ADD 2 FACTOR IDENTIFIED BY 'z'",
+   "variations": [
+    {
+     "axis": "AND 写法",
+     "replace": "ALTER USER 'ul'@'localhost' IDENTIFIED BY 'x' AND IDENTIFIED BY 'y'（1064）",
+     "kind": "版本边界"
+    },
+    {
+     "axis": "注册选项",
+     "replace": "ALTER USER 'ul'@'localhost' 2 FACTOR INITIATE REGISTRATION（8.0.27+，未执行）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "8.0.22 对 8.0.27 的 MFA 语法均报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts2.json",
+     "seq": [
+      57,
+      58
+     ],
+     "proves": "ADD 2 FACTOR 与 AND IDENTIFIED BY 在 8.0.22 均报 1064，证明该语法为 8.0.27+ 特性"
+    }
+   ],
+   "unknown": [
+    "未验证 8.0.27+ 服务器上同一语法成功"
+   ],
+   "branch_id": "15.7-ALTER-USER#B8",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER USER 重命名/删除作为存储对象 DEFINER 的账户",
+   "subject": "8.0.22 orphan DEFINER 新行为",
+   "preconditions": [
+    "账户被某个存储例程的 DEFINER 引用",
+    "是否持有 SET_USER_ID"
+   ],
+   "setup": [
+    "CREATE USER 'od4'@'localhost'",
+    "CREATE DEFINER='od4'@'localhost' PROCEDURE d.r() SELECT 3"
+   ],
+   "action": "ALTER/RENAME/DROP USER 涉及该账户",
+   "variations": [
+    {
+     "axis": "无 SET_USER_ID",
+     "replace": "DROP USER 'od4'@'localhost'（4006，操作失败）",
+     "kind": "版本边界"
+    },
+    {
+     "axis": "有 SET_USER_ID",
+     "replace": "GRANT SET_USER_ID 后 DROP USER 'od4'@'localhost'（成功，带 4005 警告）",
+     "kind": "版本边界"
+    }
+   ],
+   "observe": [
+    "无 SET_USER_ID 时 DROP/RENAME USER 报 4006；有权限时成功但返回警告 4005",
+    "账户与存储对象关系不被自动清理"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts5.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "8.0.22 中作为存储例程 DEFINER 的账户：无 SET_USER_ID 时 DROP USER/RENAME USER 报 4006，账户保留；有 SET_USER_ID 时操作成功并带 4005 警告"
+    }
+   ],
+   "unknown": [
+    "ALTER USER 自身未构造 DEFINER 场景；与手册“fails with error”一致"
+   ],
+   "branch_id": "15.7-ALTER-USER#B9",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "账户指定",
+   "normal": [
+    "显式 'u'@'h'",
+    "多账户"
+   ],
+   "boundary": [
+    "CURRENT_USER()",
+    "USER()"
+   ],
+   "abnormal": [
+    "不存在账户（1396）",
+    "IF EXISTS 降级为 Note 3162"
+   ],
+   "note": "USER() 仅接受认证选项；CURRENT_USER() 在本实例接受 COMMENT/ACCOUNT"
+  },
+  {
+   "axis": "认证修改",
+   "normal": [
+    "IDENTIFIED BY 'x'",
+    "IDENTIFIED WITH plugin BY 'x'",
+    "IDENTIFIED WITH plugin AS 'hash'"
+   ],
+   "boundary": [
+    "IDENTIFIED BY RANDOM PASSWORD",
+    "REPLACE 'old'",
+    "RETAIN CURRENT PASSWORD",
+    "DISCARD OLD PASSWORD"
+   ],
+   "abnormal": [
+    "未知插件（1524）",
+    "REPLACE 用于他人（3893）",
+    "当前密码错（3891）",
+    "空主密码 RETAIN（3878）"
+   ],
+   "note": "随机密码 8.0.18+；REPLACE 8.0.13+；RETAIN/DISCARD 8.0.14+"
+  },
+  {
+   "axis": "账户属性",
+   "normal": [
+    "ACCOUNT LOCK/UNLOCK",
+    "PASSWORD EXPIRE",
+    "REQUIRE",
+    "WITH 资源选项",
+    "DEFAULT ROLE"
+   ],
+   "boundary": [
+    "COMMENT",
+    "ATTRIBUTE",
+    "密码策略数值 0/上限"
+   ],
+   "abnormal": [
+    "COMMENT+ATTRIBUTE 同句（1064）",
+    "MAX_* 缺 WITH（1064）",
+    "REQUIRE SSL AND X509（1064）"
+   ],
+   "note": "COMMENT/ATTRIBUTE 8.0.21+ 且互斥"
+  },
+  {
+   "axis": "存在性",
+   "normal": [
+    "存在账户"
+   ],
+   "boundary": [
+    "IF EXISTS"
+   ],
+   "abnormal": [
+    "不存在且无 IF EXISTS（1396）"
+   ],
+   "note": "IF EXISTS 使用 Note 3162"
+  },
+  {
+   "axis": "版本",
+   "normal": [
+    "8.0.22 已支持：IF EXISTS、COMMENT/ATTRIBUTE、RANDOM PASSWORD、REPLACE、RETAIN、DISCARD OLD PASSWORD"
+   ],
+   "boundary": [
+    "8.0.22 新增 orphan DEFINER 限制（4006/4005）"
+   ],
+   "abnormal": [
+    "8.0.27+ MFA ADD/MODIFY/DROP factor、INITIATE/FINISH REGISTRATION（1064）"
+   ],
+   "note": "滚动手册包含 8.0.27+ 语法，必须按 8.0.22 排除"
+  }
+ ],
+ "combinable": [
+  "可与 GRANT/REVOKE、SET DEFAULT ROLE、SET ROLE、SET PASSWORD 组合",
+  "可与 SHOW CREATE USER、SHOW GRANTS、INFORMATION_SCHEMA.USER_ATTRIBUTES 对照",
+  "可与 SET_ANY_DEFINER 权限交互（orphan DEFINER）"
+ ],
+ "exclusive": [
+  "COMMENT 与 ATTRIBUTE 不能同时出现",
+  "REPLACE 只能用于当前用户密码修改",
+  "USER() 后只能跟 auth_option（IDENTIFIED BY.../DISCARD OLD PASSWORD）",
+  "8.0.22 无 MFA ADD/MODIFY/DROP factor 语法"
+ ],
+ "version_limits": [
+  "8.0.22 实测：IF EXISTS、COMMENT/ATTRIBUTE、RANDOM PASSWORD、REPLACE、RETAIN CURRENT PASSWORD、DISCARD OLD PASSWORD 可用",
+  "8.0.21+ 引入 COMMENT/ATTRIBUTE；8.0.18+ 引入随机密码；8.0.14+ 引入 RETAIN/DISCARD OLD PASSWORD；8.0.13+ 引入 REPLACE",
+  "8.0.27+ 才有多因素认证 ADD/MODIFY/DROP factor 与 INITIATE/FINISH REGISTRATION；8.0.22 报 1064",
+  "8.0.22 起，作为存储对象 DEFINER 的账户被 CREATE/DROP/RENAME USER 命名时会受保护：无 SET_USER_ID 报 4006，有则成功并报 4005 警告",
+  "本实例 root 初始具备 SET_USER_ID（通过 SUPER 或显式授权），REVOKE 后立即出现 4006"
+ ],
+ "exclusions": [
+  {
+   "feature": "ALTER USER ... ADD/MODIFY/DROP factor、INITIATE/FINISH REGISTRATION（多因素认证）",
+   "introduced": "8.0.27",
+   "source": "alter-user.html",
+   "note": "8.0.22 实测 ADD 2 FACTOR 与 AND IDENTIFIED BY 报 1064"
+  },
+  {
+   "feature": "authentication_policy 系统变量对 CREATE/ALTER USER 的约束",
+   "introduced": "8.0.27",
+   "source": "create-user.html",
+   "note": "8.0.22 无此变量"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/accounts.json",
+   "work/evidence/G1/accounts2.json",
+   "work/evidence/G1/accounts3.json",
+   "work/evidence/G1/accounts4.json",
+   "work/evidence/G1/accounts5.json"
+  ],
+  "notes": "覆盖认证修改、锁定/过期/TLS/资源、默认角色、IF EXISTS/多账户、COMMENT/ATTRIBUTE、CURRENT_USER()/USER()、密码策略边界、8.0.27 MFA 拒绝、orphan DEFINER 限制；未验证实际登录认证与真正 TLS 连接"
+ },
+ "omissions": [
+  "未用新密码/旧密码实际登录验证（probe 固定 root 连接）",
+  "未验证 ALTER USER ... IDENTIFIED BY RANDOM PASSWORD 的结果集",
+  "未验证 REQUIRE 的实际 TLS 认证效果",
+  "未验证多账户含不存在账户时原子回滚"
+ ],
+ "next": [
+  "在实际登录客户端验证密码修改、双密码、RANDOM PASSWORD 结果集",
+  "复核 REQUIRE SSL AND X509 在 8.0.22 的 1064 原因",
+  "在无 SET_USER_ID 的普通 DBA 账户上复核 orphan DEFINER 的无权限/有权限差异"
+ ],
+ "notes_for_integrator": "①8.0.22 支持 COMMENT/ATTRIBUTE（8.0.21+），二者互斥；②8.0.22 新增 orphan DEFINER 保护：有 SET_USER_ID 时 DROP/RENAME/CREATE USER 成功但带 4005 警告，无权限报 4006，文档“fails with error/with warning”在实测中取决于 SET_USER_ID；③USER() 只能跟 auth_option，CURRENT_USER() 实测可跟 COMMENT/ACCOUNT；④资源选项必须写 WITH；⑤8.0.27 MFA 语法应写入排除表。",
+ "card": {
+  "form": "ALTER USER [IF EXISTS] 账户 [认证选项] ... [REQUIRE ...] [WITH 资源选项] [密码选项|锁定选项] ... [COMMENT|ATTRIBUTE]；ALTER USER ... DEFAULT ROLE；ALTER USER CURRENT_USER()/USER()",
+  "aliases": "-",
+  "axes": "账户=显式|CURRENT_USER()|USER()|多账户；认证=IDENTIFIED BY|WITH插件BY|WITH插件AS|RANDOM PASSWORD|REPLACE|RETAIN|DISCARD OLD；属性=ACCOUNT LOCK|ACCOUNT UNLOCK|PASSWORD EXPIRE|REQUIRE|资源限制|COMMENT|ATTRIBUTE|DEFAULT ROLE；存在性=存在|不存在|IF EXISTS；版本=8.0.22|8.0.27+排除",
+  "variants": "把认证由 IDENTIFIED BY 改为 WITH plugin BY/AS、RANDOM PASSWORD、REPLACE、RETAIN、DISCARD OLD，观察 SHOW CREATE USER 与错误码；把属性在锁定/过期/REQUIRE/资源/COMMENT/ATTRIBUTE/DEFAULT ROLE 间切换，观察回显与互斥错误；把存在性由存在改为不存在与 IF EXISTS，观察 1396/Note 3162；用 ADD factor 验证 8.0.27+ 语法在 8.0.22 报 1064",
+  "check": "SHOW CREATE USER 的认证插件/哈希、ACCOUNT、PASSWORD EXPIRE、REQUIRE、WITH MAX_*、DEFAULT ROLE、ATTRIBUTE 回显；错误码 1396/1525/3162/3530/3878/3891/3893/4005/4006/1064",
+  "limits": "COMMENT 与 ATTRIBUTE 互斥；REPLACE 仅当前用户；USER() 仅 auth_option；8.0.27+ MFA 不可用；8.0.22 新 orphan DEFINER 行为依赖 SET_USER_ID；密码策略范围 FAILED_LOGIN_ATTEMPTS 0..32767、PASSWORD_LOCK_TIME 0..UNBOUNDED、EXPIRE INTERVAL 1..65535"
+ }
+}

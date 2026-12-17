@@ -1,0 +1,690 @@
+{
+ "id": "15.7-OPTIMIZE-TABLE",
+ "name": "OPTIMIZE TABLE",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.3.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/optimize-table.html",
+   "topic": "语法骨架与 NO_WRITE_TO_BINLOG|LOCAL、结果集四列（Op 恒为 optimize）、需要 SELECT+INSERT、InnoDB 映射为 ALTER TABLE ... FORCE 并走在线 DDL、含 FULLTEXT 索引时改用表拷贝、MyISAM 的修复/排序/更新统计三步、其它引擎返回不支持、分区支持、视图不支持、在线与加锁说明"
+  },
+  {
+   "section": "17.8.10.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/innodb-persistent-stats.html",
+   "topic": "innodb_stats_persistent 与统计更新（OPTIMIZE 会重建表并更新索引统计）"
+  }
+ ],
+ "syntax": "OPTIMIZE [NO_WRITE_TO_BINLOG | LOCAL] TABLE tbl_name [, tbl_name] ...。实测补充：① 关键字 TABLE 可写成 TABLES；② 没有任何额外选项（OPTIMIZE TABLE t QUICK 报 1064）；③ 修饰符只能紧跟 OPTIMIZE；④ 多表逐表给行，缺失表给 Error 行且不中断其它表",
+ "optional_items": [
+  {
+   "item": "NO_WRITE_TO_BINLOG | LOCAL",
+   "meaning": "不写 binlog（两者同义）",
+   "range": "只能紧跟 OPTIMIZE",
+   "version": "8.0.22",
+   "source": "15.7.3.4"
+  },
+  {
+   "item": "tbl_name [, tbl_name] ...",
+   "meaning": "可多表",
+   "range": "逐表给行",
+   "version": "8.0.22",
+   "source": "15.7.3.4"
+  }
+ ],
+ "branches": [
+  {
+   "form": "OPTIMIZE TABLE t",
+   "subject": "InnoDB 表 t 的重建与空间回收",
+   "preconditions": [
+    "d.t 为 InnoDB、innodb_file_per_table=ON",
+    "已删除一半行"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT, c VARCHAR(60), KEY idx_v(v)) ENGINE=InnoDB",
+    "INSERT 3000 行",
+    "DELETE FROM t WHERE id > 1500"
+   ],
+   "action": "OPTIMIZE TABLE t",
+   "variations": [
+    {
+     "axis": "重复",
+     "replace": "连续两次 OPTIMIZE TABLE t",
+     "kind": "边界"
+    },
+    {
+     "axis": "修饰符",
+     "replace": "OPTIMIZE NO_WRITE_TO_BINLOG TABLE t / OPTIMIZE LOCAL TABLE t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "关键字",
+     "replace": "OPTIMIZE TABLES t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "选项",
+     "replace": "OPTIMIZE TABLE t QUICK",
+     "kind": "负例"
+    },
+    {
+     "axis": "列表",
+     "replace": "OPTIMIZE TABLE t,（尾逗号）/ OPTIMIZE TABLE（无表名）",
+     "kind": "负例"
+    },
+    {
+     "axis": "变量",
+     "replace": "SET SESSION old_alter_table = 1 后再 OPTIMIZE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表空间",
+     "replace": "innodb_file_per_table=OFF 时建的表再 OPTIMIZE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "结果集是否固定为 note（Table does not support optimize, doing recreate + analyze instead）+ status OK 两行",
+    "information_schema.INNODB_TABLESPACES.FILE_SIZE 前后变化",
+    "第二次执行是否仍重建（InnoDB 不返回 already up to date）",
+    "old_alter_table=1 与系统表空间是否改变返回文案",
+    "CREATE_TIME 是否变化"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/optimize-table.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "InnoDB 表返回 note + status OK 两行；FILE_SIZE 由 458752 降为 294912；第二次执行仍返回同样的两行（不报 already up to date）；NO_WRITE_TO_BINLOG、LOCAL、OPTIMIZE TABLES 都不改变返回"
+    },
+    {
+     "run": "work/evidence/R3/optimize-table.json",
+     "seq": [
+      15,
+      16,
+      17
+     ],
+     "proves": "OPTIMIZE TABLE t QUICK、无表名、尾逗号都报 1064"
+    },
+    {
+     "run": "work/evidence/R3/optimize-table.json",
+     "seq": [
+      61,
+      62,
+      63,
+      64,
+      65,
+      71
+     ],
+     "proves": "OPTIMIZE 前后 information_schema.TABLES.CREATE_TIME 不变；old_alter_table=1 与 innodb_file_per_table=OFF 的表返回同样的 note + OK"
+    }
+   ],
+   "unknown": [
+    "在线 DDL（inplace）与表拷贝两种方式在本工具内无法区分：probe 步骤串行执行，观察不到并发 DML 是否被阻塞"
+   ],
+   "branch_id": "15.7-OPTIMIZE-TABLE#B1",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/optimize-table.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R3/optimize-table.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R3/optimize-table.json",
+      "seq": 62
+     },
+     {
+      "run": "work/evidence/R3/optimize-table.json",
+      "seq": 65
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "OPTIMIZE TABLE t"
+    ]
+   }
+  },
+  {
+   "form": "OPTIMIZE TABLE m2（MyISAM）",
+   "subject": "MyISAM 表的碎片整理与统计读回",
+   "preconditions": [
+    "d.m2 为 MyISAM 且已删除一半行",
+    "information_schema_stats_expiry=0"
+   ],
+   "setup": [
+    "CREATE TABLE m2(id INT PRIMARY KEY, v VARCHAR(60), KEY idx_v(v)) ENGINE=MyISAM",
+    "INSERT 3000 行",
+    "DELETE FROM m2 WHERE id > 1500",
+    "SET SESSION information_schema_stats_expiry = 0"
+   ],
+   "action": "OPTIMIZE TABLE m2",
+   "variations": [
+    {
+     "axis": "重复",
+     "replace": "连续两次 OPTIMIZE TABLE m2",
+     "kind": "边界"
+    },
+    {
+     "axis": "读回",
+     "replace": "OPTIMIZE 前后读 information_schema.TABLES 的 DATA_LENGTH/DATA_FREE/INDEX_LENGTH",
+     "kind": "单因素"
+    },
+    {
+     "axis": "缓存",
+     "replace": "information_schema_stats_expiry 保持默认 86400 时读同样的列",
+     "kind": "边界"
+    },
+    {
+     "axis": "行数",
+     "replace": "OPTIMIZE 后 SELECT COUNT(*)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "自增",
+     "replace": "MyISAM 表 AUTO_INCREMENT=100、删除 id=101 后执行 OPTIMIZE TABLE mai，前后读 information_schema.TABLES.AUTO_INCREMENT 并插入新行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "自增",
+     "replace": "同一 MyISAM 表连续两次 OPTIMIZE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "首次是否返回 status OK、二次是否返回 Table is already up to date",
+    "DATA_LENGTH/DATA_FREE/INDEX_LENGTH 前后变化（需 stats_expiry=0）",
+    "stats_expiry=86400 时是否读到旧值",
+    "行数是否保持",
+    "MyISAM 表删除最大 id 后 OPTIMIZE：AUTO_INCREMENT 保持 102（不回退到 max(id)+1=101），新插入行得到 id=102",
+    "OPTIMIZE TABLE mai 返回单行 status OK（第二次是否 already up to date 见原证据）；行内容保持 (100,1),(102,3)"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/supp1.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34
+     ],
+     "proves": "stats_expiry=0 时 MyISAM 表 OPTIMIZE 返回 status OK，DATA_LENGTH 180000→90000、DATA_FREE 90000→0、INDEX_LENGTH 44032→24576，行数保持 1500；第二次返回 Table is already up to date 且空间不再变化"
+    },
+    {
+     "run": "work/evidence/R3/optimize-table.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "在默认 information_schema_stats_expiry=86400 下，前后两次读到的 DATA_LENGTH/DATA_FREE 完全相同（180000/90000），说明不设 stats_expiry=0 会读到缓存值，不能据此断言 OPTIMIZE 无效"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch2.json",
+     "seq": [
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46
+     ],
+     "proves": "MyISAM 表 AUTO_INCREMENT=102 在删除最大行并 OPTIMIZE 后保持不变，新插入行 id=102，未重置自增"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-OPTIMIZE-TABLE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "OPTIMIZE TABLE <对象>（对象与引擎差异）",
+   "subject": "视图、临时表、分区表、FULLTEXT 表与其它引擎",
+   "preconditions": [
+    "d.v1 视图、tmp 临时表、d.p 分区表、d.ft 含 FULLTEXT 索引、d.ar ARCHIVE、d.cs CSV、d.me MEMORY"
+   ],
+   "setup": [],
+   "action": "OPTIMIZE TABLE v1",
+   "variations": [
+    {
+     "axis": "视图",
+     "replace": "OPTIMIZE TABLE v1",
+     "kind": "负例"
+    },
+    {
+     "axis": "缺失",
+     "replace": "OPTIMIZE TABLE nosuch / OPTIMIZE TABLE t, nosuch",
+     "kind": "负例"
+    },
+    {
+     "axis": "临时表",
+     "replace": "OPTIMIZE TABLE tmp",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分区",
+     "replace": "OPTIMIZE TABLE p（两次）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "FULLTEXT",
+     "replace": "OPTIMIZE TABLE ft 与 SET SESSION innodb_optimize_fulltext_only = 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "OPTIMIZE TABLE ar（ARCHIVE）/ cs（CSV）/ me（MEMORY）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "视图与缺失表是否返回 Error 行 + Operation failed（errno=0）",
+    "分区表是否只给一组 note+status（不是逐分区）",
+    "CSV/MEMORY 是否只有一行 note The storage engine for the table doesn't support optimize（没有 status 行）",
+    "ARCHIVE 是否返回 status OK",
+    "innodb_optimize_fulltext_only 用 SESSION 设置是否报 1229"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/optimize-table.json",
+     "seq": [
+      26,
+      27,
+      29,
+      32,
+      36,
+      37,
+      40,
+      43,
+      46,
+      49,
+      50,
+      51,
+      52
+     ],
+     "proves": "缺失表与视图返回 Error 行 + Operation failed；临时表与分区表返回 note + OK（分区表只有一组行）；ARCHIVE 返回 status OK；CSV 与 MEMORY 只有一行 note（不支持 optimize）；含 FULLTEXT 索引的 InnoDB 表返回同样的 note + OK；innodb_optimize_fulltext_only 是 GLOBAL 变量，用 SET SESSION 设置报 1229"
+    },
+    {
+     "run": "work/evidence/R3/optimize-table.json",
+     "seq": [
+      18
+     ],
+     "proves": "多表中缺失的表返回 Error 行且不影响同语句里的其它表"
+    }
+   ],
+   "unknown": [
+    "FULLTEXT 表在 8.0.22 上走表拷贝而非在线 DDL 的行为未验证（无法在 probe 内制造并发 DML）",
+    "innodb_optimize_fulltext_only=GLOBAL 设为 1 后的 OPTIMIZE 效果未测（只验证了它不能用 SESSION 设置）"
+   ],
+   "branch_id": "15.7-OPTIMIZE-TABLE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "OPTIMIZE 对 AUTO_INCREMENT 与元数据的影响",
+   "subject": "自增计数器与 information_schema.TABLES 的时间列",
+   "preconditions": [
+    "d.ai 为 InnoDB 自增表，已删除最大 id 行"
+   ],
+   "setup": [
+    "CREATE TABLE ai(id INT AUTO_INCREMENT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO ai(v) VALUES (1),(2),(3)",
+    "DELETE FROM ai WHERE id=3"
+   ],
+   "action": "OPTIMIZE TABLE ai",
+   "variations": [
+    {
+     "axis": "自增",
+     "replace": "OPTIMIZE 前后读 information_schema.TABLES.AUTO_INCREMENT 并再插入一行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "时间列",
+     "replace": "OPTIMIZE 前后读 CREATE_TIME/UPDATE_TIME",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "AUTO_INCREMENT 是否被重置为 max(id)+1（实测未重置，仍为 4）",
+    "新插入行的 id 是否沿用原计数器",
+    "CREATE_TIME 是否变化"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/optimize-table.json",
+     "seq": [
+      56,
+      57,
+      58,
+      59,
+      60
+     ],
+     "proves": "OPTIMIZE 前后 information_schema.TABLES.AUTO_INCREMENT 都是 4，删除最大 id 行后 OPTIMIZE 不会把计数器回退；随后的插入拿到 id=4"
+    },
+    {
+     "run": "work/evidence/R3/optimize-table.json",
+     "seq": [
+      61,
+      62,
+      63
+     ],
+     "proves": "OPTIMIZE 重建表后 CREATE_TIME 保持不变（2026-12-16 01:05:46）"
+    }
+   ],
+   "unknown": [
+    "已在 G2 验证：MyISAM 删除最大 id 后 OPTIMIZE 不重置 AUTO_INCREMENT（保持 102）"
+   ],
+   "branch_id": "15.7-OPTIMIZE-TABLE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "锁与并发",
+   "subject": "c2 的 OPTIMIZE 在 c1 持锁/持事务时的表现",
+   "preconditions": [
+    "c1、c2 两个连接",
+    "c2 lock_wait_timeout=2"
+   ],
+   "setup": [
+    "LOCK TABLES t WRITE（c1）"
+   ],
+   "action": "OPTIMIZE TABLE t",
+   "variations": [
+    {
+     "axis": "锁",
+     "replace": "c1 持有 LOCK TABLES t WRITE 时由 c2 执行 OPTIMIZE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "解锁后",
+     "replace": "c1 UNLOCK TABLES 后 c2 再次 OPTIMIZE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "事务",
+     "replace": "c1 开启事务并做普通 SELECT（一致性读）后由 c2 执行 OPTIMIZE",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "被阻塞时是否返回结果集内 Error 行 Lock wait timeout exceeded（errno=0）",
+    "解锁后是否成功",
+    "仅持有一致性读事务是否阻塞 OPTIMIZE（与 ANALYZE/CHECK/CHECKSUM 的关键差异）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/optimize-table.json",
+     "seq": [
+      74,
+      75,
+      76,
+      77,
+      78
+     ],
+     "proves": "c1 持 LOCK TABLES t WRITE 时 c2 的 OPTIMIZE 返回 Error 行 Lock wait timeout exceeded + Operation failed（errno=0），解锁后成功"
+    },
+    {
+     "run": "work/evidence/R3/optimize-table.json",
+     "seq": [
+      79,
+      80,
+      81,
+      82,
+      83
+     ],
+     "proves": "c1 开启事务并做普通 SELECT 后，c2 的 OPTIMIZE 同样被阻塞并返回 Lock wait timeout exceeded，c1 COMMIT 之后才成功——与 ANALYZE/CHECK 在同样场景下不被阻塞形成对比"
+    }
+   ],
+   "unknown": [
+    "在线 DDL 期间并发 DML 是否真能继续（手册称只在 prepare/commit 阶段短暂加排他锁）未测：probe 串行执行"
+   ],
+   "branch_id": "15.7-OPTIMIZE-TABLE#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "权限、binlog 与 NDB",
+   "subject": "需要 SELECT+INSERT 权限、binlog 行为与 NDB 特性",
+   "preconditions": [
+    "非 root 账号",
+    "开启 binlog 的实例",
+    "NDB 集群"
+   ],
+   "setup": [],
+   "action": "OPTIMIZE TABLE t",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "只有 SELECT 没有 INSERT 的账号执行 OPTIMIZE",
+     "kind": "候选"
+    },
+    {
+     "axis": "binlog",
+     "replace": "对比带与不带 NO_WRITE_TO_BINLOG 时 binlog 是否写入",
+     "kind": "候选"
+    },
+    {
+     "axis": "NDB",
+     "replace": "NDB 表上 OPTIMIZE 与 ndb-optimization-delay",
+     "kind": "候选"
+    },
+    {
+     "axis": "其它引擎",
+     "replace": "以 --skip-new 启动时 OPTIMIZE 被映射为 ALTER TABLE",
+     "kind": "候选"
+    }
+   ],
+   "observe": [
+    "权限不足的错误码",
+    "binlog 中是否出现该语句",
+    "NDB 的批处理延迟行为"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 只能用 root、实例以 --skip-log-bin 启动且无 NDB，全部未实测"
+   ],
+   "branch_id": "15.7-OPTIMIZE-TABLE#B6",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "目标对象",
+   "normal": [
+    "InnoDB",
+    "MyISAM",
+    "ARCHIVE",
+    "临时表",
+    "分区表",
+    "含 FULLTEXT 的 InnoDB"
+   ],
+   "boundary": [
+    "系统表空间中的 InnoDB 表",
+    "已无碎片的 MyISAM"
+   ],
+   "abnormal": [
+    "视图",
+    "不存在的表",
+    "CSV",
+    "MEMORY"
+   ],
+   "note": "CSV/MEMORY 只有一行 note，没有 status 行"
+  },
+  {
+   "axis": "数量",
+   "normal": [
+    "单表",
+    "多表"
+   ],
+   "boundary": [
+    "多表含缺失表"
+   ],
+   "abnormal": [
+    "尾逗号（1064）",
+    "无表名（1064）"
+   ],
+   "note": "逐表给行"
+  },
+  {
+   "axis": "修饰符与语法",
+   "normal": [
+    "无",
+    "NO_WRITE_TO_BINLOG",
+    "LOCAL",
+    "TABLES 同义词"
+   ],
+   "boundary": [
+    "修饰符位置"
+   ],
+   "abnormal": [
+    "QUICK 等选项（1064）"
+   ],
+   "note": "OPTIMIZE 没有额外选项"
+  },
+  {
+   "axis": "空间与统计读回",
+   "normal": [
+    "INNODB_TABLESPACES.FILE_SIZE",
+    "information_schema.TABLES.DATA_LENGTH/DATA_FREE"
+   ],
+   "boundary": [
+    "information_schema_stats_expiry=86400 读到缓存"
+   ],
+   "abnormal": [
+    "不设 stats_expiry 导致误判"
+   ],
+   "note": "读回前必须设 information_schema_stats_expiry=0"
+  },
+  {
+   "axis": "元数据副作用",
+   "normal": [
+    "AUTO_INCREMENT 不回退",
+    "CREATE_TIME 不变"
+   ],
+   "boundary": [
+    "删除最大 id 行后 OPTIMIZE"
+   ],
+   "abnormal": [
+    "MyISAM 删除最大 id 后 OPTIMIZE 不重置 AUTO_INCREMENT（G2 实测保持 102）"
+   ],
+   "note": "实测 InnoDB 自增计数器保持不变"
+  },
+  {
+   "axis": "锁与并发",
+   "normal": [
+    "无锁"
+   ],
+   "boundary": [
+    "另一连接持有一致性读事务（会阻塞）"
+   ],
+   "abnormal": [
+    "另一连接持有 LOCK TABLES WRITE"
+   ],
+   "note": "被阻塞时 errno=0，错误在结果集行"
+  },
+  {
+   "axis": "执行方式",
+   "normal": [
+    "在线 DDL（inplace）",
+    "表拷贝（FULLTEXT/old_alter_table/--skip-new）"
+   ],
+   "boundary": [
+    "innodb_optimize_fulltext_only=GLOBAL"
+   ],
+   "abnormal": [
+    "SET SESSION innodb_optimize_fulltext_only（1229）"
+   ],
+   "note": "两种方式在本工具内无法区分"
+  },
+  {
+   "axis": "引擎扩展（NDB 等）",
+   "normal": [
+    "InnoDB",
+    "MyISAM",
+    "ARCHIVE"
+   ],
+   "boundary": [
+    "NDB in-memory 动态列支持、固定宽列不支持、Disk Data 不支持",
+    "--ndb-optimization-delay 控制批处理间隔"
+   ],
+   "abnormal": [
+    "其它引擎默认不支持（结果行提示），--skip-new 时映射为 ALTER TABLE"
+   ],
+   "note": "手册 15.7.3.4"
+  }
+ ],
+ "combinable": [
+  "可与 DELETE/INSERT 后的空间回收场景组合",
+  "可与 ANALYZE/CHECK/REPAIR 对照同一张表的返回与锁行为",
+  "可与 information_schema.INNODB_TABLESPACES、TABLES 组成前后对比断言"
+ ],
+ "exclusive": [
+  "不支持视图",
+  "没有 QUICK/EXTENDED 等选项（与 REPAIR/CHECK 不同）",
+  "CSV/MEMORY 等引擎只返回不支持的 note",
+  "被阻塞时 errno 为 0，不能只看 errno"
+ ],
+ "version_limits": [
+  "8.0.22：InnoDB 的 OPTIMIZE 映射为 ALTER TABLE ... FORCE 并使用在线 DDL；含 FULLTEXT 索引、old_alter_table=ON 或 --skip-new 时改用表拷贝",
+  "需要 SELECT 与 INSERT 权限；非 InnoDB 表在 OPTIMIZE 期间加表锁",
+  "innodb_optimize_fulltext_only 是 GLOBAL 变量（实测 SET SESSION 报 1229）",
+  "本工具实例以 --skip-log-bin 启动，NO_WRITE_TO_BINLOG/LOCAL 的 binlog 效果不可观察",
+  "OPTIMIZE TABLE 对 NDB：支持 in-memory 表的动态列，不支持固定宽列与 Disk Data 表；可用 --ndb-optimization-delay 调等待时间，可被 kill SQL thread 中断（手册 15.7.3.4）",
+  "OPTIMIZE TABLE 对其它存储引擎默认返回不支持的结果行；mysqld 以 --skip-new（或 old_alter_table=ON）启动时映射为 ALTER TABLE / 表拷贝",
+  "OPTIMIZE TABLE 不排序 R-tree 空间索引；MyISAM 上等价于修复+排序索引+更新统计",
+  "复制表统计文件时若 .MYD/.MYI 所有者与 mysqld 进程不同，返回 cannot change ownership of the file 错误（手册，未构造）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R3/optimize-table.json",
+   "work/evidence/R3/supp1.json",
+   "work/evidence/G2/g2-batch2.json"
+  ],
+  "notes": "InnoDB/MyISAM/分区/临时表/视图/其它引擎的返回、空间回收、自增与 CREATE_TIME、锁与 MDL 行为均已实测。MyISAM 的空间读回必须引用 supp1.json（optimize-table.json 里 stats_expiry 为默认 86400，读到的是缓存值）。在线 DDL 的并发性、权限、binlog、NDB 未测。 G2 新增：MyISAM 删除最大 id 后 OPTIMIZE 不重置 AUTO_INCREMENT（保持 102）。"
+ },
+ "omissions": [
+  "未实测：在线 DDL 期间并发 DML 是否继续",
+  "未实测：FULLTEXT 表走表拷贝的可观察证据",
+  "未实测：权限不足分支",
+  "未实测：binlog 写入差异",
+  "已实测（G2）：MyISAM OPTIMIZE 后 AUTO_INCREMENT 保持 102，不重置"
+ ],
+ "next": [
+  "用大表 + 双连接验证 OPTIMIZE 期间并发 INSERT 是否被阻塞（需要 probe 支持并发步骤）",
+  "验证 innodb_optimize_fulltext_only=GLOBAL=1 时 OPTIMIZE 的返回与 FTS 索引变化"
+ ],
+ "notes_for_integrator": "需要复核：① OPTIMIZE 被锁或被 MDL 阻塞时 errno=0、错误在结果集行；② 另一连接仅持有普通 SELECT 事务就会阻塞 OPTIMIZE，但不阻塞 ANALYZE/CHECK/CHECKSUM，这条差异适合做跨条目断言；③ 读 information_schema.TABLES 的空间列前必须设 information_schema_stats_expiry=0，否则会读到缓存（optimize-table.json seq 22/24 即是反例）。 G2 补充：MyISAM 的 AUTO_INCREMENT 在 OPTIMIZE 后不重置（实测）；NDB/--skip-new/空间索引/文件属主错误等限制来自手册 15.7.3.4。",
+ "card": {
+  "form": "OPTIMIZE [NO_WRITE_TO_BINLOG|LOCAL] TABLE 表列表",
+  "aliases": "-",
+  "axes": "对象=InnoDB|MyISAM|ARCHIVE|CSV|MEMORY|临时表|分区表|含 FULLTEXT 的 InnoDB|视图|不存在的表；数量=单表|多表|多表含缺失；修饰符=无|NO_WRITE_TO_BINLOG|LOCAL|TABLES 同义词|非法选项；并发=无锁|另一连接持写锁|另一连接持读事务",
+  "variants": "同一张已删半数行的表在 InnoDB 与 MyISAM 上对照返回行与空间变化；CSV/MEMORY 对照只有一行不支持 note；另一连接持普通读事务时分别执行 OPTIMIZE 与 ANALYZE 对照是否被阻塞",
+  "check": "记录结果集全部行、INNODB_TABLESPACES.FILE_SIZE 与 TABLES.DATA_LENGTH/DATA_FREE 前后变化（需 stats_expiry=0）、AUTO_INCREMENT 与 CREATE_TIME 是否变化、Com_optimize",
+  "limits": "需 SELECT+INSERT；视图不支持；无 QUICK 等选项；含 FULLTEXT 或 old_alter_table 时走表拷贝；innodb_optimize_fulltext_only 为 GLOBAL；被阻塞时 errno 为 0"
+ }
+}

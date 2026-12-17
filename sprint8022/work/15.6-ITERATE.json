@@ -1,0 +1,352 @@
+{
+ "id": "15.6-ITERATE",
+ "name": "ITERATE",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.6.5.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/iterate.html",
+   "topic": "ITERATE label 语法；只能出现在 LOOP、REPEAT、WHILE 内；语义是“重新开始本轮循环”"
+  },
+  {
+   "section": "15.6.5.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/loop.html",
+   "topic": "LOOP 中配合 ITERATE/LEAVE 的标准写法"
+  },
+  {
+   "section": "15.6.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/statement-labels.html",
+   "topic": "标签规则与标签作用域（块标签作用域不含处理器代码）"
+  }
+ ],
+ "syntax": "ITERATE label。只能出现在 LOOP、REPEAT、WHILE 循环体内；label 必须是包围该语句的循环标签（可以是外层循环标签）；执行后直接回到该循环的开头，本轮 ITERATE 之后的语句不再执行；不能指向 BEGIN ... END 块标签，也不能指向未定义、兄弟（不包围）或后定义的标签；标签名不区分大小写。",
+ "optional_items": [
+  {
+   "item": "label",
+   "meaning": "目标循环标签",
+   "range": "必须是包围该 ITERATE 的 LOOP/REPEAT/WHILE 标签；块标签、未定义标签、兄弟标签、后定义标签、处理器内引用的标签都报 1308",
+   "version": "8.0.22",
+   "source": "15.6.5.3"
+  }
+ ],
+ "branches": [
+  {
+   "form": "lp: LOOP SET i = i + 1; IF i <= 3 THEN ITERATE lp; END IF; ... LEAVE lp; END LOOP lp",
+   "subject": "LOOP 中的 ITERATE（跳过本轮剩余语句）",
+   "preconditions": [
+    "宿主是存储过程",
+    "用计数器记录循环体尾部语句执行次数"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE pit1() BEGIN DECLARE i INT DEFAULT 0; DECLARE n INT DEFAULT 0; lp: LOOP SET i = i + 1; IF i <= 3 THEN ITERATE lp; END IF; SET n = n + 1; LEAVE lp; END LOOP lp; SET @i = i; SET @n = n; END",
+   "variations": [
+    {
+     "axis": "位置",
+     "replace": "把 ITERATE 放在循环体末尾（LEAVE 之前）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "循环",
+     "replace": "WHILE 中的 ITERATE（跳过偶数）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "循环",
+     "replace": "REPEAT 中的 ITERATE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "目标",
+     "replace": "内层循环里 ITERATE 外层标签",
+     "kind": "单因素"
+    },
+    {
+     "axis": "标签",
+     "replace": "标签名大小写不同",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ITERATE 之后的语句本轮不执行：i 走到 4 时尾部语句才执行一次（n=1）",
+    "ITERATE 放在循环体末尾时等价于继续下一轮（i=3 退出）",
+    "WHILE 中 ITERATE 跳过偶数轮，只统计奇数（n=3）",
+    "REPEAT 中 ITERATE 直接回到循环体开头，UNTIL 条件本轮不被求值",
+    "内层循环可以 ITERATE 外层标签，外层循环重新开始",
+    "标签名不区分大小写"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/iterate.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      25,
+      26,
+      27
+     ],
+     "proves": "LOOP 中 ITERATE 后 i=4、尾部语句只执行 1 次；ITERATE 在末尾时 i=3；WHILE 中 ITERATE 得到 i=5/n=3；REPEAT 中 ITERATE 得到 i=5（证明 UNTIL 本轮未求值）；内层 ITERATE 外层标签得到 i=3/n=3；标签大小写不敏感"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-ITERATE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "ITERATE <非法目标>",
+   "subject": "ITERATE 的目标标签合法性",
+   "preconditions": [
+    "宿主是存储过程或函数"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE pit5() bl: BEGIN ITERATE bl; END bl",
+   "variations": [
+    {
+     "axis": "目标",
+     "replace": "未定义的标签 nosuch",
+     "kind": "单因素"
+    },
+    {
+     "axis": "目标",
+     "replace": "兄弟循环的标签（不包围本语句）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "目标",
+     "replace": "在循环之外、块内引用后面才定义的循环标签",
+     "kind": "单因素"
+    },
+    {
+     "axis": "目标",
+     "replace": "在处理器体内引用循环标签",
+     "kind": "单因素"
+    },
+    {
+     "axis": "目标",
+     "replace": "在循环体内引用后面才定义的循环标签",
+     "kind": "单因素"
+    },
+    {
+     "axis": "层级",
+     "replace": "嵌套同名标签",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "ITERATE 指向块标签报 1308 ITERATE with no matching label",
+    "未定义标签、兄弟循环标签、循环之外引用、后定义标签、处理器内引用全部报 1308（创建时即失败）",
+    "嵌套同名标签报 1309 Redefining label"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/iterate.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24,
+      28,
+      29,
+      36
+     ],
+     "proves": "块标签、未定义标签、兄弟标签、循环外引用、处理器内引用、后定义标签均报 1308；嵌套同名标签报 1309"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-ITERATE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "ITERATE 在函数与触发器体内",
+   "subject": "不同宿主中的 ITERATE",
+   "preconditions": [
+    "宿主是存储函数或触发器"
+   ],
+   "setup": [
+    "CREATE TABLE tit(id INT PRIMARY KEY, a INT) ENGINE=InnoDB"
+   ],
+   "action": "CREATE FUNCTION fit1(n INT) RETURNS INT DETERMINISTIC BEGIN DECLARE i INT DEFAULT 0; DECLARE c INT DEFAULT 0; lp: LOOP SET i = i + 1; IF i > n THEN LEAVE lp; END IF; IF i MOD 2 = 0 THEN ITERATE lp; END IF; SET c = c + 1; END LOOP lp; RETURN c; END",
+   "variations": [
+    {
+     "axis": "宿主",
+     "replace": "触发器体内用 ITERATE 累积次数写 NEW.a",
+     "kind": "单因素"
+    },
+    {
+     "axis": "返回值",
+     "replace": "函数内 ITERATE 与 RETURN 混用",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "函数内 ITERATE 跳过偶数，fit1(6) 返回 3",
+    "触发器体内 ITERATE 循环到第 3 轮后写 NEW.a = 3",
+    "定义文本保留在 ROUTINES 中"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/iterate.json",
+     "seq": [
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      37
+     ],
+     "proves": "函数内 ITERATE 计数返回 3；触发器体内 ITERATE 后 NEW.a=3；SHOW CREATE PROCEDURE 保留 ITERATE 文本"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-ITERATE#B3",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "所在循环",
+   "normal": [
+    "LOOP",
+    "WHILE",
+    "REPEAT"
+   ],
+   "boundary": [
+    "双层循环"
+   ],
+   "abnormal": [
+    "循环之外",
+    "处理器体内"
+   ],
+   "note": "只能出现在循环内"
+  },
+  {
+   "axis": "目标标签",
+   "normal": [
+    "直接包围的循环标签",
+    "外层循环标签"
+   ],
+   "boundary": [
+    "大小写不同"
+   ],
+   "abnormal": [
+    "块标签 1308",
+    "未定义 1308",
+    "兄弟标签 1308",
+    "后定义 1308"
+   ],
+   "note": "标签必须包围该语句"
+  },
+  {
+   "axis": "跳转效果",
+   "normal": [
+    "跳过本轮剩余语句",
+    "回到循环开头"
+   ],
+   "boundary": [
+    "ITERATE 位于循环体末尾"
+   ],
+   "abnormal": [
+    "REPEAT 中跳过 UNTIL 求值"
+   ],
+   "note": "REPEAT 的 UNTIL 只在循环体正常结束时求值"
+  },
+  {
+   "axis": "宿主",
+   "normal": [
+    "存储过程",
+    "存储函数",
+    "触发器"
+   ],
+   "boundary": [
+    "事件体（未测）"
+   ],
+   "abnormal": [
+    "嵌套同名标签 1309"
+   ],
+   "note": "定义文本可核对"
+  },
+  {
+   "axis": "迭代次数",
+   "normal": [
+    "计数器验证",
+    "条件跳过"
+   ],
+   "boundary": [
+    "与 LEAVE 组合控制轮数"
+   ],
+   "abnormal": [
+    "无终止条件会死循环"
+   ],
+   "note": "必须与 LEAVE/条件配合"
+  }
+ ],
+ "combinable": [
+  "与 LEAVE 组合控制循环终止",
+  "与 IF/CASE 组合决定是否跳过本轮",
+  "与多层循环标签组合实现“继续外层循环”",
+  "与 DECLARE 局部变量计数器组合验证迭代次数",
+  "与 DECLARE HANDLER 组合的游标 NOT FOUND read_loop 写法（见 FETCH/DECLARE CURSOR 条目；S2 证据已覆盖）"
+ ],
+ "exclusive": [
+  "ITERATE 不能出现在循环之外，也不能指向 BEGIN ... END 块标签",
+  "ITERATE 只能引用包围它的循环标签（同级兄弟或后定义的标签不可用）",
+  "在 REPEAT 中 ITERATE 会跳过本轮 UNTIL 条件求值"
+ ],
+ "version_limits": [
+  "8.0.22 中所有非法标签引用在 CREATE 阶段就报 1308（不是运行时错误）",
+  "8.0.22 中 REPEAT 的 ITERATE 回到循环体开头，UNTIL 条件本轮不求值（实测 c 从 3 一直累加到 10 才由 UNTIL 退出）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S2/iterate.json"
+  ],
+  "notes": "已实测：LOOP/WHILE/REPEAT 中的 ITERATE 语义、ITERATE 外层标签、块标签/未定义/兄弟/后定义/处理器内引用均 1308、嵌套同名 1309、标签大小写、函数与触发器宿主、REPEAT 中 UNTIL 求值被跳过。未实测：事件宿主、ITERATE 与游标循环组合"
+ },
+ "omissions": [
+  "未展开：事件体内的 ITERATE",
+  "未展开：ITERATE 在游标读取循环中的常见用法（归 FETCH/DECLARE CURSOR 条目）",
+  "未展开：三层以上嵌套时 ITERATE 的目标选择"
+ ],
+ "next": [
+  "补测三层嵌套中 ITERATE 指向中间层与最外层的差异",
+  "与游标条目合并验证 NOT FOUND 处理器 + ITERATE 的循环写法"
+ ],
+ "notes_for_integrator": "-",
+ "card": {
+  "form": "ITERATE 标签",
+  "aliases": "-",
+  "axes": "目标=内层|外层|块标签|未定义|兄弟标签|后定义；循环=LOOP|WHILE|REPEAT|循环之外；位置=循环体中部|循环体末尾；宿主=过程|函数|触发器",
+  "variants": "改变目标，对比内层与外层与块标签；改变循环类型，对比 LOOP、WHILE 与 REPEAT；改变位置，对比中部与末尾；改变标签合法性，对比未定义、兄弟与后定义",
+  "check": "检查下一轮起点、计数器取值、REPEAT 的 UNTIL 是否被求值、错误码 1308/1309 与定义文本",
+  "limits": "存储程序内使用；只能引用包围它的循环标签；必须与 LEAVE 或条件配合避免死循环"
+ }
+}

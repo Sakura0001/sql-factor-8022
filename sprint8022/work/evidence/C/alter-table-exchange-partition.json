@@ -1,0 +1,528 @@
+{
+ "label": "C-ALTER-TABLE EXCHANGE PARTITION 补测：非分区表交换、VALIDATION、INSTANT 加列后不可交换、交换后的行分布",
+ "run_id": "probe-20261215T100742Z-5ca25c",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-ohxn53si/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.53
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "base",
+   "sql": "CREATE TABLE t1(id INT, y INT) ENGINE=InnoDB PARTITION BY RANGE(y) (PARTITION p0 VALUES LESS THAN (1991), PARTITION p1 VALUES LESS THAN MAXVALUE)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.96
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "fill",
+   "sql": "INSERT INTO t1 VALUES (1,1985),(2,1992)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.05
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "nt",
+   "sql": "CREATE TABLE nt(id INT, y INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.86
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "nt-fill",
+   "sql": "INSERT INTO nt VALUES (9,1980)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "exchange",
+   "sql": "ALTER TABLE t1 EXCHANGE PARTITION p0 WITH TABLE nt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.97
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "t1-rows",
+   "sql": "SELECT * FROM t1 ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     2,
+     1992
+    ],
+    [
+     9,
+     1980
+    ]
+   ],
+   "columns": [
+    "id",
+    "y"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.88
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "nt-rows",
+   "sql": "SELECT * FROM nt ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     1985
+    ]
+   ],
+   "columns": [
+    "id",
+    "y"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.33
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "exchange-back",
+   "sql": "ALTER TABLE t1 EXCHANGE PARTITION p0 WITH TABLE nt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.52
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "t1-rows-2",
+   "sql": "SELECT * FROM t1 ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     1985
+    ],
+    [
+     2,
+     1992
+    ]
+   ],
+   "columns": [
+    "id",
+    "y"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.6
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "nt-rows-2",
+   "sql": "SELECT * FROM nt ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     9,
+     1980
+    ]
+   ],
+   "columns": [
+    "id",
+    "y"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "bad-row",
+   "sql": "INSERT INTO nt VALUES (7,1995)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "exchange-validation",
+   "sql": "ALTER TABLE t1 EXCHANGE PARTITION p0 WITH TABLE nt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1737,
+   "message": "Found a row that does not match the partition",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1737,
+     "Found a row that does not match the partition"
+    ]
+   ],
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "exchange-without-validation",
+   "sql": "ALTER TABLE t1 EXCHANGE PARTITION p0 WITH TABLE nt WITHOUT VALIDATION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.19
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "t1-rows-3",
+   "sql": "SELECT * FROM t1 ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     2,
+     1992
+    ],
+    [
+     7,
+     1995
+    ],
+    [
+     9,
+     1980
+    ]
+   ],
+   "columns": [
+    "id",
+    "y"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.64
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "nt-rows-3",
+   "sql": "SELECT * FROM nt ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     1985
+    ]
+   ],
+   "columns": [
+    "id",
+    "y"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "exchange-wrong-struct",
+   "sql": "CREATE TABLE nt2(id INT, y INT, extra INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.58
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "exchange-struct",
+   "sql": "ALTER TABLE t1 EXCHANGE PARTITION p0 WITH TABLE nt2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1736,
+   "message": "Tables have different definitions",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1736,
+     "Tables have different definitions"
+    ]
+   ],
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "exchange-missing-part",
+   "sql": "ALTER TABLE t1 EXCHANGE PARTITION nosuch WITH TABLE nt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1735,
+   "message": "Unknown partition 'nosuch' in table 't1'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1735,
+     "Unknown partition 'nosuch' in table 't1'"
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "exchange-missing-table",
+   "sql": "ALTER TABLE t1 EXCHANGE PARTITION p0 WITH TABLE nosuch",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.nosuch' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.nosuch' doesn't exist"
+    ]
+   ],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "instant-add",
+   "sql": "ALTER TABLE t1 ADD COLUMN c INT, ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.48
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "exchange-after-instant",
+   "sql": "ALTER TABLE t1 EXCHANGE PARTITION p0 WITH TABLE nt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1736,
+   "message": "Tables have different definitions",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1736,
+     "Tables have different definitions"
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "exchange-after-instant-without",
+   "sql": "ALTER TABLE t1 EXCHANGE PARTITION p0 WITH TABLE nt WITHOUT VALIDATION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1736,
+   "message": "Tables have different definitions",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1736,
+     "Tables have different definitions"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "parts",
+   "sql": "SELECT PARTITION_NAME, TABLE_ROWS FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='t1' ORDER BY PARTITION_ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     "p0",
+     2
+    ],
+    [
+     "p1",
+     1
+    ]
+   ],
+   "columns": [
+    "PARTITION_NAME",
+    "TABLE_ROWS"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.15
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "show-t1",
+   "sql": "SHOW CREATE TABLE t1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "t1",
+     "CREATE TABLE `t1` (\n  `id` int DEFAULT NULL,\n  `y` int DEFAULT NULL,\n  `c` int DEFAULT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci\n/*!50100 PARTITION BY RANGE (`y`)\n(PARTITION p0 VALUES LESS THAN (1991) ENGINE = InnoDB,\n PARTITION p1 VALUES LESS THAN MAXVALUE ENGINE = InnoDB) */"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.51
+  }
+ ]
+}

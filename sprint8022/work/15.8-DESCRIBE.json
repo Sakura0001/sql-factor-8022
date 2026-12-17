@@ -1,0 +1,417 @@
+{
+ "id": "15.8-DESCRIBE",
+ "name": "DESCRIBE",
+ "category": "工具",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.8.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/describe.html",
+   "topic": "DESCRIBE 与 EXPLAIN 是同义词：用于获取表结构（等价 SHOW COLUMNS）或查询执行计划；DESCRIBE tbl_name [col_name | wild]；wild 可含 % 与 _ 通配，无需引号除非含空格/特殊字符；默认显示所有列；视图也可显示；DESCRIBE 为 Oracle 兼容提供；explain_format（8.0.32+）不影响表结构输出"
+  },
+  {
+   "section": "15.7.7.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-columns.html",
+   "topic": "SHOW COLUMNS 输出列与行为（DESCRIBE 为其快捷方式）"
+  },
+  {
+   "section": "15.8.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/explain.html",
+   "topic": "EXPLAIN 的完整语法（含解释计划）"
+  }
+ ],
+ "syntax": "{DESCRIBE | DESC | EXPLAIN} tbl_name [col_name | wild]；以及 {DESCRIBE | DESC | EXPLAIN} [explain_type] {explainable_stmt | FOR CONNECTION connection_id}；DESCRIBE 与 EXPLAIN 在解析器完全同义。",
+ "optional_items": [
+  {
+   "item": "tbl_name [col_name | wild]",
+   "meaning": "显示表/视图列结构；给定单列名只显示该列；给定模式（%/_）按列名过滤",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.8.1"
+  },
+  {
+   "item": "DESCRIBE | DESC | EXPLAIN 关键字",
+   "meaning": "表结构用法三者等价",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.8.1"
+  },
+  {
+   "item": "无参数",
+   "meaning": "原样作为查询执行计划用法（DESCRIBE SELECT...）或错误",
+   "range": "DESCRIBE 单关键字报 1064",
+   "version": "8.0.22",
+   "source": "15.8.1"
+  },
+  {
+   "item": "Oracle 兼容",
+   "meaning": "DESCRIBE 为 Oracle 兼容提供",
+   "range": "行为同 SHOW COLUMNS",
+   "version": "8.0.22",
+   "source": "15.8.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DESCRIBE / DESC / EXPLAIN tbl_name [col_name | wild]",
+   "subject": "表与视图结构",
+   "preconditions": [
+    "表或视图存在（有相应权限）"
+   ],
+   "setup": [
+    "CREATE TABLE d.t(a INT PRIMARY KEY, b VARCHAR(10), KEY kb(b))",
+    "CREATE VIEW d.v AS SELECT a FROM d.t"
+   ],
+   "action": "DESCRIBE d.t",
+   "variations": [
+    {
+     "axis": "DESC 简写",
+     "replace": "DESC d.t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "EXPLAIN 表结构",
+     "replace": "EXPLAIN d.t 输出与 DESCRIBE 相同列",
+     "kind": "单因素"
+    },
+    {
+     "axis": "只查一列",
+     "replace": "DESCRIBE d.t a",
+     "kind": "单因素"
+    },
+    {
+     "axis": "通配 %",
+     "replace": "DESCRIBE d.t 'a%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "通配 _",
+     "replace": "DESCRIBE d.t a_（返回空）",
+     "kind": "边界"
+    },
+    {
+     "axis": "视图",
+     "replace": "DESCRIBE d.v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不存在的列",
+     "replace": "DESCRIBE d.t nosuchcol（返回空集，不报错）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "输出列 Field/Type/Null/Key/Default/Extra",
+    "与 SHOW COLUMNS 相同",
+    "通配/不存在列的边界"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      40,
+      41,
+      42
+     ],
+     "proves": "DESCRIBE/DESC/EXPLAIN 表结构输出一致；单列/通配过滤；a_ 与不存在列返回空集；视图可显示"
+    },
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      124
+     ],
+     "proves": "SHOW COLUMNS FROM d.t 输出与 DESCRIBE 一致（同列与值）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.8-DESCRIBE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "DESCRIBE / DESC 用于查询执行计划",
+   "subject": "DESCRIBE 同时是 EXPLAIN 同义词",
+   "preconditions": [
+    "explainable 语句"
+   ],
+   "setup": [
+    "CREATE TABLE d.t(a INT PRIMARY KEY, b VARCHAR(10), KEY kb(b))"
+   ],
+   "action": "DESCRIBE SELECT * FROM d.t WHERE a=1",
+   "variations": [
+    {
+     "axis": "DESC 计划",
+     "replace": "DESC SELECT * FROM d.t WHERE a=1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "EXPLAIN 计划",
+     "replace": "EXPLAIN SELECT * FROM d.t WHERE a=1 同结果",
+     "kind": "单因素"
+    },
+    {
+     "axis": "FORMAT=JSON",
+     "replace": "DESCRIBE FORMAT=JSON SELECT ...（文档允许，未单独执行）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "返回执行计划列（id/select_type/table/type/key/rows/Extra 等）",
+    "与 EXPLAIN 相同"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      43,
+      44,
+      45,
+      46
+     ],
+     "proves": "EXPLAIN SELECT 与 DESCRIBE/DESC SELECT 返回同一计划行；TRADITIONAL 计划列一致"
+    }
+   ],
+   "unknown": [
+    "DESCRIBE 与 FORMAT=JSON/TREE、ANALYZE 组合未单独执行（由 EXPLAIN 条目验证）"
+   ],
+   "branch_id": "15.8-DESCRIBE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "DESCRIBE 错误与边界",
+   "subject": "不存在对象与缺参数",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [],
+   "action": "DESCRIBE nosuchtable",
+   "variations": [
+    {
+     "axis": "不存在表",
+     "replace": "报 1146 Table ... doesn't exist",
+     "kind": "负例"
+    },
+    {
+     "axis": "无参数",
+     "replace": "DESCRIBE 报 1064",
+     "kind": "负例"
+    },
+    {
+     "axis": "不存在列",
+     "replace": "DESCRIBE d.t nosuchcol 返回空集（不报错，与不存在表不同）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "1146 与 1064",
+    "不存在列返回空集"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      36,
+      38,
+      39
+     ],
+     "proves": "不存在表报 1146；无参数报 1064；不存在列返回空集"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.8-DESCRIBE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "DESCRIBE 与 SHOW COLUMNS/FULL 的差异",
+   "subject": "输出信息量",
+   "preconditions": [
+    "表存在"
+   ],
+   "setup": [],
+   "action": "DESCRIBE vs SHOW COLUMNS vs SHOW FULL COLUMNS",
+   "variations": [
+    {
+     "axis": "SHOW FULL COLUMNS",
+     "replace": "多 Collation/Privileges/Comment 列；未在 DESCRIBE 中提供",
+     "kind": "单因素"
+    },
+    {
+     "axis": "DESCRIBE",
+     "replace": "等价 SHOW COLUMNS（6 列）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "列数与 Collation/Privileges/Comment"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      124,
+      125
+     ],
+     "proves": "SHOW COLUMNS 6 列与 SHOW FULL COLUMNS 9 列（含 Collation/Privileges/Comment）差异；DESCRIBE 输出与 SHOW COLUMNS 一致"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.8-DESCRIBE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "DESCRIBE 权限/存储程序/新版本变量",
+   "subject": "环境",
+   "preconditions": [
+    "需要表/视图的查看权限；explain_format 8.0.32+ 对表结构无影响"
+   ],
+   "setup": [],
+   "action": "DESCRIBE（权限/环境场景）",
+   "variations": [
+    {
+     "axis": "无权限",
+     "replace": "未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "explain_format",
+     "replace": "8.0.22 无该系统变量（在 EXPLAIN 条目已验证）；手册说明 8.0.32+ 也不影响表结构输出",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "权限错误与输出"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "无权限分支未测"
+   ],
+   "branch_id": "15.8-DESCRIBE#B5",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "关键字",
+   "normal": [
+    "DESCRIBE",
+    "DESC",
+    "EXPLAIN"
+   ],
+   "boundary": [
+    "表结构/执行计划两种用法"
+   ],
+   "abnormal": [
+    "DESCRIBE 无参数（1064）"
+   ],
+   "note": "解析器完全同义"
+  },
+  {
+   "axis": "对象",
+   "normal": [
+    "表",
+    "视图"
+   ],
+   "boundary": [
+    "单列名",
+    "通配 %/_",
+    "不存在的列（空集）"
+   ],
+   "abnormal": [
+    "不存在的表（1146）"
+   ],
+   "note": "不存在列与不存在表行为不同"
+  },
+  {
+   "axis": "输出",
+   "normal": [
+    "DESCRIBE/SHOW COLUMNS 6 列"
+   ],
+   "boundary": [
+    "SHOW FULL COLUMNS 9 列"
+   ],
+   "abnormal": [],
+   "note": "DESCRIBE 等价 SHOW COLUMNS"
+  },
+  {
+   "axis": "查询计划用法",
+   "normal": [
+    "DESCRIBE/DESC/EXPLAIN SELECT"
+   ],
+   "boundary": [
+    "FORMAT=JSON/TREE",
+    "ANALYZE"
+   ],
+   "abnormal": [
+    "不可解释语句（由 EXPLAIN 条目）"
+   ],
+   "note": "本条目主要验证表结构，计划细节见 EXPLAIN"
+  },
+  {
+   "axis": "权限/版本",
+   "normal": [
+    "root"
+   ],
+   "boundary": [
+    "explain_format 8.0.32+ 不影响表结构"
+   ],
+   "abnormal": [
+    "无权限（未测）"
+   ],
+   "note": "无 8.0.23+ 版本依赖"
+  }
+ ],
+ "combinable": [
+  "可与 SHOW COLUMNS/FULL COLUMNS、SHOW CREATE TABLE、SHOW INDEX 对照",
+  "可与 EXPLAIN 的 FORMAT/ANALYZE/FOR CONNECTION 组合（见 EXPLAIN 条目）",
+  "可用于视图、存储程序内的动态 SQL"
+ ],
+ "exclusive": [
+  "DESCRIBE 不能同时给出 col_name 与 wild 匹配多个列（col_name 是单列名，wild 是模式）",
+  "DESCRIBE 关键字不能单独使用（1064）",
+  "表结构用法不支持 FORMAT/ANALYZE 修饰"
+ ],
+ "version_limits": [
+  "8.0.22 实测 DESCRIBE/DESC/EXPLAIN 表结构与计划用法、通配/单列/不存在列/不存在表行为",
+  "explain_format 自 8.0.32 引入，8.0.22 不存在（在 EXPLAIN 条目已验证 1193）",
+  "手册未列出 8.0.23+ 对 DESCRIBE 的新增语法；无排除项"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/tools.json",
+   "work/evidence/G1/set_show.json"
+  ],
+  "notes": "已验证表/视图结构、DESC/EXPLAIN 同义、单列/通配/不存在列/不存在表、计划用法、与 SHOW COLUMNS/FULL 的差异；未测权限不足与 FORMAT/ANALYZE 组合"
+ },
+ "omissions": [
+  "未用非 root 验证权限不足",
+  "未单独执行 DESCRIBE FORMAT=JSON/TREE 与 DESCRIBE ANALYZE",
+  "未验证 DESCRIBE 在存储程序/预处理中的行为"
+ ],
+ "next": [
+  "验证 DESCRIBE FORMAT=JSON/TREE/ANALYZE 与 EXPLAIN 完全等价",
+  "用受限账户验证表结构权限",
+  "测试 DESCRIBE 视图/临时表的输出"
+ ],
+ "notes_for_integrator": "①DESCRIBE/DESC/EXPLAIN 在解析器完全同义：带表名看结构，带语句看计划；②表结构用法等价 SHOW COLUMNS（6 列），SHOW FULL COLUMNS 才有 Collation/Privileges/Comment；③不存在列返回空集、不存在表报 1146；④DESCRIBE 无参数报 1064；⑤计划细节以 EXPLAIN 条目为准。",
+ "card": {
+  "form": "{DESCRIBE | DESC | EXPLAIN} tbl_name [col_name | wild]；{DESCRIBE | DESC | EXPLAIN} [explain_type] {explainable_stmt | FOR CONNECTION id}",
+  "aliases": "DESC|EXPLAIN",
+  "axes": "关键字=DESCRIBE|DESC|EXPLAIN；对象=表|视图|单列|通配%|通配_|不存在列|不存在表；用法=表结构|执行计划；输出=DESCRIBE/SHOW COLUMNS 6 列|SHOW FULL COLUMNS 9 列；环境=root|无权限",
+  "variants": "把 DESCRIBE 改为 DESC 或 EXPLAIN 对照输出；加列名、% 模式、_ 模式观察过滤；改为不存在的列观察空集、改为不存在的表观察 1146；去掉参数观察 1064；用 DESCRIBE SELECT 观察计划与 EXPLAIN 一致；与 SHOW COLUMNS/FULL COLUMNS 对照",
+  "check": "Field/Type/Null/Key/Default/Extra 列、计划列、空集 vs 1146/1064、与 SHOW COLUMNS/FULL 的列差异",
+  "limits": "解析器与 EXPLAIN 同义；表结构用法等价 SHOW COLUMNS；不存在列空集、不存在表 1146；不能单独使用；表结构用法不支持 FORMAT/ANALYZE"
+ }
+}

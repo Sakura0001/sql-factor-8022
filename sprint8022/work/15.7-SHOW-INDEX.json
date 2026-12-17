@@ -1,0 +1,636 @@
+{
+ "id": "15.7-SHOW-INDEX",
+ "name": "SHOW INDEX",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.7.22",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-index.html",
+   "topic": "SHOW [EXTENDED] {INDEX|INDEXES|KEYS} {FROM|IN} tbl_name [{FROM|IN} db_name] [WHERE expr]；15 个输出列的逐列含义；EXTENDED 暴露隐藏索引；FROM db 与 db.t 两种等价写法；需要表任一列的权限；与 information_schema.STATISTICS 的关系"
+  },
+  {
+   "section": "28.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/extended-show.html",
+   "topic": "WHERE 扩展引用 SHOW 输出列名"
+  },
+  {
+   "section": "10.3.12",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/invisible-indexes.html",
+   "topic": "Visible 列与不可见索引"
+  },
+  {
+   "section": "28.3.34",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-statistics-table.html",
+   "topic": "information_schema.STATISTICS 与 SHOW INDEX 的对应关系"
+  }
+ ],
+ "syntax": "SHOW [EXTENDED] {INDEX | INDEXES | KEYS} {FROM | IN} tbl_name [{FROM | IN} db_name] [WHERE expr]。tbl_name 也可以写成 db_name.tbl_name（手册称与 FROM db_name 等价）。EXTENDED 额外输出 MySQL 内部使用、用户不可见的隐藏索引。WHERE 引用 SHOW 输出列名；不支持 LIKE、ORDER BY、LIMIT。输出格式类似 ODBC 的 SQLStatistics。",
+ "optional_items": [
+  {
+   "item": "EXTENDED",
+   "meaning": "额外输出内部隐藏索引",
+   "range": "InnoDB 上会额外列出聚簇索引里的隐藏列 DB_TRX_ID / DB_ROLL_PTR 与其余非键列，以及二级索引补的主键列；这些行在 information_schema.STATISTICS 中取不到",
+   "version": "8.0.22",
+   "source": "15.7.7.22"
+  },
+  {
+   "item": "INDEX | INDEXES | KEYS",
+   "meaning": "三个关键字等价",
+   "range": "实测输出完全一致",
+   "version": "8.0.22",
+   "source": "15.7.7.22"
+  },
+  {
+   "item": "{FROM|IN} tbl_name",
+   "meaning": "目标表",
+   "range": "可写成 db.tbl；与后续 FROM db_name 同现时以 FROM 子句的库为准（实测 SHOW INDEX FROM d.t FROM d2 输出 d2.t）",
+   "version": "8.0.22",
+   "source": "15.7.7.22"
+  },
+  {
+   "item": "[{FROM|IN} db_name]",
+   "meaning": "库限定",
+   "range": "库不存在报 1049；与默认库无关",
+   "version": "8.0.22",
+   "source": "15.7.7.22"
+  },
+  {
+   "item": "WHERE expr",
+   "meaning": "按输出列名过滤",
+   "range": "可用列：Table、Non_unique、Key_name、Seq_in_index、Column_name、Collation、Cardinality、Sub_part、Packed、Null、Index_type、Comment、Index_comment、Visible、Expression；未知列报 1054",
+   "version": "8.0.22",
+   "source": "15.7.7.22 / 28.8"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW INDEX FROM t（默认库 d 下的多索引表）",
+   "subject": "含主键、唯一键、前缀索引、复合降序索引、函数索引、全文索引、空间索引、不可见索引的 InnoDB 表 t",
+   "preconditions": [
+    "隔离实例",
+    "表 t 已创建"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t (id INT NOT NULL, a INT, b VARCHAR(100), c TEXT, g POINT NOT NULL SRID 0, PRIMARY KEY (id), UNIQUE KEY uk_a (a), KEY idx_b_prefix (b(10)), KEY idx_ab (a, b DESC), KEY idx_func ((a+1)), FULLTEXT KEY ft_c (c), SPATIAL KEY sp_g (g), KEY idx_inv (b) INVISIBLE) ENGINE=InnoDB"
+   ],
+   "action": "SHOW INDEX FROM t",
+   "variations": [
+    {
+     "axis": "别名",
+     "replace": "SHOW INDEXES FROM t / SHOW KEYS FROM t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "库限定",
+     "replace": "SHOW INDEX FROM t FROM d / IN d / FROM d.t / IN t IN d",
+     "kind": "单因素"
+    },
+    {
+     "axis": "库限定冲突",
+     "replace": "SHOW INDEX FROM d.t FROM d2（限定名与 FROM 子句的库不一致）",
+     "kind": "边界"
+    },
+    {
+     "axis": "显示",
+     "replace": "SHOW EXTENDED INDEX FROM t / SHOW EXTENDED KEYS FROM t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "大小写",
+     "replace": "SHOW INDEX FROM T（本实例 lower_case_table_names=2）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "8.0.22 的列集合与顺序（实测 15 列：Table, Non_unique, Key_name, Seq_in_index, Column_name, Collation, Cardinality, Sub_part, Packed, Null, Index_type, Comment, Index_comment, Visible, Expression）",
+    "函数索引行 Column_name 为 NULL、Expression 为 '(`a` + 1)'；降序键部分 Collation='D'；FULLTEXT 行 Collation 为 NULL；SPATIAL 行 Sub_part=32；不可见索引 Visible='NO'",
+    "前缀索引 Sub_part=10；NULL 列的 Null='YES'，NOT NULL 列为空串",
+    "行的排序（实测不是按 Key_name 字母序：PRIMARY、uk_a、idx_b_prefix、idx_ab、sp_g、idx_inv、idx_func、ft_c）",
+    "EXTENDED 额外行（DB_TRX_ID、DB_ROLL_PTR、聚簇索引中的其余列、二级索引补的主键列）",
+    "别名与库限定写法是否输出完全一致"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-index.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "INDEX/INDEXES/KEYS 三种写法与 FROM/IN、d.t 限定输出相同的 9 行 15 列；SHOW INDEX FROM d.t FROM d2 输出的是 d2.t 的两个索引（FROM 子句的库覆盖限定名）；SHOW EXTENDED INDEX 额外给出 PRIMARY 的 DB_TRX_ID、DB_ROLL_PTR、a、b、c、g 以及 uk_a 的第 2 列 id；各列取值与上述观察一致"
+    },
+    {
+     "run": "work/evidence/R5/show-index-extra.json",
+     "seq": [
+      30,
+      31
+     ],
+     "proves": "SHOW INDEX IN t IN d 与 SHOW INDEX FROM T（大小写表名，本实例 lower_case_table_names=2）都返回同样的索引行"
+    }
+   ],
+   "unknown": [
+    "行排序规则手册未说明；实测顺序既非字母序也非创建顺序的全部对应关系，未做进一步归因"
+   ],
+   "branch_id": "15.7-SHOW-INDEX#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW INDEX FROM t WHERE <条件>（按输出列过滤）",
+   "subject": "同一张多索引表 t",
+   "preconditions": [
+    "表 t 已创建"
+   ],
+   "setup": [
+    "同上一分支的建表"
+   ],
+   "action": "SHOW INDEX FROM t WHERE Key_name='PRIMARY'",
+   "variations": [
+    {
+     "axis": "条件列",
+     "replace": "WHERE Column_name IS NULL（函数索引）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件列",
+     "replace": "WHERE Non_unique=0（唯一/主键）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件列",
+     "replace": "WHERE Index_type='FULLTEXT'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件列",
+     "replace": "WHERE Visible='NO'（不可见索引）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件列",
+     "replace": "WHERE Seq_in_index=2（复合索引第二列）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件列",
+     "replace": "WHERE Expression LIKE '%a%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件列",
+     "replace": "WHERE Index_comment<>''（带 COMMENT 的索引）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件列",
+     "replace": "WHERE Sub_part IS NULL / WHERE Key_name='PRIMARY' OR Non_unique=1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空集",
+     "replace": "WHERE 1=0",
+     "kind": "边界"
+    },
+    {
+     "axis": "未知列",
+     "replace": "WHERE no_such_col=1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "不支持子句",
+     "replace": "LIKE 'idx%' / ORDER BY Key_name / LIMIT 1",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "每个条件命中的行集合是否与预期一致",
+    "未知列的错误码（实测 1054）",
+    "空结果集是否为 errno 0",
+    "LIKE / ORDER BY / LIMIT 是否都被解析层拒绝（实测 1064）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-index.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "WHERE Key_name='PRIMARY' 1 行；Column_name IS NULL 命中函数索引行；Non_unique=0 命中 PRIMARY 与 uk_a；Index_type='FULLTEXT' 命中 ft_c；Visible='NO' 命中 idx_inv；Seq_in_index=2 命中 idx_ab 的 b 列（Collation='D'）；Expression LIKE '%a%' 命中函数索引；未知列报 1054；WHERE 1=0 返回空结果集；LIKE 'idx%' 报 1064"
+    },
+    {
+     "run": "work/evidence/R5/show-index-extra.json",
+     "seq": [
+      13,
+      14,
+      27,
+      28,
+      29
+     ],
+     "proves": "WHERE Index_comment<>'' 命中带 COMMENT 'my idx comment' 的 idx_b；WHERE Sub_part IS NULL 命中 4 个无前缀索引；ORDER BY Key_name 与 LIMIT 1 均报 1064；WHERE Key_name='PRIMARY' OR Non_unique=1 返回 4 行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-INDEX#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW INDEX FROM <不存在的表/库>、缺表名、以及视图、临时表、information_schema 表",
+   "subject": "对象解析边界",
+   "preconditions": [
+    "存在表 t、视图 v、临时表 tmp1"
+   ],
+   "setup": [
+    "CREATE VIEW v AS SELECT id, a FROM t",
+    "CREATE TEMPORARY TABLE tmp1 (id INT PRIMARY KEY, y INT, KEY ky (y))"
+   ],
+   "action": "SHOW INDEX FROM nosuch",
+   "variations": [
+    {
+     "axis": "对象",
+     "replace": "SHOW INDEX FROM t FROM nosuchdb / SHOW INDEX FROM nosuchdb.t（库不存在）",
+     "kind": "边界"
+    },
+    {
+     "axis": "对象",
+     "replace": "SHOW INDEX FROM v（视图）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "SHOW INDEX FROM tmp1（临时表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "SHOW INDEX FROM information_schema.TABLES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "SHOW INDEX FROM mysql.user WHERE Key_name='PRIMARY'（跨库系统表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法",
+     "replace": "SHOW INDEX（缺表名）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "表不存在 1146、库不存在 1049、缺表名 1064",
+    "视图与 information_schema 表是否报错还是返回空结果集（实测均返回空结果集、errno 0）",
+    "临时表与系统表的索引是否正常列出"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-index.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30,
+      39,
+      41,
+      42,
+      43
+     ],
+     "proves": "缺表名报 1064；不存在的表报 1146 Table 'd.nosuch' doesn't exist；库不存在报 1049（两种写法）；视图与 information_schema.TABLES 都返回空结果集且 errno 0；临时表 tmp1 与 mysql.user 的索引正常列出"
+    }
+   ],
+   "unknown": [
+    "视图返回空结果集而非报错这一点手册未提及，未进一步确认是否与视图无索引定义有关"
+   ],
+   "branch_id": "15.7-SHOW-INDEX#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "索引状态变化后的 SHOW INDEX（ANALYZE / ALTER INDEX VISIBLE-INVISIBLE / DISABLE KEYS / DROP INDEX / 外键自动索引 / 分区表）",
+   "subject": "Cardinality、Visible、Comment 三列随 DDL 与统计信息的变化",
+   "preconditions": [
+    "表 t 含带 COMMENT 的索引 idx_b、唯一键 uk_a"
+   ],
+   "setup": [
+    "CREATE TABLE t (id INT NOT NULL, a INT, b VARCHAR(100), PRIMARY KEY (id), UNIQUE KEY uk_a (a), KEY idx_b (b) COMMENT 'my idx comment', KEY idx_ab (a,b)) ENGINE=InnoDB",
+    "INSERT INTO t(id,a,b) VALUES (1000,1,'dup')"
+   ],
+   "action": "SHOW INDEX FROM t",
+   "variations": [
+    {
+     "axis": "统计",
+     "replace": "ANALYZE TABLE t 前后比较 Cardinality",
+     "kind": "单因素"
+    },
+    {
+     "axis": "可见性",
+     "replace": "ALTER TABLE t ALTER INDEX idx_inv VISIBLE / INVISIBLE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "MyISAM 表执行 ALTER TABLE m DISABLE KEYS / ENABLE KEYS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "删除",
+     "replace": "DROP INDEX idx_b_prefix ON t 之后重查",
+     "kind": "单因素"
+    },
+    {
+     "axis": "外键",
+     "replace": "含 FOREIGN KEY 的子表 child（自动索引）与删除外键后",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分区",
+     "replace": "HASH 分区表 p",
+     "kind": "单因素"
+    },
+    {
+     "axis": "生成列",
+     "replace": "在 STORED 生成列上建索引的表 gt",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "空表 Cardinality=0；插入 1 行并 ANALYZE 后 Cardinality=1（统计为估算值）",
+    "ALTER INDEX ... VISIBLE/INVISIBLE 后 Visible 列在 YES/NO 间切换，并与 information_schema.STATISTICS.IS_VISIBLE 一致",
+    "MyISAM DISABLE KEYS 后 Comment 列出现 'disabled'",
+    "DROP INDEX 后对应行消失",
+    "外键自动索引名与约束名相同（fk1），删除外键后索引仍保留",
+    "分区表只在表级列一次索引，不按分区重复",
+    "生成列索引正常列出，Column_name 为生成列名"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-index.json",
+     "seq": [
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56
+     ],
+     "proves": "ANALYZE 后表为空时 Cardinality 仍为 0；ALTER INDEX idx_inv VISIBLE/INVISIBLE 使 Visible 在 YES/NO 间切换且与 STATISTICS.IS_VISIBLE 一致；MyISAM DISABLE KEYS 后 Comment='disabled'、ENABLE KEYS 后恢复；DROP INDEX 后该行消失；外键子表自动索引名为 fk1，EXTENDED 可见隐藏列，删除外键后索引仍在"
+    },
+    {
+     "run": "work/evidence/R5/show-index-extra.json",
+     "seq": [
+      4,
+      6,
+      8,
+      10,
+      12,
+      16,
+      17,
+      18,
+      20
+     ],
+     "proves": "空表 Cardinality 全为 0；插入一行并 ANALYZE 后各索引 Cardinality 变为 1；HASH 分区表 p 的 SHOW INDEX 只在表级列出一行 kv（information_schema.STATISTICS 同样 1 行），而 information_schema.PARTITIONS 有 p0/p1/p2 三个分区；生成列索引 kb 正常列出"
+    }
+   ],
+   "unknown": [
+    "本轮构造的批量插入因主键重复（1062）失败，Cardinality 随行数增长的曲线未测；仅证明了空表 0 行与单行 1 的取值"
+   ],
+   "branch_id": "15.7-SHOW-INDEX#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "权限分支：只有部分列权限的账户执行 SHOW INDEX",
+   "subject": "非 root 账户",
+   "preconditions": [
+    "需要可切换账号的探针"
+   ],
+   "setup": [
+    "（本轮未执行）"
+   ],
+   "action": "SHOW INDEX FROM t",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "仅有一列 SELECT 权限的账户",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "无任何列权限的账户",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "GRANT SELECT (b) ON d.ti（仅一列 SELECT）的 DEFINER 过程执行 SHOW INDEX FROM d.ti",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "GRANT INSERT (a) ON d.ti（仅一列 INSERT）的 DEFINER 过程执行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "无任何表/列权限（只有过程 EXECUTE）的 DEFINER 过程执行",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "手册称“需要表任一列的权限”；无权限时是 1142 还是空结果集",
+    "仅有列级 SELECT(b) 权限：SHOW INDEX 返回 ti 的全部 2 个索引行（主键与 ia），说明按“表任一列的某种权限”放行",
+    "仅有列级 INSERT(a) 权限：同样返回全部索引行",
+    "无任何表/列权限：报 1142 SELECT command denied to user 'u_idx_none'@'localhost' for table 'ti'（文案为 SELECT）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch4.json",
+     "seq": [
+      143,
+      144,
+      145,
+      146,
+      147,
+      148,
+      149,
+      150,
+      151,
+      152,
+      153,
+      154,
+      155,
+      156
+     ],
+     "proves": "列级 SELECT(b) 与列级 INSERT(a) 均可执行 SHOW INDEX 并返回全部索引；无表权限报 1142 SELECT command denied"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-INDEX#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "对象",
+   "normal": [
+    "当前库表",
+    "db.t 限定表",
+    "临时表",
+    "系统表 mysql.user"
+   ],
+   "boundary": [
+    "视图",
+    "information_schema 表",
+    "分区表",
+    "外键子表"
+   ],
+   "abnormal": [
+    "不存在的表",
+    "不存在的库",
+    "缺表名"
+   ],
+   "note": "视图与 I_S 表返回空结果集；表不存在 1146、库不存在 1049、缺表名 1064"
+  },
+  {
+   "axis": "显示",
+   "normal": [
+    "默认",
+    "EXTENDED"
+   ],
+   "boundary": [
+    "EXTENDED + KEYS 别名"
+   ],
+   "abnormal": [
+    "LIKE",
+    "ORDER BY",
+    "LIMIT"
+   ],
+   "note": "EXTENDED 暴露 InnoDB 隐藏列"
+  },
+  {
+   "axis": "索引类型",
+   "normal": [
+    "BTREE 主键",
+    "唯一键",
+    "复合索引",
+    "前缀索引"
+   ],
+   "boundary": [
+    "函数索引",
+    "降序键部分",
+    "不可见索引",
+    "FULLTEXT",
+    "SPATIAL",
+    "生成列索引"
+   ],
+   "abnormal": [
+    "被 DISABLE 的 MyISAM 索引"
+   ],
+   "note": "对应 Collation/Sub_part/Visible/Expression/Comment 列的取值"
+  },
+  {
+   "axis": "WHERE 条件列",
+   "normal": [
+    "Key_name",
+    "Non_unique",
+    "Index_type",
+    "Seq_in_index"
+   ],
+   "boundary": [
+    "Column_name IS NULL",
+    "Expression LIKE",
+    "Visible='NO'",
+    "Index_comment<>''"
+   ],
+   "abnormal": [
+    "未知列（1054）",
+    "WHERE 1=0（空集）"
+   ],
+   "note": "WHERE 只接受 SHOW 输出列名"
+  }
+ ],
+ "combinable": [
+  "可与 information_schema.STATISTICS 对照（EXTENDED 的隐藏行在 STATISTICS 中取不到）",
+  "可与 SHOW CREATE TABLE 对照（索引定义文本 vs 元数据行）",
+  "可与 EXPLAIN / 优化器对不可见索引的处理对照"
+ ],
+ "exclusive": [
+  "EXTENDED 的隐藏索引信息只能通过 SHOW EXTENDED INDEX 取得",
+  "不支持 LIKE / ORDER BY / LIMIT"
+ ],
+ "version_limits": [
+  "8.0.22 实测输出 15 列，包含 Visible 与 Expression（不可见索引自 8.0.0、函数索引自 8.0.13 起），与滚动手册示例一致",
+  "手册 15.7.7.22 要求“对该表任一列有某种权限”才能执行",
+  "8.0.22 实测：SHOW INDEX 只要对表任一列有 SELECT 或 INSERT 等某种权限即可执行；无任何表权限报 1142（SELECT command denied）"
+ ],
+ "exclusions": [
+  {
+   "feature": "SHOW INDEX 默认包含表的生成式不可见主键（GIPK），并可用 show_gipk_in_create_table_and_information_schema=OFF 抑制",
+   "introduced": "8.0.30",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/show-index.html",
+   "note": "手册原文 “In MySQL 8.0.30 and later”；8.0.22 无 GIPK，也无该系统变量，不得作为 8.0.22 的因子"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R5/show-index.json",
+   "work/evidence/R5/show-index-extra.json",
+   "work/evidence/G2/g2-batch4.json"
+  ],
+  "notes": "已实测：15 列列集合、三种别名、库限定与冲突写法、EXTENDED 隐藏行、WHERE 全部条件列、1054/1064/1146/1049 错误码、视图与 I_S 表的空结果集、Visible/Comment/Cardinality 随 DDL 与 ANALYZE 的变化、外键自动索引、分区表、生成列索引。未实测：权限分支、Cardinality 随数据量增长的曲线（批量插入因 1062 失败）。手册与实测未发现分歧。 G4 新增：权限分支（列级 SELECT/INSERT 放行，无权限 1142）。"
+ },
+ "omissions": [
+  "已实测（G4）：列级 SELECT/INSERT 放行，无表权限报 1142 SELECT command denied",
+  "Cardinality 随行数增长的曲线与 innodb_stats_persistent 的影响",
+  "行排序规则的归因",
+  "NDB / MERGE / CSV 引擎的索引列取值",
+  "Packed 列非 NULL 的场景（仅在 NDB 压缩索引下出现）"
+ ],
+ "next": [
+  "补一次成功的大批量插入后再 ANALYZE，观察 Cardinality 与实际唯一值数的偏差",
+  "若有可切换账号的探针，补权限分支"
+ ],
+ "notes_for_integrator": "卡片原 axes 的“显示=默认|EXTENDED”与“对象=单表|同名异库”方向正确；建议把 15 个输出列名写进 form 或 check，并补“索引类型”维度。手册 15.7.7.22 的 8.0.30 GIPK 段落已记入 exclusions。 G4 补充：权限分支已实测（任一列 SELECT/INSERT 即可，无权限 1142 SELECT command denied）。",
+ "card": {
+  "form": "SHOW [EXTENDED] {INDEX|INDEXES|KEYS} FROM 表 [FROM 库] [WHERE 条件]",
+  "aliases": "SHOW KEYS|SHOW INDEXES",
+  "axes": "对象=当前库表|库限定表|临时表|视图|系统表|不存在；显示=默认|EXTENDED；索引类型=主键|唯一|复合|前缀|函数|降序|不可见|全文|空间；过滤=省略|WHERE 各列|LIKE或ORDER BY",
+  "variants": "把 INDEX 换成 INDEXES 与 KEYS 并加 EXTENDED 比较行数；对同一表加 WHERE 条件逐列过滤；改用库限定与 FROM 库冲突写法；ALTER INDEX 切换可见性或 DISABLE KEYS 后重查",
+  "check": "记录 15 个输出列名与顺序、命中行数、各列取值（Collation/Sub_part/Visible/Expression/Comment/Cardinality）与错误码",
+  "limits": "不支持 LIKE/ORDER BY/LIMIT；表不存在 1146、库不存在 1049、缺表名 1064；需表任一列权限；8.0.30 的 GIPK 不适用于 8.0.22"
+ }
+}

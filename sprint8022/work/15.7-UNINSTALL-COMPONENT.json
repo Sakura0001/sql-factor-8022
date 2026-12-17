@@ -1,0 +1,265 @@
+{
+ "id": "15.7-UNINSTALL-COMPONENT",
+ "name": "UNINSTALL COMPONENT",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.4.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/uninstall-component.html",
+   "topic": "UNINSTALL COMPONENT component_name [, component_name] ...；需 mysql.component 的 DELETE 权限；停用并卸载组件；是 INSTALL COMPONENT 的逆操作；不撤销持久化变量（含 INSTALL COMPONENT ... SET PERSIST 设置的）；任一错误（组件名错误、未安装、被其他已安装组件依赖）则整个语句无效果；删除 mysql.component 注册行后重启不再加载；对键环组件无效果（manifest 加载且不能卸载）"
+  },
+  {
+   "section": "15.7.4.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/install-component.html",
+   "topic": "组件 URN 命名与 INSTALL COMPONENT 语义"
+  },
+  {
+   "section": "7.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/mysql-components.html",
+   "topic": "组件与依赖关系"
+  }
+ ],
+ "syntax": "UNINSTALL COMPONENT component_name [, component_name] ...；component_name 为 'file://name' 形式的 URN。",
+ "optional_items": [
+  {
+   "item": "component_name [, ...]",
+   "meaning": "卸载一个或多个组件；任一错误则整条无效果",
+   "range": "8.0.22 实测未安装组件报 3537",
+   "version": "8.0.22",
+   "source": "15.7.4.5"
+  },
+  {
+   "item": "file:// URN",
+   "meaning": "与 INSTALL COMPONENT 相同的组件命名",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.4.5"
+  }
+ ],
+ "branches": [
+  {
+   "form": "UNINSTALL COMPONENT 'file://name'",
+   "subject": "卸载入口与错误路径",
+   "preconditions": [
+    "root 或 mysql.component DELETE 权限",
+    "组件已安装"
+   ],
+   "setup": [],
+   "action": "UNINSTALL COMPONENT 'file://no_such_component'",
+   "variations": [
+    {
+     "axis": "未安装组件",
+     "replace": "报 3537，同时有 3542 警告",
+     "kind": "负例"
+    },
+    {
+     "axis": "真实卸载",
+     "replace": "需已安装组件（本批未执行）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "错误码 3537 与警告 3542",
+    "mysql.component 行数",
+    "错误信息说明组件未被加载过"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/install.json",
+     "seq": [
+      10,
+      12,
+      13,
+      15
+     ],
+     "proves": "未安装组件卸载报 3537 并带警告 3542；此前 mysql.component 为空；失败后仍为 0 行"
+    }
+   ],
+   "unknown": [
+    "未真正安装后再卸载，成功路径未验证"
+   ],
+   "branch_id": "15.7-UNINSTALL-COMPONENT#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "UNINSTALL COMPONENT 依赖/持久化变量",
+   "subject": "卸载语义",
+   "preconditions": [
+    "组件已安装；可能有依赖组件；可能通过 INSTALL COMPONENT ... SET PERSIST 持久化变量"
+   ],
+   "setup": [],
+   "action": "UNINSTALL COMPONENT（真实组件场景）",
+   "variations": [
+    {
+     "axis": "被其他组件依赖",
+     "replace": "文档：报错且无效果",
+     "kind": "未执行"
+    },
+    {
+     "axis": "持久化变量",
+     "replace": "文档：不撤销持久化变量",
+     "kind": "未执行"
+    },
+    {
+     "axis": "键环组件",
+     "replace": "文档：无效果，不能卸载",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "错误码",
+    "mysql.component/持久化配置变化",
+    "组件服务是否可用"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "本批未安装真实组件，依赖/持久化/键环场景均未测"
+   ],
+   "branch_id": "15.7-UNINSTALL-COMPONENT#B2",
+   "citation": "candidate"
+  },
+  {
+   "form": "UNINSTALL COMPONENT 权限与重启",
+   "subject": "权限与持久化",
+   "preconditions": [
+    "需要 mysql.component DELETE 权限",
+    "重启后不再从 mysql.component 加载已卸载组件"
+   ],
+   "setup": [],
+   "action": "UNINSTALL COMPONENT（权限/重启场景）",
+   "variations": [
+    {
+     "axis": "权限不足",
+     "replace": "未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "重启",
+     "replace": "未在隔离实例重启",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "错误码与重启后状态"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 固定 root 且不重启"
+   ],
+   "branch_id": "15.7-UNINSTALL-COMPONENT#B3",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "组件名",
+   "normal": [
+    "已安装组件",
+    "未安装组件"
+   ],
+   "boundary": [
+    "多个组件"
+   ],
+   "abnormal": [
+    "错误 URN / 不存在（3537 类）"
+   ],
+   "note": "未安装时报 3537 并有 3542 警告"
+  },
+  {
+   "axis": "组件关系",
+   "normal": [
+    "独立组件"
+   ],
+   "boundary": [
+    "依赖其他组件 / 被依赖"
+   ],
+   "abnormal": [
+    "被依赖导致卸载失败（文档，未测）"
+   ],
+   "note": "依赖行为未测"
+  },
+  {
+   "axis": "持久化",
+   "normal": [
+    "无持久化变量"
+   ],
+   "boundary": [
+    "SET PERSIST 绕过卸载保留（文档）"
+   ],
+   "abnormal": [],
+   "note": "本批无真实组件"
+  },
+  {
+   "axis": "权限与环境",
+   "normal": [
+    "root"
+   ],
+   "boundary": [
+    "mysql.component DELETE 权限",
+    "键环组件（无效果）"
+   ],
+   "abnormal": [
+    "权限不足（未测）"
+   ],
+   "note": "权限与键环未测"
+  },
+  {
+   "axis": "事务性",
+   "normal": [
+    "全部成功"
+   ],
+   "boundary": [
+    "多组件部分失败"
+   ],
+   "abnormal": [
+    "部分卸载（文档：整条无效果）"
+   ],
+   "note": "未安装组件失败路径无注册表变化"
+  }
+ ],
+ "combinable": [
+  "与 INSTALL COMPONENT、SHOW PLUGINS、mysql.component、组件系统变量、persisted_variables 组合",
+  "与键环 manifest 配置互斥"
+ ],
+ "exclusive": [
+  "键环组件不能卸载（无效果）",
+  "任一错误则整个语句无效果",
+  "需 mysql.component DELETE 权限",
+  "不撤销持久化变量"
+ ],
+ "version_limits": [
+  "8.0.22 实测 UNINSTALL COMPONENT 存在；未发现 8.0.23+ 新增语法",
+  "与 INSTALL COMPONENT ... SET（8.0.33+）对应，8.0.22 无 SET 相关持久化"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/install.json"
+  ],
+  "notes": "已验证未安装组件报 3537/3542、mysql.component 不变；成功卸载与依赖/持久化/权限未测"
+ },
+ "omissions": [
+  "未真实安装后卸载",
+  "未验证依赖组件阻止卸载与持久化变量保留",
+  "未验证权限不足与键环组件"
+ ],
+ "next": [
+  "安装真实组件后卸载，观察 mysql.component 与重启加载",
+  "验证依赖阻止 3527/对应错误",
+  "设置组件持久化变量后卸载，检查 persisted_variables"
+ ],
+ "notes_for_integrator": "①未安装组件报 3537，同时产生 3542 警告；②失败时 mysql.component 不变；③不撤销持久化变量；④键环组件不适用；⑤成功路径待补。",
+ "card": {
+  "form": "UNINSTALL COMPONENT component_name [, component_name] ...",
+  "aliases": "-",
+  "axes": "组件名=已安装|未安装|多个；组件关系=独立|依赖其他|被依赖；持久化=无|有 SET PERSIST 变量；权限环境=root|mysql.component DELETE|键环组件",
+  "variants": "把组件名改为未安装，观察 3537 与 3542 警告；尝试卸载被依赖组件观察失败；设置 SET PERSIST 后卸载观察变量保留；尝试卸载键环组件观察无效果",
+  "check": "错误 3537、警告 3542、mysql.component 行数、persisted_variables、SHOW PLUGINS",
+  "limits": "需 mysql.component DELETE 权限；任一错误整条无效果；键环组件不能卸载；不撤销持久化变量"
+ }
+}

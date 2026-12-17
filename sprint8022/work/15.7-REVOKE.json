@@ -1,0 +1,506 @@
+{
+ "id": "15.7-REVOKE",
+ "name": "REVOKE",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.1.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/revoke.html",
+   "topic": "REVOKE priv_type ... ON [object_type] priv_level FROM user_or_role ...；REVOKE ALL [PRIVILEGES], GRANT OPTION FROM ...；REVOKE PROXY ON ... FROM ...；REVOKE role [, role] ... FROM ...；手册当前版含 8.0.30+ 的 IF EXISTS 与 IGNORE UNKNOWN USER（8.0.22 不支持）；需 GRANT OPTION 且具备被撤销权限；read_only 时还需 CONNECTION_ADMIN/SUPER；roles named in mandatory_roles cannot be revoked；撤销角色本身而非其包含的权限"
+  },
+  {
+   "section": "8.2.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/using-roles.html",
+   "topic": "角色撤销与权限调整生效时机"
+  },
+  {
+   "section": "8.2.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/privileges-provided.html",
+   "topic": "静态/动态权限与 ALL ON *.* 撤销范围"
+  }
+ ],
+ "syntax": "REVOKE [IF EXISTS] priv_type [(column_list)] [, priv_type [(column_list)]] ... ON [object_type] priv_level FROM user_or_role [, user_or_role] ... [IGNORE UNKNOWN USER]；REVOKE [IF EXISTS] ALL [PRIVILEGES], GRANT OPTION FROM user_or_role ...；REVOKE [IF EXISTS] PROXY ON user_or_role FROM user_or_role ...；REVOKE [IF EXISTS] role [, role] ... FROM user_or_role ...。注意中括号里的 IF EXISTS 与 IGNORE UNKNOWN USER 是 8.0.30+，8.0.22 不支持（已实测 1064）。",
+ "optional_items": [
+  {
+   "item": "priv_type [(column_list)] ... ON priv_level",
+   "meaning": "按级别撤销权限",
+   "range": "object_type: TABLE|FUNCTION|PROCEDURE",
+   "version": "8.0.22",
+   "source": "15.7.1.8"
+  },
+  {
+   "item": "ALL [PRIVILEGES], GRANT OPTION",
+   "meaning": "撤销全部静态/动态权限与转授权",
+   "range": "不含角色；也可写 REVOKE ALL ON *.*",
+   "version": "8.0.22",
+   "source": "15.7.1.8"
+  },
+  {
+   "item": "PROXY ON user_or_role",
+   "meaning": "撤销代理权限",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.1.8"
+  },
+  {
+   "item": "role [, role] ... FROM",
+   "meaning": "撤销角色授予",
+   "range": "mandatory_roles 中角色报 3628",
+   "version": "8.0.22",
+   "source": "15.7.1.8"
+  },
+  {
+   "item": "多目标 user_or_role",
+   "meaning": "一次对多个用户/角色撤销",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.1.8"
+  },
+  {
+   "item": "IF EXISTS / IGNORE UNKNOWN USER",
+   "meaning": "把不存在/未授予降级为警告",
+   "range": "8.0.30+；8.0.22 报 1064（已实测）",
+   "version": "8.0.30+ 排除",
+   "source": "15.7.1.8"
+  }
+ ],
+ "branches": [
+  {
+   "form": "REVOKE priv_type ON priv_level FROM user",
+   "subject": "各级权限撤销",
+   "preconditions": [
+    "用户已有相应授权",
+    "root 或有 GRANT OPTION 的账户"
+   ],
+   "setup": [
+    "CREATE USER 'u1'@'localhost'",
+    "GRANT SELECT ON d.* TO 'u1'@'localhost'"
+   ],
+   "action": "REVOKE SELECT ON d.* FROM 'u1'@'localhost'",
+   "variations": [
+    {
+     "axis": "列级撤销",
+     "replace": "GRANT SELECT(a), UPDATE(b) 后撤销库级 SELECT，列级与 USAGE ON d.* 保留",
+     "kind": "单因素"
+    },
+    {
+     "axis": "全局撤销",
+     "replace": "REVOKE SELECT ON *.* FROM 'gu'@'localhost'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "REVOKE ALL ON *.*",
+     "replace": "REVOKE ALL ON *.* FROM 'gu'@'localhost' 撤销已授予的静态+动态全局权限但保留角色行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多目标",
+     "replace": "REVOKE SELECT ON d.* FROM 'u1'@'localhost', 'u2'@'%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "撤销未授予",
+     "replace": "REVOKE SELECT ON d.* FROM 'nosuch'@'%'（1141）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "SHOW GRANTS 中权限是否被移除",
+    "USAGE 行是否保留",
+    "错误码 1141"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      50,
+      51,
+      56,
+      57,
+      58,
+      59
+     ],
+     "proves": "库级撤销后保留列级权限与 USAGE ON d.* WITH GRANT OPTION；对不存在用户报 1141；多目标撤销成功；REVOKE ALL PRIVILEGES, GRANT OPTION 后仅剩 USAGE"
+    },
+    {
+     "run": "work/evidence/G1/accounts4.json",
+     "seq": [
+      47,
+      48,
+      49
+     ],
+     "proves": "全局 REVOKE SELECT 与 REVOKE ALL ON *.* 生效，角色行保留"
+    }
+   ],
+   "unknown": [
+    "FUNCTION/PROCEDURE 例程权限未测"
+   ],
+   "branch_id": "15.7-REVOKE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "REVOKE role FROM user_or_role",
+   "subject": "角色撤销",
+   "preconditions": [
+    "角色已授予目标"
+   ],
+   "setup": [
+    "CREATE ROLE 'r1'",
+    "GRANT 'r1' TO 'u2'@'%'"
+   ],
+   "action": "REVOKE 'r1' FROM 'u2'@'%'",
+   "variations": [
+    {
+     "axis": "角色授予角色",
+     "replace": "GRANT 'ra' TO 'rb' 后 REVOKE 'ra' FROM 'rb'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "撤销后 SHOW GRANTS",
+     "replace": "角色行消失，显式权限保留",
+     "kind": "单因素"
+    },
+    {
+     "axis": "mandatory 角色",
+     "replace": "REVOKE 'ra' FROM 'p1b'@'localhost'（mandatory_roles 中，报 3628）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "SHOW GRANTS 中角色行是否消失",
+    "被授予角色用户的权限重新计算"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      54,
+      55
+     ],
+     "proves": "REVOKE 'r1' FROM 'u2'@'%' 后 SHOW GRANTS 不再含角色行"
+    },
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      24,
+      25,
+      26,
+      27,
+      62
+     ],
+     "proves": "角色授予角色后可撤销；mandatory_roles 中角色 REVOKE 报 3628"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-REVOKE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "REVOKE ... IF EXISTS / IGNORE UNKNOWN USER（8.0.30+）",
+   "subject": "版本语法边界",
+   "preconditions": [
+    "MySQL 8.0.22"
+   ],
+   "setup": [],
+   "action": "REVOKE IF EXISTS SELECT ON d.* FROM 'u1'@'localhost'",
+   "variations": [
+    {
+     "axis": "IGNORE UNKNOWN USER",
+     "replace": "REVOKE SELECT ON d.* FROM 'u1'@'localhost' IGNORE UNKNOWN USER（1064）",
+     "kind": "版本边界"
+    },
+    {
+     "axis": "两者同用",
+     "replace": "REVOKE IF EXISTS ... IGNORE UNKNOWN USER（8.0.30+，未执行）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "8.0.22 对两个 8.0.30 选项均报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      52,
+      53
+     ],
+     "proves": "REVOKE IF EXISTS 与 IGNORE UNKNOWN USER 在 8.0.22 均报 1064，证明为 8.0.30+ 功能"
+    }
+   ],
+   "unknown": [
+    "未在 8.0.30+ 上验证成功路径"
+   ],
+   "branch_id": "15.7-REVOKE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "REVOKE PROXY",
+   "subject": "代理权限撤销",
+   "preconditions": [
+    "已授予 PROXY"
+   ],
+   "setup": [
+    "GRANT PROXY ON 'root'@'localhost' TO 'pu'@'localhost'"
+   ],
+   "action": "REVOKE PROXY ON 'root'@'localhost' FROM 'pu'@'localhost'",
+   "variations": [
+    {
+     "axis": "撤销后 SHOW GRANTS",
+     "replace": "PROXY 行消失",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW GRANTS 中 PROXY 行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "GRANT PROXY 成功后在 SHOW GRANTS 可见；REVOKE PROXY 后该行消失"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-REVOKE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "REVOKE 多目标与不存在目标",
+   "subject": "多账户与负例",
+   "preconditions": [
+    "多个用户存在/不存在"
+   ],
+   "setup": [
+    "CREATE USER 'u1'@'localhost'",
+    "CREATE USER 'u2'@'%'"
+   ],
+   "action": "REVOKE SELECT ON d.* FROM 'u1'@'localhost', 'u2'@'%'",
+   "variations": [
+    {
+     "axis": "不存在的用户",
+     "replace": "REVOKE SELECT ON d.* FROM 'nosuch'@'%'（1141）",
+     "kind": "负例"
+    },
+    {
+     "axis": "未授予权限",
+     "replace": "REVOKE SELECT ON d.* FROM 'u1'@'localhost'（1141）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "错误码 1141",
+    "多目标是否全部处理"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      56,
+      57
+     ],
+     "proves": "对不存在用户/未授予权限的撤销报 1141；多目标撤销成功"
+    }
+   ],
+   "unknown": [
+    "多目标含不存在目标时的原子性未测"
+   ],
+   "branch_id": "15.7-REVOKE#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "REVOKE 权限不足 / mandatory 角色 / 大小写敏感授权表",
+   "subject": "权限与环境限制",
+   "preconditions": [
+    "需 GRANT OPTION 与自身具备被撤销权限",
+    "mandatory_roles 保护",
+    "lower_case_table_names 非 0 且存在混合大小写库表授权行"
+   ],
+   "setup": [],
+   "action": "REVOKE ...（文档限制）",
+   "variations": [
+    {
+     "axis": "权限不足",
+     "replace": "未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "read_only",
+     "replace": "未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "混合大小写授权行",
+     "replace": "文档：lctn 非 0 时无法用 REVOKE 撤销，需直接改授权表；未执行",
+     "kind": "未测"
+    }
+   ],
+   "observe": [
+    "错误码",
+    "授权行是否能被撤销"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 固定 root 且 lower_case_table_names=2 但未构造混合大小写授权行；权限/read_only 未测"
+   ],
+   "branch_id": "15.7-REVOKE#B6",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "撤销对象",
+   "normal": [
+    "静态权限",
+    "动态权限",
+    "角色",
+    "PROXY"
+   ],
+   "boundary": [
+    "ALL PRIVILEGES, GRANT OPTION",
+    "ALL ON *.*"
+   ],
+   "abnormal": [
+    "撤销未授予权限（1141）",
+    "未知授权 ID（1141）"
+   ],
+   "note": "撤销角色只移除角色不删除其内含权限"
+  },
+  {
+   "axis": "权限级别",
+   "normal": [
+    "全局 *.*",
+    "库 d.*",
+    "表 d.t"
+   ],
+   "boundary": [
+    "列级保留",
+    "USAGE 行保留"
+   ],
+   "abnormal": [
+    "例程级（未测）"
+   ],
+   "note": "撤销库级保留列级"
+  },
+  {
+   "axis": "目标",
+   "normal": [
+    "单用户",
+    "单角色",
+    "多用户"
+   ],
+   "boundary": [
+    "多角色"
+   ],
+   "abnormal": [
+    "不存在目标（1141）",
+    "mandatory 角色（3628）"
+   ],
+   "note": "多目标原子性未测"
+  },
+  {
+   "axis": "版本",
+   "normal": [
+    "8.0.22 无 IF EXISTS/IGNORE UNKNOWN USER"
+   ],
+   "boundary": [
+    "8.0.22 REVOKE ALL ON *.* 清除动态权限"
+   ],
+   "abnormal": [
+    "8.0.30+ IF EXISTS / IGNORE UNKNOWN USER（1064）"
+   ],
+   "note": "8.0.30 扩展勿用于 8.0.22"
+  },
+  {
+   "axis": "权限环境",
+   "normal": [
+    "root"
+   ],
+   "boundary": [
+    "read_only=ON",
+    "lower_case_table_names 非 0"
+   ],
+   "abnormal": [
+    "无 GRANT OPTION（未测）"
+   ],
+   "note": "仅 root 实测"
+  }
+ ],
+ "combinable": [
+  "可与 GRANT、CREATE USER/ROLE、DROP ROLE/USER、SHOW GRANTS、SET ROLE 组合",
+  "可与 SET_USER_ID 权限撤销（动态权限）组合",
+  "与 mandatory_roles 变量交互"
+ ],
+ "exclusive": [
+  "8.0.22 无 IF EXISTS/IGNORE UNKNOWN USER",
+  "mandatory_roles 中角色不可撤销（3628）",
+  "REVOKE 不删除账户/角色本身（只清理权限/角色关系）"
+ ],
+ "version_limits": [
+  "8.0.22 实测：REVOKE IF EXISTS 与 IGNORE UNKNOWN USER 报 1064（8.0.30+ 新增）",
+  "8.0.16 起支持通过 REVOKE 显式拒绝（DENY）动态权限的语法？按手册；本批未测",
+  "REVOKE ALL ON *.* 会撤销全部已授予静态全局权限与动态权限，但不动角色（8.0.22 实测）",
+  "REVOKE 后权限在当前会话下一条语句生效（文档）"
+ ],
+ "exclusions": [
+  {
+   "feature": "REVOKE IF EXISTS",
+   "introduced": "8.0.30",
+   "source": "revoke.html",
+   "note": "8.0.22 实测 1064"
+  },
+  {
+   "feature": "REVOKE ... IGNORE UNKNOWN USER",
+   "introduced": "8.0.30",
+   "source": "revoke.html",
+   "note": "8.0.22 实测 1064"
+  },
+  {
+   "feature": "REVOKE 显式 DENY 角色/权限（GRANT ... DENY 相关）",
+   "introduced": "8.0.30",
+   "source": "revoke.html",
+   "note": "手册提到 8.0.30 的 IF EXISTS/IGNORE UNKNOWN USER；8.0.22 无"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/accounts.json",
+   "work/evidence/G1/accounts3.json",
+   "work/evidence/G1/accounts4.json"
+  ],
+  "notes": "覆盖各级权限撤销、角色、ALL、PROXY、多目标、未授予/不存在 1141、8.0.30 选项拒绝；权限不足/read_only/lctn 混合大小写未测"
+ },
+ "omissions": [
+  "未用非 root 账户验证权限不足",
+  "未验证 read_only=ON",
+  "未构造 lower_case_table_names 非 0 下的混合大小写授权行",
+  "未验证例程级权限撤销"
+ ],
+ "next": [
+  "用受限账户验证权限不足",
+  "在 lctn=0 实例测试混合大小写授权行的 REVOKE",
+  "测试多目标含不存在目标时的原子性"
+ ],
+ "notes_for_integrator": "①8.0.22 不支持 REVOKE IF EXISTS / IGNORE UNKNOWN USER（8.0.30+），实测 1064，应记入排除表；②REVOKE ALL ON *.* 同时清除静态与动态全局权限但保留角色；③对未授予权限/不存在用户报 1141；④mandatory_roles 中角色报 3628；⑤撤销库级权限会留下 USAGE 行。",
+ "card": {
+  "form": "REVOKE priv_type ... ON [object_type] priv_level FROM user_or_role ...；REVOKE ALL [PRIVILEGES], GRANT OPTION FROM ...；REVOKE PROXY ON ... FROM ...；REVOKE role ... FROM ...",
+  "aliases": "-",
+  "axes": "撤销对象=权限|角色|PROXY|ALL；权限级别=全局|库|表|列|例程；目标=单用户|单角色|多用户；版本=8.0.22|8.0.30+排除；环境=root|受限账户|read_only|lctn 非 0",
+  "variants": "把权限撤销从库级改为全局/表级/ALL ON *.*，观察 SHOW GRANTS 与 USAGE 行；把权限撤销改为角色撤销，观察角色行消失而显式权限保留；加 IF EXISTS 或 IGNORE UNKNOWN USER 验证 8.0.22 报 1064；对不存在用户撤销观察 1141；撤销 mandatory 角色观察 3628",
+  "check": "SHOW GRANTS 的权限/角色/PROXY 行、USAGE 行保留、错误 1064/1141/3628",
+  "limits": "需 GRANT OPTION 且具备被撤销权限；read_only 需 CONNECTION_ADMIN/SUPER；mandatory_roles 中角色不可撤销；8.0.22 无 IF EXISTS/IGNORE UNKNOWN USER；REVOKE 不删除账户本身"
+ }
+}

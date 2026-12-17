@@ -1,0 +1,21 @@
+{
+ "label": "R3 content DDL DROP INDEX variation: unique index drop releases duplicate exclusion; ALGORITHM/LOCK accepted, INSTANT rejected and leaves index",
+ "connect": {"autocommit": true},
+ "steps": [
+  {"label": "setup.db", "sql": "CREATE DATABASE r3di2", "expect_errno": 0},
+  {"label": "setup.use", "sql": "USE r3di2", "expect_errno": 0},
+  {"label": "setup.table", "sql": "CREATE TABLE t(id INT PRIMARY KEY, a INT, b VARCHAR(20), c INT, UNIQUE KEY uq_b(b), KEY idx_al(a), KEY idx_ins(c)) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "setup.rows", "sql": "INSERT INTO t VALUES (1,10,'x',100),(2,20,'y',200)", "expect_errno": 0},
+  {"label": "negative.unique_before_drop", "sql": "INSERT INTO t VALUES (3,30,'x',300)", "expect_errno": 1062},
+  {"label": "action.drop_unique", "sql": "DROP INDEX uq_b ON t", "expect_errno": 0},
+  {"label": "post.unique_gone", "sql": "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='r3di2' AND TABLE_NAME='t' AND INDEX_NAME='uq_b'", "expect_errno": 0, "expect_rows": [[0]]},
+  {"label": "action.duplicate_after_drop", "sql": "INSERT INTO t VALUES (3,30,'x',300)", "expect_errno": 0},
+  {"label": "post.duplicate_count", "sql": "SELECT COUNT(*) FROM t WHERE b='x'", "expect_errno": 0, "expect_rows": [[2]]},
+  {"label": "action.algorithm_lock", "sql": "DROP INDEX idx_al ON t ALGORITHM=INPLACE LOCK=NONE", "expect_errno": 0},
+  {"label": "post.algorithm_index_gone", "sql": "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='r3di2' AND TABLE_NAME='t' AND INDEX_NAME='idx_al'", "expect_errno": 0, "expect_rows": [[0]]},
+  {"label": "negative.instant", "sql": "DROP INDEX idx_ins ON t ALGORITHM=INSTANT", "expect_errno": 1845},
+  {"label": "post.instant_index_intact", "sql": "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='r3di2' AND TABLE_NAME='t' AND INDEX_NAME='idx_ins'", "expect_errno": 0, "expect_rows": [[1]]},
+  {"label": "action.lock_then_algorithm", "sql": "DROP INDEX idx_ins ON t LOCK=NONE ALGORITHM=INPLACE", "expect_errno": 0},
+  {"label": "post.lock_order_index_gone", "sql": "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='r3di2' AND TABLE_NAME='t' AND INDEX_NAME='idx_ins'", "expect_errno": 0, "expect_rows": [[0]]}
+ ]
+}

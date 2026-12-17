@@ -1,0 +1,1140 @@
+{
+  "schema": "catalog/8022/1",
+  "package": "T-type-set",
+  "target": "8.0.22",
+  "status": "candidate",
+  "measured": {
+    "state": "not_measured",
+    "reason": "D 阶段只登记候选因子与取值"
+  },
+  "type": {
+    "name": "SET",
+    "category": "set",
+    "aliases": [
+      "SET"
+    ],
+    "default_declaration": "SET('a','b')",
+    "storage_bytes": {
+      "value": "1..8 字节（按成员数）",
+      "source": "manual"
+    },
+    "range": {
+      "rule": "最多 64 个成员",
+      "source": "manual"
+    },
+    "parameters": [
+      {
+        "name": "members",
+        "meaning": "成员列表",
+        "valid": [
+          1,
+          64
+        ],
+        "default": null
+      }
+    ],
+    "modifiers": [
+      "CHARACTER SET",
+      "COLLATE",
+      "NOT NULL",
+      "DEFAULT"
+    ],
+    "charset_applicable": true,
+    "readback_expr": "b",
+    "value_unit": "none",
+    "notes": [
+      "按位图存储",
+      "值按成员定义顺序归一化"
+    ],
+    "sources": [
+      {
+        "type": "manual",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/set.html",
+        "note": "最多 64 个成员；按位图存储；值按定义顺序归一化"
+      }
+    ]
+  },
+  "declarations": [
+    {
+      "slug": "two-members",
+      "sql": "SET('a','b')",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "set",
+        "column_type": "set('a','b')",
+        "charset": "utf8mb4"
+      }
+    },
+    {
+      "slug": "three-members",
+      "sql": "SET('a','b','c')",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "set",
+        "column_type": "set('a','b','c')"
+      }
+    },
+    {
+      "slug": "charset-latin1",
+      "sql": "SET('a','b') CHARACTER SET latin1",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "set",
+        "charset": "latin1"
+      }
+    },
+    {
+      "slug": "empty-members",
+      "sql": "SET()",
+      "outcome": "reject",
+      "error_class": "syntax",
+      "basis": "成员列表不能为空"
+    },
+    {
+      "slug": "not-null",
+      "sql": "SET('a','b') NOT NULL",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "set",
+        "is_nullable": "NO"
+      }
+    }
+  ],
+  "value_samples": [
+    {
+      "slug": "single",
+      "literal": "'a'",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": "a",
+      "readback_kind": "str"
+    },
+    {
+      "slug": "two-in-order",
+      "literal": "'a,b'",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": "a,b",
+      "readback_kind": "str"
+    },
+    {
+      "slug": "two-reversed",
+      "literal": "'b,a'",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": "a,b",
+      "readback_kind": "str",
+      "basis": "手册：SET 值按成员定义顺序归一化"
+    },
+    {
+      "slug": "duplicate",
+      "literal": "'a,a'",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": "a",
+      "readback_kind": "str",
+      "basis": "重复成员只保留一次"
+    },
+    {
+      "slug": "empty-set",
+      "literal": "''",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": "",
+      "readback_kind": "str",
+      "boundary": true,
+      "basis": "空串是合法的空集合"
+    },
+    {
+      "slug": "invalid-strict",
+      "literal": "'x'",
+      "mode": "strict",
+      "outcome": "reject",
+      "error_class": "data_truncated",
+      "errno": 1265,
+      "boundary": true
+    },
+    {
+      "slug": "invalid-loose",
+      "literal": "'x'",
+      "mode": "loose",
+      "outcome": "either",
+      "boundary": true,
+      "basis": "非严格模式非法成员的处理按观察记录"
+    },
+    {
+      "slug": "bitmask",
+      "literal": "3",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": "a,b",
+      "readback_kind": "str",
+      "basis": "数值按位图解释：3 = a|b"
+    },
+    {
+      "slug": "null",
+      "literal": "NULL",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": null,
+      "readback_kind": "null",
+      "boundary": true
+    }
+  ],
+  "compare_samples": [
+    {
+      "slug": "order-by-bitmask",
+      "declaration": "SET('a','b')",
+      "literals": [
+        "'a,b'",
+        "'a'",
+        "''"
+      ],
+      "sql": "SELECT id FROM t ORDER BY b + 0, id",
+      "expect_rows": [
+        [
+          3
+        ],
+        [
+          2
+        ],
+        [
+          1
+        ]
+      ],
+      "basis": "SET 按位图数值排序：空集 0 < a(1) < a,b(3)"
+    }
+  ],
+  "convert_samples": [],
+  "special": [
+    {
+      "slug": "bitmask-and-find-in-set",
+      "declaration": "SET('a','b')",
+      "note": "SET 的位图与 FIND_IN_SET",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b SET('a','b')) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define"
+        },
+        {
+          "sql": "INSERT INTO t VALUES ('a,b'), ('a')",
+          "expected": {},
+          "phase": "write"
+        },
+        {
+          "sql": "SELECT b + 0, CAST(b + 0 AS UNSIGNED), FIND_IN_SET('a', b) FROM t ORDER BY b + 0",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "float",
+                  "value": 1.0
+                },
+                {
+                  "kind": "int",
+                  "value": 1
+                },
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ],
+              [
+                {
+                  "kind": "float",
+                  "value": 3.0
+                },
+                {
+                  "kind": "int",
+                  "value": 3
+                },
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "位图：a=1、b=2；b+0 为浮点，CAST 后为整数；FIND_IN_SET 返回成员位置"
+        }
+      ]
+    }
+  ],
+  "contexts": [
+    {
+      "slug": "generated-virtual-target",
+      "description": "作为 VIRTUAL 生成列的结果类型",
+      "outcome": "accept",
+      "basis": "手册：生成列的结果类型可以是任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b SET('a','b'), g SET('a','b') GENERATED ALWAYS AS (b) VIRTUAL) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "生成列定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES ('a')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g' AND EXTRA LIKE '%GENERATED%'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在且带 GENERATED"
+        }
+      ]
+    },
+    {
+      "slug": "generated-stored-target",
+      "description": "作为 STORED 生成列的结果类型",
+      "outcome": "accept",
+      "basis": "手册：生成列的结果类型可以是任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b SET('a','b'), g SET('a','b') GENERATED ALWAYS AS (b) STORED) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "生成列定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES ('a')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g' AND EXTRA LIKE '%GENERATED%'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在且带 GENERATED"
+        }
+      ]
+    },
+    {
+      "slug": "generated-source",
+      "description": "作为生成列表达式的来源列",
+      "outcome": "accept",
+      "basis": "手册：生成列表达式可引用同表的其他列",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b SET('a','b'), g BLOB GENERATED ALWAYS AS (b) VIRTUAL) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "以 b 为来源、目标为 BLOB 的生成列"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES ('a')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在"
+        }
+      ]
+    },
+    {
+      "slug": "index-plain",
+      "description": "普通二级索引",
+      "outcome": "accept",
+      "basis": "手册：该类型可直接作为索引列",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b SET('a','b'), KEY i(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "索引定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES ('a')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND INDEX_NAME = 'i'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "索引存在"
+        }
+      ]
+    },
+    {
+      "slug": "index-prefix",
+      "description": "带前缀长度的索引",
+      "outcome": "either",
+      "basis": "前缀长度只适用于字符串与二进制列；其他类型的行为按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b SET('a','b'), KEY i(b(4))) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": null,
+          "phase": "define",
+          "basis": "前缀索引定义"
+        }
+      ]
+    },
+    {
+      "slug": "index-unique",
+      "description": "唯一索引",
+      "outcome": "accept",
+      "error_class": null,
+      "basis": "手册：唯一索引同样受前缀长度与类型限制；空间索引不能是唯一索引",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b SET('a','b'), UNIQUE KEY u(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "唯一索引定义"
+        }
+      ]
+    },
+    {
+      "slug": "default-literal",
+      "description": "DEFAULT 字面量",
+      "outcome": "accept",
+      "error_class": null,
+      "basis": "手册：BLOB、TEXT、GEOMETRY、JSON 列不能有字面量默认值；空间类型没有合法字面量",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b SET('a','b') DEFAULT 'a') ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "默认值定义"
+        }
+      ]
+    },
+    {
+      "slug": "default-expression",
+      "description": "DEFAULT (表达式)",
+      "outcome": "either",
+      "basis": "8.0.13 起支持表达式默认值；本类型是否接受按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b SET('a','b') DEFAULT ('a')) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": null,
+          "phase": "define",
+          "basis": "表达式默认值定义"
+        }
+      ]
+    },
+    {
+      "slug": "primary-key",
+      "description": "作为主键",
+      "outcome": "accept",
+      "error_class": null,
+      "basis": "手册：主键需要 NOT NULL 且可完整索引；BLOB/TEXT/JSON/空间类型不能作为主键",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b SET('a','b') NOT NULL PRIMARY KEY) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "主键定义"
+        }
+      ]
+    },
+    {
+      "slug": "auto-increment",
+      "description": "AUTO_INCREMENT",
+      "outcome": "reject",
+      "error_class": "column_specifier",
+      "basis": "MySQL 8.0 CREATE TABLE：整数或浮点列可带 AUTO_INCREMENT，且自增列必须定义为键；浮点自 8.0.17 起弃用（浮点见另一分支）",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b SET('a','b') NOT NULL AUTO_INCREMENT PRIMARY KEY) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {
+            "error_class": "column_specifier"
+          },
+          "phase": "define",
+          "basis": "自增定义"
+        }
+      ]
+    },
+    {
+      "slug": "foreign-key",
+      "description": "作为外键列",
+      "outcome": "accept",
+      "basis": "外键要求两端类型一致且父表有索引。",
+      "steps": [
+        {
+          "sql": "CREATE TABLE p (b SET('a','b') NOT NULL, UNIQUE KEY u(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "父表"
+        },
+        {
+          "sql": "CREATE TABLE t (b SET('a','b'), CONSTRAINT fk FOREIGN KEY (b) REFERENCES p(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "子表外键"
+        }
+      ]
+    },
+    {
+      "slug": "partition-key",
+      "description": "作为分区键",
+      "outcome": "accept",
+      "basis": "手册：BLOB/TEXT/JSON/空间类型不能作为分区键；其余类型按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b SET('a','b')) ENGINE=InnoDB PARTITION BY KEY(b) PARTITIONS 2",
+          "expected": {},
+          "phase": "define",
+          "basis": "KEY 分区"
+        }
+      ]
+    },
+    {
+      "slug": "trigger-new-old",
+      "description": "触发器中读取 NEW.b",
+      "outcome": "accept",
+      "basis": "手册：触发器可通过 NEW/OLD 引用普通列",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b SET('a','b')) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "CREATE TRIGGER tr BEFORE INSERT ON t FOR EACH ROW SET @seen = NEW.b",
+          "expected": {},
+          "phase": "define",
+          "basis": "触发器定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES ('a')",
+          "expected": {},
+          "phase": "write",
+          "basis": "插入"
+        },
+        {
+          "sql": "SELECT @seen IS NULL",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 0
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "触发器读到了 NEW.b"
+        }
+      ]
+    },
+    {
+      "slug": "view-column",
+      "description": "作为视图列",
+      "outcome": "accept",
+      "basis": "手册：视图列沿用基表列类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b SET('a','b')) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "CREATE VIEW v AS SELECT b FROM t",
+          "expected": {},
+          "phase": "define",
+          "basis": "视图定义"
+        },
+        {
+          "sql": "SELECT DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'v' AND COLUMN_NAME = 'b'",
+          "expected": null,
+          "phase": "observe",
+          "basis": "视图列类型"
+        }
+      ]
+    },
+    {
+      "slug": "temporary-table",
+      "description": "作为临时表列",
+      "outcome": "accept",
+      "basis": "手册：临时表支持与普通表相同的列类型",
+      "steps": [
+        {
+          "sql": "CREATE TEMPORARY TABLE tt (b SET('a','b'))",
+          "expected": {},
+          "phase": "define",
+          "basis": "临时表定义"
+        },
+        {
+          "sql": "INSERT INTO tt VALUES ('a')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM tt",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "行数"
+        }
+      ]
+    },
+    {
+      "slug": "routine-parameter",
+      "description": "作为存储过程参数",
+      "outcome": "accept",
+      "basis": "手册：存储过程参数可使用任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE PROCEDURE p(IN x SET('a','b')) BEGIN END",
+          "expected": {},
+          "phase": "define",
+          "basis": "过程定义"
+        },
+        {
+          "sql": "DROP PROCEDURE p",
+          "expected": {},
+          "phase": "cleanup",
+          "basis": "清理"
+        }
+      ]
+    },
+    {
+      "slug": "prepare-binding",
+      "description": "SQL 级 PREPARE/EXECUTE 绑定",
+      "outcome": "accept",
+      "basis": "手册：SQL 级预处理可用 USING 绑定用户变量",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b SET('a','b')) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "PREPARE s FROM 'INSERT INTO t VALUES (?)'",
+          "expected": {},
+          "phase": "define",
+          "basis": "准备语句"
+        },
+        {
+          "sql": "SET @v = 'a'",
+          "expected": {},
+          "phase": "write",
+          "basis": "绑定值"
+        },
+        {
+          "sql": "EXECUTE s USING @v",
+          "expected": {},
+          "phase": "write",
+          "basis": "执行"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM t",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "行数"
+        },
+        {
+          "sql": "DEALLOCATE PREPARE s",
+          "expected": {},
+          "phase": "cleanup",
+          "basis": "释放"
+        }
+      ]
+    }
+  ],
+  "factors": [
+    {
+      "factor_id": "fac.T-type-set.declaration",
+      "name": "SET 声明形式",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "SET 列的声明写法",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/set.html",
+          "note": "最多 64 个成员；按位图存储；值按定义顺序归一化"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-set.declaration.two-members",
+          "slug": "two-members",
+          "value": "SET('a','b')",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.declaration.three-members",
+          "slug": "three-members",
+          "value": "SET('a','b','c')",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.declaration.charset-latin1",
+          "slug": "charset-latin1",
+          "value": "SET('a','b') CHARACTER SET latin1",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.declaration.empty-members",
+          "slug": "empty-members",
+          "value": "SET()",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.declaration.not-null",
+          "slug": "not-null",
+          "value": "SET('a','b') NOT NULL",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-set.value",
+      "name": "SET 写入值",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "写入 SET 列的单个值",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/set.html",
+          "note": "最多 64 个成员；按位图存储；值按定义顺序归一化"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-set.value.single",
+          "slug": "single",
+          "value": "'a'",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.value.two-in-order",
+          "slug": "two-in-order",
+          "value": "'a,b'",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.value.two-reversed",
+          "slug": "two-reversed",
+          "value": "'b,a'",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.value.duplicate",
+          "slug": "duplicate",
+          "value": "'a,a'",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.value.empty-set",
+          "slug": "empty-set",
+          "value": "''",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.value.invalid-strict",
+          "slug": "invalid-strict",
+          "value": "'x'",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.value.invalid-loose",
+          "slug": "invalid-loose",
+          "value": "'x'",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.value.bitmask",
+          "slug": "bitmask",
+          "value": "3",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.value.null",
+          "slug": "null",
+          "value": "NULL",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-set.compare",
+      "name": "SET 比较与排序",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "SET 的比较与排序",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/set.html",
+          "note": "最多 64 个成员；按位图存储；值按定义顺序归一化"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-set.compare.order-by-bitmask",
+          "slug": "order-by-bitmask",
+          "value": "SELECT id FROM t ORDER BY b + 0, id",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-set.special",
+      "name": "SET 特有行为",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "SET 的类型特有行为",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/set.html",
+          "note": "最多 64 个成员；按位图存储；值按定义顺序归一化"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-set.special.bitmask-and-find-in-set",
+          "slug": "bitmask-and-find-in-set",
+          "value": "SET 的位图与 FIND_IN_SET",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": "SET 的位图与 FIND_IN_SET"
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-set.context",
+      "name": "SET 对象上下文",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "SET 在生成列、索引、默认值、主键、外键、分区、触发器等上下文中的适用性",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/set.html",
+          "note": "最多 64 个成员；按位图存储；值按定义顺序归一化"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-set.context.generated-virtual-target",
+          "slug": "generated-virtual-target",
+          "value": "generated-virtual-target",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.context.generated-stored-target",
+          "slug": "generated-stored-target",
+          "value": "generated-stored-target",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.context.generated-source",
+          "slug": "generated-source",
+          "value": "generated-source",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.context.index-plain",
+          "slug": "index-plain",
+          "value": "index-plain",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.context.index-prefix",
+          "slug": "index-prefix",
+          "value": "index-prefix",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.context.index-unique",
+          "slug": "index-unique",
+          "value": "index-unique",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.context.default-literal",
+          "slug": "default-literal",
+          "value": "default-literal",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.context.default-expression",
+          "slug": "default-expression",
+          "value": "default-expression",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.context.primary-key",
+          "slug": "primary-key",
+          "value": "primary-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.context.auto-increment",
+          "slug": "auto-increment",
+          "value": "auto-increment",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.context.foreign-key",
+          "slug": "foreign-key",
+          "value": "foreign-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.context.partition-key",
+          "slug": "partition-key",
+          "value": "partition-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.context.trigger-new-old",
+          "slug": "trigger-new-old",
+          "value": "trigger-new-old",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.context.view-column",
+          "slug": "view-column",
+          "value": "view-column",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.context.temporary-table",
+          "slug": "temporary-table",
+          "value": "temporary-table",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.context.routine-parameter",
+          "slug": "routine-parameter",
+          "value": "routine-parameter",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-set.context.prepare-binding",
+          "slug": "prepare-binding",
+          "value": "prepare-binding",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    }
+  ],
+  "constraints": [],
+  "notes": "SET：集合，最多 64 个成员。"
+}

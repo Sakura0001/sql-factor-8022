@@ -1,0 +1,379 @@
+{
+ "id": "15.6-RETURN",
+ "name": "RETURN",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.6.5.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/return.html",
+   "topic": "RETURN expr 语法；终止存储函数并把 expr 返回给调用者；函数中至少要有一个 RETURN；可以有多出口；不用于存储过程、触发器、事件（这些用 LEAVE 退出）"
+  },
+  {
+   "section": "15.1.17",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-procedure.html",
+   "topic": "存储函数返回值类型与溢出检查"
+  },
+  {
+   "section": "27.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/stored-program-restrictions.html",
+   "topic": "触发器不允许 RETURN（1313）；存储函数返回值与结果集/提交限制"
+  }
+ ],
+ "syntax": "RETURN expr。只能出现在存储函数体内；终止函数执行并把 expr 的值返回给调用者；函数至少要有一个 RETURN（可以有多个出口）；存储过程、触发器、事件中不能使用 RETURN（用 LEAVE 退出）；expr 必须写（RETURN 后不写表达式是语法错误）；返回值按函数声明的返回类型转换，转换失败在调用时报错。",
+ "optional_items": [
+  {
+   "item": "expr",
+   "meaning": "返回值表达式",
+   "range": "必填；可以是常量、变量、表达式；按 RETURNS 声明的类型转换，超长或越界分别报 1406/1264",
+   "version": "8.0.22",
+   "source": "15.6.5.7"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE FUNCTION f() RETURNS INT DETERMINISTIC BEGIN RETURN 1; END",
+   "subject": "函数中的单个 RETURN",
+   "preconditions": [
+    "宿主必须是存储函数",
+    "函数需要声明 RETURNS 类型与 DETERMINISTIC"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE FUNCTION fr_a() RETURNS INT DETERMINISTIC BEGIN RETURN 1; END",
+   "variations": [
+    {
+     "axis": "表达式",
+     "replace": "RETURN n * 2 + 1（参数表达式）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "返回值",
+     "replace": "RETURN NULL / RETURN 未初始化的局部变量",
+     "kind": "单因素"
+    },
+    {
+     "axis": "出口",
+     "replace": "多个 RETURN（IF/ELSEIF/ELSE 各一个）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "RETURN 在循环内 / 嵌套块内",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法",
+     "replace": "RETURN 后不写表达式",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "顺序",
+     "replace": "RETURN 之后再写一个 RETURN",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "常量、参数表达式都能返回正确值",
+    "RETURN NULL 与 RETURN 未初始化变量都返回 NULL",
+    "多出口按条件返回 pos/zero/neg",
+    "循环内 RETURN 直接终止函数；嵌套块内 RETURN 终止整个函数而不是只离开块",
+    "RETURN 后不写表达式报 1064；RETURN 之后的语句不再执行（第一个 RETURN 生效）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/return.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      24,
+      29,
+      30,
+      31,
+      32,
+      37,
+      38,
+      39,
+      40
+     ],
+     "proves": "常量与表达式返回 1/11；RETURN NULL 与未初始化变量返回 NULL；多出口返回 pos/zero/neg；循环内 RETURN 返回 3；嵌套块内 RETURN 返回 7（后续 RETURN 8 不执行）；缺表达式 1064；RETURN 之后的 RETURN 不生效"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-RETURN#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "RETURN 在过程 / 触发器 / 事件 / 函数缺 RETURN",
+   "subject": "RETURN 的宿主限制",
+   "preconditions": [
+    "宿主分别是过程、触发器、事件，以及没有 RETURN 的函数"
+   ],
+   "setup": [
+    "CREATE TABLE tret(id INT PRIMARY KEY, a INT) ENGINE=InnoDB"
+   ],
+   "action": "CREATE PROCEDURE pr_a() BEGIN RETURN 1; END",
+   "variations": [
+    {
+     "axis": "宿主",
+     "replace": "CREATE TRIGGER ... BEGIN RETURN 1; END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "CREATE EVENT ... DO BEGIN RETURN 1; END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "函数体内没有 RETURN",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "在存储程序之外单独发送 RETURN 1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "对照",
+     "replace": "过程里用 LEAVE 退出（代替 RETURN）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "过程、触发器、事件里写 RETURN 都在创建时报 1313 RETURN is only allowed in a FUNCTION",
+    "函数体没有 RETURN 时创建报 1320 No RETURN found in FUNCTION",
+    "存储程序之外单独发送 RETURN 报 1064",
+    "过程里用 LEAVE 需要能解析到标签，否则报 1308"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/return.json",
+     "seq": [
+      18,
+      19,
+      21,
+      22,
+      23,
+      41,
+      42
+     ],
+     "proves": "过程/触发器/事件中的 RETURN 均报 1313；无 RETURN 的函数报 1320；程序外单独 RETURN 报 1064；过程里 LEAVE 未定义标签报 1308"
+    },
+    {
+     "run": "work/evidence/F2/stored-restrictions.json",
+     "seq": [
+      19
+     ],
+     "proves": "CREATE TRIGGER trg_return ... BEGIN RETURN 1; END 报 1313 RETURN is only allowed in a FUNCTION"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-RETURN#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "RETURN <需要类型转换的值>",
+   "subject": "返回值与声明类型的转换",
+   "preconditions": [
+    "函数声明了具体返回类型"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE FUNCTION fr_i() RETURNS VARCHAR(5) DETERMINISTIC BEGIN RETURN 123456; END",
+   "variations": [
+    {
+     "axis": "类型",
+     "replace": "RETURNS TINYINT + RETURN 300（越界）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类型",
+     "replace": "RETURNS INT + RETURN 局部变量",
+     "kind": "单因素"
+    },
+    {
+     "axis": "处理器",
+     "replace": "函数内声明 CONTINUE HANDLER 并在处理器里 RETURN",
+     "kind": "单因素"
+    },
+    {
+     "axis": "游标",
+     "replace": "在游标循环结束后 RETURN",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "返回字符串超过声明长度时调用报 1406 Data too long for column 'fr_i()'",
+    "返回数值超出声明范围时调用报 1264 Out of range value for column 'fr_j()'",
+    "函数创建成功、调用时才报类型错误",
+    "处理器里 RETURN 可以作为函数的出口（返回 -1）",
+    "游标循环里用 NOT FOUND + LEAVE 退出后 RETURN 最后一行的值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/return.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28,
+      33,
+      34,
+      35,
+      36
+     ],
+     "proves": "RETURNS VARCHAR(5) 返回 123456 在调用时报 1406；RETURNS TINYINT 返回 300 报 1264；处理器内 RETURN 返回 -1；游标循环后 RETURN 返回 2"
+    }
+   ],
+   "unknown": [
+    "未测：返回值是 JSON/二进制类型时的转换"
+   ],
+   "branch_id": "15.6-RETURN#B3",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "宿主",
+   "normal": [
+    "存储函数"
+   ],
+   "boundary": [
+    "函数内嵌套块/循环/处理器/游标循环"
+   ],
+   "abnormal": [
+    "存储过程 1313",
+    "触发器 1313",
+    "事件 1313",
+    "无 RETURN 的函数 1320",
+    "程序之外 1064"
+   ],
+   "note": "RETURN 只能出现在函数里"
+  },
+  {
+   "axis": "返回值",
+   "normal": [
+    "常量",
+    "参数表达式",
+    "局部变量",
+    "NULL"
+   ],
+   "boundary": [
+    "未初始化变量"
+   ],
+   "abnormal": [
+    "缺表达式 1064"
+   ],
+   "note": "未初始化变量即 NULL"
+  },
+  {
+   "axis": "出口数量",
+   "normal": [
+    "单个 RETURN",
+    "多个 RETURN"
+   ],
+   "boundary": [
+    "RETURN 之后还有 RETURN"
+   ],
+   "abnormal": [
+    "所有分支都没有 RETURN 1320"
+   ],
+   "note": "第一个执行到的 RETURN 生效"
+  },
+  {
+   "axis": "类型转换",
+   "normal": [
+    "类型匹配"
+   ],
+   "boundary": [
+    "整数转字符串"
+   ],
+   "abnormal": [
+    "超长 1406",
+    "越界 1264"
+   ],
+   "note": "创建时不检查，调用时才报错"
+  },
+  {
+   "axis": "执行后状态",
+   "normal": [
+    "函数立即返回",
+    "后续语句不执行"
+   ],
+   "boundary": [
+    "处理器内 RETURN"
+   ],
+   "abnormal": [
+    "类型错误使整个调用失败"
+   ],
+   "note": "函数调用是表达式的一部分"
+  }
+ ],
+ "combinable": [
+  "与 IF/CASE 多分支组合形成多出口",
+  "与 LOOP/WHILE/REPEAT 组合（循环内直接返回）",
+  "与 DECLARE HANDLER 组合（处理器内 RETURN）",
+  "与游标 + NOT FOUND 处理器组合（读完返回）",
+  "与 LEAVE 对照（过程/触发器/事件只能用 LEAVE）"
+ ],
+ "exclusive": [
+  "RETURN 只能出现在存储函数中，过程/触发器/事件用 LEAVE",
+  "函数至少要有一个 RETURN",
+  "RETURN 必须带表达式",
+  "RETURN 终止整个函数，而不是只离开所在的块或循环"
+ ],
+ "version_limits": [
+  "8.0.22 中过程、触发器、事件里的 RETURN 在创建时报 1313（不是运行时）",
+  "8.0.22 中缺少 RETURN 的函数在创建时报 1320",
+  "8.0.22 中返回值类型不匹配在调用时报 1406/1264，错误消息里带函数名"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S2/return.json",
+   "work/evidence/F2/stored-restrictions.json"
+  ],
+  "notes": "已实测：单出口与多出口、表达式与 NULL、循环与嵌套块中的 RETURN、缺表达式 1064、宿主限制 1313/1320、程序之外 1064、类型转换 1406/1264、RETURN 之后语句、处理器内 RETURN、游标循环后 RETURN。未实测：JSON/二进制返回值、RETURN 与递归函数"
+ },
+ "omissions": [
+  "未展开：递归函数中的 RETURN 与最大递归深度",
+  "未展开：返回值是 JSON/BLOB 时的转换",
+  "未展开：函数在 SQL 语句中被调用时的上下文（聚合、WHERE 中）"
+ ],
+ "next": [
+  "补测递归函数与 max_sp_recursion_depth 的交互",
+  "补测返回值类型为 JSON 时的行为"
+ ],
+ "notes_for_integrator": "F2 已补触发器 RETURN 1313 证据（stored-restrictions seq 19）",
+ "card": {
+  "form": "RETURN 表达式",
+  "aliases": "-",
+  "axes": "宿主=函数|过程|触发器|事件|程序之外；返回值=常量|参数表达式|局部变量|NULL|未初始化；出口=单个|多个|循环内|嵌套块内|处理器内；类型=匹配|超长|越界；语法=带表达式|缺表达式",
+  "variants": "改变宿主，对比函数与过程、触发器、事件；改变返回值，对比常量、NULL 与未初始化变量；改变出口，对比单个、多个与循环内；改变类型，对比匹配、超长与越界",
+  "check": "核对函数返回值、后续语句是否执行、错误码 1313/1320/1064/1406/1264、SHOW CREATE FUNCTION 与 ROUTINES 中的定义",
+  "limits": "限定存储函数；过程、触发器、事件用 LEAVE；类型错误在调用时才暴露"
+ }
+}

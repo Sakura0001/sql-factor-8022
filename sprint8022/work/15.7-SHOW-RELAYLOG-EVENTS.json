@@ -1,0 +1,404 @@
+{
+ "id": "15.7-SHOW-RELAYLOG-EVENTS",
+ "name": "SHOW RELAYLOG EVENTS",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.7.7.32",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-relaylog-events.html",
+   "topic": "SHOW RELAYLOG EVENTS [IN 'log_name'] [FROM pos] [LIMIT [offset,] row_count] [FOR CHANNEL channel]；显示副本中继日志里的事件；不指定 log_name 时显示第一个中继日志；需要 REPLICATION SLAVE 权限；对源服务器无效；不带 LIMIT 可能非常耗时；多通道下不带 FOR CHANNEL 会报错；六个输出列 Log_name/Pos/Event_type/Server_id/End_log_pos/Info"
+  }
+ ],
+ "syntax": "SHOW RELAYLOG EVENTS [IN 'log_name'] [FROM pos] [LIMIT [offset,] row_count] [FOR CHANNEL channel]。IN 指定中继日志文件名（省略时取第一个中继日志），FROM 指定起始位置，LIMIT 语法与 SELECT 相同，FOR CHANNEL 指定复制通道（不指定且没有额外通道时作用于默认通道）。输出六列：Log_name、Pos、Event_type、Server_id、End_log_pos、Info。需要 REPLICATION SLAVE 权限。",
+ "optional_items": [
+  {
+   "item": "IN 'log_name'",
+   "meaning": "指定中继日志文件",
+   "range": "实测在无中继日志的实例上，无论给不存在的文件名还是 'relay-bin.000001' 都返回空结果集（不报错）",
+   "version": "8.0.22",
+   "source": "15.7.7.32"
+  },
+  {
+   "item": "FROM pos",
+   "meaning": "起始事件位置",
+   "range": "非负整数；负数报 1064（解析层）",
+   "version": "8.0.22",
+   "source": "15.7.7.32"
+  },
+  {
+   "item": "LIMIT [offset,] row_count",
+   "meaning": "限制返回事件数",
+   "range": "LIMIT 1、LIMIT 1,2 均被接受；负数报 1064",
+   "version": "8.0.22",
+   "source": "15.7.7.32"
+  },
+  {
+   "item": "FOR CHANNEL channel",
+   "meaning": "指定复制通道",
+   "range": "实测未配置的通道名报 3074 Slave channel 'c1' does not exist.；空串 ''（默认通道）返回空结果集",
+   "version": "8.0.22",
+   "source": "15.7.7.32"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW RELAYLOG EVENTS（无中继日志的实例）",
+   "subject": "以 --skip-log-bin 启动、未配置任何复制的隔离实例",
+   "preconditions": [
+    "probe.py 实例固定 --skip-log-bin 且不配置复制，没有中继日志"
+   ],
+   "setup": [
+    "（无）"
+   ],
+   "action": "SHOW RELAYLOG EVENTS",
+   "variations": [
+    {
+     "axis": "文件名",
+     "replace": "IN 'nosuch' / IN 'relay-bin.000001'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "FROM 4",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限制",
+     "replace": "LIMIT 1 / LIMIT 1,2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组合",
+     "replace": "IN 'relay-bin.000001' FROM 4 LIMIT 2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SHOW BINLOG EVENTS / SHOW MASTER STATUS / SHOW BINARY LOGS（同为日志类语句）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "8.0.22 的输出列集合（实测 6 列 Log_name, Pos, Event_type, Server_id, End_log_pos, Info）",
+    "无中继日志时是报错还是空结果集（实测空结果集、errno 0，IN 不存在的文件名也不报错）",
+    "各可选子句组合是否都被接受",
+    "与 SHOW BINARY LOGS（1381）的差异：后者在未开 binlog 时报错，本语句不报错"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-replication-statements.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      17,
+      18,
+      19
+     ],
+     "proves": "SHOW RELAYLOG EVENTS 在无中继日志的实例上返回 6 列空结果集（errno 0）；IN 'nosuch'、IN 'relay-bin.000001'、FROM 4、LIMIT 1、LIMIT 1,2、IN+FROM+LIMIT 组合全部返回空结果集且不报错；对照 SHOW BINLOG EVENTS 同样为空结果集、SHOW MASTER STATUS 也为空，而 SHOW BINARY LOGS 报 1381 You are not using binary logging"
+    }
+   ],
+   "unknown": [
+    "有中继日志时的 Pos/End_log_pos/Info 取值、事件类型集合与 LIMIT 行为无法在本工具链验证（实例无法配置复制）"
+   ],
+   "branch_id": "15.7-SHOW-RELAYLOG-EVENTS#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW RELAYLOG EVENTS FOR CHANNEL 'c1' / FOR CHANNEL ''",
+   "subject": "复制通道子句",
+   "preconditions": [
+    "实例未配置任何复制通道"
+   ],
+   "setup": [
+    "（无）"
+   ],
+   "action": "SHOW RELAYLOG EVENTS FOR CHANNEL 'c1'",
+   "variations": [
+    {
+     "axis": "通道",
+     "replace": "FOR CHANNEL ''（默认通道）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "通道",
+     "replace": "多通道场景下不带 FOR CHANNEL（手册称会报错）",
+     "kind": "候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "FOR CHANNEL（缺通道名）",
+     "kind": "候选"
+    },
+    {
+     "axis": "缺参数",
+     "replace": "SHOW RELAYLOG EVENTS FOR CHANNEL（缺少通道名）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "未配置通道时的错误码与文案（实测 3074 Slave channel 'c1' does not exist.，注意文案仍用 Slave 措辞）",
+    "空串通道是否等价于默认通道（实测返回空结果集、不报错）",
+    "多通道下省略 FOR CHANNEL 的报错行为",
+    "FOR CHANNEL 缺通道名报 1064 语法错误"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-replication-statements.json",
+     "seq": [
+      11,
+      12
+     ],
+     "proves": "FOR CHANNEL 'c1' 报 3074 Slave channel 'c1' does not exist.；FOR CHANNEL '' 返回空结果集 errno 0"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch6.json",
+     "seq": [
+      56
+     ],
+     "proves": "SHOW RELAYLOG EVENTS FOR CHANNEL 缺参数报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-RELAYLOG-EVENTS#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "非法子句与非法参数",
+   "subject": "语句的语法边界",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "（无）"
+   ],
+   "action": "SHOW RELAYLOG EVENTS LIKE 'x'",
+   "variations": [
+    {
+     "axis": "语法",
+     "replace": "SHOW RELAYLOG EVENTS WHERE Pos=4",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "参数",
+     "replace": "FROM -1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "参数",
+     "replace": "LIMIT -1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "参数",
+     "replace": "FROM 'abc'（非数字位置）",
+     "kind": "候选"
+    },
+    {
+     "axis": "FROM 非数字",
+     "replace": "SHOW RELAYLOG EVENTS FROM 'abc'",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "LIKE / WHERE 是否报 1064（实测报 1064）",
+    "负数位置与负数 LIMIT 的错误码（实测 1064）",
+    "FROM 'abc'（非数字位置）报 1064 语法错误"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-replication-statements.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "LIKE 'x'、WHERE Pos=4、FROM -1、LIMIT -1 都报 1064 语法错误（负数在解析层被拒绝）"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch6.json",
+     "seq": [
+      55
+     ],
+     "proves": "SHOW RELAYLOG EVENTS FROM 'abc' 报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-RELAYLOG-EVENTS#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "权限分支：缺少 REPLICATION SLAVE 权限的账户",
+   "subject": "非 root 账户",
+   "preconditions": [
+    "需要可切换账号的探针"
+   ],
+   "setup": [
+    "（本轮未执行）"
+   ],
+   "action": "SHOW RELAYLOG EVENTS",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "无 REPLICATION SLAVE 的账户",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "有 REPLICATION SLAVE 的账户",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "GRANT REPLICATION SLAVE ON *.* 后由 DEFINER 过程执行 SHOW RELAYLOG EVENTS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "无 REPLICATION SLAVE 的 DEFINER 过程执行",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "错误码（预期 1227 Access denied; you need REPLICATION SLAVE privilege）",
+    "有 REPLICATION SLAVE：无中继日志时返回空结果集（0 行），errno=0",
+    "无 REPLICATION SLAVE：报 1227 Access denied; you need (at least one of) the REPLICATION SLAVE privilege(s) for this operation"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch6.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      36,
+      37,
+      38
+     ],
+     "proves": "REPLICATION SLAVE 可执行并返回空结果集；缺权限报 1227 并点名 REPLICATION SLAVE"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-RELAYLOG-EVENTS#B4",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "文件与位置",
+   "normal": [
+    "省略 IN",
+    "IN 'relay-bin.000001'",
+    "FROM 4"
+   ],
+   "boundary": [
+    "IN 不存在的文件名",
+    "FROM 0"
+   ],
+   "abnormal": [
+    "FROM -1",
+    "FROM 非数字"
+   ],
+   "note": "无中继日志时全部为空结果集"
+  },
+  {
+   "axis": "LIMIT",
+   "normal": [
+    "LIMIT 1",
+    "LIMIT 1,2",
+    "省略"
+   ],
+   "boundary": [
+    "LIMIT 0"
+   ],
+   "abnormal": [
+    "LIMIT -1"
+   ],
+   "note": "语法同 SELECT；不带 LIMIT 可能很耗时"
+  },
+  {
+   "axis": "通道",
+   "normal": [
+    "省略（默认通道）",
+    "FOR CHANNEL ''"
+   ],
+   "boundary": [
+    "已配置的命名通道"
+   ],
+   "abnormal": [
+    "未配置的通道（3074）",
+    "FOR CHANNEL 缺参数"
+   ],
+   "note": "错误文案仍用 Slave 措辞"
+  },
+  {
+   "axis": "实例拓扑",
+   "normal": [
+    "已配置复制的副本（有中继日志）"
+   ],
+   "boundary": [
+    "多通道副本"
+   ],
+   "abnormal": [
+    "未配置复制的实例（本工具链）"
+   ],
+   "note": "本轮只能验证无拓扑情况"
+  }
+ ],
+ "combinable": [
+  "可与 SHOW BINLOG EVENTS / SHOW BINARY LOGS / SHOW MASTER STATUS 对照",
+  "可与 SHOW REPLICA STATUS 的 Relay_Log_File / Relay_Log_Pos 对照",
+  "可与 performance_schema.replication_* 表对照"
+ ],
+ "exclusive": [
+  "不接受 LIKE / WHERE 过滤",
+  "在源服务器上无效果（手册）"
+ ],
+ "version_limits": [
+  "8.0.22 实测输出 6 列 Log_name/Pos/Event_type/Server_id/End_log_pos/Info，与滚动手册一致，未见 8.0.23+ 新增列",
+  "8.0.22 已支持 FOR CHANNEL 子句（多源复制自 5.7 起）",
+  "手册 15.7.7.32 未标注任何 8.0.23+ 的新增能力",
+  "8.0.22 实测：SHOW RELAYLOG EVENTS 需要 REPLICATION SLAVE，缺权限报 1227；FROM 非数字与 FOR CHANNEL 缺参数均为 1064"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R5/show-replication-statements.json",
+   "work/evidence/G2/g2-batch6.json"
+  ],
+  "notes": "已实测：6 列列集合、无中继日志时全部子句组合返回空结果集（不报错）、FOR CHANNEL 未配置通道报 3074、空串通道等价默认通道、LIKE/WHERE/负数参数报 1064、与 SHOW BINARY LOGS 的 1381 对照。未实测：有中继日志时的真实输出、LIMIT 截断行为、多通道下省略 FOR CHANNEL 的报错、权限分支。手册与实测未发现分歧（手册未描述无中继日志时的行为，实测补充为空结果集）。 G6 新增：权限分支（REPLICATION SLAVE / 1227）、FROM 'abc' 与 FOR CHANNEL 缺参数 1064。"
+ },
+ "omissions": [
+  "有中继日志时的全部语义",
+  "LIMIT 对事件条数的截断",
+  "多通道下省略 FOR CHANNEL 的报错",
+  "已实测（G6）：REPLICATION SLAVE 可执行，缺权限 1227",
+  "已实测（G6）：FROM 'abc' 报 1064"
+ ],
+ "next": [
+  "若探针允许配置复制（CHANGE MASTER/REPLICATION SOURCE + 真实源），补事件列取值与 LIMIT 行为"
+ ],
+ "notes_for_integrator": "卡片原 axes 是“位置/限制”，建议补“通道”与“实例拓扑”维度；limits 里应写明“不带 LIMIT 会返回整个中继日志，可能非常耗时”。本条目与 SHOW MASTER STATUS 一样受 probe 实例 --skip-log-bin 限制。 G6 补充：RELAYLOG 权限分支与参数负例已实测。",
+ "card": {
+  "form": "SHOW RELAYLOG EVENTS [IN 文件] [FROM 位置] [LIMIT 条数] [FOR CHANNEL 通道]",
+  "aliases": "-",
+  "axes": "文件位置=省略|IN文件|IN不存在文件|FROM位置；限制=省略|LIMIT n|LIMIT n,m|LIMIT负数；通道=省略|FOR CHANNEL空串|FOR CHANNEL未配置；拓扑=有中继日志|无中继日志",
+  "variants": "在有与无中继日志的实例上分别执行；把 IN/FROM/LIMIT 逐个加入并组合；对未配置与空串通道执行 FOR CHANNEL；附加 LIKE 或 WHERE 观察语法错误",
+  "check": "记录 6 个输出列名、返回行数、Pos 与 End_log_pos 取值、错误码（1064/3074）与空结果集",
+  "limits": "需 REPLICATION SLAVE 权限；不接受 LIKE/WHERE；不带 LIMIT 会返回整个中继日志；负数位置与 LIMIT 报 1064；无中继日志时实测为空结果集而非错误"
+ }
+}

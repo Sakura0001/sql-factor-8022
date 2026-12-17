@@ -1,0 +1,38 @@
+{
+ "label": "R4 QUANTIFIED SUBQUERY 变化：空集、NULL/全 NULL 三值结果、多列 1241、LIMIT 1235、<=> 1064 与行构造",
+ "session": [
+  "CREATE DATABASE r4dml_quant_var",
+  "USE r4dml_quant_var"
+ ],
+ "steps": [
+  {"label": "create_t1", "sql": "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "insert_t1", "sql": "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')", "expect_errno": 0},
+  {"label": "create_t5", "sql": "CREATE TABLE t5(z INT) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "insert_t5", "sql": "INSERT INTO t5 VALUES (1),(2)", "expect_errno": 0},
+  {"label": "create_t2", "sql": "CREATE TABLE t2(k INT PRIMARY KEY, w INT) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "insert_t2", "sql": "INSERT INTO t2 VALUES (1,100),(2,200),(3,300)", "expect_errno": 0},
+  {"label": "create_te", "sql": "CREATE TABLE te(x INT) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "create_tn", "sql": "CREATE TABLE tn(z INT) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "insert_tn", "sql": "INSERT INTO tn VALUES (1),(NULL)", "expect_errno": 0},
+  {"label": "create_tallnull", "sql": "CREATE TABLE tallnull(z INT) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "insert_tallnull", "sql": "INSERT INTO tallnull VALUES (NULL),(NULL)", "expect_errno": 0},
+  {"label": "create_t3", "sql": "CREATE TABLE t3(x INT, y INT) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "insert_t3", "sql": "INSERT INTO t3 VALUES (1,10),(2,20)", "expect_errno": 0},
+  {"label": "empty_all_true", "sql": "SELECT 1 > ALL (SELECT x FROM te) AS c", "expect_rows": [[1]]},
+  {"label": "empty_any_false", "sql": "SELECT 1 > ANY (SELECT x FROM te) AS c", "expect_rows": [[0]]},
+  {"label": "empty_scalar_null", "sql": "SELECT 1 > (SELECT x FROM te) AS c", "expect_rows": [[null]]},
+  {"label": "empty_all_aggregate_null", "sql": "SELECT 1 > ALL (SELECT MAX(x) FROM te) AS c", "expect_rows": [[null]]},
+  {"label": "null_any", "sql": "SELECT 1 > ANY (SELECT z FROM tn) AS c", "expect_rows": [[null]]},
+  {"label": "null_all_false", "sql": "SELECT 1 > ALL (SELECT z FROM tn) AS c", "expect_rows": [[0]]},
+  {"label": "allnull_any", "sql": "SELECT 1 > ANY (SELECT z FROM tallnull) AS c", "expect_rows": [[null]]},
+  {"label": "allnull_all", "sql": "SELECT 1 > ALL (SELECT z FROM tallnull) AS c", "expect_rows": [[null]]},
+  {"label": "null_left_operand", "sql": "SELECT NULL > ALL (SELECT z FROM t5) AS c", "expect_rows": [[null]]},
+  {"label": "any_empty_filter", "sql": "SELECT id FROM t1 WHERE id = ANY (SELECT x FROM te) ORDER BY id", "expect_rows": []},
+  {"label": "notin_empty_all_rows", "sql": "SELECT id FROM t1 WHERE id NOT IN (SELECT x FROM te) ORDER BY id", "expect_rows": [[1], [2], [3], [4]]},
+  {"label": "multi_column_bad", "sql": "SELECT id FROM t1 WHERE id > ALL (SELECT k,w FROM t2)", "expect_errno": 1241},
+  {"label": "limit_bad", "sql": "SELECT id FROM t1 WHERE id > ANY (SELECT z FROM t5 ORDER BY z LIMIT 1)", "expect_errno": 1235},
+  {"label": "spaceship_bad", "sql": "SELECT 1 <=> ANY (SELECT z FROM t5) AS c", "expect_errno": 1064},
+  {"label": "row_eq_any", "sql": "SELECT id FROM t1 WHERE (id,v) = ANY (SELECT x,y FROM t3) ORDER BY id", "expect_rows": [[1], [2]]},
+  {"label": "row_gt_all_bad", "sql": "SELECT id FROM t1 WHERE (id,v) > ALL (SELECT x,y FROM t3)", "expect_errno": 1241}
+ ]
+}

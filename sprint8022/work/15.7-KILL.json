@@ -1,0 +1,431 @@
+{
+ "id": "15.7-KILL",
+ "name": "KILL",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.8.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/kill.html",
+   "topic": "KILL [CONNECTION | QUERY] processlist_id；KILL 无修饰等价 KILL CONNECTION（终止连接及其语句）；KILL QUERY 终止当前语句但保留连接；processlist_id 来自 SHOW PROCESSLIST/INFORMATION_SCHEMA.PROCESSLIST/performance_schema.threads；当前线程用 CONNECTION_ID()；查看线程需 PROCESS（否则只见自己），杀线程需 CONNECTION_ADMIN 或 SUPER（否则只能杀自己）；对 SYSTEM_USER 线程需要 SYSTEM_USER；kill flag 在语句执行特定间隔检查；非事务更新被杀不自动回滚；GET_LOCK() 返回 NULL；EXPLAIN ANALYZE 自 8.0.20 中止并打印第一行；杀 MyISAM 的 REPAIR/OPTIMIZE 可能损坏表"
+  },
+  {
+   "section": "15.7.7.29",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-processlist.html",
+   "topic": "SHOW PROCESSLIST 与线程 ID"
+  }
+ ],
+ "syntax": "KILL [CONNECTION | QUERY] processlist_id；processlist_id 为整数（8.0.22 实测非整数字符串会被截断为 0 并报 1094）。",
+ "optional_items": [
+  {
+   "item": "CONNECTION | 省略",
+   "meaning": "终止连接（先终止其正在执行的语句）；默认等价 CONNECTION",
+   "range": "8.0.22 实测 KILL CONNECTION 生效；省略修饰对活连接未直接验证",
+   "version": "8.0.22",
+   "source": "15.7.8.4"
+  },
+  {
+   "item": "QUERY",
+   "meaning": "只终止连接当前执行的语句，连接保留",
+   "range": "8.0.22 实测对空闲连接执行后连接仍可查询",
+   "version": "8.0.22",
+   "source": "15.7.8.4"
+  },
+  {
+   "item": "processlist_id",
+   "meaning": "线程/连接 ID 整数；从 PROCESSLIST 取",
+   "range": "不存在的 id 报 1094；0/-1/字符串被当成无效 id",
+   "version": "8.0.22",
+   "source": "15.7.8.4"
+  }
+ ],
+ "branches": [
+  {
+   "form": "KILL QUERY processlist_id",
+   "subject": "终止其他连接的当前语句",
+   "preconditions": [
+    "目标连接存在",
+    "root/CONNECTION_ADMIN 或 SUPER 才能杀其他线程"
+   ],
+   "setup": [
+    "第二个连接 c2（id 9）处于空闲"
+   ],
+   "action": "KILL QUERY <c2 id>（经预处理动态构造）",
+   "variations": [
+    {
+     "axis": "目标空闲",
+     "replace": "执行后 c2 的 SELECT 1 仍正常且连接未重开（client_note 为空）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不存在的 id",
+     "replace": "KILL QUERY 999999 报 1094",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "KILL QUERY 成功",
+    "连接存活（未被断开）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/admin.json",
+     "seq": [
+      140,
+      141,
+      142,
+      143,
+      144,
+      145,
+      146,
+      147,
+      148,
+      149,
+      150
+     ],
+     "proves": "c1 id=8、c2 id=9；KILL QUERY 999999 报 1094；KILL QUERY 9 成功，随后 c2 SELECT 1 正常（无重连标记），证明 KILL QUERY 不终止连接"
+    }
+   ],
+   "unknown": [
+    "未在 c2 正在执行长语句时 KILL QUERY，语句被中止的实际效果未验证"
+   ],
+   "branch_id": "15.7-KILL#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "KILL CONNECTION processlist_id / KILL processlist_id",
+   "subject": "终止其他连接",
+   "preconditions": [
+    "目标连接存在",
+    "足够权限"
+   ],
+   "setup": [
+    "第二个连接 c2（id 9）"
+   ],
+   "action": "KILL CONNECTION <c2 id>",
+   "variations": [
+    {
+     "axis": "效果",
+     "replace": "c2 下次 SELECT 1 时连接已死并被 probe 重开（client_note：connection was dead and has been reopened）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "重复杀同一 id",
+     "replace": "再次 KILL 9 报 1094 Unknown thread id",
+     "kind": "负例"
+    },
+    {
+     "axis": "省略修饰",
+     "replace": "文档等价 KILL CONNECTION；本批用 KILL CONNECTION 形式实测",
+     "kind": "未直接执行"
+    }
+   ],
+   "observe": [
+    "c2 被断开并重连",
+    "已终止的 id 再 KILL 报 1094"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/admin.json",
+     "seq": [
+      151,
+      152,
+      153,
+      154,
+      155,
+      156,
+      157,
+      158
+     ],
+     "proves": "KILL CONNECTION 9 后 c2 SELECT 1 触发连接重开（client_note）；随后对同一 id 执行 KILL 9 报 1094"
+    }
+   ],
+   "unknown": [
+    "未直接在活连接上执行无修饰 KILL 验证与 KILL CONNECTION 等价（文档条款）"
+   ],
+   "branch_id": "15.7-KILL#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "KILL 不存在的线程 ID 与边界值",
+   "subject": "processlist_id 处理",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [],
+   "action": "KILL 999999",
+   "variations": [
+    {
+     "axis": "未知 id",
+     "replace": "报 1094 Unknown thread id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "0",
+     "replace": "KILL 0 报 1094 Unknown thread id: 0",
+     "kind": "边界"
+    },
+    {
+     "axis": "负数",
+     "replace": "KILL -1 报 1094 Unknown thread id: 4294967295（按无符号解释）",
+     "kind": "边界"
+    },
+    {
+     "axis": "字符串",
+     "replace": "KILL 'abc' 先产生 Warning 1292 Truncated incorrect INTEGER value，再报 1094 Unknown thread id: 0",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "1094 错误与不同输入的解释"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/admin.json",
+     "seq": [
+      144,
+      145,
+      159,
+      160,
+      161,
+      162
+     ],
+     "proves": "KILL 999999 与 KILL QUERY 999999 报 1094；KILL 0、KILL -1（4294967295）、KILL 'abc'（1292 警告+1094 thread 0）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-KILL#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "KILL 正在执行的语句/事务后果",
+   "subject": "kill flag 检查与清理",
+   "preconditions": [
+    "目标连接正在执行 SELECT/UPDATE/DELETE/ALTER 等"
+   ],
+   "setup": [],
+   "action": "KILL QUERY（目标执行长语句）",
+   "variations": [
+    {
+     "axis": "SELECT/UPDATE/DELETE/ALTER",
+     "replace": "文档：在块/行检查 kill flag，非事务更改不自动回滚",
+     "kind": "未执行"
+    },
+    {
+     "axis": "GET_LOCK()",
+     "replace": "文档：返回 NULL",
+     "kind": "未执行"
+    },
+    {
+     "axis": "EXPLAIN ANALYZE",
+     "replace": "8.0.20+ 中止并打印第一行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "MyISAM REPAIR/OPTIMIZE",
+     "replace": "文档：可能损坏表",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "语句中止时间、部分更新是否保留、锁释放"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 顺序执行无法在另一连接运行长语句的同时 KILL；未验证真实并发中止/清理"
+   ],
+   "branch_id": "15.7-KILL#B4",
+   "citation": "candidate"
+  },
+  {
+   "form": "KILL 权限与可见线程",
+   "subject": "权限模型",
+   "preconditions": [
+    "PROCESS 权限决定可见线程；CONNECTION_ADMIN/SUPER 决定可杀其他线程；SYSTEM_USER 线程需 SYSTEM_USER"
+   ],
+   "setup": [],
+   "action": "KILL other_thread（无 CONNECTION_ADMIN）",
+   "variations": [
+    {
+     "axis": "无 PROCESS",
+     "replace": "文档：只看自己线程",
+     "kind": "未执行"
+    },
+    {
+     "axis": "无 CONNECTION_ADMIN/SUPER",
+     "replace": "文档：只能杀自己",
+     "kind": "未执行"
+    },
+    {
+     "axis": "SYSTEM_USER 线程",
+     "replace": "文档：需 SYSTEM_USER",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "1095/权限错误"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 固定 root，权限模型未测"
+   ],
+   "branch_id": "15.7-KILL#B5",
+   "citation": "candidate"
+  },
+  {
+   "form": "KILL 自身连接",
+   "subject": "KILL CONNECTION_ID()",
+   "preconditions": [
+    "对当前连接执行 KILL"
+   ],
+   "setup": [],
+   "action": "KILL <当前连接 id>",
+   "variations": [
+    {
+     "axis": "KILL CONNECTION 自身",
+     "replace": "应断开当前连接；未执行（会中断 probe 连接）",
+     "kind": "未执行"
+    },
+    {
+     "axis": "KILL QUERY 自身",
+     "replace": "终止当前 KILL 语句自身，可能无效果/报错；未执行",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "当前连接状态"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未执行以免中断本批其余步骤"
+   ],
+   "branch_id": "15.7-KILL#B6",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "修饰",
+   "normal": [
+    "KILL CONNECTION",
+    "KILL QUERY",
+    "KILL（省略）"
+   ],
+   "boundary": [
+    "杀空闲连接的 QUERY",
+    "杀正在执行语句的连接"
+   ],
+   "abnormal": [
+    "未知线程（1094）"
+   ],
+   "note": "省略=CONNECTION；QUERY 保连接"
+  },
+  {
+   "axis": "processlist_id",
+   "normal": [
+    "存在的线程 id"
+   ],
+   "boundary": [
+    "0",
+    "-1（无符号解释）",
+    "字符串"
+   ],
+   "abnormal": [
+    "不存在 id（1094）",
+    "已被杀 id 再杀（1094）"
+   ],
+   "note": "非整数输入被解释为 0"
+  },
+  {
+   "axis": "目标连接状态",
+   "normal": [
+    "空闲"
+   ],
+   "boundary": [
+    "正在执行语句",
+    "有事务",
+    "持锁"
+   ],
+   "abnormal": [
+    "非事务更新被杀保留部分更改（文档）"
+   ],
+   "note": "并发中止后果未测"
+  },
+  {
+   "axis": "权限",
+   "normal": [
+    "root（PROCESS+CONNECTION_ADMIN/SUPER）"
+   ],
+   "boundary": [
+    "只能杀自己线程"
+   ],
+   "abnormal": [
+    "无权限杀他人（1095/权限错误，未测）"
+   ],
+   "note": "SYSTEM_USER 线程需 SYSTEM_USER"
+  },
+  {
+   "axis": "版本",
+   "normal": [
+    "8.0.22 KILL 语法"
+   ],
+   "boundary": [
+    "EXPLAIN ANALYZE 中止自 8.0.20"
+   ],
+   "abnormal": [],
+   "note": "无 8.0.23+ 新语法"
+  }
+ ],
+ "combinable": [
+  "与 SHOW PROCESSLIST、INFORMATION_SCHEMA.PROCESSLIST、performance_schema.threads 取 id 组合",
+  "与预处理语句动态构造 KILL id 组合（本批用 CONCAT/PREPARE）",
+  "与事务/锁/GET_LOCK/EXPLAIN ANALYZE 交互"
+ ],
+ "exclusive": [
+  "KILL QUERY 不终止连接",
+  "KILL 对不存在 id 报 1094 不静默成功",
+  "杀 SYSTEM_USER 线程需要 SYSTEM_USER 权限",
+  "非事务性更改被中止时不回滚"
+ ],
+ "version_limits": [
+  "8.0.22 实测 KILL/KILL QUERY/KILL CONNECTION、1094 错误、id 输入边界、预处理动态构造均可用",
+  "8.0.20+ EXPLAIN ANALYZE 可被 KILL 中止并打印第一行（文档，未测）",
+  "无 8.0.23+ KILL 语法变更；无排除项"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/admin.json"
+  ],
+  "notes": "已用第二连接验证 KILL QUERY 保留连接、KILL CONNECTION 断开连接并重连、1094 与 id 边界；未验证并发执行中语句的中止效果、权限模型、KILL 自身、省略修饰的活连接行为"
+ },
+ "omissions": [
+  "未在另一连接执行长语句时 KILL QUERY",
+  "未验证省略 CONNECTION 对活连接等价性",
+  "未验证权限不足（无 CONNECTION_ADMIN/PROCESS）",
+  "未执行 KILL 自身连接",
+  "未验证 GET_LOCK/EXPLAIN ANALYZE/MyISAM REPAIR 场景"
+ ],
+ "next": [
+  "用两连接并发：c2 运行 SELECT SLEEP(60)，c1 执行 KILL QUERY 并观察 c2 恢复",
+  "无修饰 KILL 验证等价",
+  "用受限账户验证 PROCESS/CONNECTION_ADMIN 权限边界",
+  "测试 SYSTEM_USER 线程"
+ ],
+ "notes_for_integrator": "①probe 顺序执行限制并发验证：KILL QUERY 只能验证对空闲连接不破坏连接，无法验证中止长语句；②KILL CONNECTION 后 probe 的 c2 自动重开并记录 client_note，可作断开证据；③KILL 0/-1/'abc'/不存在 id 均 1094（-1 变 4294967295，'abc' 产生 1292 警告）；④本条目用预处理+CONCAT 解决无法在 spec 中写入动态 id 的问题。",
+ "card": {
+  "form": "KILL [CONNECTION | QUERY] processlist_id",
+  "aliases": "-",
+  "axes": "修饰=KILL|KILL CONNECTION|KILL QUERY；processlist_id=存在|不存在|0|-1|字符串；目标状态=空闲|执行长语句|有事务；权限=root|仅自己线程|SYSTEM_USER；版本=8.0.22|EXPLAIN ANALYZE 8.0.20+",
+  "variants": "对第二连接执行 KILL QUERY 与 KILL CONNECTION，观察连接是否断开/重开；对未知/0/-1/字符串 id 观察 1094 与 1292；在目标执行长语句时 KILL QUERY 观察中止与部分更新；用受限账户执行 KILL 观察权限错误；KILL 自身连接",
+  "check": "目标连接是否断开（client_note）、KILL 后是否报 1094、语句中止与事务/锁状态、权限错误、Com_kill?",
+  "limits": "KILL 默认=CONNECTION；KILL QUERY 保留连接；不存在线程 1094；杀其他线程需 CONNECTION_ADMIN/SUPER（SYSTEM_USER 线程还需 SYSTEM_USER）；非事务更改不回滚；kill flag 检查有延迟"
+ }
+}

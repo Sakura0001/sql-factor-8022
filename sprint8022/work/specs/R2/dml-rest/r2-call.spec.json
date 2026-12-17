@@ -1,0 +1,18 @@
+{
+ "label": "R2 DML rest: 15.2-CALL#B1/B2/B5 CALL zero-arg result set, OUT/INOUT variables, procedure DML",
+ "session": ["CREATE DATABASE d", "USE d"],
+ "steps": [
+  {"label": "b1-create-t", "sql": "CREATE TABLE t(id INT PRIMARY KEY, v INT) ENGINE=InnoDB"},
+  {"label": "b1-seed-t", "sql": "INSERT INTO t VALUES (1,10),(2,20)"},
+  {"label": "b1-create-p0", "sql": "CREATE PROCEDURE p0() BEGIN SELECT 1; END"},
+  {"label": "b1-target-call-p0", "sql": "CALL p0", "expect_errno": 0, "expect_rows": [[1]]},
+  {"label": "b1-target-call-p0-paren", "sql": "CALL p0()", "expect_errno": 0, "expect_rows": [[1]]},
+  {"label": "b2-create-p", "sql": "CREATE PROCEDURE p(OUT ver INT, INOUT incr INT) BEGIN SET ver=42; SET incr=incr+1; END"},
+  {"label": "b2-set-inout", "sql": "SET @inc=10"},
+  {"label": "b2-target-call-out-inout", "sql": "CALL p(@ver, @inc)", "expect_errno": 0},
+  {"label": "b2-readback-vars", "sql": "SELECT @ver, @inc", "expect_rows": [[42, 11]]},
+  {"label": "b5-create-pins", "sql": "CREATE PROCEDURE pins(IN a INT) BEGIN INSERT INTO t VALUES (a, a*10); END"},
+  {"label": "b5-target-call-pins", "sql": "CALL pins(3)", "expect_errno": 0},
+  {"label": "b5-readback-t", "sql": "SELECT id, v FROM t ORDER BY id", "expect_rows": [[1, 10], [2, 20], [3, 30]]}
+ ]
+}

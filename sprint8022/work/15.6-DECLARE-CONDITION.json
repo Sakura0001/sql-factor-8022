@@ -1,0 +1,615 @@
+{
+ "id": "15.6-DECLARE-CONDITION",
+ "name": "DECLARE CONDITION",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.6.7.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/declare-condition.html",
+   "topic": "DECLARE condition_name CONDITION FOR condition_value 语法；condition_value 可为整数字面量错误号或 SQLSTATE [VALUE] sqlstate_value；声明必须先于游标与处理器；错误号不能用 0；SQLSTATE 不能以 00 开头；SIGNAL/RESIGNAL 只能引用 SQLSTATE 定义的条件名"
+  },
+  {
+   "section": "15.6.7.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/declare-handler.html",
+   "topic": "条件名可被后续 DECLARE ... HANDLER FOR condition_name 引用；条件名可关联错误号或 SQLSTATE"
+  },
+  {
+   "section": "15.6.7.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/signal.html",
+   "topic": "SIGNAL 使用命名条件时必须在作用域内且由 SQLSTATE 定义；未定义报 Undefined CONDITION；不同作用域同名时最内层生效"
+  },
+  {
+   "section": "15.6.7.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/handler-scope.html",
+   "topic": "处理器与条件的作用域规则、局部优先级"
+  },
+  {
+   "section": "27.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/stored-program-restrictions.html",
+   "topic": "SIGNAL/RESIGNAL/GET DIAGNOSTICS 不可作为预处理语句但在存储程序内允许；存储程序内 BEGIN 与事务语句限制"
+  }
+ ],
+ "syntax": "DECLARE condition_name CONDITION FOR condition_value；condition_value: mysql_error_code | SQLSTATE [VALUE] sqlstate_value。condition_name 为标识符，不区分大小写，同一条 BEGIN ... END 块内必须唯一；声明位置在变量声明之后、游标与处理器声明之前；mysql_error_code 必须是非零整数，SQLSTATE 必须是 5 字符且不以 '00' 开头的字符串；VALUE 关键字可省略。条件名用于 DECLARE ... HANDLER 时可关联错误号或 SQLSTATE，用于 SIGNAL/RESIGNAL 时必须由 SQLSTATE 定义。",
+ "optional_items": [
+  {
+   "item": "condition_name",
+   "meaning": "条件名，供后续 DECLARE HANDLER / SIGNAL / RESIGNAL 引用",
+   "range": "合法标识符；不区分大小写；同块重复报 1332；可用反引号；手册标识符上限 64 字符，8.0.22 实测 64 与 65 字符均可 CREATE（未调用验证截断/冲突）",
+   "version": "8.0.22",
+   "source": "15.6.7.1"
+  },
+  {
+   "item": "mysql_error_code",
+   "meaning": "整数字面量形式的 MySQL 错误号",
+   "range": "不能为 0（实测 1525 Incorrect CONDITION value: '0'）；未测试负数与超大值；条件名以此形式定义后不能用于 SIGNAL/RESIGNAL（1646），但可用于 DECLARE HANDLER",
+   "version": "8.0.22",
+   "source": "15.6.7.1"
+  },
+  {
+   "item": "SQLSTATE [VALUE] sqlstate_value",
+   "meaning": "5 字符 SQLSTATE 字符串，VALUE 可省略",
+   "range": "不能以 '00' 开头，长度必须为 5（'00000' 与 '0' 实测 1407 Bad SQLSTATE）；缺少 SQLSTATE 关键字（仅写字符串）报 1064；能被 SIGNAL/RESIGNAL/DECLARE HANDLER 引用",
+   "version": "8.0.22",
+   "source": "15.6.7.1"
+  },
+  {
+   "item": "声明位置",
+   "meaning": "必须位于变量声明之后、游标和处理器声明之前",
+   "range": "位于游标或处理器之后报 1337；写在存储程序之外报 1064；变量→条件→处理器顺序有效",
+   "version": "8.0.22",
+   "source": "15.6.7.1"
+  },
+  {
+   "item": "多声明/同名",
+   "meaning": "同一块可声明多个不同名条件；同一条块内不能重复声明同名条件（含大小写不同）",
+   "range": "重复报 1332 Duplicate condition: name；嵌套块中同名条件按最内层作用域优先",
+   "version": "8.0.22",
+   "source": "15.6.7.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DECLARE no_such CONDITION FOR 1051",
+   "subject": "存储过程 c_order 中错误号形式的命名条件，配合 DECLARE CONTINUE HANDLER FOR z 捕获 DROP TABLE 不存在的表",
+   "preconditions": [
+    "宿主为存储过程",
+    "条件声明位于变量之后、处理器之前",
+    "会话 sql_mode 使用默认严格模式"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE c_order() BEGIN DECLARE v INT; DECLARE z CONDITION FOR 1051; DECLARE CONTINUE HANDLER FOR z SET @z=1; DROP TABLE no_such_tbl; END",
+   "variations": [
+    {
+     "axis": "条件值",
+     "replace": "DECLARE z CONDITION FOR SQLSTATE '42S02'（并配合处理器）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件值",
+     "replace": "DECLARE z CONDITION FOR SQLSTATE VALUE '42S02'（显式 VALUE）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "调用",
+     "replace": "CALL c_order() 后在另一语句读取 @z",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法",
+     "replace": "DECLARE z CONDITION FOR '42S02'（缺少 SQLSTATE 关键字）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "过程创建是否成功",
+    "CALL 后 @z 是否为 1（处理器是否命中）",
+    "四种声明写法是否都被接受或被拒"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      6,
+      7,
+      8
+     ],
+     "proves": "过程 c_ok1 同时用错误号 1051、SQLSTATE '23000'、SQLSTATE VALUE '23000' 三种形式声明条件并成功调用，@c_ok=1，说明三种 condition_value 写法在 8.0.22 均被接受"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      17,
+      18,
+      19
+     ],
+     "proves": "变量→条件→处理器顺序创建成功；CALL 后 DROP TABLE 不存在表被条件名 z 的 CONTINUE HANDLER 捕获，@z=1"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34
+     ],
+     "proves": "SQLSTATE VALUE '42S02' 形式的处理器与错误号条件名处理器均在 8.0.22 生效"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      12
+     ],
+     "proves": "DECLARE z CONDITION FOR '42S02' 缺少 SQLSTATE 关键字报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-DECLARE-CONDITION#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "DECLARE e CONDITION FOR SQLSTATE '45000'（用于 SIGNAL/RESIGNAL）",
+   "subject": "命名条件与 SIGNAL/RESIGNAL 的联动、未定义条件与错误号定义条件",
+   "preconditions": [
+    "宿主为存储过程",
+    "条件由 SQLSTATE 定义才能用于 SIGNAL/RESIGNAL"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE s_named() BEGIN DECLARE e CONDITION FOR SQLSTATE '45000'; SIGNAL e SET MESSAGE_TEXT = 'named'; END",
+   "variations": [
+    {
+     "axis": "定义形式",
+     "replace": "DECLARE e CONDITION FOR SQLSTATE VALUE '45000'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "定义形式",
+     "replace": "DECLARE e CONDITION FOR 1051 后写 SIGNAL e",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "未定义",
+     "replace": "SIGNAL no_such_condition（未声明）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "作用域",
+     "replace": "内层块用同名条件覆盖外层后用 SIGNAL 并分别由不同 SQLSTATE 处理器观察",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "CALL 的错误号/错误消息",
+    "错误号定义的条件用于 SIGNAL 时的错误码",
+    "未定义条件名的错误码",
+    "内外层同名条件实际触发哪个 SQLSTATE 处理器"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      33,
+      34
+     ],
+     "proves": "SQLSTATE 定义的条件名 e 可用于 SIGNAL，CALL s_named() 返回 1644 且消息为 'named'"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      42,
+      43
+     ],
+     "proves": "SQLSTATE VALUE 形式的条件名同样可用于 SIGNAL，CALL 返回 1644 消息 'sv'"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      35
+     ],
+     "proves": "用 MySQL 错误号 1051 定义的条件名用于 SIGNAL 时，CREATE PROCEDURE 即报 1646 SIGNAL/RESIGNAL can only use a CONDITION defined with SQLSTATE"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      27
+     ],
+     "proves": "SIGNAL 引用未声明条件名报 1319 Undefined CONDITION: no_such_condition"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      37,
+      38,
+      39,
+      40,
+      41
+     ],
+     "proves": "同一过程内外层声明同名条件 e：内层 SIGNAL 触发 SQLSTATE '22012' 处理器（@s_scope=22012），外层 SIGNAL 触发 '45000' 处理器（@s_scope=45000），证明最内层条件声明优先"
+    }
+   ],
+   "unknown": [
+    "未测：条件名在 DECLARE HANDLER 中被外层块引用时的跨层可见性细项（仅验证 SIGNAL 作用域）"
+   ],
+   "branch_id": "15.6-DECLARE-CONDITION#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "DECLARE 声明顺序（变量→条件→游标→处理器）",
+   "subject": "条件声明相对于变量、游标、处理器的位置",
+   "preconditions": [
+    "块内可同时出现变量、条件、游标、处理器"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE c_after_handler() BEGIN DECLARE CONTINUE HANDLER FOR 1051 SET @x=1; DECLARE z CONDITION FOR 1051; END",
+   "variations": [
+    {
+     "axis": "位置",
+     "replace": "变量之后、游标之后声明条件",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "变量之后、条件之后、游标之后、处理器之后正常声明",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "在存储程序之外直接执行 DECLARE z CONDITION FOR 1051",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "游标之后声明条件是否 1337",
+    "处理器之后声明条件是否 1337",
+    "变量之后声明条件是否成功",
+    "顶层 DECLARE 是否 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      15
+     ],
+     "proves": "处理器之后声明条件报 1337 Variable or condition declaration after cursor or handler declaration"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      16
+     ],
+     "proves": "游标之后声明条件同样报 1337"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      17,
+      18
+     ],
+     "proves": "变量→条件→处理器顺序可创建并成功调用"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      20
+     ],
+     "proves": "存储程序之外单独执行 DECLARE z CONDITION FOR 1051 报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-DECLARE-CONDITION#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "命名条件唯一性与标识符边界",
+   "subject": "同块重复条件名、大小写与长条件名",
+   "preconditions": [
+    "条件声明位于块首"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE c_dup() BEGIN DECLARE z CONDITION FOR 1051; DECLARE z CONDITION FOR 1052; END",
+   "variations": [
+    {
+     "axis": "名字",
+     "replace": "DECLARE z ...; DECLARE Z ...（大小写不同）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "长度",
+     "replace": "64 字符条件名",
+     "kind": "边界"
+    },
+    {
+     "axis": "长度",
+     "replace": "65 字符条件名",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "同块重复条件名错误号 1332",
+    "大小写不同是否仍视为重复",
+    "64/65 字符条件名是否可 CREATE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      13
+     ],
+     "proves": "同块重复声明 z 条件报 1332 Duplicate condition: z"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      14
+     ],
+     "proves": "z 与 Z 也被视为重复，报 1332 Duplicate condition: Z"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      24,
+      25
+     ],
+     "proves": "64 与 65 字符条件名在 8.0.22 均可成功 CREATE（未调用验证是否截断或冲突）"
+    }
+   ],
+   "unknown": [
+    "65 字符条件名是否被截断、与其它名字冲突或调用时行为未测",
+    "条件名可用的全部特殊字符/反引号未逐一验证"
+   ],
+   "branch_id": "15.6-DECLARE-CONDITION#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "条件值边界与非法写法（负例）",
+   "subject": "错误号 0、非法 SQLSTATE、缺少 SQLSTATE 关键字",
+   "preconditions": [
+    "存储程序内声明"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE c_zero() BEGIN DECLARE zero CONDITION FOR 0; END",
+   "variations": [
+    {
+     "axis": "错误号",
+     "replace": "DECLARE z CONDITION FOR 0",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "SQLSTATE",
+     "replace": "DECLARE z CONDITION FOR SQLSTATE '00000'",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "SQLSTATE",
+     "replace": "DECLARE z CONDITION FOR SQLSTATE '0'（长度不足）",
+     "kind": "边界"
+    },
+    {
+     "axis": "SQLSTATE",
+     "replace": "DECLARE z CONDITION FOR '42S02'（缺 SQLSTATE 关键字）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "错误号 0 报 1525 Incorrect CONDITION value: '0'",
+    "SQLSTATE 以 00 开头或长度错误报 1407 Bad SQLSTATE",
+    "缺 SQLSTATE 关键字报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      9
+     ],
+     "proves": "DECLARE zero CONDITION FOR 0 报 1525 Incorrect CONDITION value: '0'"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      10
+     ],
+     "proves": "SQLSTATE '00000' 报 1407 Bad SQLSTATE: '00000'"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      11
+     ],
+     "proves": "SQLSTATE '0' 报 1407 Bad SQLSTATE: '0'"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      12
+     ],
+     "proves": "缺少 SQLSTATE 关键字直接写字符串报 1064"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      57,
+      58
+     ],
+     "proves": "DECLARE HANDLER 直接使用 0 或 SQLSTATE '00000' 也分别报 1525/1407"
+    }
+   ],
+   "unknown": [
+    "负错误号、超过 SMALLINT/INT 范围错误号的行为未测"
+   ],
+   "branch_id": "15.6-DECLARE-CONDITION#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "DECLARE CONDITION 在不同存储程序宿主内（候选）",
+   "subject": "存储函数、触发器、事件体内的条件声明",
+   "preconditions": [
+    "函数、触发器、事件均为 8.0.22 支持的存储对象"
+   ],
+   "setup": [
+    "CREATE FUNCTION / CREATE TRIGGER / CREATE EVENT 的 BEGIN ... END 体内声明条件"
+   ],
+   "action": "CREATE FUNCTION f_cond() RETURNS INT DETERMINISTIC BEGIN DECLARE e CONDITION FOR SQLSTATE '45000'; SIGNAL e; RETURN 1; END",
+   "variations": [
+    {
+     "axis": "宿主",
+     "replace": "触发器 BEGIN ... END 内声明条件与 SIGNAL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "事件 DO BEGIN ... END 内声明条件",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "函数/触发器/事件体内是否接受 DECLARE CONDITION",
+    "调用时 SIGNAL 是否产生预期错误"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未测试 DECLARE CONDITION 在函数、触发器、事件体内的创建与调用；手册把 DECLARE ... CONDITION 归入存储程序复合语句，应在所有宿主可用但需实测"
+   ],
+   "branch_id": "15.6-DECLARE-CONDITION#B6",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "条件值",
+   "normal": [
+    "MySQL 错误号（如 1051）",
+    "SQLSTATE '42S02'",
+    "SQLSTATE VALUE '42S02'"
+   ],
+   "boundary": [
+    "64 字符 / 65 字符条件名"
+   ],
+   "abnormal": [
+    "错误号 0（1525）",
+    "SQLSTATE '00000'（1407）",
+    "SQLSTATE '0'（1407）",
+    "缺 SQLSTATE 关键字（1064）",
+    "同块重复条件名（1332）"
+   ],
+   "note": "SQLSTATE 形式可用于 SIGNAL/RESIGNAL 与 HANDLER；错误号形式只能用于 HANDLER"
+  },
+  {
+   "axis": "声明位置",
+   "normal": [
+    "变量声明之后",
+    "处理器声明之前"
+   ],
+   "boundary": [
+    "与变量/条件混排"
+   ],
+   "abnormal": [
+    "游标之后（1337）",
+    "处理器之后（1337）",
+    "存储程序之外（1064）"
+   ],
+   "note": "顺序：变量 → 条件 → 游标 → 处理器"
+  },
+  {
+   "axis": "使用方式",
+   "normal": [
+    "DECLARE HANDLER FOR 条件名",
+    "SIGNAL 条件名（SQLSTATE 定义）"
+   ],
+   "boundary": [
+    "嵌套块同名条件遮蔽"
+   ],
+   "abnormal": [
+    "SIGNAL/RESIGNAL 引用错误号定义的条件（1646）",
+    "引用未定义条件（1319）"
+   ],
+   "note": "处理器可引用两种定义；SIGNAL/RESIGNAL 只能用 SQLSTATE 定义"
+  },
+  {
+   "axis": "宿主与作用域",
+   "normal": [
+    "存储过程",
+    "当前 BEGIN ... END 块"
+   ],
+   "boundary": [
+    "内层块同名声明"
+   ],
+   "abnormal": [
+    "存储程序之外（1064）"
+   ],
+   "note": "仅存储过程内实测；函数/触发器/事件宿主待测"
+  }
+ ],
+ "combinable": [
+  "与 DECLARE VARIABLE / DECLARE CURSOR / DECLARE HANDLER 组合验证声明顺序（变量→条件→游标→处理器）",
+  "与 SIGNAL / RESIGNAL 组合验证 SQLSTATE 形式条件名的信号与传播",
+  "与 GET DIAGNOSTICS 组合在处理器内检查原始条件信息",
+  "可在嵌套 BEGIN ... END 块中重复声明同名条件，按最内层作用域解析"
+ ],
+ "exclusive": [
+  "同一块内不能重复声明同名条件（含大小写不同），报 1332",
+  "条件声明必须先于游标和处理器声明，否则 1337",
+  "错误号 0 与以 '00' 开头的 SQLSTATE 不能作为条件值（1525/1407）",
+  "SIGNAL/RESIGNAL 只能引用由 SQLSTATE 定义的条件名，不能引用错误号定义的条件名（1646）",
+  "条件声明只能出现在存储程序的 BEGIN ... END 块内，不能作为顶层 SQL 单独执行"
+ ],
+ "version_limits": [
+  "摆动手册 15.6.7.1 未标注 8.0.23 及之后新增语法，本条目按 8.0.22 实测",
+  "8.0.22 实测：错误号 0 报 1525；SQLSTATE '00000'/'0' 报 1407；同块重复条件名（含大小写不同）报 1332",
+  "8.0.22 实测：条件声明位于游标或处理器之后报 1337；存储程序之外报 1064",
+  "8.0.22 实测：SIGNAL/RESIGNAL 使用错误号定义的条件名报 1646；未定义条件名报 1319",
+  "8.0.22 实测：64 与 65 字符条件名均可 CREATE，未验证调用时的截断或冲突（手册标识符上限 64）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F2/conditions.json",
+   "work/evidence/F2/signal.json"
+  ],
+  "notes": "已实测：三种 condition_value 写法、声明顺序 1337/1064、重复名 1332、错误号 0（1525）、非法 SQLSTATE（1407）、缺少 SQLSTATE 关键字（1064）、条件名在 HANDLER 与 SIGNAL 中的使用、错误号定义条件用于 SIGNAL 的 1646、未定义条件 1319、嵌套同名条件的最内层优先、64/65 字符名创建。未实测：函数/触发器/事件宿主、65 字符名实际调用行为。"
+ },
+ "omissions": [
+  "未测：DECLARE CONDITION 在存储函数、触发器、事件体内的创建与调用",
+  "未测：65 字符以上条件名/反引号与特殊字符条件名的调用行为",
+  "未测：条件名与局部变量名、游标名重名的名字解析",
+  "未测：负错误号或超出范围错误号的处理"
+ ],
+ "next": [
+  "补存储函数/触发器/事件宿主的条件声明与 SIGNAL 验证",
+  "补 65 字符条件名及特殊字符条件名在 CALL 时的行为",
+  "补条件名与局部变量/游标重名时的名字解析"
+ ],
+ "notes_for_integrator": "15.6.7.1 declare-condition.html 与 15.6.7.2 declare-handler.html 已在 source/subpages.tsv；15.6.7.6 handler-scope.html 与 27.8 stored-program-restrictions.html 若要在本领域引用需补 subpages。手册 15.6.7.1 对 0 错误号和 '00' SQLSTATE 只作规则说明，实测错误码分别为 1525 与 1407。",
+ "card": {
+  "form": "DECLARE condition_name CONDITION FOR {mysql_error_code | SQLSTATE [VALUE] sqlstate_value}",
+  "aliases": "-",
+  "axes": "条件值=MySQL错误号|SQLSTATE|SQLSTATE VALUE；位置=变量之后|游标之后|处理器之后|存储程序外；名字=唯一|同块重复|大小写重复|64字符|65字符；使用=DECLARE HANDLER|SIGNAL|RESIGNAL；作用域=当前块|内层同名遮蔽",
+  "variants": "把条件值由错误号 1051 改为 SQLSTATE '42S02' 与 SQLSTATE VALUE '42S02'，对比 HANDLER 与 SIGNAL 是否接受；把条件声明移到游标或处理器之后，观察 1337；同块重复声明 z 与 Z，观察 1332；用错误号 0 或 SQLSTATE '00000' 声明，观察 1525/1407；用错误号定义的条件名做 SIGNAL，观察 1646",
+  "check": "CREATE/CALL 的 errno 与消息、HANDLER 是否命中、SIGNAL 的 SQLSTATE 与错误号、嵌套作用域实际命中的处理器",
+  "limits": "仅存储程序 BEGIN ... END 块内；必须在变量之后、游标与处理器之前；错误号不能为 0，SQLSTATE 不能以 00 开头且长度 5；SIGNAL/RESIGNAL 只能用 SQLSTATE 形式；同块不可重名；实测 65 字符名可创建但未调用验证"
+ }
+}

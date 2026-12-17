@@ -1,0 +1,1539 @@
+{
+ "label": "R2 账户语句：CREATE ROLE / DROP ROLE / DROP USER 的存在性、原子性、mandatory_roles、definer 孤儿与权限行清理",
+ "run_id": "probe-20261216T011839Z-dfba90",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-b4rozymg/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.86
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "env",
+   "sql": "SELECT VERSION(), @@mandatory_roles",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "8.0.22",
+     ""
+    ]
+   ],
+   "columns": [
+    "VERSION()",
+    "@@mandatory_roles"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "role-min",
+   "sql": "CREATE ROLE 'r1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.05
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "role-min-read",
+   "sql": "SELECT user, host, plugin, account_locked, authentication_string FROM mysql.user WHERE user='r1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "r1",
+     "%",
+     "caching_sha2_password",
+     "Y",
+     ""
+    ]
+   ],
+   "columns": [
+    "user",
+    "host",
+    "plugin",
+    "account_locked",
+    "authentication_string"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.69
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "role-multi",
+   "sql": "CREATE ROLE 'r2', 'r3'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.46
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "role-multi-read",
+   "sql": "SELECT user, host FROM mysql.user WHERE user IN ('r2','r3') ORDER BY user, host",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "r2",
+     "%"
+    ],
+    [
+     "r3",
+     "localhost"
+    ]
+   ],
+   "columns": [
+    "user",
+    "host"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "role-dup",
+   "sql": "CREATE ROLE 'r1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation CREATE ROLE failed for 'r1'@'%'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation CREATE ROLE failed for 'r1'@'%'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.79
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "role-dup-ine",
+   "sql": "CREATE ROLE IF NOT EXISTS 'r1', 'r4'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Note",
+     3163,
+     "Authorization ID 'r1'@'%' already exists."
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.39
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "role-dup-ine-read",
+   "sql": "SELECT user, host FROM mysql.user WHERE user IN ('r1','r4') ORDER BY user",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "r1",
+     "%"
+    ],
+    [
+     "r4",
+     "%"
+    ]
+   ],
+   "columns": [
+    "user",
+    "host"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "role-atomic",
+   "sql": "CREATE ROLE 'r5', 'r1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation CREATE ROLE failed for 'r1'@'%'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation CREATE ROLE failed for 'r1'@'%'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.6
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "role-atomic-read",
+   "sql": "SELECT COUNT(*) FROM mysql.user WHERE user='r5'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "role-quoted-keyword",
+   "sql": "CREATE ROLE 'select'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "role-empty-name",
+   "sql": "CREATE ROLE ''",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation CREATE ROLE failed for anonymous user",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation CREATE ROLE failed for anonymous user"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "role-empty-read",
+   "sql": "SELECT user, host FROM mysql.user WHERE user=''",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "user",
+    "host"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "role-with-auth",
+   "sql": "CREATE ROLE 'r6' IDENTIFIED BY 'placeholder'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'IDENTIFIED BY 'placeholder'' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'IDENTIFIED BY 'placeholder'' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "role-with-auth-read",
+   "sql": "SELECT user, host, plugin, account_locked, LENGTH(authentication_string) FROM mysql.user WHERE user='r6'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "user",
+    "host",
+    "plugin",
+    "account_locked",
+    "LENGTH(authentication_string)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "role-edges",
+   "sql": "SELECT COUNT(*) FROM mysql.role_edges",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "grant-role",
+   "sql": "GRANT 'r1' TO 'u1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3523,
+   "message": "Unknown authorization ID `u1`@`localhost`",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3523,
+     "Unknown authorization ID `u1`@`localhost`"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "grant-role-setup",
+   "sql": "CREATE USER 'u1'@'localhost' IDENTIFIED BY 'placeholder'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.11
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "grant-role2",
+   "sql": "GRANT 'r1' TO 'u1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "edges-after-grant",
+   "sql": "SELECT * FROM mysql.role_edges",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "%",
+     "r1",
+     "localhost",
+     "u1",
+     "N"
+    ]
+   ],
+   "columns": [
+    "FROM_HOST",
+    "FROM_USER",
+    "TO_HOST",
+    "TO_USER",
+    "WITH_ADMIN_OPTION"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "drop-role",
+   "sql": "DROP ROLE 'r1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "drop-role-read",
+   "sql": "SELECT COUNT(*) FROM mysql.user WHERE user='r1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "edges-after-drop",
+   "sql": "SELECT * FROM mysql.role_edges",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "FROM_HOST",
+    "FROM_USER",
+    "TO_HOST",
+    "TO_USER",
+    "WITH_ADMIN_OPTION"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "drop-role-missing",
+   "sql": "DROP ROLE 'nosuchrole'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation DROP ROLE failed for 'nosuchrole'@'%'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation DROP ROLE failed for 'nosuchrole'@'%'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.46
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "drop-role-missing-ie",
+   "sql": "DROP ROLE IF EXISTS 'nosuchrole'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Note",
+     3162,
+     "Authorization ID 'nosuchrole'@'%' does not exist."
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "drop-role-multi",
+   "sql": "DROP ROLE 'r2', 'r3'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "drop-role-atomic",
+   "sql": "DROP ROLE 'r4', 'nosuchrole'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation DROP ROLE failed for 'nosuchrole'@'%'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation DROP ROLE failed for 'nosuchrole'@'%'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.53
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "drop-role-atomic-read",
+   "sql": "SELECT COUNT(*) FROM mysql.user WHERE user='r4'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "drop-role-ie-mixed",
+   "sql": "DROP ROLE IF EXISTS 'nosuchrole', 'r6'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 2,
+   "warnings": [
+    [
+     "Note",
+     3162,
+     "Authorization ID 'nosuchrole'@'%' does not exist."
+    ],
+    [
+     "Note",
+     3162,
+     "Authorization ID 'r6'@'%' does not exist."
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "drop-role-ie-mixed-read",
+   "sql": "SELECT COUNT(*) FROM mysql.user WHERE user='r6'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "mandatory-setup",
+   "sql": "CREATE ROLE 'mr1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "mandatory-set",
+   "sql": "SET GLOBAL mandatory_roles='mr1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "mandatory-drop",
+   "sql": "DROP ROLE 'mr1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3628,
+   "message": "The role `mr1`@`%` is a mandatory role and can't be revoked or dropped. The restriction can be lifted by excluding the role identifier from the global variable mandatory_roles.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3628,
+     "The role `mr1`@`%` is a mandatory role and can't be revoked or dropped. The restriction can be lifted by excluding the role identifier from the global variable mandatory_roles."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "mandatory-drop-user",
+   "sql": "DROP USER 'mr1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3628,
+   "message": "The role `mr1`@`%` is a mandatory role and can't be revoked or dropped. The restriction can be lifted by excluding the role identifier from the global variable mandatory_roles.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3628,
+     "The role `mr1`@`%` is a mandatory role and can't be revoked or dropped. The restriction can be lifted by excluding the role identifier from the global variable mandatory_roles."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "mandatory-read",
+   "sql": "SELECT @@mandatory_roles",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "mr1"
+    ]
+   ],
+   "columns": [
+    "@@mandatory_roles"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "mandatory-reset",
+   "sql": "SET GLOBAL mandatory_roles=''",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "mandatory-drop2",
+   "sql": "DROP ROLE 'mr1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "user-setup",
+   "sql": "CREATE USER 'd1'@'localhost' IDENTIFIED BY 'placeholder', 'd2'@'localhost' IDENTIFIED BY 'placeholder', 'd3'@'%' IDENTIFIED BY 'placeholder'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 4.83
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "user-grant",
+   "sql": "GRANT SELECT ON d.* TO 'd1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.44
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "user-grant2",
+   "sql": "GRANT SELECT (id) ON d.t TO 'd2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.t' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.t' doesn't exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "user-create-table",
+   "sql": "CREATE TABLE d.t(id INT, v INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.96
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "user-grant2b",
+   "sql": "GRANT SELECT (id) ON d.t TO 'd2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.64
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "drop-user",
+   "sql": "DROP USER 'd1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.55
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "drop-user-read",
+   "sql": "SELECT COUNT(*) FROM mysql.user WHERE user='d1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "drop-user-privs",
+   "sql": "SELECT COUNT(*) FROM mysql.db WHERE user='d1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "drop-user-colprivs",
+   "sql": "SELECT COUNT(*) FROM mysql.columns_priv WHERE user='d2'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "drop-user-missing",
+   "sql": "DROP USER 'nosuchuser'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation DROP USER failed for 'nosuchuser'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation DROP USER failed for 'nosuchuser'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.47
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "drop-user-missing-ie",
+   "sql": "DROP USER IF EXISTS 'nosuchuser'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Note",
+     3162,
+     "Authorization ID 'nosuchuser'@'localhost' does not exist."
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "drop-user-atomic",
+   "sql": "DROP USER 'd2'@'localhost', 'nosuchuser'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation DROP USER failed for 'nosuchuser'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation DROP USER failed for 'nosuchuser'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.58
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "drop-user-atomic-read",
+   "sql": "SELECT COUNT(*) FROM mysql.user WHERE user='d2'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 53,
+   "conn": "c1",
+   "label": "drop-user-ie-mixed",
+   "sql": "DROP USER IF EXISTS 'nosuchuser'@'localhost', 'd3'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Note",
+     3162,
+     "Authorization ID 'nosuchuser'@'localhost' does not exist."
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 54,
+   "conn": "c1",
+   "label": "drop-user-ie-mixed-read",
+   "sql": "SELECT COUNT(*) FROM mysql.user WHERE user='d3'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 55,
+   "conn": "c1",
+   "label": "drop-user-host-omitted",
+   "sql": "CREATE USER 'd4' IDENTIFIED BY 'placeholder'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.78
+  },
+  {
+   "seq": 56,
+   "conn": "c1",
+   "label": "drop-user-host-omitted",
+   "sql": "DROP USER 'd4'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 57,
+   "conn": "c1",
+   "label": "drop-user-anon",
+   "sql": "CREATE USER ''@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 58,
+   "conn": "c1",
+   "label": "drop-user-anon2",
+   "sql": "DROP USER ''@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 59,
+   "conn": "c1",
+   "label": "drop-user-anon3",
+   "sql": "DROP USER ''@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation DROP USER failed for ''@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation DROP USER failed for ''@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 60,
+   "conn": "c1",
+   "label": "orphan-setup",
+   "sql": "CREATE DEFINER='orphan2'@'localhost' PROCEDURE d.p3() SELECT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Note",
+     1449,
+     "The user specified as a definer ('orphan2'@'localhost') does not exist"
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.37
+  },
+  {
+   "seq": 61,
+   "conn": "c1",
+   "label": "orphan-read",
+   "sql": "SELECT ROUTINE_NAME, DEFINER FROM information_schema.routines WHERE DEFINER='orphan2@localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "p3",
+     "orphan2@localhost"
+    ]
+   ],
+   "columns": [
+    "ROUTINE_NAME",
+    "DEFINER"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.33
+  },
+  {
+   "seq": 62,
+   "conn": "c1",
+   "label": "orphan-drop-user",
+   "sql": "DROP USER 'orphan2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation DROP USER failed for 'orphan2'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Warning",
+     4005,
+     "User 'orphan2'@'localhost' is referenced as a definer account in a stored routine."
+    ],
+    [
+     "Error",
+     1396,
+     "Operation DROP USER failed for 'orphan2'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.48
+  },
+  {
+   "seq": 63,
+   "conn": "c1",
+   "label": "orphan-drop-read",
+   "sql": "SELECT ROUTINE_NAME, DEFINER FROM information_schema.routines WHERE DEFINER='orphan2@localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "p3",
+     "orphan2@localhost"
+    ]
+   ],
+   "columns": [
+    "ROUTINE_NAME",
+    "DEFINER"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 64,
+   "conn": "c1",
+   "label": "drop-user-junk",
+   "sql": "DROP USER 'd1'@'localhost' CASCADE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'CASCADE' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'CASCADE' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 65,
+   "conn": "c1",
+   "label": "drop-role-junk",
+   "sql": "DROP ROLE 'r1' CASCADE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'CASCADE' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'CASCADE' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 66,
+   "conn": "c1",
+   "label": "drop-user-multi-same",
+   "sql": "DROP USER 'x'@'localhost', 'x'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation DROP USER failed for 'x'@'localhost','x'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation DROP USER failed for 'x'@'localhost','x'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 67,
+   "conn": "c1",
+   "label": "final-users",
+   "sql": "SELECT user, host FROM mysql.user ORDER BY user, host",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 8,
+   "rows": [
+    [
+     "d2",
+     "localhost"
+    ],
+    [
+     "mysql.infoschema",
+     "localhost"
+    ],
+    [
+     "mysql.session",
+     "localhost"
+    ],
+    [
+     "mysql.sys",
+     "localhost"
+    ],
+    [
+     "r4",
+     "%"
+    ],
+    [
+     "root",
+     "localhost"
+    ],
+    [
+     "select",
+     "%"
+    ],
+    [
+     "u1",
+     "localhost"
+    ]
+   ],
+   "columns": [
+    "user",
+    "host"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.23
+  }
+ ]
+}

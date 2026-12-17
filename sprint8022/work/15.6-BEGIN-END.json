@@ -1,0 +1,627 @@
+{
+ "id": "15.6-BEGIN-END",
+ "name": "BEGIN END",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.6.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/begin-end.html",
+   "topic": "[begin_label:] BEGIN [statement_list] END [end_label] 语法、语句序列可选（空块合法）、可嵌套、可带标签、[NOT] ATOMIC 不支持、存储程序内 BEGIN [WORK] 被当作块开始而不是事务开始"
+  },
+  {
+   "section": "15.6.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/statement-labels.html",
+   "topic": "块标签的写法规则与 LEAVE/ITERATE 引用"
+  },
+  {
+   "section": "27.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/stored-programs-defining.html",
+   "topic": "存储程序体内使用复合语句与客户端分隔符处理"
+  },
+  {
+   "section": "27.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/stored-program-restrictions.html",
+   "topic": "存储程序内语句限制：LOCK TABLES/UNLOCK TABLES/ALTER VIEW/LOAD DATA 不可用；函数/触发器不允许显式或隐式提交、返回结果集、动态 SQL；触发器不允许 RETURN；BEGIN [WORK] 在存储程序内一律解析为块"
+  }
+ ],
+ "syntax": "[begin_label:] BEGIN [statement_list] END [end_label]。statement_list 由一条或多条以分号结尾的语句组成，可省略（空块 BEGIN END 合法）；块可以嵌套；块可带标签，end_label 出现时必须与 begin_label 相同；[NOT] ATOMIC 不支持（写了报语法错误）；存储程序内 BEGIN [WORK] 一律被解析为块的开始，要开事务必须写 START TRANSACTION；BEGIN ... END 只能出现在存储过程/函数/触发器/事件体内，单独发送是语法错误。",
+ "optional_items": [
+  {
+   "item": "begin_label / end_label",
+   "meaning": "块标签",
+   "range": "begin_label 必须跟冒号；end_label 不能单独出现；与 begin_label 不一致报 1310",
+   "version": "8.0.22",
+   "source": "15.6.2"
+  },
+  {
+   "item": "statement_list",
+   "meaning": "块内语句序列",
+   "range": "可为空；每条语句必须以分号结束，漏分号报 1064",
+   "version": "8.0.22",
+   "source": "15.6.1"
+  },
+  {
+   "item": "[NOT] ATOMIC",
+   "meaning": "标准 SQL 的原子块子句",
+   "range": "MySQL 不支持，写 BEGIN NOT ATOMIC / BEGIN ATOMIC 均报 1064",
+   "version": "8.0.22",
+   "source": "15.6.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE PROCEDURE p() BEGIN END",
+   "subject": "空的复合语句块",
+   "preconditions": [
+    "宿主是存储过程",
+    "把整段 CREATE 作为一条 SQL 发送（不需要 DELIMITER）"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE p_empty() BEGIN END",
+   "variations": [
+    {
+     "axis": "语句序列",
+     "replace": "BEGIN SET @x = 1; END（单语句）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句序列",
+     "replace": "BEGIN SET @a = 1; SET @b = 2; SET @c = @a + @b; END（多语句）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句序列",
+     "replace": "BEGIN BEGIN END; BEGIN END; END（空块嵌套）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法",
+     "replace": "BEGIN SET @m = 1 SET @n = 2; END（漏分号）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "BEGIN SET @m = 1; END;（END 后多一个分号）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "空块可创建并可 CALL，无副作用",
+    "单语句/多语句按顺序执行，@a/@b/@c 结果为 1/2/3",
+    "空块可以嵌套且可 CALL",
+    "漏分号报 1064；END 后多余分号在整段发送时被接受",
+    "information_schema.ROUTINES.ROUTINE_DEFINITION 记录原始块文本"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/begin-end.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      30,
+      31,
+      32,
+      33,
+      42,
+      43
+     ],
+     "proves": "空块、单语句块、多语句块、空块嵌套均可创建并执行；漏分号 1064；END 后多余分号可接受；ROUTINES 中保存块文本"
+    }
+   ],
+   "unknown": [
+    "未测：客户端真正使用 DELIMITER 分段发送时的差异（本工具整段发送）"
+   ],
+   "branch_id": "15.6-BEGIN-END#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "BEGIN DECLARE v INT DEFAULT 1; BEGIN ... END; END",
+   "subject": "嵌套块与变量作用域",
+   "preconditions": [
+    "外层块声明变量，内层块读取或重新声明同名变量"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE p_nested() BEGIN DECLARE v INT DEFAULT 1; BEGIN DECLARE v2 INT DEFAULT 10; SET v = v + v2; END; SET @out = v; END",
+   "variations": [
+    {
+     "axis": "作用域",
+     "replace": "内层块声明同名 v（遮蔽外层）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "作用域",
+     "replace": "在内层块之外引用内层声明的变量",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "内层块可读写外层变量（@out = 11）",
+    "内层同名声明遮蔽外层：内层读到 99，出了内层块外层仍是 1",
+    "在声明它的块之外引用变量在调用时报 1054 Unknown column"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/begin-end.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "内层块可修改外层变量得到 11；同名内层变量遮蔽外层（内 99、外 1）"
+    },
+    {
+     "run": "work/evidence/S2/declare-supp.json",
+     "seq": [
+      9,
+      10
+     ],
+     "proves": "在内层块声明、块外引用的变量在 CALL 时报 1054 Unknown column 'v'"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-BEGIN-END#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "lbl1: BEGIN ... END lbl1",
+   "subject": "带标签的块与 LEAVE 块",
+   "preconditions": [
+    "块带 begin_label（可带 end_label）"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE p_lbl() lbl1: BEGIN SET @l = 1; END lbl1",
+   "variations": [
+    {
+     "axis": "标签",
+     "replace": "只在 END 后写标签（end_label 无 begin_label）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "标签",
+     "replace": "begin_label 与 end_label 不一致",
+     "kind": "单因素"
+    },
+    {
+     "axis": "控制流",
+     "replace": "块内用 LEAVE lbl2 提前离开块",
+     "kind": "单因素"
+    },
+    {
+     "axis": "控制流",
+     "replace": "块内用 ITERATE lbl2（块不是循环）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "给普通语句加标签（l1: SET @x=15）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "配对标签可创建并执行，SHOW CREATE PROCEDURE 保留标签",
+    "只有 end_label 报 1064；标签不一致报 1310 End-label without match",
+    "LEAVE 块标签后块内后续语句不再执行（@n 保持 0）",
+    "ITERATE 指向块标签报 1308；给非块/非循环语句加标签报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/begin-end.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "带配对标签的块可创建执行；块内 LEAVE 后后续语句不执行"
+    },
+    {
+     "run": "work/evidence/S2/labels.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      25,
+      26,
+      27,
+      28,
+      34,
+      41,
+      42
+     ],
+     "proves": "只有 end_label 报 1064；不一致报 1310；ITERATE 块标签报 1308；给普通语句加标签 1064；SHOW CREATE PROCEDURE 与 ROUTINES 保留标签文本"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-BEGIN-END#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "BEGIN WORK / BEGIN NOT ATOMIC / BEGIN ... END 单独发送",
+   "subject": "存储程序内的 BEGIN 解析与不支持的子句",
+   "preconditions": [
+    "宿主是存储过程"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE p_bw() BEGIN WORK; SET @w = 1; END",
+   "variations": [
+    {
+     "axis": "BEGIN 变体",
+     "replace": "BEGIN WORK SET @w = 1; END（WORK 后不加分号）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "BEGIN 变体",
+     "replace": "BEGIN NOT ATOMIC SET @na = 1; END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "BEGIN 变体",
+     "replace": "BEGIN ATOMIC SET @na = 1; END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "在存储程序之外直接发送 BEGIN SET @s = 1; END",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "事务",
+     "replace": "BEGIN START TRANSACTION; SET @tx = 1; COMMIT; END",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "BEGIN WORK 在存储程序内被当作块开始，WORK 变成无法识别的内容，报 1064",
+    "BEGIN NOT ATOMIC 与 BEGIN ATOMIC 都报 1064（不支持该子句）",
+    "存储程序之外单独发送 BEGIN ... END 报 1064",
+    "在块内用 START TRANSACTION 开启事务是可行的"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/begin-end.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29
+     ],
+     "proves": "BEGIN WORK 两种写法均 1064；BEGIN NOT ATOMIC / BEGIN ATOMIC 均 1064；存储程序外单独 BEGIN...END 1064；块内 START TRANSACTION 可用并执行"
+    }
+   ],
+   "unknown": [
+    "未测：块开始处是否隐式建立保存点（手册称不支持 [NOT] ATOMIC，因此块开始不设保存点）"
+   ],
+   "branch_id": "15.6-BEGIN-END#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "BEGIN ... END 作为触发器/函数/事件体",
+   "subject": "不同存储程序宿主体内的块",
+   "preconditions": [
+    "宿主分别是触发器、存储函数、事件"
+   ],
+   "setup": [
+    "CREATE TABLE tt(id INT PRIMARY KEY, a INT) ENGINE=InnoDB"
+   ],
+   "action": "CREATE TRIGGER trg_block BEFORE INSERT ON tt FOR EACH ROW BEGIN SET NEW.a = COALESCE(NEW.a,0) + 1; SET @trg = 1; END",
+   "variations": [
+    {
+     "axis": "宿主",
+     "replace": "CREATE FUNCTION f_block() RETURNS INT DETERMINISTIC BEGIN DECLARE r INT; SET r = 42; RETURN r; END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "CREATE EVENT e_block ON SCHEDULE EVERY 1 HOUR DISABLE DO BEGIN SET @e = 1; END",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "触发器体内的块可改写 NEW.a 并写会话变量（插入 10 得到 11）",
+    "函数体内的块可声明局部变量并 RETURN（返回 42）",
+    "事件体的块定义保存在 information_schema.EVENTS.EVENT_DEFINITION 中（事件被 DISABLE，未实际调度执行）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/begin-end.json",
+     "seq": [
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41
+     ],
+     "proves": "触发器块改写 NEW.a=11 并置 @trg=1；函数块返回 42；事件体块定义可创建并记录在 EVENTS 中"
+    }
+   ],
+   "unknown": [
+    "未测：事件真正被调度执行时块内语句的行为（event_scheduler 未开启）"
+   ],
+   "branch_id": "15.6-BEGIN-END#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "BEGIN ... END 作为存储函数/触发器体时的语句限制",
+   "subject": "函数与触发器 BEGIN ... END 体内的锁、事务、DDL、结果集、动态 SQL 与 RETURN",
+   "preconditions": [
+    "存储函数/触发器使用 BEGIN ... END 作为程序体",
+    "记录 sql_mode 与日志设置"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT) ENGINE=InnoDB"
+   ],
+   "action": "CREATE FUNCTION f_commit() RETURNS INT DETERMINISTIC BEGIN COMMIT; RETURN 1; END",
+   "variations": [
+    {
+     "axis": "语句",
+     "replace": "函数体 BEGIN LOCK TABLES t READ; RETURN 1; END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句",
+     "replace": "函数体 BEGIN LOAD DATA INFILE '/tmp/x' INTO TABLE t; RETURN 1; END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句",
+     "replace": "函数体 BEGIN SELECT 1; RETURN 1; END（返回结果集）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句",
+     "replace": "函数体 BEGIN START TRANSACTION; RETURN 1; END",
+     "kind": "边界"
+    },
+    {
+     "axis": "宿主",
+     "replace": "触发器体 BEGIN SELECT 1; END 与 BEGIN RETURN 1; END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "允许对照",
+     "replace": "存储过程体 BEGIN START TRANSACTION; INSERT ...; COMMIT; END、CREATE TEMPORARY TABLE、PREPARE/EXECUTE/DEALLOCATE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "函数内 LOCK TABLES/LOAD DATA 报 1314；COMMIT/ROLLBACK/DDL/START TRANSACTION 报 1422",
+    "函数与触发器返回结果集报 1415；触发器 RETURN 报 1313",
+    "过程内允许 START TRANSACTION/COMMIT/临时表 DDL/动态 SQL"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/stored-restrictions.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "函数内 LOCK TABLES（1314）、UNLOCK TABLES（1314）、LOAD DATA（1314）、ALTER VIEW（1314）；COMMIT/ROLLBACK/CREATE TABLE/START TRANSACTION 均 1422；函数与触发器 SELECT 结果集 1415；触发器 RETURN 1313"
+    },
+    {
+     "run": "work/evidence/F2/stored-restrictions.json",
+     "seq": [
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      42
+     ],
+     "proves": "存储过程内 START TRANSACTION/INSERT/COMMIT、COMMIT、ROLLBACK、CREATE TEMPORARY TABLE、PREPARE/EXECUTE/DEALLOCATE 均可创建/执行；事件内 BEGIN START TRANSACTION/COMMIT 可创建"
+    },
+    {
+     "run": "work/evidence/F2/stored-restrictions.json",
+     "seq": [
+      41
+     ],
+     "proves": "存储函数体内 CALL 存储过程的 CREATE 成功（运行时行为未进一步验证）"
+    }
+   ],
+   "unknown": [
+    "函数体内 CALL 存储过程的运行时行为未测",
+    "事件被调度执行时事务块的行为未测（仅 CREATE EVENT 成功）"
+   ],
+   "branch_id": "15.6-BEGIN-END#B6",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "块内容",
+   "normal": [
+    "空块",
+    "单语句",
+    "多语句"
+   ],
+   "boundary": [
+    "空块嵌套",
+    "END 后多余分号"
+   ],
+   "abnormal": [
+    "漏分号 1064",
+    "BEGIN WORK 1064",
+    "BEGIN NOT ATOMIC/ATOMIC 1064"
+   ],
+   "note": "语句序列可省略"
+  },
+  {
+   "axis": "嵌套与作用域",
+   "normal": [
+    "单层",
+    "两层嵌套"
+   ],
+   "boundary": [
+    "内层读取外层变量"
+   ],
+   "abnormal": [
+    "同名变量遮蔽",
+    "块外引用内层变量 1054"
+   ],
+   "note": "作用域以块为单位"
+  },
+  {
+   "axis": "标签",
+   "normal": [
+    "无标签",
+    "begin_label",
+    "配对标签"
+   ],
+   "boundary": [
+    "只有 end_label"
+   ],
+   "abnormal": [
+    "标签不一致 1310",
+    "ITERATE 块标签 1308",
+    "给普通语句加标签 1064"
+   ],
+   "note": "标签规则见 15.6.2"
+  },
+  {
+   "axis": "宿主",
+   "normal": [
+    "存储过程",
+    "存储函数",
+    "触发器",
+    "事件"
+   ],
+   "boundary": [
+    "事件 DISABLE 仅保存定义"
+   ],
+   "abnormal": [
+    "存储程序之外单独发送 1064"
+   ],
+   "note": "复合语句只能出现在存储程序体内"
+  },
+  {
+   "axis": "执行后状态",
+   "normal": [
+    "会话变量按块内顺序被赋值",
+    "ROUTINES/EVENTS 保存块文本"
+   ],
+   "boundary": [
+    "LEAVE 提前离开后块内后续语句不执行"
+   ],
+   "abnormal": [
+    "创建失败时过程不存在"
+   ],
+   "note": "先创建后 CALL 观察"
+  },
+  {
+   "axis": "函数/触发器体语句限制",
+   "normal": [
+    "过程内 START TRANSACTION/COMMIT/临时表 DDL/动态 SQL 允许",
+    "函数/触发器允许 INSERT/UPDATE 等 DML 与 SELECT INTO"
+   ],
+   "boundary": [
+    "函数体内 CALL 过程（仅创建成功）"
+   ],
+   "abnormal": [
+    "LOCK/UNLOCK/LOAD DATA/ALTER VIEW（1314）",
+    "COMMIT/ROLLBACK/DDL/START TRANSACTION（1422）",
+    "SELECT 返回结果集（1415）",
+    "触发器 RETURN（1313）",
+    "函数/触发器 PREPARE/EXECUTE（1336）"
+   ],
+   "note": "依据 F2 stored-restrictions 与 prepared-supp；手册 27.8"
+  }
+ ],
+ "combinable": [
+  "与 DECLARE 局部变量、游标、处理器组合（声明必须在块首）",
+  "与 LEAVE/ITERATE 标签组合",
+  "与 START TRANSACTION 组合（在块内开启事务）",
+  "与 SHOW CREATE PROCEDURE / information_schema.ROUTINES 组合核对定义文本"
+ ],
+ "exclusive": [
+  "不支持 [NOT] ATOMIC，块开始不建立保存点",
+  "存储程序内 BEGIN [WORK] 不是事务开始",
+  "BEGIN ... END 不能作为独立 SQL 语句发送",
+  "只有 BEGIN/LOOP/REPEAT/WHILE 可以带标签，IF 与普通语句不行"
+ ],
+ "version_limits": [
+  "8.0.22 中 [NOT] ATOMIC 仍不支持（手册 15.6.1 明确写明）",
+  "8.0.22 中存储程序内 BEGIN WORK 依旧按块解析，要开事务必须用 START TRANSACTION"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S2/begin-end.json",
+   "work/evidence/S2/labels.json",
+   "work/evidence/S2/declare-supp.json",
+   "work/evidence/F2/stored-restrictions.json"
+  ],
+  "notes": "已实测：空块/单语句/多语句/嵌套/遮蔽、块标签与 LEAVE、BEGIN WORK 与 [NOT] ATOMIC 的 1064、存储程序之外单独发送 1064、触发器/函数/事件体内的块。未实测：客户端 DELIMITER 分段发送、事件实际调度执行、块是否建立保存点；F2 补充函数/触发器体语句限制（stored-restrictions seq 8-19、34-42）"
+ },
+ "omissions": [
+  "未展开：块内语句出错时的事务/保存点语义",
+  "未展开：事件被调度执行时块内行为",
+  "未测：事件调度执行时的块内事务与语句限制行为"
+ ],
+ "next": [
+  "补测块内语句抛错时已执行语句是否保留（无处理器场景）",
+  "补测客户端 DELIMITER 分段发送与整段发送的差异"
+ ],
+ "notes_for_integrator": "15.6.* 条目已在 S2/F2 建设；F2 补充了函数/触发器体语句限制证据（stored-restrictions seq 8-19、34-42）与 BEGIN/END 块内事务允许对照",
+ "card": {
+  "form": "[标签:] BEGIN 语句序列 END [标签]",
+  "aliases": "-",
+  "axes": "块=空|单语句|多语句|嵌套；标签=无|begin_label|配对|不一致；宿主=过程|函数|触发器|事件|存储程序之外；变体=BEGIN WORK|BEGIN NOT ATOMIC|BEGIN ATOMIC|漏分号；函数/触发器体限制=过程允许事务与动态SQL|函数结果集1415|提交或DDL 1422|锁语句1314|触发器RETURN 1313",
+  "variants": "改变块，对比空与嵌套与多语句；改变标签，对比无、配对、不一致与 ITERATE 指向块；改变 BEGIN 变体，对比 WORK 与 NOT ATOMIC；改变宿主，对比过程、函数、触发器与事件",
+  "check": "检查能否创建、CALL 结果、会话变量取值、SHOW CREATE PROCEDURE/ROUTINES/EVENTS 中的块文本、错误码 1064/1310/1308/1054",
+  "limits": "存储程序内使用；整段 CREATE 作为一条 SQL 发送；循环类语句另见 LOOP/REPEAT/WHILE；事件仅验证定义；函数/触发器体不允许提交/DDL/结果集/动态 SQL/RETURN（1313/1314/1415/1422），过程允许 START TRANSACTION/COMMIT/临时表 DDL/PREPARE"
+ }
+}

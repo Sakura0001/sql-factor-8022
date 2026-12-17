@@ -1,0 +1,292 @@
+{
+ "label": "R3 subquery EXISTS: 非相关 EXISTS/NOT EXISTS 与投影无关基础形态，以及相关、与外层列组合、NULL、聚集空集、LIMIT 与双层嵌套变化",
+ "connect": {
+  "autocommit": true
+ },
+ "steps": [
+  {
+   "label": "setup.db",
+   "sql": "CREATE DATABASE r3sub_exists",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.use",
+   "sql": "USE r3sub_exists",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t1",
+   "sql": "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t1i",
+   "sql": "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t2",
+   "sql": "CREATE TABLE t2(k INT PRIMARY KEY, w INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t2i",
+   "sql": "INSERT INTO t2 VALUES (1,100),(2,200),(3,300)",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t5",
+   "sql": "CREATE TABLE t5(z INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t5i",
+   "sql": "INSERT INTO t5 VALUES (1),(2)",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.tnull",
+   "sql": "CREATE TABLE tnull(z INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.tnulli",
+   "sql": "INSERT INTO tnull VALUES (1),(NULL)",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.tallnull",
+   "sql": "CREATE TABLE tallnull(z INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.tallnulli",
+   "sql": "INSERT INTO tallnull VALUES (NULL),(NULL)",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.te",
+   "sql": "CREATE TABLE te(x INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.basic_exists",
+   "sql": "SELECT id FROM t1 WHERE EXISTS (SELECT * FROM t2) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ],
+    [
+     4
+    ]
+   ]
+  },
+  {
+   "label": "assert.exists_select_null",
+   "sql": "SELECT EXISTS (SELECT NULL FROM t2) AS c",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "label": "assert.exists_select_1",
+   "sql": "SELECT EXISTS (SELECT 1 FROM t2) AS c",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "label": "assert.exists_empty",
+   "sql": "SELECT EXISTS (SELECT * FROM te) AS c",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     0
+    ]
+   ]
+  },
+  {
+   "label": "assert.exists_null_rows",
+   "sql": "SELECT EXISTS (SELECT * FROM tallnull) AS c",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "label": "assert.not_exists_empty",
+   "sql": "SELECT id FROM t1 WHERE NOT EXISTS (SELECT * FROM te) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ],
+    [
+     4
+    ]
+   ]
+  },
+  {
+   "label": "assert.not_exists_nonempty",
+   "sql": "SELECT id FROM t1 WHERE NOT EXISTS (SELECT * FROM t2) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": []
+  },
+  {
+   "label": "assert.not_not_exists",
+   "sql": "SELECT id FROM t1 WHERE NOT NOT EXISTS (SELECT 1 FROM t2) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ],
+    [
+     4
+    ]
+   ]
+  },
+  {
+   "label": "assert.correlated_exists",
+   "sql": "SELECT id FROM t1 WHERE EXISTS (SELECT 1 FROM t2 WHERE t2.k=t1.id) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ]
+   ]
+  },
+  {
+   "label": "assert.correlated_not_exists",
+   "sql": "SELECT id FROM t1 WHERE NOT EXISTS (SELECT 1 FROM t2 WHERE t2.k=t1.id) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     4
+    ]
+   ]
+  },
+  {
+   "label": "assert.outer_column_projection",
+   "sql": "SELECT id, EXISTS (SELECT 1 FROM t2 WHERE t2.k=t1.id) AS f FROM t1 ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     1
+    ],
+    [
+     3,
+     1
+    ],
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "label": "assert.null_correlation",
+   "sql": "SELECT id FROM t1 WHERE EXISTS (SELECT 1 FROM tnull WHERE tnull.z=t1.v) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": []
+  },
+  {
+   "label": "assert.aggregate_empty_is_true",
+   "sql": "SELECT EXISTS (SELECT COUNT(*) FROM te) AS c",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "label": "assert.aggregate_having_empty_is_false",
+   "sql": "SELECT EXISTS (SELECT COUNT(*) FROM te HAVING COUNT(*)>0) AS c",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     0
+    ]
+   ]
+  },
+  {
+   "label": "assert.limit_0",
+   "sql": "SELECT EXISTS (SELECT * FROM t2 LIMIT 0) AS c",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     0
+    ]
+   ]
+  },
+  {
+   "label": "assert.limit_1",
+   "sql": "SELECT EXISTS (SELECT * FROM t2 LIMIT 1) AS c",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "label": "assert.union_inside",
+   "sql": "SELECT EXISTS (SELECT 1 FROM te UNION SELECT 1 FROM t2) AS c",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "label": "assert.double_nested_not_exists",
+   "sql": "SELECT id FROM t1 WHERE NOT EXISTS (SELECT 1 FROM t2 WHERE NOT EXISTS (SELECT 1 FROM t5 WHERE t5.z=t2.k)) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": []
+  },
+  {
+   "label": "assert.neg_exists_no_parens",
+   "sql": "SELECT id FROM t1 WHERE EXISTS SELECT 1 FROM t2",
+   "expect_errno": 1064
+  }
+ ]
+}

@@ -1,0 +1,1423 @@
+{
+ "label": "F1 预处理基础：PREPARE 来源、占位符限制、EXECUTE USING/INTO、参数个数、名称大小写与同名覆盖、DEALLOCATE/DROP、不可准备语句、LIMIT 占位符",
+ "run_id": "probe-20261215T102609Z-a28c23",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-f2d5qwlv/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.69
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE t(a INT, b VARCHAR(20)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.84
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "session",
+   "sql": "INSERT INTO t VALUES (1,'x'),(2,'y'),(3,'z')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.84
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "PREPARE 字符串字面量",
+   "sql": "PREPARE s1 FROM 'SELECT a FROM t WHERE a = ?'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.47
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "SET @v",
+   "sql": "SET @v = 2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "EXECUTE USING",
+   "sql": "EXECUTE s1 USING @v",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     2
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "warnings": [],
+   "duration_ms": 0.45,
+   "rows_ok": true
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "改变量重复执行",
+   "sql": "SET @v = 3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "再次 EXECUTE",
+   "sql": "EXECUTE s1 USING @v",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     3
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "warnings": [],
+   "duration_ms": 0.12,
+   "rows_ok": true
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "两个占位符",
+   "sql": "PREPARE s2 FROM 'SELECT SQRT(POW(?,2) + POW(?,2)) AS h'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.43
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "SET @a @b",
+   "sql": "SET @a = 3, @b = 4",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "EXECUTE 两个变量",
+   "sql": "EXECUTE s2 USING @a, @b",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     5
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     5.0
+    ]
+   ],
+   "columns": [
+    "h"
+   ],
+   "warnings": [],
+   "duration_ms": 0.9,
+   "rows_ok": true
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "用户变量来源",
+   "sql": "SET @sql = 'SELECT COUNT(*) FROM t'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "PREPARE FROM @sql",
+   "sql": "PREPARE s3 FROM @sql",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "EXECUTE 无占位符",
+   "sql": "EXECUTE s3",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     3
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.33,
+   "rows_ok": true
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "名称大小写",
+   "sql": "PREPARE S4 FROM 'SELECT 1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "小写名执行",
+   "sql": "EXECUTE s4",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "1"
+   ],
+   "warnings": [],
+   "duration_ms": 0.1,
+   "rows_ok": true
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "同名重新 PREPARE",
+   "sql": "PREPARE s1 FROM 'SELECT 99'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "执行新语句",
+   "sql": "EXECUTE s1",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     99
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     99
+    ]
+   ],
+   "columns": [
+    "99"
+   ],
+   "warnings": [],
+   "duration_ms": 0.09,
+   "rows_ok": true
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "同名 PREPARE 错误语句",
+   "sql": "PREPARE s1 FROM 'SELECT FROM'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'FROM' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'FROM' at line 1"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "错误后名字不存在",
+   "sql": "EXECUTE s1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1243,
+   "message": "Unknown prepared statement handler (s1) given to EXECUTE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1243,
+     "Unknown prepared statement handler (s1) given to EXECUTE"
+    ]
+   ],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "占位符作表名",
+   "sql": "PREPARE s5 FROM 'SELECT * FROM ?'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '?' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '?' at line 1"
+    ]
+   ],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "占位符作列名",
+   "sql": "PREPARE s6 FROM 'SELECT ? FROM t'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "占位符作关键字",
+   "sql": "PREPARE s6b FROM 'SELECT a FROM t WHERE a ? 1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '? 1' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '? 1' at line 1"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "引号内问号是字面量",
+   "sql": "PREPARE s8 FROM \"SELECT '?' AS q\"",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "执行引号内问号",
+   "sql": "EXECUTE s8",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "?"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "?"
+    ]
+   ],
+   "columns": [
+    "q"
+   ],
+   "warnings": [],
+   "duration_ms": 0.09,
+   "rows_ok": true
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "USING 变量过多",
+   "sql": "EXECUTE s3 USING @v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1210,
+   "message": "Incorrect arguments to EXECUTE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1210,
+     "Incorrect arguments to EXECUTE"
+    ]
+   ],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "缺 USING(有占位符)",
+   "sql": "PREPARE s7 FROM 'SELECT ?'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "无 USING 执行",
+   "sql": "EXECUTE s7",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1210,
+   "message": "Incorrect arguments to EXECUTE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1210,
+     "Incorrect arguments to EXECUTE"
+    ]
+   ],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "USING 变量过少",
+   "sql": "EXECUTE s7 USING @v, @v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1210,
+   "message": "Incorrect arguments to EXECUTE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1210,
+     "Incorrect arguments to EXECUTE"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "USING 数量正确",
+   "sql": "EXECUTE s7 USING @v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "?"
+   ],
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "未准备的名字 EXECUTE",
+   "sql": "EXECUTE nope",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1243,
+   "message": "Unknown prepared statement handler (nope) given to EXECUTE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1243,
+     "Unknown prepared statement handler (nope) given to EXECUTE"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "未准备的名字 DEALLOCATE",
+   "sql": "DEALLOCATE PREPARE nope",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1243,
+   "message": "Unknown prepared statement handler (nope) given to DEALLOCATE PREPARE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1243,
+     "Unknown prepared statement handler (nope) given to DEALLOCATE PREPARE"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "DEALLOCATE s2",
+   "sql": "DEALLOCATE PREPARE s2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "释放后 EXECUTE",
+   "sql": "EXECUTE s2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1243,
+   "message": "Unknown prepared statement handler (s2) given to EXECUTE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1243,
+     "Unknown prepared statement handler (s2) given to EXECUTE"
+    ]
+   ],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "重复 DEALLOCATE",
+   "sql": "DEALLOCATE PREPARE s2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1243,
+   "message": "Unknown prepared statement handler (s2) given to DEALLOCATE PREPARE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1243,
+     "Unknown prepared statement handler (s2) given to DEALLOCATE PREPARE"
+    ]
+   ],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "DROP PREPARE 别名",
+   "sql": "PREPARE s9 FROM 'SELECT 1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "DROP PREPARE",
+   "sql": "DROP PREPARE s9",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "DROP 后 EXECUTE",
+   "sql": "EXECUTE s9",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1243,
+   "message": "Unknown prepared statement handler (s9) given to EXECUTE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1243,
+     "Unknown prepared statement handler (s9) given to EXECUTE"
+    ]
+   ],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "SELECT INTO @var 形式",
+   "sql": "PREPARE s10 FROM 'SELECT a INTO @out FROM t WHERE a = ?'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "EXECUTE INTO 形式(语句内)",
+   "sql": "EXECUTE s10 USING @v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "读 @out",
+   "sql": "SELECT @out",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "@out"
+   ],
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "EXECUTE ... INTO @var 语法",
+   "sql": "EXECUTE s10 INTO @out2 USING @v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'INTO @out2 USING @v' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'INTO @out2 USING @v' at line 1"
+    ]
+   ],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "读 @out2",
+   "sql": "SELECT @out2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null
+    ]
+   ],
+   "columns": [
+    "@out2"
+   ],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "多语句",
+   "sql": "PREPARE s11 FROM 'SELECT 1; SELECT 2'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'SELECT 2' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'SELECT 2' at line 1"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "嵌套 PREPARE",
+   "sql": "PREPARE s12 FROM \"PREPARE x FROM 'SELECT 1'\"",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1295,
+   "message": "This command is not supported in the prepared statement protocol yet",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1295,
+     "This command is not supported in the prepared statement protocol yet"
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "嵌套 EXECUTE",
+   "sql": "PREPARE s12b FROM \"EXECUTE s3\"",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1295,
+   "message": "This command is not supported in the prepared statement protocol yet",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1295,
+     "This command is not supported in the prepared statement protocol yet"
+    ]
+   ],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "嵌套 DEALLOCATE",
+   "sql": "PREPARE s12c FROM \"DEALLOCATE PREPARE s3\"",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1295,
+   "message": "This command is not supported in the prepared statement protocol yet",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1295,
+     "This command is not supported in the prepared statement protocol yet"
+    ]
+   ],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "SHOW WARNINGS 不可准备",
+   "sql": "PREPARE s13 FROM 'SHOW WARNINGS'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1295,
+   "message": "This command is not supported in the prepared statement protocol yet",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1295,
+     "This command is not supported in the prepared statement protocol yet"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "SHOW COUNT(*) WARNINGS",
+   "sql": "PREPARE s13b FROM 'SHOW COUNT(*) WARNINGS'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1295,
+   "message": "This command is not supported in the prepared statement protocol yet",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1295,
+     "This command is not supported in the prepared statement protocol yet"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "XA RECOVER 不可准备",
+   "sql": "PREPARE s14 FROM 'XA RECOVER'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1295,
+   "message": "This command is not supported in the prepared statement protocol yet",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1295,
+     "This command is not supported in the prepared statement protocol yet"
+    ]
+   ],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "START TRANSACTION 不可准备",
+   "sql": "PREPARE s15 FROM 'START TRANSACTION'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1295,
+   "message": "This command is not supported in the prepared statement protocol yet",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1295,
+     "This command is not supported in the prepared statement protocol yet"
+    ]
+   ],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 53,
+   "conn": "c1",
+   "label": "COMMIT 可准备",
+   "sql": "PREPARE s15b FROM 'COMMIT'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 54,
+   "conn": "c1",
+   "label": "执行 COMMIT",
+   "sql": "EXECUTE s15b",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 55,
+   "conn": "c1",
+   "label": "LIMIT 占位符",
+   "sql": "PREPARE s17 FROM 'SELECT a FROM t ORDER BY a LIMIT ?'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 56,
+   "conn": "c1",
+   "label": "SET @n",
+   "sql": "SET @n = 2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 57,
+   "conn": "c1",
+   "label": "EXECUTE LIMIT",
+   "sql": "EXECUTE s17 USING @n",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "warnings": [],
+   "duration_ms": 0.14,
+   "rows_ok": true
+  },
+  {
+   "seq": 58,
+   "conn": "c1",
+   "label": "PREPARE FROM 子查询(非字面量/变量)",
+   "sql": "PREPARE s23 FROM (SELECT 'SELECT 1')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '(SELECT 'SELECT 1')' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '(SELECT 'SELECT 1')' at line 1"
+    ]
+   ],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 59,
+   "conn": "c1",
+   "label": "PREPARE FROM NULL 变量",
+   "sql": "SET @sql2 = NULL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 60,
+   "conn": "c1",
+   "label": "PREPARE FROM @sql2",
+   "sql": "PREPARE s24 FROM @sql2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'NULL' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'NULL' at line 1"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 61,
+   "conn": "c1",
+   "label": "参数类型推导",
+   "sql": "PREPARE s21 FROM 'SELECT ? AS v, ? + 1 AS n'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 62,
+   "conn": "c1",
+   "label": "字符串变量执行",
+   "sql": "SET @x = '5'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 63,
+   "conn": "c1",
+   "label": "EXECUTE 类型推导",
+   "sql": "EXECUTE s21 USING @x, @x",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "5",
+     6
+    ]
+   ],
+   "columns": [
+    "v",
+    "n"
+   ],
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 64,
+   "conn": "c1",
+   "label": "整数变量执行",
+   "sql": "SET @y = 5",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 65,
+   "conn": "c1",
+   "label": "EXECUTE 整数",
+   "sql": "EXECUTE s21 USING @y, @y",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     5,
+     6
+    ]
+   ],
+   "columns": [
+    "v",
+    "n"
+   ],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 66,
+   "conn": "c1",
+   "label": "NULL 参数",
+   "sql": "SET @z = NULL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 67,
+   "conn": "c1",
+   "label": "EXECUTE NULL",
+   "sql": "EXECUTE s21 USING @z, @z",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null,
+     null
+    ]
+   ],
+   "columns": [
+    "v",
+    "n"
+   ],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 68,
+   "conn": "c1",
+   "label": "清理 s3",
+   "sql": "DEALLOCATE PREPARE s3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 69,
+   "conn": "c1",
+   "label": "清理 s4",
+   "sql": "DEALLOCATE PREPARE s4",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 70,
+   "conn": "c1",
+   "label": "清理 s7",
+   "sql": "DEALLOCATE PREPARE s7",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 71,
+   "conn": "c1",
+   "label": "清理 s8",
+   "sql": "DEALLOCATE PREPARE s8",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 72,
+   "conn": "c1",
+   "label": "清理 s10",
+   "sql": "DEALLOCATE PREPARE s10",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 73,
+   "conn": "c1",
+   "label": "清理 s15b",
+   "sql": "DEALLOCATE PREPARE s15b",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 74,
+   "conn": "c1",
+   "label": "清理 s17",
+   "sql": "DEALLOCATE PREPARE s17",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 75,
+   "conn": "c1",
+   "label": "清理 s21",
+   "sql": "DEALLOCATE PREPARE s21",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 76,
+   "conn": "c1",
+   "label": "语句计数",
+   "sql": "SHOW STATUS LIKE 'Prepared_stmt_count'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "Prepared_stmt_count",
+     "1"
+    ]
+   ],
+   "columns": [
+    "Variable_name",
+    "Value"
+   ],
+   "warnings": [],
+   "duration_ms": 0.86
+  }
+ ]
+}

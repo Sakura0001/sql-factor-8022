@@ -1,0 +1,639 @@
+{
+ "id": "15.4-CHANGE-REPLICATION-FILTER",
+ "name": "CHANGE REPLICATION FILTER",
+ "category": "复制",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.4.2.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/change-replication-filter.html",
+   "topic": "七种过滤规则、与 --replicate-* 启动选项的对应、FOR CHANNEL 与全局过滤器的区别、需要先停止 SQL 线程、过滤器不持久（重启后丢失）"
+  },
+  {
+   "section": "19.2.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/replication-rules.html",
+   "topic": "规则求值顺序与语句/行格式下的差异（仅整理，未实测）"
+  },
+  {
+   "section": "19.2.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/replication-channels.html",
+   "topic": "多源复制下全局过滤器与通道过滤器的关系"
+  }
+ ],
+ "syntax": "CHANGE REPLICATION FILTER filter[, filter]... [FOR CHANNEL channel]；filter: REPLICATE_DO_DB=(db[,db]...) | REPLICATE_IGNORE_DB=(...) | REPLICATE_DO_TABLE=(db.tbl[,db.tbl]...) | REPLICATE_IGNORE_TABLE=(...) | REPLICATE_WILD_DO_TABLE=('db_pat.tbl_pat'[,...]) | REPLICATE_WILD_IGNORE_TABLE=('db_pat.tbl_pat'[,...]) | REPLICATE_REWRITE_DB=((from_db,to_db)[,(from_db,to_db)...])；空列表 () 表示清除该类型；不带 FOR CHANNEL 时作用于所有已配置通道与全局过滤器；带 FOR CHANNEL 时只替换该通道的同类型规则；需要 REPLICATION_SLAVE_ADMIN（或已弃用的 SUPER）；执行前必须先 STOP REPLICA SQL_THREAD；规则只在内存中，重启后丢失",
+ "optional_items": [
+  {
+   "item": "REPLICATE_DO_DB / REPLICATE_IGNORE_DB",
+   "meaning": "按库名包含/排除",
+   "range": "库名列表，逗号分隔；空列表清除",
+   "version": "8.0.22",
+   "source": "15.4.2.2"
+  },
+  {
+   "item": "REPLICATE_DO_TABLE / REPLICATE_IGNORE_TABLE",
+   "meaning": "按表名包含/排除",
+   "range": "必须写成 db.tbl（只写表名在解析层报 1064）",
+   "version": "8.0.22",
+   "source": "15.4.2.2"
+  },
+  {
+   "item": "REPLICATE_WILD_DO_TABLE / REPLICATE_WILD_IGNORE_TABLE",
+   "meaning": "按通配模式包含/排除",
+   "range": "元素必须带引号并写成 'db_pattern.table_pattern'，否则报 3067",
+   "version": "8.0.22",
+   "source": "15.4.2.2"
+  },
+  {
+   "item": "REPLICATE_REWRITE_DB",
+   "meaning": "把源库名改写为目标库名",
+   "range": "元素是 (from_db,to_db) 对",
+   "version": "8.0.22",
+   "source": "15.4.2.2"
+  },
+  {
+   "item": "FOR CHANNEL channel",
+   "meaning": "把规则限定到某个通道",
+   "range": "通道必须已配置，否则报 1794；不能用于 group_replication_applier / group_replication_recovery（3139）",
+   "version": "8.0.22",
+   "source": "15.4.2.2"
+  },
+  {
+   "item": "空列表 ()",
+   "meaning": "清除该类型规则",
+   "range": "8.0.22 实测清除后 performance_schema 仍保留一行且 FILTER_RULE 为空串",
+   "version": "8.0.22",
+   "source": "15.4.2.2"
+  },
+  {
+   "item": "与 Group Replication 的限制",
+   "meaning": "配置为 Group Replication 的实例上不能设置全局复制过滤器；通道过滤器不能设置在 group_replication_applier / group_replication_recovery 通道，但可以设置在参与组之外复制的普通通道",
+   "range": "手册 15.4.2.2；本实例未安装组复制插件，仅文档整理",
+   "version": "8.0.22",
+   "source": "15.4.2.2"
+  },
+  {
+   "item": "过滤规则替换语义",
+   "meaning": "带 FOR CHANNEL 时只替换该通道同类型规则、其它类型保留；多通道且不带 FOR CHANNEL 时对所有已配置通道与全局过滤器生效；同类型规则重复出现时最后一条生效",
+   "range": "手册 15.4.2.2；已有 repl-filter-dup-anomaly/repl-len-filterdup 证据记录了重复规则的实测异常",
+   "version": "8.0.22",
+   "source": "15.4.2.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CHANGE REPLICATION FILTER REPLICATE_DO_DB=(d1)",
+   "subject": "全局过滤器（performance_schema.replication_applier_global_filters）",
+   "preconditions": [
+    "无复制拓扑也能设置（规则只写内存）",
+    "SQL 线程未运行"
+   ],
+   "setup": [
+    "SELECT @@server_id"
+   ],
+   "action": "CHANGE REPLICATION FILTER REPLICATE_DO_DB=(d1)",
+   "variations": [
+    {
+     "axis": "规则类型",
+     "replace": "REPLICATE_IGNORE_DB=(d2)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "规则类型",
+     "replace": "REPLICATE_DO_TABLE=(d1.t1,d2.t2)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "规则类型",
+     "replace": "REPLICATE_WILD_DO_TABLE=('d%.t%')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "规则类型",
+     "replace": "REPLICATE_REWRITE_DB=((d1,d1x),(d2,d2x))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "数量",
+     "replace": "一条语句里写多个规则（逗号分隔）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno",
+    "performance_schema.replication_applier_global_filters 的 FILTER_NAME/FILTER_RULE/CONFIGURED_BY/ACTIVE_SINCE",
+    "SHOW REPLICA STATUS 的 Replicate_Do_DB 等列"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-start-stop-reset.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "全局过滤器可写入并在 replication_applier_global_filters 中读到，CONFIGURED_BY=CHANGE_REPLICATION_FILTER；多规则语句会一次性写入全部类型"
+    }
+   ],
+   "unknown": [
+    "规则在真实复制流量下的过滤效果未测（无源端、无中继日志）"
+   ],
+   "branch_id": "15.4-CHANGE-REPLICATION-FILTER#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "CHANGE REPLICATION FILTER REPLICATE_DO_DB=(d1) FOR CHANNEL 'ch2'",
+   "subject": "通道级过滤器（performance_schema.replication_applier_filters）",
+   "preconditions": [
+    "通道 ch2 已通过 CHANGE MASTER TO ... FOR CHANNEL 'ch2' 创建"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1' FOR CHANNEL 'ch2'"
+   ],
+   "action": "CHANGE REPLICATION FILTER REPLICATE_DO_DB=(d3) FOR CHANNEL 'ch2'",
+   "variations": [
+    {
+     "axis": "通道",
+     "replace": "不带 FOR CHANNEL（作用于所有通道与全局过滤器）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "通道",
+     "replace": "FOR CHANNEL 'ch3'（未配置通道）",
+     "kind": "负例"
+    },
+    {
+     "axis": "通道",
+     "replace": "FOR CHANNEL 'group_replication_applier'",
+     "kind": "负例"
+    },
+    {
+     "axis": "规则类型",
+     "replace": "只替换同类型规则，其它类型保留",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno（1794/3139）",
+    "replication_applier_filters 的 CHANNEL_NAME/FILTER_NAME/FILTER_RULE/CONFIGURED_BY",
+    "不带 FOR CHANNEL 时所有通道是否都出现该规则"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-state-filters.json",
+     "seq": [
+      51,
+      52,
+      53,
+      54,
+      55,
+      56
+     ],
+     "proves": "多通道下不带 FOR CHANNEL 的语句会写入全部通道与全局过滤器；FOR CHANNEL 只替换该通道的同类型规则且 CONFIGURED_BY=CHANGE_REPLICATION_FILTER_FOR_CHANNEL；未配置通道报 1794"
+    },
+    {
+     "run": "work/evidence/R2/repl-start-stop-reset.json",
+     "seq": [
+      4,
+      13
+     ],
+     "proves": "未配置通道报 1794；group_replication_applier 通道报 3139"
+    }
+   ],
+   "unknown": [
+    "未配置通道的 1794 错误文本提到 --server-id，与手册所说的 ER_SLAVE_CONFIGURATION 文本不同，未进一步确认"
+   ],
+   "branch_id": "15.4-CHANGE-REPLICATION-FILTER#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "CHANGE REPLICATION FILTER REPLICATE_DO_DB=()",
+   "subject": "清除规则与空规则行的后续影响",
+   "preconditions": [
+    "已有若干类型的规则"
+   ],
+   "setup": [
+    "CHANGE REPLICATION FILTER REPLICATE_DO_DB=(d1), REPLICATE_IGNORE_DB=(d2)"
+   ],
+   "action": "CHANGE REPLICATION FILTER REPLICATE_DO_DB=()",
+   "variations": [
+    {
+     "axis": "清除范围",
+     "replace": "一条语句把七种类型全部写成 ()",
+     "kind": "单因素"
+    },
+    {
+     "axis": "后续语句",
+     "replace": "清除后再写另一类型（观察是否污染已清空的类型）",
+     "kind": "边界"
+    },
+    {
+     "axis": "后续语句",
+     "replace": "清除后在同一条语句里重复同一类型两次",
+     "kind": "边界"
+    },
+    {
+     "axis": "通道",
+     "replace": "清除后新建通道再写规则",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "清除后 replication_applier_global_filters 是否仍有空 FILTER_RULE 行",
+    "后续语句是否把值写进其它类型",
+    "SHOW REPLICA STATUS 的对应列"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-start-stop-reset.json",
+     "seq": [
+      12
+     ],
+     "proves": "空列表可清除该类型规则"
+    },
+    {
+     "run": "work/evidence/R2/repl-state-filters.json",
+     "seq": [
+      61,
+      62
+     ],
+     "proves": "七种类型全部清空后仍保留七行且 FILTER_RULE 为空串"
+    },
+    {
+     "run": "work/evidence/R2/repl-filter-dup-anomaly.json",
+     "seq": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+     ],
+     "proves": "存在空规则行时，后续成功执行的 CHANGE REPLICATION FILTER 会把新值写进其它类型（ACTIVE_SINCE 保持旧值）；该现象在三种不同形状下均复现"
+    },
+    {
+     "run": "work/evidence/R2/repl-filter-leak-status.json",
+     "seq": [
+      2,
+      4,
+      6,
+      8,
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "污染后的值在 replication_applier_global_filters、replication_applier_filters 与 SHOW REPLICA STATUS 中一致可见"
+    },
+    {
+     "run": "work/evidence/R2/repl-len-filterdup.json",
+     "seq": [
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "七种类型清空后执行含重复类型的语句，七种类型全部变成最后一次给的值"
+    }
+   ],
+   "unknown": [
+    "被污染的规则是否真的参与复制过滤无法在本实例验证（无源端）；根因未定位"
+   ],
+   "branch_id": "15.4-CHANGE-REPLICATION-FILTER#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "线程运行中或非法写法",
+   "subject": "语句可执行性与解析错误",
+   "preconditions": [
+    "默认通道已配置"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1', MASTER_PORT=33061"
+   ],
+   "action": "CHANGE REPLICATION FILTER REPLICATE_DO_DB=(d1)",
+   "variations": [
+    {
+     "axis": "线程状态",
+     "replace": "仅接收线程运行时执行（允许）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "线程状态",
+     "replace": "应用线程运行时执行（3085）",
+     "kind": "负例"
+    },
+    {
+     "axis": "写法",
+     "replace": "REPLICATE_NOSUCH=(d1)（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "写法",
+     "replace": "CHANGE REPLICATION FILTER 后不带任何规则（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "写法",
+     "replace": "REPLICATE_DO_TABLE=(t1)（缺库名，1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "写法",
+     "replace": "REPLICATE_WILD_DO_TABLE=('a%')（缺 db_pattern，3067）",
+     "kind": "负例"
+    },
+    {
+     "axis": "写法",
+     "replace": "同一条语句里同一类型出现两次（后者生效）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "errno（3085/1064/3067）",
+    "同类型重复时最终 FILTER_RULE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-state-filters.json",
+     "seq": [
+      42,
+      47,
+      49
+     ],
+     "proves": "仅接收线程运行时可执行；应用线程运行时报 3085；停止后可执行"
+    },
+    {
+     "run": "work/evidence/R2/repl-start-stop-reset.json",
+     "seq": [
+      14,
+      15,
+      16
+     ],
+     "proves": "未知规则名、空语句、缺库名的表规则都报 1064"
+    },
+    {
+     "run": "work/evidence/R2/repl-limits-threads.json",
+     "seq": [
+      35,
+      36,
+      39,
+      40
+     ],
+     "proves": "同一语句重复同一类型时后者生效；通配规则格式不对报 3067 且不改动已有规则"
+    },
+    {
+     "run": "work/evidence/R2/repl-len-filterdup.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "已有非空规则时重复类型不会影响其它类型"
+    }
+   ],
+   "unknown": [
+    "规则数量上限与超长规则串未测"
+   ],
+   "branch_id": "15.4-CHANGE-REPLICATION-FILTER#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "与 RESET REPLICA / 通道删除的关系",
+   "subject": "过滤器生命周期",
+   "preconditions": [
+    "存在全局与通道过滤器",
+    "存在两个通道"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1' FOR CHANNEL 'ch2'",
+    "CHANGE REPLICATION FILTER REPLICATE_DO_DB=(d1), REPLICATE_IGNORE_DB=(d2)"
+   ],
+   "action": "RESET REPLICA ALL",
+   "variations": [
+    {
+     "axis": "通道",
+     "replace": "只 RESET REPLICA（不删通道）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "规则",
+     "replace": "RESET 之后重新设置规则",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "RESET REPLICA ALL 之后全局过滤器是否仍在",
+    "replication_applier_filters 中已删除通道的行是否消失"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-state-filters.json",
+     "seq": [
+      57,
+      58,
+      59,
+      60
+     ],
+     "proves": "RESET REPLICA ALL 删除通道后，通道级过滤器行消失，但全局过滤器行仍然保留（手册未说明）"
+    }
+   ],
+   "unknown": [
+    "重启 mysqld 后过滤器丢失（手册明确说明）未测，probe 不支持重启实例"
+   ],
+   "branch_id": "15.4-CHANGE-REPLICATION-FILTER#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "Group Replication 环境下设置复制过滤器（文档）",
+   "subject": "组复制实例上的全局过滤器与组复制通道过滤器",
+   "preconditions": [
+    "实例已配置 Group Replication，且插件已安装",
+    "本工具链实例未安装 group_replication 插件"
+   ],
+   "setup": [
+    "安装 group_replication 插件并加入组",
+    "CHANGE REPLICATION FILTER REPLICATE_DO_DB=(d1)（全局）",
+    "CHANGE REPLICATION FILTER REPLICATE_DO_DB=(d1) FOR CHANNEL 'group_replication_applier'"
+   ],
+   "action": "CHANGE REPLICATION FILTER REPLICATE_DO_DB=(d1)",
+   "variations": [
+    {
+     "axis": "作用域",
+     "replace": "不带 FOR CHANNEL（全局过滤器，预期在组复制实例上被禁止）",
+     "kind": "边界"
+    },
+    {
+     "axis": "通道",
+     "replace": "FOR CHANNEL 'group_replication_applier' / 'group_replication_recovery'（预期 3139）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "通道",
+     "replace": "FOR CHANNEL 指向组外源的非组复制通道（手册允许）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "全局过滤器是否被拒绝及错误码",
+    "组复制通道是否报 ER_SLAVE_CHANNEL_OPERATION_NOT_ALLOWED（3139）",
+    "普通通道过滤器是否可用"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "本实例未安装组复制插件，组复制环境下的过滤器限制未实测（按手册 15.4.2.2 记录）"
+   ],
+   "branch_id": "15.4-CHANGE-REPLICATION-FILTER#B6",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "规则类型",
+   "normal": [
+    "DO_DB",
+    "IGNORE_DB",
+    "DO_TABLE",
+    "IGNORE_TABLE",
+    "WILD_DO_TABLE",
+    "WILD_IGNORE_TABLE",
+    "REWRITE_DB"
+   ],
+   "boundary": [
+    "空列表 ()",
+    "同一类型重复"
+   ],
+   "abnormal": [
+    "未知类型名",
+    "缺库名的表规则",
+    "缺 db_pattern 的通配规则"
+   ],
+   "note": "表与通配规则必须带库名部分"
+  },
+  {
+   "axis": "作用域",
+   "normal": [
+    "全局（省略 FOR CHANNEL）",
+    "指定通道"
+   ],
+   "boundary": [
+    "多通道并存"
+   ],
+   "abnormal": [
+    "未配置通道（1794）",
+    "组复制通道（3139）"
+   ],
+   "note": "省略 FOR CHANNEL 时会写入所有已配置通道"
+  },
+  {
+   "axis": "线程状态",
+   "normal": [
+    "SQL 线程停止"
+   ],
+   "boundary": [
+    "仅接收线程运行"
+   ],
+   "abnormal": [
+    "SQL 线程运行（3085）"
+   ],
+   "note": "手册要求先 STOP REPLICA SQL_THREAD"
+  },
+  {
+   "axis": "取值格式",
+   "normal": [
+    "单值",
+    "多值列表",
+    "成对改写"
+   ],
+   "boundary": [
+    "空列表清除"
+   ],
+   "abnormal": [
+    "格式不符（3067）"
+   ],
+   "note": "元素是否需要引号取决于规则类型"
+  },
+  {
+   "axis": "组复制环境（文档）",
+   "normal": [
+    "普通副本实例"
+   ],
+   "boundary": [
+    "组复制实例的普通通道过滤器"
+   ],
+   "abnormal": [
+    "组复制实例上的全局过滤器（禁止）",
+    "group_replication_applier/recovery 通道（禁止，3139）"
+   ],
+   "note": "手册 15.4.2.2 的说明；本实例未安装组复制插件，未测"
+  }
+ ],
+ "combinable": [
+  "可与 CHANGE MASTER TO / START REPLICA / STOP REPLICA / RESET REPLICA 组合成通道生命周期",
+  "可与多源复制（多通道）组合"
+ ],
+ "exclusive": [
+  "不能对 group_replication_applier / group_replication_recovery 通道设置（3139）",
+  "不能与运行中的 SQL 线程同时使用（3085）",
+  "规则不持久，重启即失效，不能替代 --replicate-* 启动选项"
+ ],
+ "version_limits": [
+  "8.0.22 的 CHANGE REPLICATION FILTER 语法与 8.0.23+ 相同（该语句自 5.7 起存在，8.0 未新增规则类型）",
+  "规则只在内存中，实例重启后丢失",
+  "手册 15.4.2.2：全局复制过滤器不能在配置了 Group Replication 的实例上设置（过滤部分事务会破坏组成员一致性）；通道过滤器不能设置在 group_replication_applier / group_replication_recovery 通道",
+  "过滤规则仅保存于内存，重启副本 mysqld 后丢失；设置时只需 STOP REPLICA SQL_THREAD（无需求重启）；需要 REPLICATION_SLAVE_ADMIN 或已弃用 SUPER"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R2/repl-start-stop-reset.json",
+   "work/evidence/R2/repl-state-filters.json",
+   "work/evidence/R2/repl-limits-threads.json",
+   "work/evidence/R2/repl-len-filterdup.json",
+   "work/evidence/R2/repl-filter-dup-anomaly.json",
+   "work/evidence/R2/repl-filter-leak-status.json"
+  ],
+  "notes": "只验证了语法、作用域、线程状态前置条件与 performance_schema 中的落库结果；没有任何真实复制流量，因此“规则是否按预期过滤”未被验证。手册与实测分歧：①手册称清除某类型规则后该类型不再有规则，8.0.22 实测空列表会在 replication_applier_global_filters 中留下一行 FILTER_RULE 为空的记录（repl-state-filters.json seq 62）；②手册未说明空规则行的副作用，8.0.22 实测：只要存在空规则行，后续成功执行的 CHANGE REPLICATION FILTER 会把新值写进其它类型（repl-filter-dup-anomaly.json seq 2-17、repl-filter-leak-status.json seq 2-13、repl-len-filterdup.json seq 23-26），疑似缺陷，需主模型复核；③手册称对未配置通道执行会得到 ER_SLAVE_CONFIGURATION，8.0.22 实测错误码 1794 且文本提到 --server-id（repl-start-stop-reset.json seq 4）。补充：过滤器取值同时体现在 SHOW REPLICA STATUS 的 Replicate_Do_DB/Replicate_Ignore_DB/Replicate_Do_Table 等列（repl-start-stop-reset.json seq 19）。"
+ },
+ "omissions": [
+  "未测：真实过滤效果、规则求值顺序、行/语句格式差异",
+  "未测：规则串长度上限、单条语句规则数量上限",
+  "未测：重启后规则丢失"
+ ],
+ "next": [
+  "在真实主从拓扑上验证被污染的规则是否影响复制",
+  "复核空规则行污染的根因并补充最小复现脚本",
+  "补测 performance_schema.replication_applier_filters 的 COUNTER 行为"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：19.2.5 replication-rules.html。卡片 limits 中请写明“规则不持久、重启丢失”与“存在空规则行时后续语句会污染其它类型（8.0.22 实测，待复核）”。 G2 补充：组复制全局/通道过滤器限制、重复规则替换语义来自手册 15.4.2.2；未执行新的复制测试。",
+ "card": {
+  "form": "CHANGE REPLICATION FILTER 规则[, 规则]... [FOR CHANNEL 通道]",
+  "aliases": "-",
+  "axes": "规则类型=DO_DB|IGNORE_DB|DO_TABLE|IGNORE_TABLE|WILD_DO_TABLE|WILD_IGNORE_TABLE|REWRITE_DB；作用域=全局|指定通道|多通道；取值=单值|多值列表|空列表|重复同类型；线程状态=SQL线程停止|仅接收线程运行|SQL线程运行",
+  "variants": "把 DO_DB 换成 DO_TABLE 并去掉库名观察 1064；把通配规则写成不带库的模式观察 3067；去掉 FOR CHANNEL 与指定通道对照 replication_applier_filters；先用空列表清空再写另一类型观察规则串是否被污染",
+  "check": "记录 errno；读 performance_schema.replication_applier_global_filters 与 replication_applier_filters 的 FILTER_NAME/FILTER_RULE/CONFIGURED_BY/ACTIVE_SINCE；用 SHOW REPLICA STATUS 的 Replicate_* 列交叉核对",
+  "limits": "需先 STOP REPLICA SQL_THREAD（3085）；不能用于组复制通道（3139）；未配置通道报 1794；规则不持久、重启即丢；表与通配规则必须带库名；空列表清除后仍留空规则行且可能污染后续语句"
+ }
+}

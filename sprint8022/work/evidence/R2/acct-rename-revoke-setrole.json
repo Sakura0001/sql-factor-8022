@@ -1,0 +1,3149 @@
+{
+ "label": "R2 账户语句：RENAME USER / REVOKE / SET DEFAULT ROLE / SET PASSWORD / SET ROLE 的正负例与落库核对",
+ "run_id": "probe-20261216T012219Z-c0bbe9",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-ws5n70e3/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.82
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "env",
+   "sql": "SELECT VERSION(), @@partial_revokes, @@password_require_current, @@activate_all_roles_on_login, @@mandatory_roles",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "8.0.22",
+     0,
+     0,
+     0,
+     ""
+    ]
+   ],
+   "columns": [
+    "VERSION()",
+    "@@partial_revokes",
+    "@@password_require_current",
+    "@@activate_all_roles_on_login",
+    "@@mandatory_roles"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "setup-table",
+   "sql": "CREATE TABLE d.t(id INT, v INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.46
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "setup-users",
+   "sql": "CREATE USER 'r1'@'localhost', 'r2'@'localhost', 'r3'@'localhost', 'rh', 'rv1'@'localhost', 'rv2'@'localhost', 'sp1'@'localhost' IDENTIFIED BY 'placeholder'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.55
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "setup-roles",
+   "sql": "CREATE ROLE 'rr1', 'rr2', 'rn1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "rename-basic",
+   "sql": "RENAME USER 'r1'@'localhost' TO 'r1b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.45
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "rename-basic-read",
+   "sql": "SELECT user, host FROM mysql.user WHERE user IN ('r1','r1b')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "r1b",
+     "localhost"
+    ]
+   ],
+   "columns": [
+    "user",
+    "host"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.55
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "rename-host",
+   "sql": "RENAME USER 'r1b'@'localhost' TO 'r1c'@'127.0.0.1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "rename-multi",
+   "sql": "RENAME USER 'r2'@'localhost' TO 'r2b'@'localhost', 'r3'@'localhost' TO 'r3b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.51
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "rename-multi-read",
+   "sql": "SELECT user, host FROM mysql.user WHERE user IN ('r2','r2b','r3','r3b') ORDER BY user",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "r2b",
+     "localhost"
+    ],
+    [
+     "r3b",
+     "localhost"
+    ]
+   ],
+   "columns": [
+    "user",
+    "host"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "rename-old-missing",
+   "sql": "RENAME USER 'nosuch'@'localhost' TO 'x'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation RENAME USER failed for 'nosuch'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation RENAME USER failed for 'nosuch'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.57
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "rename-new-exists",
+   "sql": "RENAME USER 'r2b'@'localhost' TO 'r3b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation RENAME USER failed for 'r2b'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation RENAME USER failed for 'r2b'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.45
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "rename-atomic",
+   "sql": "RENAME USER 'r2b'@'localhost' TO 'r2c'@'localhost', 'nosuch'@'localhost' TO 'y'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation RENAME USER failed for 'nosuch'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation RENAME USER failed for 'nosuch'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.68
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "rename-atomic-read",
+   "sql": "SELECT user, host FROM mysql.user WHERE user IN ('r2b','r2c')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "r2b",
+     "localhost"
+    ]
+   ],
+   "columns": [
+    "user",
+    "host"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "rename-host-omitted",
+   "sql": "RENAME USER 'r2b' TO 'r2d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation RENAME USER failed for 'r2b'@'%'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation RENAME USER failed for 'r2b'@'%'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.58
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "rename-host-omitted2",
+   "sql": "RENAME USER 'rh' TO 'rh2'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.45
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "rename-host-omitted-read",
+   "sql": "SELECT user, host FROM mysql.user WHERE user IN ('rh','rh2')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "rh2",
+     "%"
+    ]
+   ],
+   "columns": [
+    "user",
+    "host"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "rename-priv-setup",
+   "sql": "GRANT SELECT ON d.* TO 'r1c'@'127.0.0.1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "rename-priv",
+   "sql": "RENAME USER 'r1c'@'127.0.0.1' TO 'r1d'@'127.0.0.1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "rename-priv-show",
+   "sql": "SHOW GRANTS FOR 'r1d'@'127.0.0.1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "GRANT USAGE ON *.* TO `r1d`@`127.0.0.1`"
+    ],
+    [
+     "GRANT SELECT ON `d`.* TO `r1d`@`127.0.0.1`"
+    ]
+   ],
+   "columns": [
+    "Grants for r1d@127.0.0.1"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "rename-priv-db",
+   "sql": "SELECT user, host, db FROM mysql.db WHERE user LIKE 'r1%'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "r1d",
+     "127.0.0.1",
+     "d"
+    ]
+   ],
+   "columns": [
+    "user",
+    "host",
+    "db"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "rename-role-edge-setup",
+   "sql": "GRANT 'rr1' TO 'r2b'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "rename-role-edge",
+   "sql": "RENAME USER 'r2b'@'localhost' TO 'r2e'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "rename-role-edge-read",
+   "sql": "SELECT * FROM mysql.role_edges",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "%",
+     "rr1",
+     "localhost",
+     "r2e",
+     "N"
+    ]
+   ],
+   "columns": [
+    "FROM_HOST",
+    "FROM_USER",
+    "TO_HOST",
+    "TO_USER",
+    "WITH_ADMIN_OPTION"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "rename-definer-setup",
+   "sql": "CREATE DEFINER='r1d'@'127.0.0.1' PROCEDURE d.pr1() SELECT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "rename-definer",
+   "sql": "RENAME USER 'r1d'@'127.0.0.1' TO 'r1e'@'127.0.0.1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Warning",
+     4005,
+     "User 'r1d'@'127.0.0.1' is referenced as a definer account in a stored routine."
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.39
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "rename-definer-read",
+   "sql": "SELECT ROUTINE_NAME, DEFINER FROM information_schema.routines WHERE ROUTINE_NAME='pr1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "pr1",
+     "r1d@127.0.0.1"
+    ]
+   ],
+   "columns": [
+    "ROUTINE_NAME",
+    "DEFINER"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.48
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "rename-role",
+   "sql": "RENAME USER 'rn1' TO 'rn2'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "rename-role-read",
+   "sql": "SELECT user, host FROM mysql.user WHERE user IN ('rn1','rn2')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "rn2",
+     "%"
+    ]
+   ],
+   "columns": [
+    "user",
+    "host"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "rename-to-anon",
+   "sql": "RENAME USER 'r3b'@'localhost' TO ''@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "rename-to-anon-read",
+   "sql": "SELECT user, host FROM mysql.user WHERE host='localhost' AND user=''",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "",
+     "localhost"
+    ]
+   ],
+   "columns": [
+    "user",
+    "host"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "rename-same",
+   "sql": "RENAME USER 'r2e'@'localhost' TO 'r2e'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation RENAME USER failed for 'r2e'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation RENAME USER failed for 'r2e'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.49
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "rename-junk",
+   "sql": "RENAME USER 'r2e'@'localhost' TO",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "rename-missing-to",
+   "sql": "RENAME USER TO 'z'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'TO 'z'@'localhost'' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'TO 'z'@'localhost'' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "rv-setup",
+   "sql": "GRANT SELECT, INSERT ON d.* TO 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "rv-setup2",
+   "sql": "GRANT SELECT (id) ON d.t TO 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.73
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "rv-setup3",
+   "sql": "GRANT SELECT ON *.* TO 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "rv-setup4",
+   "sql": "GRANT 'rr1' TO 'rv1'@'localhost' WITH ADMIN OPTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "rv-setup5",
+   "sql": "GRANT PROXY ON 'rv2'@'localhost' TO 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "rv-setup6",
+   "sql": "GRANT SELECT ON d.* TO 'rr1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "rv-show-before",
+   "sql": "SHOW GRANTS FOR 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 5,
+   "rows": [
+    [
+     "GRANT SELECT ON *.* TO `rv1`@`localhost`"
+    ],
+    [
+     "GRANT SELECT, INSERT ON `d`.* TO `rv1`@`localhost`"
+    ],
+    [
+     "GRANT SELECT (`id`) ON `d`.`t` TO `rv1`@`localhost`"
+    ],
+    [
+     "GRANT PROXY ON 'rv2'@'localhost' TO 'rv1'@'localhost'"
+    ],
+    [
+     "GRANT `rr1`@`%` TO `rv1`@`localhost` WITH ADMIN OPTION"
+    ]
+   ],
+   "columns": [
+    "Grants for rv1@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "rv-db",
+   "sql": "REVOKE INSERT ON d.* FROM 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "rv-not-granted",
+   "sql": "REVOKE UPDATE ON d.* FROM 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "rv-no-grant-level",
+   "sql": "REVOKE SELECT ON nosuchdb.* FROM 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1141,
+   "message": "There is no such grant defined for user 'rv1' on host 'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1141,
+     "There is no such grant defined for user 'rv1' on host 'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.43
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "rv-column",
+   "sql": "REVOKE SELECT (id) ON d.t FROM 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "rv-global",
+   "sql": "REVOKE SELECT ON *.* FROM 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "rv-show-mid",
+   "sql": "SHOW GRANTS FOR 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": [
+    [
+     "GRANT USAGE ON *.* TO `rv1`@`localhost`"
+    ],
+    [
+     "GRANT SELECT ON `d`.* TO `rv1`@`localhost`"
+    ],
+    [
+     "GRANT PROXY ON 'rv2'@'localhost' TO 'rv1'@'localhost'"
+    ],
+    [
+     "GRANT `rr1`@`%` TO `rv1`@`localhost` WITH ADMIN OPTION"
+    ]
+   ],
+   "columns": [
+    "Grants for rv1@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "rv-grant-option-setup",
+   "sql": "GRANT SELECT ON d.* TO 'rv1'@'localhost' WITH GRANT OPTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "rv-grant-option",
+   "sql": "REVOKE GRANT OPTION ON d.* FROM 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "rv-show-wgo",
+   "sql": "SHOW GRANTS FOR 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": [
+    [
+     "GRANT USAGE ON *.* TO `rv1`@`localhost`"
+    ],
+    [
+     "GRANT SELECT ON `d`.* TO `rv1`@`localhost`"
+    ],
+    [
+     "GRANT PROXY ON 'rv2'@'localhost' TO 'rv1'@'localhost'"
+    ],
+    [
+     "GRANT `rr1`@`%` TO `rv1`@`localhost` WITH ADMIN OPTION"
+    ]
+   ],
+   "columns": [
+    "Grants for rv1@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "rv-all-on",
+   "sql": "REVOKE ALL PRIVILEGES ON d.* FROM 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 53,
+   "conn": "c1",
+   "label": "rv-show-after-all-on",
+   "sql": "SHOW GRANTS FOR 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "GRANT USAGE ON *.* TO `rv1`@`localhost`"
+    ],
+    [
+     "GRANT PROXY ON 'rv2'@'localhost' TO 'rv1'@'localhost'"
+    ],
+    [
+     "GRANT `rr1`@`%` TO `rv1`@`localhost` WITH ADMIN OPTION"
+    ]
+   ],
+   "columns": [
+    "Grants for rv1@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 54,
+   "conn": "c1",
+   "label": "rv-all-global",
+   "sql": "REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 55,
+   "conn": "c1",
+   "label": "rv-show-after-all",
+   "sql": "SHOW GRANTS FOR 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "GRANT USAGE ON *.* TO `rv1`@`localhost`"
+    ],
+    [
+     "GRANT PROXY ON 'rv2'@'localhost' TO 'rv1'@'localhost'"
+    ],
+    [
+     "GRANT `rr1`@`%` TO `rv1`@`localhost` WITH ADMIN OPTION"
+    ]
+   ],
+   "columns": [
+    "Grants for rv1@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 56,
+   "conn": "c1",
+   "label": "rv-role",
+   "sql": "REVOKE 'rr1' FROM 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 57,
+   "conn": "c1",
+   "label": "rv-role-not-granted",
+   "sql": "REVOKE 'rr2' FROM 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 58,
+   "conn": "c1",
+   "label": "rv-role-from-role",
+   "sql": "GRANT 'rr1' TO 'rr2'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 59,
+   "conn": "c1",
+   "label": "rv-role-from-role2",
+   "sql": "REVOKE 'rr1' FROM 'rr2'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 60,
+   "conn": "c1",
+   "label": "rv-role-edges",
+   "sql": "SELECT * FROM mysql.role_edges",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "%",
+     "rr1",
+     "localhost",
+     "r2e",
+     "N"
+    ]
+   ],
+   "columns": [
+    "FROM_HOST",
+    "FROM_USER",
+    "TO_HOST",
+    "TO_USER",
+    "WITH_ADMIN_OPTION"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 61,
+   "conn": "c1",
+   "label": "rv-proxy",
+   "sql": "REVOKE PROXY ON 'rv2'@'localhost' FROM 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 62,
+   "conn": "c1",
+   "label": "rv-proxies",
+   "sql": "SELECT * FROM mysql.proxies_priv WHERE user='rv1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "Host",
+    "User",
+    "Proxied_host",
+    "Proxied_user",
+    "With_grant",
+    "Grantor",
+    "Timestamp"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 63,
+   "conn": "c1",
+   "label": "rv-missing-user",
+   "sql": "REVOKE SELECT ON *.* FROM 'nosuch'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1141,
+   "message": "There is no such grant defined for user 'nosuch' on host 'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1141,
+     "There is no such grant defined for user 'nosuch' on host 'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.65
+  },
+  {
+   "seq": 64,
+   "conn": "c1",
+   "label": "rv-if-exists",
+   "sql": "REVOKE IF EXISTS SELECT ON *.* FROM 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'IF EXISTS SELECT ON *.* FROM 'rv1'@'localhost'' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'IF EXISTS SELECT ON *.* FROM 'rv1'@'localhost'' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 65,
+   "conn": "c1",
+   "label": "rv-ignore-unknown",
+   "sql": "REVOKE SELECT ON *.* FROM 'nosuch'@'localhost' IGNORE UNKNOWN USER",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'IGNORE UNKNOWN USER' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'IGNORE UNKNOWN USER' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 66,
+   "conn": "c1",
+   "label": "rv-from-role",
+   "sql": "REVOKE SELECT ON d.* FROM 'rr1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 67,
+   "conn": "c1",
+   "label": "rv-show-role",
+   "sql": "SHOW GRANTS FOR 'rr1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "GRANT USAGE ON *.* TO `rr1`@`%`"
+    ]
+   ],
+   "columns": [
+    "Grants for rr1@%"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 68,
+   "conn": "c1",
+   "label": "rv-anon-setup",
+   "sql": "CREATE USER ''@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation CREATE USER failed for ''@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation CREATE USER failed for ''@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.49
+  },
+  {
+   "seq": 69,
+   "conn": "c1",
+   "label": "rv-anon",
+   "sql": "REVOKE SELECT ON d.* FROM ''@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1141,
+   "message": "There is no such grant defined for user '' on host 'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1141,
+     "There is no such grant defined for user '' on host 'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.47
+  },
+  {
+   "seq": 70,
+   "conn": "c1",
+   "label": "rv-junk",
+   "sql": "REVOKE SELECT ON d.* FROM",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 71,
+   "conn": "c1",
+   "label": "rv-partial-on",
+   "sql": "SET GLOBAL partial_revokes=ON",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 72,
+   "conn": "c1",
+   "label": "rv-partial-setup",
+   "sql": "GRANT SELECT ON *.* TO 'rv2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 73,
+   "conn": "c1",
+   "label": "rv-partial",
+   "sql": "REVOKE SELECT ON d.* FROM 'rv2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 74,
+   "conn": "c1",
+   "label": "rv-partial-show",
+   "sql": "SHOW GRANTS FOR 'rv2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "GRANT SELECT ON *.* TO `rv2`@`localhost`"
+    ],
+    [
+     "REVOKE SELECT ON `d`.* FROM `rv2`@`localhost`"
+    ]
+   ],
+   "columns": [
+    "Grants for rv2@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 75,
+   "conn": "c1",
+   "label": "rv-partial-again",
+   "sql": "REVOKE SELECT ON d.* FROM 'rv2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 76,
+   "conn": "c1",
+   "label": "rv-partial-clear",
+   "sql": "GRANT SELECT ON d.* TO 'rv2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 77,
+   "conn": "c1",
+   "label": "rv-partial-show2",
+   "sql": "SHOW GRANTS FOR 'rv2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "GRANT SELECT ON *.* TO `rv2`@`localhost`"
+    ]
+   ],
+   "columns": [
+    "Grants for rv2@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 78,
+   "conn": "c1",
+   "label": "sdr-setup",
+   "sql": "GRANT 'rr1','rr2' TO 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 79,
+   "conn": "c1",
+   "label": "sdr-none",
+   "sql": "SET DEFAULT ROLE NONE TO 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 80,
+   "conn": "c1",
+   "label": "sdr-all",
+   "sql": "SET DEFAULT ROLE ALL TO 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 81,
+   "conn": "c1",
+   "label": "sdr-list",
+   "sql": "SET DEFAULT ROLE 'rr1' TO 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 82,
+   "conn": "c1",
+   "label": "sdr-list2",
+   "sql": "SET DEFAULT ROLE 'rr1','rr2' TO 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 83,
+   "conn": "c1",
+   "label": "sdr-read",
+   "sql": "SELECT * FROM mysql.default_roles",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "localhost",
+     "rv1",
+     "%",
+     "rr1"
+    ],
+    [
+     "localhost",
+     "rv1",
+     "%",
+     "rr2"
+    ]
+   ],
+   "columns": [
+    "HOST",
+    "USER",
+    "DEFAULT_ROLE_HOST",
+    "DEFAULT_ROLE_USER"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 84,
+   "conn": "c1",
+   "label": "sdr-missing-role",
+   "sql": "SET DEFAULT ROLE 'nosuchrole' TO 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3530,
+   "message": "`nosuchrole`@`%` is not granted to `rv1`@`localhost`",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3530,
+     "`nosuchrole`@`%` is not granted to `rv1`@`localhost`"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.37
+  },
+  {
+   "seq": 85,
+   "conn": "c1",
+   "label": "sdr-role-not-granted",
+   "sql": "SET DEFAULT ROLE 'rn2' TO 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3530,
+   "message": "`rn2`@`%` is not granted to `rv1`@`localhost`",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3530,
+     "`rn2`@`%` is not granted to `rv1`@`localhost`"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 86,
+   "conn": "c1",
+   "label": "sdr-missing-user",
+   "sql": "SET DEFAULT ROLE ALL TO 'nosuchuser'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3523,
+   "message": "Unknown authorization ID `nosuchuser`@`localhost`",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3523,
+     "Unknown authorization ID `nosuchuser`@`localhost`"
+    ],
+    [
+     "Error",
+     3526,
+     "Failed to set default roles"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 87,
+   "conn": "c1",
+   "label": "sdr-current-user",
+   "sql": "SET DEFAULT ROLE ALL TO CURRENT_USER",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'CURRENT_USER' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'CURRENT_USER' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 88,
+   "conn": "c1",
+   "label": "sdr-multi",
+   "sql": "SET DEFAULT ROLE ALL TO 'rv1'@'localhost', 'rv2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 89,
+   "conn": "c1",
+   "label": "sdr-multi-atomic",
+   "sql": "SET DEFAULT ROLE NONE TO 'rv1'@'localhost', 'nosuchuser'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 90,
+   "conn": "c1",
+   "label": "sdr-read2",
+   "sql": "SELECT * FROM mysql.default_roles",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "HOST",
+    "USER",
+    "DEFAULT_ROLE_HOST",
+    "DEFAULT_ROLE_USER"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 91,
+   "conn": "c1",
+   "label": "sdr-junk",
+   "sql": "SET DEFAULT ROLE SOME TO 'rv1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3530,
+   "message": "`SOME`@`%` is not granted to `rv1`@`localhost`",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3530,
+     "`SOME`@`%` is not granted to `rv1`@`localhost`"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 92,
+   "conn": "c1",
+   "label": "sdr-host-omitted",
+   "sql": "SET DEFAULT ROLE NONE TO 'rv1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 93,
+   "conn": "c1",
+   "label": "sp-for",
+   "sql": "SET PASSWORD FOR 'sp1'@'localhost' = 'newpass1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.67
+  },
+  {
+   "seq": 94,
+   "conn": "c1",
+   "label": "sp-for-read",
+   "sql": "SELECT user, host, plugin, password_last_changed FROM mysql.user WHERE user='sp1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "sp1",
+     "localhost",
+     "caching_sha2_password",
+     "2026-12-16 01:22:22"
+    ]
+   ],
+   "columns": [
+    "user",
+    "host",
+    "plugin",
+    "password_last_changed"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.44
+  },
+  {
+   "seq": 95,
+   "conn": "c1",
+   "label": "sp-for-missing",
+   "sql": "SET PASSWORD FOR 'nosuch'@'localhost' = 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1133,
+   "message": "Can't find any matching row in the user table",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1133,
+     "Can't find any matching row in the user table"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 96,
+   "conn": "c1",
+   "label": "sp-for-random",
+   "sql": "SET PASSWORD FOR 'sp1'@'localhost' TO RANDOM",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "sp1",
+     "localhost",
+     "FB7,N(L3xJmx7@J;8iYa"
+    ]
+   ],
+   "columns": [
+    "user",
+    "host",
+    "generated password"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.85
+  },
+  {
+   "seq": 97,
+   "conn": "c1",
+   "label": "sp-for-random-read",
+   "sql": "SELECT user, host, plugin FROM mysql.user WHERE user='sp1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "sp1",
+     "localhost",
+     "caching_sha2_password"
+    ]
+   ],
+   "columns": [
+    "user",
+    "host",
+    "plugin"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 98,
+   "conn": "c1",
+   "label": "sp-for-retain",
+   "sql": "SET PASSWORD FOR 'sp1'@'localhost' = 'newpass2' RETAIN CURRENT PASSWORD",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.62
+  },
+  {
+   "seq": 99,
+   "conn": "c1",
+   "label": "sp-for-retain-read",
+   "sql": "SELECT user, host, User_attributes FROM mysql.user WHERE user='sp1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "sp1",
+     "localhost",
+     "{\"additional_password\": \"$A$005$wx5@/\\u001ft]\\u0017\\u0003\\fF#\\u000b\\\\q _tZpRJ361lu2Lchw0jLg3RVu5cB0WCBBDaXZ0j/UWaXsn6\"}"
+    ]
+   ],
+   "columns": [
+    "user",
+    "host",
+    "User_attributes"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 100,
+   "conn": "c1",
+   "label": "sp-for-discard",
+   "sql": "ALTER USER 'sp1'@'localhost' DISCARD OLD PASSWORD",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 101,
+   "conn": "c1",
+   "label": "sp-for-replace",
+   "sql": "SET PASSWORD FOR 'sp1'@'localhost' = 'newpass3' REPLACE 'wrongold'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3893,
+   "message": "Do not specify the current password while changing it for other users.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3893,
+     "Do not specify the current password while changing it for other users."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 1.77
+  },
+  {
+   "seq": 102,
+   "conn": "c1",
+   "label": "sp-self-replace-wrong",
+   "sql": "SET PASSWORD = 'tmp' REPLACE 'wrongold'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3891,
+   "message": "Incorrect current password. Specify the correct password which has to be replaced.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3891,
+     "Incorrect current password. Specify the correct password which has to be replaced."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 1.74
+  },
+  {
+   "seq": 103,
+   "conn": "c1",
+   "label": "sp-self-replace-right",
+   "sql": "SET PASSWORD = 'tmp' REPLACE ''",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.63
+  },
+  {
+   "seq": 104,
+   "conn": "c1",
+   "label": "sp-password-func",
+   "sql": "SET PASSWORD FOR 'sp1'@'localhost' = PASSWORD('x')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'PASSWORD('x')' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'PASSWORD('x')' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 105,
+   "conn": "c1",
+   "label": "sp-identified-with",
+   "sql": "SET PASSWORD FOR 'sp1'@'localhost' = 'x' IDENTIFIED WITH mysql_native_password",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'IDENTIFIED WITH mysql_native_password' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'IDENTIFIED WITH mysql_native_password' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 106,
+   "conn": "c1",
+   "label": "sp-junk",
+   "sql": "SET PASSWORD FOR 'sp1'@'localhost' =",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 107,
+   "conn": "c1",
+   "label": "sp-require-current-on",
+   "sql": "SET GLOBAL password_require_current=ON",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 108,
+   "conn": "c1",
+   "label": "sp-self-no-replace",
+   "sql": "SET PASSWORD = 'tmp2'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.59
+  },
+  {
+   "seq": 109,
+   "conn": "c1",
+   "label": "sp-for-other-under-require",
+   "sql": "SET PASSWORD FOR 'sp1'@'localhost' = 'newpass4'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.58
+  },
+  {
+   "seq": 110,
+   "conn": "c1",
+   "label": "sp-require-current-off",
+   "sql": "SET GLOBAL password_require_current=OFF",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 111,
+   "conn": "c1",
+   "label": "sp-read-final",
+   "sql": "SELECT user, host, plugin, User_attributes FROM mysql.user WHERE user='sp1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "sp1",
+     "localhost",
+     "caching_sha2_password",
+     null
+    ]
+   ],
+   "columns": [
+    "user",
+    "host",
+    "plugin",
+    "User_attributes"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 112,
+   "conn": "c1",
+   "label": "sr-setup",
+   "sql": "GRANT 'rr1','rr2' TO 'root'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 113,
+   "conn": "c1",
+   "label": "sr-current-role-0",
+   "sql": "SELECT CURRENT_ROLE()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "NONE"
+    ]
+   ],
+   "columns": [
+    "CURRENT_ROLE()"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 114,
+   "conn": "c1",
+   "label": "sr-none",
+   "sql": "SET ROLE NONE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 115,
+   "conn": "c1",
+   "label": "sr-current-role-none",
+   "sql": "SELECT CURRENT_ROLE()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "NONE"
+    ]
+   ],
+   "columns": [
+    "CURRENT_ROLE()"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 116,
+   "conn": "c1",
+   "label": "sr-all",
+   "sql": "SET ROLE ALL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 117,
+   "conn": "c1",
+   "label": "sr-current-role-all",
+   "sql": "SELECT CURRENT_ROLE()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "`rr1`@`%`,`rr2`@`%`"
+    ]
+   ],
+   "columns": [
+    "CURRENT_ROLE()"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 118,
+   "conn": "c1",
+   "label": "sr-one",
+   "sql": "SET ROLE 'rr1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 119,
+   "conn": "c1",
+   "label": "sr-current-role-one",
+   "sql": "SELECT CURRENT_ROLE()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "`rr1`@`%`"
+    ]
+   ],
+   "columns": [
+    "CURRENT_ROLE()"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 120,
+   "conn": "c1",
+   "label": "sr-except",
+   "sql": "SET ROLE ALL EXCEPT 'rr1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 121,
+   "conn": "c1",
+   "label": "sr-current-role-except",
+   "sql": "SELECT CURRENT_ROLE()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "`rr2`@`%`"
+    ]
+   ],
+   "columns": [
+    "CURRENT_ROLE()"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 122,
+   "conn": "c1",
+   "label": "sr-default",
+   "sql": "SET ROLE DEFAULT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 123,
+   "conn": "c1",
+   "label": "sr-current-role-default",
+   "sql": "SELECT CURRENT_ROLE()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "NONE"
+    ]
+   ],
+   "columns": [
+    "CURRENT_ROLE()"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 124,
+   "conn": "c1",
+   "label": "sr-not-granted",
+   "sql": "SET ROLE 'rn2'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3530,
+   "message": "`rn2`@`%` is not granted to `root`@`localhost`",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3530,
+     "`rn2`@`%` is not granted to `root`@`localhost`"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 125,
+   "conn": "c1",
+   "label": "sr-not-exists",
+   "sql": "SET ROLE 'nosuchrole'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3530,
+   "message": "`nosuchrole`@`%` is not granted to `root`@`localhost`",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3530,
+     "`nosuchrole`@`%` is not granted to `root`@`localhost`"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 126,
+   "conn": "c1",
+   "label": "sr-host-qualified",
+   "sql": "SET ROLE 'rr1'@'%'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 127,
+   "conn": "c1",
+   "label": "sr-enabled-roles",
+   "sql": "SELECT * FROM information_schema.enabled_roles",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "rr1",
+     "%",
+     "NO",
+     "NO"
+    ]
+   ],
+   "columns": [
+    "ROLE_NAME",
+    "ROLE_HOST",
+    "IS_DEFAULT",
+    "IS_MANDATORY"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.69
+  },
+  {
+   "seq": 128,
+   "conn": "c1",
+   "label": "sr-applicable-roles",
+   "sql": "SELECT * FROM information_schema.applicable_roles",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "root",
+     "localhost",
+     "root",
+     "localhost",
+     "rr1",
+     "%",
+     "NO",
+     "NO",
+     "NO"
+    ],
+    [
+     "root",
+     "localhost",
+     "root",
+     "localhost",
+     "rr2",
+     "%",
+     "NO",
+     "NO",
+     "NO"
+    ]
+   ],
+   "columns": [
+    "USER",
+    "HOST",
+    "GRANTEE",
+    "GRANTEE_HOST",
+    "ROLE_NAME",
+    "ROLE_HOST",
+    "IS_GRANTABLE",
+    "IS_DEFAULT",
+    "IS_MANDATORY"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.76
+  },
+  {
+   "seq": 129,
+   "conn": "c1",
+   "label": "sr-mandatory-set",
+   "sql": "SET GLOBAL mandatory_roles='rr2'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 130,
+   "conn": "c1",
+   "label": "sr-all-with-mandatory",
+   "sql": "SET ROLE ALL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 131,
+   "conn": "c1",
+   "label": "sr-current-role-mandatory",
+   "sql": "SELECT CURRENT_ROLE()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "`rr1`@`%`,`rr2`@`%`"
+    ]
+   ],
+   "columns": [
+    "CURRENT_ROLE()"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 132,
+   "conn": "c1",
+   "label": "sr-mandatory-reset",
+   "sql": "SET GLOBAL mandatory_roles=''",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 133,
+   "conn": "c1",
+   "label": "sr-junk",
+   "sql": "SET ROLE SOME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3530,
+   "message": "`SOME`@`%` is not granted to `root`@`localhost`",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3530,
+     "`SOME`@`%` is not granted to `root`@`localhost`"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 134,
+   "conn": "c1",
+   "label": "sr-default-role-set",
+   "sql": "SET DEFAULT ROLE 'rr1' TO 'root'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 135,
+   "conn": "c1",
+   "label": "sr-default-after",
+   "sql": "SET ROLE DEFAULT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 136,
+   "conn": "c1",
+   "label": "sr-current-role-default2",
+   "sql": "SELECT CURRENT_ROLE()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "`rr1`@`%`"
+    ]
+   ],
+   "columns": [
+    "CURRENT_ROLE()"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 137,
+   "conn": "c1",
+   "label": "sr-clean",
+   "sql": "REVOKE 'rr1','rr2' FROM 'root'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 138,
+   "conn": "c1",
+   "label": "sr-clean-default",
+   "sql": "SET DEFAULT ROLE NONE TO 'root'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 139,
+   "conn": "c1",
+   "label": "final-role-edges",
+   "sql": "SELECT * FROM mysql.role_edges",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "%",
+     "rr1",
+     "localhost",
+     "r2e",
+     "N"
+    ],
+    [
+     "%",
+     "rr1",
+     "localhost",
+     "rv1",
+     "N"
+    ],
+    [
+     "%",
+     "rr2",
+     "localhost",
+     "rv1",
+     "N"
+    ]
+   ],
+   "columns": [
+    "FROM_HOST",
+    "FROM_USER",
+    "TO_HOST",
+    "TO_USER",
+    "WITH_ADMIN_OPTION"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 140,
+   "conn": "c1",
+   "label": "final-users",
+   "sql": "SELECT user, host FROM mysql.user ORDER BY user, host",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 14,
+   "rows": [
+    [
+     "",
+     "localhost"
+    ],
+    [
+     "mysql.infoschema",
+     "localhost"
+    ],
+    [
+     "mysql.session",
+     "localhost"
+    ],
+    [
+     "mysql.sys",
+     "localhost"
+    ],
+    [
+     "r1e",
+     "127.0.0.1"
+    ],
+    [
+     "r2e",
+     "localhost"
+    ],
+    [
+     "rh2",
+     "%"
+    ],
+    [
+     "rn2",
+     "%"
+    ],
+    [
+     "root",
+     "localhost"
+    ],
+    [
+     "rr1",
+     "%"
+    ],
+    [
+     "rr2",
+     "%"
+    ],
+    [
+     "rv1",
+     "localhost"
+    ],
+    [
+     "rv2",
+     "localhost"
+    ],
+    [
+     "sp1",
+     "localhost"
+    ]
+   ],
+   "columns": [
+    "user",
+    "host"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.25
+  }
+ ]
+}

@@ -1,0 +1,429 @@
+{
+ "id": "15.6-LOOP",
+ "name": "LOOP",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.6.5.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/loop.html",
+   "topic": "[begin_label:] LOOP statement_list END LOOP [end_label] 语法；循环体由一条或多条以分号结束的语句组成；通常用 LEAVE 终止；存储函数内也可用 RETURN 终止；缺少终止语句会导致无限循环；可带标签"
+  },
+  {
+   "section": "15.6.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/statement-labels.html",
+   "topic": "LOOP 的标签规则与 end_label 约束"
+  },
+  {
+   "section": "15.6.5.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/iterate.html",
+   "topic": "ITERATE 只能在 LOOP/REPEAT/WHILE 内使用"
+  }
+ ],
+ "syntax": "[begin_label:] LOOP statement_list END LOOP [end_label]。循环体由一条或多条以分号结尾的语句组成（不能为空）；循环体反复执行直到被 LEAVE（或函数内的 RETURN）终止；没有终止语句就是无限循环（创建时不报错，调用时一直运行）；可带标签，end_label 必须与 begin_label 相同；循环可以嵌套，内层可以用 LEAVE/ITERATE 引用外层标签。",
+ "optional_items": [
+  {
+   "item": "begin_label / end_label",
+   "meaning": "循环标签",
+   "range": "begin_label 后必须跟冒号；end_label 不一致报 1310；无标签的 LOOP 可以创建但无法用 LEAVE 退出",
+   "version": "8.0.22",
+   "source": "15.6.2"
+  },
+  {
+   "item": "statement_list",
+   "meaning": "循环体",
+   "range": "至少一条语句；空循环体（LOOP END LOOP 或 LOOP ; END LOOP）报 1064",
+   "version": "8.0.22",
+   "source": "15.6.5.5"
+  }
+ ],
+ "branches": [
+  {
+   "form": "lp: LOOP SET i = i + 1; IF i >= n THEN LEAVE lp; END IF; END LOOP lp",
+   "subject": "带计数器的循环",
+   "preconditions": [
+    "宿主是存储过程",
+    "用计数器与尾部语句验证迭代次数"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE ploop2(n INT) BEGIN DECLARE i INT DEFAULT 0; lp: LOOP SET i = i + 1; IF i >= n THEN LEAVE lp; END IF; END LOOP lp; SET @i2 = i; END",
+   "variations": [
+    {
+     "axis": "终止",
+     "replace": "首轮就 LEAVE（n=1）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "终止",
+     "replace": "条件一开始就成立（n=0）",
+     "kind": "边界"
+    },
+    {
+     "axis": "终止",
+     "replace": "循环体末尾才 LEAVE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "循环体",
+     "replace": "循环体含多条语句（拼接字符串）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "结构",
+     "replace": "最小形式：lp: LOOP LEAVE lp; END LOOP lp",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "n=3 时循环体执行 3 次（i=3）；n=1 时执行 1 次；n=0 时仍执行 1 次（LOOP 没有入口条件）",
+    "最小形式首轮即离开，循环后的语句继续执行",
+    "多条语句按顺序累积（拼接得到 '123'）",
+    "定义文本保留在 SHOW CREATE PROCEDURE 中"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/loop.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      29,
+      30,
+      31,
+      48
+     ],
+     "proves": "最小形式首轮 LEAVE 后 @a1='done'；计数循环 n=3/1/0 分别得到 3/1/1；多语句循环拼接得到 '123'；SHOW CREATE PROCEDURE 保留定义"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-LOOP#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "ol: LOOP ... il: LOOP ... END LOOP il; END LOOP ol",
+   "subject": "嵌套循环与标签跳转",
+   "preconditions": [
+    "两层循环各有标签"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE ploop3() BEGIN DECLARE i INT DEFAULT 0; DECLARE j INT DEFAULT 0; DECLARE total INT DEFAULT 0; ol: LOOP SET i = i + 1; IF i > 2 THEN LEAVE ol; END IF; il: LOOP SET j = j + 1; IF j > 2 THEN SET j = 0; LEAVE il; END IF; SET total = total + 1; END LOOP il; END LOOP ol; SET @t3 = total; SET @i3 = i; SET @j3 = j; END",
+   "variations": [
+    {
+     "axis": "跳转",
+     "replace": "内层用 ITERATE 外层标签",
+     "kind": "单因素"
+    },
+    {
+     "axis": "结构",
+     "replace": "循环内放一个带标签的块并 LEAVE 该块",
+     "kind": "单因素"
+    },
+    {
+     "axis": "结构",
+     "replace": "连续两个循环（先 l1 后 l2）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "结构",
+     "replace": "LOOP 嵌套在 WHILE 内",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "外层 3 轮、内层每轮 2 次有效计数，total=4，退出时 i=3、j=0",
+    "循环内的块被 LEAVE 后循环继续，@inner10 保持最后一次赋值",
+    "连续两个循环按顺序执行（i=12）",
+    "WHILE 内的 LOOP 每次内层执行到 n>=2 就离开，外层继续（i=3、n=4）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/loop.json",
+     "seq": [
+      13,
+      14,
+      15,
+      22,
+      23,
+      24,
+      32,
+      33,
+      34,
+      35,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47
+     ],
+     "proves": "嵌套循环得到 i=3/j=0/total=4；ITERATE 版得到 i=6/n=3；循环内块 LEAVE 后 @inner10=3、i=3；连续两个循环 i=12；WHILE 内嵌 LOOP 得到 i=3/n=4"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-LOOP#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "LOOP ... END LOOP（没有终止语句 / 没有标签）",
+   "subject": "缺少终止条件的循环",
+   "preconditions": [
+    "宿主是存储过程或函数",
+    "只创建不调用，避免无限循环"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE ploop6() BEGIN lp: LOOP SET @x = 1; END LOOP lp; END",
+   "variations": [
+    {
+     "axis": "终止",
+     "replace": "无标签 LOOP（无法 LEAVE，只能靠外部中断）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "终止",
+     "replace": "函数内用 RETURN 退出循环",
+     "kind": "单因素"
+    },
+    {
+     "axis": "终止",
+     "replace": "函数内 RETURN 条件永不成立（参数为 0）",
+     "kind": "边界"
+    },
+    {
+     "axis": "语法",
+     "replace": "空循环体 LOOP END LOOP / LOOP ; END LOOP",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "循环内写不带标签的 LEAVE",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "标签",
+     "replace": "end_label 与 begin_label 不一致",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "没有终止语句的 LOOP 可以创建（ROUTINES 中存在），调用会一直运行",
+    "无标签 LOOP 同样可创建，但因为没有标签可引用而无法用 LEAVE 退出",
+    "函数内可用 RETURN 直接退出循环；RETURN 条件永不成立时函数一直循环（本轮被客户端读超时打断，errno=2013）",
+    "空循环体与不带标签的 LEAVE 报 1064；end_label 不一致报 1310"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/loop.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      25,
+      26,
+      27,
+      28
+     ],
+     "proves": "空循环体两种写法 1064；不带标签的 LEAVE 1064；无标签 LOOP 与无终止语句 LOOP 均可创建且 ROUTINES 中存在；end_label 不一致 1310；函数内 RETURN 退出循环返回 3；floop1(0) 因 RETURN 条件永不成立而一直循环，客户端读超时（2013，非服务端错误码）"
+    }
+   ],
+   "unknown": [
+    "未测：服务端是否有语句级超时可中断死循环（需 max_execution_time 等设置）"
+   ],
+   "branch_id": "15.6-LOOP#B3",
+   "citation": "restricted"
+  },
+  {
+   "form": "LOOP 在触发器与事件体内",
+   "subject": "不同宿主中的 LOOP",
+   "preconditions": [
+    "宿主是触发器或事件"
+   ],
+   "setup": [
+    "CREATE TABLE tloop(id INT PRIMARY KEY, a INT) ENGINE=InnoDB"
+   ],
+   "action": "CREATE TRIGGER trg_loop BEFORE INSERT ON tloop FOR EACH ROW BEGIN DECLARE i INT DEFAULT 0; lp: LOOP SET i = i + 1; IF i >= 3 THEN LEAVE lp; END IF; END LOOP lp; SET NEW.a = i; END",
+   "variations": [
+    {
+     "axis": "宿主",
+     "replace": "CREATE EVENT ... DO BEGIN lp: LOOP LEAVE lp; END LOOP lp; END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "存储函数内用 LOOP + RETURN",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "触发器体内循环 3 轮后写 NEW.a=3，插入成功",
+    "事件体中的 LOOP 定义可保存（事件 DISABLE，未调度执行）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/loop.json",
+     "seq": [
+      36,
+      37,
+      38,
+      39,
+      40,
+      41
+     ],
+     "proves": "触发器体内 LOOP 三轮后 NEW.a=3；事件体 LOOP 定义保存在 EVENTS 中"
+    }
+   ],
+   "unknown": [
+    "未测：事件被调度执行时 LOOP 的行为"
+   ],
+   "branch_id": "15.6-LOOP#B4",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "终止方式",
+   "normal": [
+    "LEAVE 标签",
+    "函数内 RETURN"
+   ],
+   "boundary": [
+    "首轮即离开",
+    "条件一开始就成立"
+   ],
+   "abnormal": [
+    "没有终止语句（死循环）",
+    "无标签无法 LEAVE"
+   ],
+   "note": "LOOP 没有入口条件，至少执行一次"
+  },
+  {
+   "axis": "循环体",
+   "normal": [
+    "单条语句",
+    "多条语句",
+    "内嵌块"
+   ],
+   "boundary": [
+    "循环体末尾 LEAVE"
+   ],
+   "abnormal": [
+    "空循环体 1064"
+   ],
+   "note": "statement_list 不能为空"
+  },
+  {
+   "axis": "嵌套",
+   "normal": [
+    "单层",
+    "双层",
+    "LOOP 嵌在 WHILE 内"
+   ],
+   "boundary": [
+    "连续两个循环"
+   ],
+   "abnormal": [
+    "嵌套同名标签 1309"
+   ],
+   "note": "内层可引用外层标签"
+  },
+  {
+   "axis": "标签",
+   "normal": [
+    "带配对标签",
+    "只带 begin_label"
+   ],
+   "boundary": [
+    "无标签"
+   ],
+   "abnormal": [
+    "end_label 不一致 1310",
+    "不带标签的 LEAVE 1064"
+   ],
+   "note": "无标签就无法 LEAVE"
+  },
+  {
+   "axis": "宿主",
+   "normal": [
+    "存储过程",
+    "存储函数",
+    "触发器",
+    "事件"
+   ],
+   "boundary": [
+    "事件仅保存定义"
+   ],
+   "abnormal": [
+    "死循环函数导致客户端超时"
+   ],
+   "note": "函数可用 RETURN 退出"
+  }
+ ],
+ "combinable": [
+  "与 LEAVE / ITERATE 组合控制循环",
+  "与 IF / CASE 组合决定终止时机",
+  "与 DECLARE 局部变量计数器、字符串累积组合",
+  "与触发器/函数/事件宿主组合",
+  "与 SIGNAL/DECLARE HANDLER 组合：循环体内 SIGNAL 可被处理器捕获或传播（见 15.6-SIGNAL/15.6-DECLARE-HANDLER 条目）"
+ ],
+ "exclusive": [
+  "LOOP 没有入口条件，循环体至少执行一次（与 WHILE 不同）",
+  "循环体不能为空",
+  "无标签的 LOOP 无法用 LEAVE 退出（LEAVE 必须带标签）",
+  "缺少终止语句就是无限循环，创建时不报错"
+ ],
+ "version_limits": [
+  "8.0.22 中空循环体与不带标签的 LEAVE 都在创建时报 1064",
+  "8.0.22 中没有终止语句的 LOOP 可以创建成功，调用时才表现为死循环（本轮用客户端读超时 2013 观察到）",
+  "8.0.22 中函数内可用 RETURN 直接退出 LOOP"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S2/loop.json",
+   "work/evidence/F2/signal.json"
+  ],
+  "notes": "已实测：最小形式、计数循环（n=3/1/0）、多语句循环、嵌套与标签跳转、循环内块、连续两个循环、LOOP 嵌在 WHILE 内、空循环体 1064、不带标签 LEAVE 1064、end_label 1310、无终止语句/无标签 LOOP 可创建、函数 RETURN 退出、触发器与事件宿主。loop.json seq 28 的 2013 是 probe 客户端读超时（floop1(0) 死循环），不是服务端错误码。"
+ },
+ "omissions": [
+  "未展开：服务端语句级超时对死循环的影响",
+  "未展开：事件被调度执行时的 LOOP",
+  "未展开：LOOP 与游标 + NOT FOUND 处理器的标准写法（归 FETCH/DECLARE CURSOR 条目）"
+ ],
+ "next": [
+  "补测 max_execution_time 或 kill 对死循环的作用",
+  "与游标条目合并验证 read_loop: LOOP ... FETCH ... END LOOP 写法"
+ ],
+ "notes_for_integrator": "loop.json seq 28（floop1(0)）是刻意构造的死循环，probe 客户端在 30 秒读超时后断开并自动重连（后续步骤正常），引用时不要把 2013 当成服务端错误。",
+ "card": {
+  "form": "[标签:] LOOP 语句 END LOOP",
+  "aliases": "-",
+  "axes": "终止=首轮 LEAVE|计数后 LEAVE|函数 RETURN|无终止语句；循环体=单语句|多语句|内嵌块|空；嵌套=单层|双层|嵌在 WHILE 内|连续两个；标签=配对|只 begin_label|无标签|不一致；宿主=过程|函数|触发器|事件",
+  "variants": "改变终止，对比首轮、计数后与无终止语句；改变循环体，对比单语句、多语句与空循环体；改变嵌套，对比单层、双层与 WHILE 内嵌；改变标签，对比配对、无标签与不一致",
+  "check": "核对迭代次数、尾部语句执行次数、计数器与拼接结果、错误码 1064/1310、ROUTINES 中是否存在、死循环是否导致客户端超时",
+  "limits": "存储程序内使用；循环体不能为空；必须带标签才能 LEAVE；无终止语句会死循环，测试时需设保护"
+ }
+}

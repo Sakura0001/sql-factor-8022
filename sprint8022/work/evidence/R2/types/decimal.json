@@ -1,0 +1,346 @@
+{
+ "label": "R2 高频类型复核：DECIMAL(5,2) 边界/舍入读回与严格模式越界（13-DECIMAL#B1）",
+ "run_id": "probe-20261216T043951Z-b0c8bd",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-8b5ensqq/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.49
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.37
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "create_d52",
+   "sql": "CREATE TABLE d52(a DECIMAL(5,2)) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 6.71,
+   "errno_ok": true
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "d52_meta",
+   "sql": "SELECT COLUMN_TYPE, NUMERIC_PRECISION, NUMERIC_SCALE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='d52'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "decimal(5,2)",
+     5,
+     2
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "decimal(5,2)",
+     5,
+     2
+    ]
+   ],
+   "columns": [
+    "COLUMN_TYPE",
+    "NUMERIC_PRECISION",
+    "NUMERIC_SCALE"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.91,
+   "rows_ok": true
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "d52_bounds",
+   "sql": "INSERT INTO d52 VALUES (-999.99),(999.99),(0),(NULL)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 4,
+   "duration_ms": 3.06,
+   "errno_ok": true
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "d52_round",
+   "sql": "INSERT INTO d52 VALUES (1.005),(1.004),(-1.005)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 3,
+   "warnings": [
+    [
+     "Note",
+     1265,
+     "Data truncated for column 'a' at row 1"
+    ],
+    [
+     "Note",
+     1265,
+     "Data truncated for column 'a' at row 2"
+    ],
+    [
+     "Note",
+     1265,
+     "Data truncated for column 'a' at row 3"
+    ]
+   ],
+   "row_count": 3,
+   "duration_ms": 0.38,
+   "errno_ok": true
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "d52_readback",
+   "sql": "SELECT a, CAST(a AS CHAR), a IS NULL FROM d52 ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     null,
+     null,
+     1
+    ],
+    [
+     "-999.99",
+     "-999.99",
+     0
+    ],
+    [
+     "-1.01",
+     "-1.01",
+     0
+    ],
+    [
+     "0.00",
+     "0.00",
+     0
+    ],
+    [
+     "1.00",
+     "1.00",
+     0
+    ],
+    [
+     "1.01",
+     "1.01",
+     0
+    ],
+    [
+     "999.99",
+     "999.99",
+     0
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 7,
+   "rows": [
+    [
+     null,
+     null,
+     1
+    ],
+    [
+     "-999.99",
+     "-999.99",
+     0
+    ],
+    [
+     "-1.01",
+     "-1.01",
+     0
+    ],
+    [
+     "0.00",
+     "0.00",
+     0
+    ],
+    [
+     "1.00",
+     "1.00",
+     0
+    ],
+    [
+     "1.01",
+     "1.01",
+     0
+    ],
+    [
+     "999.99",
+     "999.99",
+     0
+    ]
+   ],
+   "columns": [
+    "a",
+    "CAST(a AS CHAR)",
+    "a IS NULL"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.51,
+   "rows_ok": true
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "d52_count",
+   "sql": "SELECT COUNT(*), COUNT(a), SUM(a IS NULL) FROM d52",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     7,
+     6,
+     "1"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     7,
+     6,
+     "1"
+    ]
+   ],
+   "columns": [
+    "COUNT(*)",
+    "COUNT(a)",
+    "SUM(a IS NULL)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.3,
+   "rows_ok": true
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "d52_over",
+   "sql": "INSERT INTO d52 VALUES (1000)",
+   "expect_errno": 1264,
+   "expect_rows": null,
+   "errno": 1264,
+   "message": "Out of range value for column 'a' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1264,
+     "Out of range value for column 'a' at row 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.24,
+   "errno_ok": true
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "d52_round_over",
+   "sql": "INSERT INTO d52 VALUES (999.995)",
+   "expect_errno": 1264,
+   "expect_rows": null,
+   "errno": 1264,
+   "message": "Out of range value for column 'a' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1264,
+     "Out of range value for column 'a' at row 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16,
+   "errno_ok": true
+  }
+ ]
+}

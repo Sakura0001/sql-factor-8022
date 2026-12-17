@@ -1,0 +1,146 @@
+{
+ "label": "R4 replay S7",
+ "connect": {
+  "autocommit": false
+ },
+ "steps": [
+  {
+   "label": "setup.db",
+   "sql": "CREATE DATABASE r3s7",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.use",
+   "sql": "USE r3s7",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t1",
+   "sql": "CREATE TABLE t1(a INT, b INT, c INT AS (a+b)) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.t1_meta",
+   "sql": "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, EXTRA, GENERATION_EXPRESSION FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='t1' ORDER BY ORDINAL_POSITION",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     "a",
+     "int",
+     "YES",
+     null,
+     "",
+     ""
+    ],
+    [
+     "b",
+     "int",
+     "YES",
+     null,
+     "",
+     ""
+    ],
+    [
+     "c",
+     "int",
+     "YES",
+     null,
+     "VIRTUAL GENERATED",
+     "(`a` + `b`)"
+    ]
+   ]
+  },
+  {
+   "label": "action.t1_insert",
+   "sql": "INSERT INTO t1(a,b) VALUES (1,2),(3,4)",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.t1_rows",
+   "sql": "SELECT a,b,c FROM t1 ORDER BY a",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     3,
+     4,
+     7
+    ]
+   ]
+  },
+  {
+   "label": "action.write_gen",
+   "sql": "INSERT INTO t1(a,b,c) VALUES (1,1,99)",
+   "expect_errno": 3105
+  },
+  {
+   "label": "action.update_gen",
+   "sql": "UPDATE t1 SET c=5 WHERE a=1",
+   "expect_errno": 3105
+  },
+  {
+   "label": "action.update_base",
+   "sql": "UPDATE t1 SET a=10 WHERE b=2",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.t1_after_update",
+   "sql": "SELECT a,b,c FROM t1 ORDER BY b",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     10,
+     2,
+     12
+    ],
+    [
+     3,
+     4,
+     7
+    ]
+   ]
+  },
+  {
+   "label": "variation.t2",
+   "sql": "CREATE TABLE t2(a INT, g INT GENERATED ALWAYS AS (a*2) STORED, v INT GENERATED ALWAYS AS (a+1) VIRTUAL) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "action.t2_insert",
+   "sql": "INSERT INTO t2(a) VALUES (5)",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.t2_rows",
+   "sql": "SELECT a,g,v FROM t2",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     5,
+     10,
+     6
+    ]
+   ]
+  },
+  {
+   "label": "variation.t17",
+   "sql": "CREATE TABLE t17(a INT, g INT AS (a+1) VIRTUAL, INDEX idx_g (g)) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.t17_index",
+   "sql": "SELECT INDEX_NAME, COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='t17' ORDER BY INDEX_NAME",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     "idx_g",
+     "g"
+    ]
+   ]
+  }
+ ]
+}

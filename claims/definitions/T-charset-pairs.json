@@ -1,0 +1,120 @@
+{
+  "package": "T-charset-pairs",
+  "claims": [
+    {
+      "claim_id": "clm.T-charset-pairs.roundtrip",
+      "statement": "8.0.22 的 272 个字符集/排序规则配对中，除 binary/binary 外的 271 个可建 VARCHAR(4) 列并完成 A 往返：CONVERT(b USING utf8mb4) 的 HEX 为 41，CHARSET(b)/COLLATION(b) 与实例清单一致。",
+      "conditions": {
+        "column": "VARCHAR(4) CHARACTER SET <cs> COLLATE <coll>",
+        "value": "_utf8mb4'A'",
+        "table": "InnoDB ROW_FORMAT=DYNAMIC 单列",
+        "sql_mode": "实例默认",
+        "excluded": "binary/binary（单独记为 clm.T-charset-pairs.binary-metadata-null）"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "A 转回 utf8mb4 应为 0x41；列字符集与排序规则应等于清单中的规范名（计划 step.basis）。s03 的 rows 判据同时断言 HEX、CHARSET(b)、COLLATION(b)。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-charset-pairs.pair-roundtrip",
+            "factors_not": {
+              "fac.T-charset-pairs.pair": "lvl.T-charset-pairs.pair.binary-binary"
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b VARCHAR(4) CHARACTER SET",
+              "actual_errno": 0
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES (_utf8mb4'A')",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(CONVERT(b USING utf8mb4)), CHARSET(b), COLLATION(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "271 个配对用例（用 factors_not 排除 binary/binary，不依赖用例终态）：s01 建表、s02 写入均 errno=0；s03 的 rows 判据为 (41, <规范字符集名>, <规范排序规则名>)。s04（information_schema.COLUMNS 元数据）不在本结论表述范围内，未引用。"
+        }
+      ]
+    },
+    {
+      "claim_id": "clm.T-charset-pairs.binary-metadata-null",
+      "statement": "binary 字符集的列在 information_schema.COLUMNS 中 CHARACTER_SET_NAME 与 COLLATION_NAME 均为 NULL，而同一列的 CHARSET() 与 COLLATION() 返回 binary。",
+      "conditions": {
+        "pair": "binary / binary",
+        "column": "VARCHAR(4) CHARACTER SET binary COLLATE binary",
+        "value": "_utf8mb4'A'",
+        "table": "InnoDB ROW_FORMAT=DYNAMIC 单列",
+        "sql_mode": "实例默认"
+      },
+      "status": "conflict",
+      "independent_criterion": false,
+      "assertion_scope": "behavior",
+      "conflict_basis": "计划判据要求列元数据与实例清单一致（s04 期望 CHARACTER_SET_NAME/COLLATION_NAME 为 binary/binary）；实测两处元数据互相不一致，需人工复核。reviews/diagnostics-review-8022 复核认为：手册 13.3.1「Specifying the CHARACTER SET binary attribute for a character string data type causes the column to be created as the corresponding binary string data type」与 I_S COLUMNS「CHARACTER_SET_NAME / COLLATION_NAME：For character string columns」可解释实测 NULL，证据指向用例 s04 的判据与手册不一致，而不是数据库行为异常；但按要求不得把预期改成实测值，保持 mismatch/conflict，待修正用例规格（proposals.json P-CHARSET-01）。",
+      "evidence": [
+        {
+          "select": {
+            "factors": {
+              "fac.T-charset-pairs.pair": "lvl.T-charset-pairs.pair.binary-binary"
+            }
+          },
+          "steps": [
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(CONVERT(b USING utf8mb4)), CHARSET(b), COLLATION(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s04",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT CHARACTER_SET_NAME, COLLATION_NAME FROM information_schema.COLUMNS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "binary/binary 用例（终态 mismatch）：s03 的 rows 判据为 (41, binary, binary) 且 verdict=match；s04 期望 (binary, binary)、实测 (null, null)、verdict=mismatch。"
+        }
+      ],
+      "notes": [
+        "不得改写为通过：s04 的 mismatch 保持原状态，实测 NULL 只作为 contrary_evidence 记录。",
+        "同一用例的 s03（CHARSET()/COLLATION() 返回 binary）判据成立，但所在用例终态为 mismatch，按步骤级契约不能作为 supporting。"
+      ]
+    },
+    {
+      "claim_id": "clm.T-charset-pairs.count",
+      "statement": "8.0.22 的排序规则配对数为 272（本包 pair-roundtrip 场景共 272 个用例，resolved 的 (charset, collation) 与 collation_id 各 272 个且互不重复）；8.0.45 历史快照为 286，两者不同，历史清单不可直接迁移。",
+      "conditions": {
+        "source": "pair-roundtrip 场景的用例分母 / information_schema.COLLATIONS",
+        "target": "8.0.22"
+      },
+      "status": "observed",
+      "independent_criterion": false,
+      "assertion_scope": "declaration",
+      "criterion_note": "数量来自实例清单与用例分母本身。本包没有任何步骤以「计数」为独立判据（各用例步骤只断言本配对的建表、写入与回读），因此无法给出步骤级证据，按观察记录。",
+      "select": {
+        "scenario_id": "scn.T-charset-pairs.pair-roundtrip"
+      },
+      "notes": [
+        "本条没有 evidence 选择器：找不到能支撑「272」这一步级断言的步骤，故不硬绑；沿用用例级 select 仅用于保留 observed 状态与 272 个用例清单。",
+        "若要把本条升级为步骤级证据，需要在计划中新增一个以 COUNT(*) 为 rows 判据的步骤（例如 SELECT COUNT(*) FROM information_schema.COLLATIONS），属计划改动，由主智能体决定。",
+        "跨包旁证：T-charset-inventory 的清单步骤返回 272 行排序规则（同样无独立判据）。"
+      ]
+    }
+  ]
+}

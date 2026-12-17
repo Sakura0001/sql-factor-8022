@@ -1,0 +1,1360 @@
+{
+  "package": "T-type-mediumint",
+  "claims": [
+    {
+      "claim_id": "clm.T-type-mediumint.declaration-forms",
+      "statement": "MEDIUMINT 在 8.0.22 上可声明为裸类型、UNSIGNED、显示宽度与 NOT NULL：四种声明的建表都被接受；information_schema 中 DATA_TYPE 均为 mediumint，MEDIUMINT(9) 的 COLUMN_TYPE 为 mediumint（不含显示宽度），UNSIGNED 形式的 COLUMN_TYPE 为 mediumint unsigned，NOT NULL 形式的 IS_NULLABLE 为 NO。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "declarations": "bare / unsigned / display-width / not-null",
+        "sql_mode": "instance-default"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "MySQL 8.0 手册 13.1.3 Integer Types（声明形式）与显示宽度自 8.0.17 起弃用的说明：显示宽度不再出现在 COLUMN_TYPE 中；步骤 s02 的行断言直接验证元数据。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_id": "scn.T-type-mediumint.declaration"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-mediumint.declaration": [
+                "lvl.T-type-mediumint.declaration.bare",
+                "lvl.T-type-mediumint.declaration.unsigned",
+                "lvl.T-type-mediumint.declaration.display-width",
+                "lvl.T-type-mediumint.declaration.not-null"
+              ]
+            },
+            "scenario_id": "scn.T-type-mediumint.declaration"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b "
+            },
+            {
+              "step": "s02",
+              "expect_phase": "observe",
+              "sql_contains": "information_schema.COLUMNS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "四种声明的建表被接受（s01）；元数据查询 s02 的行断言验证 DATA_TYPE / COLUMN_TYPE / IS_NULLABLE"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.signed-range",
+      "statement": "MEDIUMINT 的手册有符号下界 -8388608 与上界 8388607 均可写入，并原样回读为同样的整数。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "declaration": "裸类型（默认有符号，可空）",
+        "sql_mode": "strict",
+        "inputs": "-8388608 / 8388607"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "MySQL 8.0 手册 13.1.3 Integer Types：各整数类型的有符号取值范围；步骤 s03 的行断言直接验证“写入值 == 回读值”。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_id": "scn.T-type-mediumint.value-boundary"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-mediumint.value": [
+                "lvl.T-type-mediumint.value.min",
+                "lvl.T-type-mediumint.value.max"
+              ]
+            },
+            "scenario_id": "scn.T-type-mediumint.value-boundary"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "边界值写入成功（s02）并按原值回读（s03 行断言）"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.signed-out-of-range-strict",
+      "statement": "向 MEDIUMINT 写入越过有符号边界 -8388608..8388607 的值（-8388609、8388608），在严格模式下被拒绝并报 1264。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "declaration": "裸类型（默认有符号，可空）",
+        "sql_mode": "STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+        "inputs": "-8388609 / 8388608"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "MySQL 8.0 手册 13.1.3 Integer Types（取值范围）与 5.1.11 Server SQL Modes：严格模式下越界值报错 ER_WARN_DATA_OUT_OF_RANGE（1264）；步骤 s02 的 error_class=out_of_range 判据要求错误号属于 {1264}。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_id": "scn.T-type-mediumint.value-boundary"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-mediumint.value": [
+                "lvl.T-type-mediumint.value.below-min-strict",
+                "lvl.T-type-mediumint.value.above-max-strict"
+              ]
+            },
+            "scenario_id": "scn.T-type-mediumint.value-boundary"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "actual_errno": 1264
+            }
+          ],
+          "note": "越界写入在严格模式被拒绝，错误号 1264"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.signed-out-of-range-nonstrict",
+      "statement": "在非严格模式（sql_mode=NO_ENGINE_SUBSTITUTION）下向 MEDIUMINT 写入越界值 -8388609、8388608：语句成功并产生 1264 警告，列中实际保存的是边界值 -8388608、8388607。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "declaration": "裸类型（默认有符号，可空）",
+        "sql_mode": "NO_ENGINE_SUBSTITUTION",
+        "inputs": "-8388609 / 8388608"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "MySQL 8.0 手册 5.1.11 Server SQL Modes：非严格模式下越界值被截断到边界并告警；s02 的 warning_subset=[1264] 与 s03 的行断言共同验证“截断到边界”。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_id": "scn.T-type-mediumint.value-boundary"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-mediumint.value": [
+                "lvl.T-type-mediumint.value.below-min-loose",
+                "lvl.T-type-mediumint.value.above-max-loose"
+              ]
+            },
+            "scenario_id": "scn.T-type-mediumint.value-boundary"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "criterion_keys": [
+                "warning_subset"
+              ]
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "写入成功并带 1264 警告（s02），回读为边界值（s03 行断言）"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.unsigned-range",
+      "statement": "MEDIUMINT UNSIGNED 的手册下界 0 与上界 16777215 均可写入，并原样回读为同样的整数。",
+      "conditions": {
+        "type": "MEDIUMINT UNSIGNED",
+        "declaration": "MEDIUMINT UNSIGNED（可空）",
+        "sql_mode": "strict",
+        "inputs": "0 / 16777215"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "MySQL 8.0 手册 13.1.3 Integer Types：UNSIGNED 使下界为 0、上界为 16777215；步骤 s03 的行断言直接验证“写入值 == 回读值”。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "factors": {},
+        "scenario_id": "scn.T-type-mediumint.value-boundary"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-mediumint.value": [
+                "lvl.T-type-mediumint.value.unsigned-min",
+                "lvl.T-type-mediumint.value.unsigned-max"
+              ]
+            },
+            "scenario_id": "scn.T-type-mediumint.value-boundary"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "无符号边界值写入成功（s02）并按原值回读（s03 行断言）"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.unsigned-below-min-strict",
+      "statement": "向 MEDIUMINT UNSIGNED 写入低于下界 0 的值（-1），在严格模式下被拒绝并报 1264。",
+      "conditions": {
+        "type": "MEDIUMINT UNSIGNED",
+        "declaration": "MEDIUMINT UNSIGNED（可空）",
+        "sql_mode": "STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+        "inputs": "-1"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "MySQL 8.0 手册 13.1.3 Integer Types（UNSIGNED 下界为 0）与 5.1.11 Server SQL Modes：严格模式下越界值报 1264。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "factors": {},
+        "scenario_id": "scn.T-type-mediumint.value-boundary"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-mediumint.value": [
+                "lvl.T-type-mediumint.value.unsigned-below-min"
+              ]
+            },
+            "scenario_id": "scn.T-type-mediumint.value-boundary"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "actual_errno": 1264
+            }
+          ],
+          "note": "低于无符号下界的写入在严格模式被拒绝，错误号 1264"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.invalid-text",
+      "statement": "向 MEDIUMINT 写入非数字文本 'abc'，在严格模式下被拒绝并报 1366。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "declaration": "裸类型（默认有符号，可空）",
+        "sql_mode": "STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+        "input": "'abc'"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "MySQL 8.0 手册 5.1.11 Server SQL Modes 与 13.2 Type Conversion：严格模式下非法整数值报 ER_TRUNCATED_WRONG_VALUE_FOR_FIELD（1366）。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_id": "scn.T-type-mediumint.value-boundary"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-mediumint.value": [
+                "lvl.T-type-mediumint.value.text-invalid-strict"
+              ]
+            },
+            "scenario_id": "scn.T-type-mediumint.value-boundary"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "actual_errno": 1366
+            }
+          ],
+          "note": "非法文本写入在严格模式被拒绝，错误号 1366"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.invalid-text-nonstrict",
+      "statement": "在非严格模式（sql_mode=NO_ENGINE_SUBSTITUTION）下向 MEDIUMINT 写入非数字文本 'abc'：语句成功并产生 1366 警告，列中实际保存的是 0。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "declaration": "裸类型（默认有符号，可空）",
+        "sql_mode": "NO_ENGINE_SUBSTITUTION",
+        "input": "'abc'"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "MySQL 8.0 手册 5.1.11 Server SQL Modes：非严格模式下非法值被转换为 0 并告警；s02 的 warning_subset=[1366] 与 s03 的行断言共同验证。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_id": "scn.T-type-mediumint.value-boundary"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-mediumint.value": [
+                "lvl.T-type-mediumint.value.text-invalid-loose"
+              ]
+            },
+            "scenario_id": "scn.T-type-mediumint.value-boundary"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "criterion_keys": [
+                "warning_subset"
+              ]
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "写入成功并带 1366 警告（s02），回读为 0（s03 行断言）"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.null-order",
+      "statement": "MEDIUMINT 升序排序（ORDER BY b, id）时 NULL 排在所有非 NULL 值之前，非 NULL 值按数值升序排列（-8388608 < 0 < 8388607）。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "declaration": "裸类型 MEDIUMINT（可空）",
+        "order": "ORDER BY b, id",
+        "inputs": "NULL / -8388608 / 0 / 8388607"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "MySQL 8.0 手册 9.2.3 Working with NULL Values：ORDER BY ... ASC 时 NULL 排在最前；步骤 s03 的行断言直接验证排序结果。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_id": "scn.T-type-mediumint.compare"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-mediumint.compare": [
+                "lvl.T-type-mediumint.compare.order-with-null"
+              ]
+            },
+            "scenario_id": "scn.T-type-mediumint.compare"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "ORDER BY b, id",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "四行写入成功（s02）；排序查询 s03 的行断言给出 id 顺序 [1,2,3,4]，即 NULL 行（id=1）排在最前，其余按数值升序"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.zerofill-declaration",
+      "statement": "MEDIUMINT(9) ZEROFILL 的建表在 8.0.22 上被接受：information_schema.COLUMNS 中 DATA_TYPE 为 mediumint。",
+      "conditions": {
+        "type": "MEDIUMINT(9) ZEROFILL",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "sql_mode": "instance-default"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "MySQL 8.0 手册 13.1.1 Numeric Data Type Syntax（显示宽度上限 255、ZEROFILL 自动加 UNSIGNED、8.0.17 起 ZEROFILL 与显示宽度弃用）与 13.1.6 Numeric Type Attributes；步骤 s02 的行断言直接验证 DATA_TYPE。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_id": "scn.T-type-mediumint.declaration"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-mediumint.declaration": [
+                "lvl.T-type-mediumint.declaration.zerofill"
+              ]
+            },
+            "scenario_id": "scn.T-type-mediumint.declaration"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b "
+            },
+            {
+              "step": "s02",
+              "expect_phase": "observe",
+              "sql_contains": "information_schema.COLUMNS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "ZEROFILL 声明的建表被接受（s01）；元数据查询 s02 的行断言只验证 DATA_TYPE"
+        }
+      ],
+      "notes": [
+        "只断言 DATA_TYPE：s02 判据中 COLUMN_TYPE 为 any、s03（SHOW CREATE TABLE）没有判据，s01 的判据为空（只验证语句未报错），因此 COLUMN_TYPE 的归一化形式与 1681 弃用告警都不写入结论。",
+        "反例：同一包 declaration.width-too-large（见结论 display-width-too-large）显示显示宽度超过 255 时建表被拒绝。"
+      ],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.display-width-too-large",
+      "statement": "MEDIUMINT(999) 的建表在 8.0.22 上被拒绝：步骤 s01 的独立判据为 error_class=display_width（实测错误号 1439）。",
+      "conditions": {
+        "type": "MEDIUMINT(999)",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "sql_mode": "instance-default"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "MySQL 8.0 手册 13.1.1 Numeric Data Type Syntax：整数显示宽度上限为 255；步骤 s01 的 error_class 判据直接验证被拒绝，actual_errno 只用于保证结论写出的错误号与实测一致（只收紧、不放宽）。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_id": "scn.T-type-mediumint.declaration"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-mediumint.declaration": [
+                "lvl.T-type-mediumint.declaration.width-too-large"
+              ]
+            },
+            "scenario_id": "scn.T-type-mediumint.declaration"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b MEDIUMINT(999)",
+              "criterion_keys": [
+                "error_class"
+              ],
+              "actual_errno": 1439
+            }
+          ],
+          "note": "MEDIUMINT(999) 的建表被拒绝：判据为 display_width，实测错误号 1439（s01）"
+        }
+      ],
+      "notes": [
+        "错误号 1439 是实测值，判据只声明 error_class=display_width；步骤选择器用 actual_errno=1439 约束，避免结论文字与实测不一致。",
+        "反例：同包 declaration.zerofill / display-width 显示宽度在 255 以内时建表被接受。"
+      ],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.zero-and-negative-zero",
+      "statement": "严格模式下向 MEDIUMINT 写入 0 与 -0 均成功（语句未报错），回读均为整数 0。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "declaration": "裸类型 MEDIUMINT（可空）",
+        "sql_mode": "STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+        "inputs": "0 / -0"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "MySQL 8.0 手册 13.1.2 Integer Types：各整数类型的取值范围包含 0，-0 与 0 是同一个整数；步骤 s03 的行断言直接验证回读值。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_id": "scn.T-type-mediumint.value-boundary"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-mediumint.value": [
+                "lvl.T-type-mediumint.value.zero",
+                "lvl.T-type-mediumint.value.negative-zero"
+              ]
+            },
+            "scenario_id": "scn.T-type-mediumint.value-boundary"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "写入 0 与 -0 成功（s02，判据只验证语句未报错）；回读行断言均为整数 0（s03）"
+        }
+      ],
+      "notes": [
+        "s02 的判据为空（只验证语句未报错），因此结论不写「无告警」；实测诊断为空只作记录。",
+        "反例：同包 value-boundary 的 above-max-strict / below-min-strict 显示越界写入的实测结果已由该用例另行记录。"
+      ],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.text-numeric-write",
+      "statement": "严格模式下向 MEDIUMINT 写入数字文本 '12' 成功（语句未报错），回读为整数 12。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "declaration": "裸类型 MEDIUMINT（可空）",
+        "sql_mode": "STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+        "input": "'12'"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "MySQL 8.0 手册 Type Conversion（字符串按数值前缀转换为数值）：'12' 的数值前缀就是 12；步骤 s03 的行断言直接验证回读值。库内已有同源判据的先例：clm.T-type-tinyint.deep-val-invalid-text-loose（非严格模式 '12abc' 回读 12）。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_id": "scn.T-type-mediumint.value-boundary"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-mediumint.value": [
+                "lvl.T-type-mediumint.value.text-numeric"
+              ]
+            },
+            "scenario_id": "scn.T-type-mediumint.value-boundary"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "写入 '12' 成功（s02，判据只验证语句未报错）；回读行断言为整数 12（s03）"
+        }
+      ],
+      "notes": [
+        "s02 的判据为空（只验证语句未报错），因此结论不写「无告警」。",
+        "反例：同包 value-boundary 的 text-prefix-strict（'12abc'）在严格模式下的实测结果已由该用例另行记录，text-prefix-loose 在非严格模式下带告警写入 12；这两条在本库仍是观察，不构成本结论的判据来源。",
+        "待核：手册的字符串→数值前缀规则在表达式比较与列赋值中是否完全同一条，发布前建议由集成人对照 type-conversion.html 原文确认。"
+      ],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.context-generated-columns",
+      "statement": "MEDIUMINT 可作为 VIRTUAL 与 STORED 生成列的结果类型，也可作为生成列表达式的来源列：这三种声明均被接受，源列写入成功，且 information_schema.COLUMNS 中存在对应的生成列（结果类型场景下 EXTRA 含 GENERATED）。本结论不涉及生成列的具体取值。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "contexts": "生成列结果类型（VIRTUAL/STORED）与生成列表达式来源列"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：生成列的结果类型可以是任意数据类型，生成列表达式可引用同表其他列；步骤 s03 的行断言验证生成列确实出现在 information_schema.COLUMNS 中。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-mediumint.context-generated-virtual-target",
+          "scn.T-type-mediumint.context-generated-stored-target",
+          "scn.T-type-mediumint.context-generated-source"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-mediumint.context-generated-virtual-target"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "GENERATED ALWAYS AS"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t(b)"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "observe",
+              "sql_contains": "information_schema.COLUMNS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "VIRTUAL 生成列：声明被接受、源列写入成功、生成列存在且 EXTRA 含 GENERATED"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.T-type-mediumint.context-generated-stored-target"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "GENERATED ALWAYS AS"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t(b)"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "observe",
+              "sql_contains": "information_schema.COLUMNS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "STORED 生成列：声明被接受、源列写入成功、生成列存在且 EXTRA 含 GENERATED"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.T-type-mediumint.context-generated-source"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "GENERATED ALWAYS AS"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t(b)"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "observe",
+              "sql_contains": "information_schema.COLUMNS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "以 b 为来源列的生成列：声明被接受、源列写入成功、生成列存在"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.context-trigger-new",
+      "statement": "MEDIUMINT 列可在 BEFORE INSERT 触发器中通过 NEW.b 读取：触发器定义与插入均被接受，触发器内读到的 NEW.b 非 NULL（@seen IS NULL 为 0）。本结论不涉及读到的具体值。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "BEFORE INSERT 触发器读取 NEW.b"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：触发器可通过 NEW 引用普通列；s04 的行断言验证读到的值非 NULL。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-mediumint.context-trigger-new-old"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-mediumint.context-trigger-new-old"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TRIGGER"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t(b)"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "@seen IS NULL",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "触发器定义与插入被接受；s04 断言触发器读到的 NEW.b 非 NULL"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.context-view-column",
+      "statement": "MEDIUMINT 列可作为视图列：基表与视图声明均被接受。视图列的类型元数据本轮没有独立判据，不在本结论范围内。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "视图列"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：视图列沿用基表列类型；本结论只覆盖声明被接受。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-mediumint.context-view-column"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-mediumint.context-view-column"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "define",
+              "sql_contains": "CREATE VIEW v"
+            }
+          ],
+          "note": "基表与视图声明被接受"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.context-temporary-table",
+      "statement": "MEDIUMINT 列可用于临时表：声明被接受，写入一行后 COUNT(*) 为 1。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "临时表"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：临时表支持与普通表相同的列类型；s03 的行断言验证写入的行数。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-mediumint.context-temporary-table"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-mediumint.context-temporary-table"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TEMPORARY TABLE"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO tt"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "COUNT(*)",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "临时表声明被接受、写入成功、COUNT(*) 为 1"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.context-routine-parameter",
+      "statement": "MEDIUMINT 可作为存储过程参数类型：过程声明被接受（不涉及参数传递与计算行为）。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "存储过程参数"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：存储过程参数可使用任意数据类型；本结论只覆盖声明被接受。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-mediumint.context-routine-parameter"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-mediumint.context-routine-parameter"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE PROCEDURE"
+            }
+          ],
+          "note": "过程声明被接受"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.context-prepare-binding",
+      "statement": "MEDIUMINT 列可通过 SQL 级 PREPARE/EXECUTE 绑定写入：执行后 COUNT(*) 为 1。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "SQL 级 PREPARE/EXECUTE"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：SQL 级预处理可用 USING 绑定用户变量；s05 的行断言验证写入的行数。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-mediumint.context-prepare-binding"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-mediumint.context-prepare-binding"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "write",
+              "sql_contains": "EXECUTE s USING"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "read",
+              "sql_contains": "COUNT(*)",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "预处理语句准备成功、绑定执行成功、COUNT(*) 为 1"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.context-default-and-key",
+      "statement": "MEDIUMINT 列可使用 DEFAULT 字面量：CREATE TABLE t (b MEDIUMINT DEFAULT …) 声明被接受。主键、唯一索引、外键与分区键的适用性见各自的独立结论。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "DEFAULT 字面量"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：普通标量类型可使用 DEFAULT 字面量；本结论只覆盖声明被接受。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-mediumint.context-default-literal"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-mediumint.context-default-literal"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "DEFAULT"
+            }
+          ],
+          "note": "默认值声明被接受"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.context-primary-key",
+      "statement": "MEDIUMINT 列可作为主键：CREATE TABLE t (b MEDIUMINT NOT NULL PRIMARY KEY) 声明被接受。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "主键"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：主键需要 NOT NULL 且可完整索引；本结论只覆盖声明被接受。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-mediumint.context-primary-key"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-mediumint.context-primary-key"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PRIMARY KEY"
+            }
+          ],
+          "note": "主键声明被接受"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.context-index-plain",
+      "statement": "MEDIUMINT 列可直接作为普通二级索引列：声明被接受、写入成功，且 information_schema.STATISTICS 中存在该索引。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "普通索引"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：该类型可直接作为索引列；s03 的行断言验证索引确实建立。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-mediumint.context-index-plain"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-mediumint.context-index-plain"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "KEY i(b)"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t(b)"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "observe",
+              "sql_contains": "information_schema.STATISTICS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "索引声明被接受、写入成功、索引存在于元数据中"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.context-index-unique",
+      "statement": "MEDIUMINT 列可作为唯一索引列：CREATE TABLE t (b MEDIUMINT, UNIQUE KEY u(b)) 声明被接受。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "唯一索引"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：唯一索引的列类型限制与普通索引一致；本结论只覆盖声明被接受。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-mediumint.context-index-unique"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-mediumint.context-index-unique"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "UNIQUE KEY u(b)"
+            }
+          ],
+          "note": "唯一索引声明被接受"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.context-foreign-key",
+      "statement": "MEDIUMINT 列可作为外键列：父表（带唯一索引）与子表外键声明均被接受。本结论只覆盖声明被接受，不涉及外键约束的写入与级联行为。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "外键"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：外键要求两端类型一致且父表有索引；本结论只覆盖声明被接受。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-mediumint.context-foreign-key"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-mediumint.context-foreign-key"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE p"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "define",
+              "sql_contains": "FOREIGN KEY"
+            }
+          ],
+          "note": "父表与子表外键声明均被接受"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.context-partition-key",
+      "statement": "MEDIUMINT 列可作为 KEY 分区键：CREATE TABLE t (b MEDIUMINT) ENGINE=InnoDB PARTITION BY KEY(b) PARTITIONS 2 声明被接受。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "KEY 分区键"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：KEY 分区要求分区键列可索引；本结论只覆盖声明被接受。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-mediumint.context-partition-key"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-mediumint.context-partition-key"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PARTITION BY KEY"
+            }
+          ],
+          "note": "分区表声明被接受"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.context-auto-increment",
+      "statement": "MEDIUMINT 列可以声明 AUTO_INCREMENT：CREATE TABLE t (b MEDIUMINT NOT NULL AUTO_INCREMENT PRIMARY KEY) ENGINE=InnoDB ROW_FORMAT=DYNAMIC 在 8.0.22 上被接受（无错误）。本结论只覆盖声明本身，不涉及自增取值、索引或约束行为。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "context": "AUTO_INCREMENT",
+        "declaration": "MEDIUMINT NOT NULL AUTO_INCREMENT PRIMARY KEY",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "MySQL 8.0 手册 13.1.20.3 CREATE TABLE：整数或浮点列可带 AUTO_INCREMENT，且自增列必须定义为键；本样本的声明已带 PRIMARY KEY。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-mediumint.context-auto-increment"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_ids": [
+              "scn.T-type-mediumint.context-auto-increment"
+            ]
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "AUTO_INCREMENT"
+            }
+          ],
+          "note": "s01：带 PRIMARY KEY 的自增声明被接受"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-mediumint.context-observed",
+      "statement": "MEDIUMINT 在以下上下文中的实际行为已实测记录，但本库没有可独立推出的判据：表达式默认值、前缀索引。",
+      "conditions": {
+        "type": "MEDIUMINT",
+        "contexts": "default-expression / index-prefix"
+      },
+      "status": "observed",
+      "independent_criterion": false,
+      "criterion_note": "这些上下文的行为没有可独立推出的判据，只记录实测表现。",
+      "conflict_basis": null,
+      "assertion_scope": null,
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-mediumint.context-default-expression",
+          "scn.T-type-mediumint.context-index-prefix"
+        ]
+      },
+      "evidence": [],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    }
+  ]
+}

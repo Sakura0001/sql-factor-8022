@@ -1,0 +1,762 @@
+{
+ "label": "F2 补充：SIGNAL MESSAGE_TEXT 长度截断、GET DIAGNOSTICS 语句信息与无行结果、warning_count、handler 嵌套 EXIT/CONTINUE 作用域",
+ "run_id": "probe-20261216T025149Z-7cc491",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-esljskic/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.6
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE t(id INT PRIMARY KEY, a INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 4.45
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "session",
+   "sql": "INSERT INTO t VALUES (1,10),(2,20)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 3.74
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "signal long message proc",
+   "sql": "CREATE PROCEDURE s_long() BEGIN\n DECLARE m VARCHAR(255) DEFAULT REPEAT('x',200);\n DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN\n  GET STACKED DIAGNOSTICS CONDITION 1 @long_msg=MESSAGE_TEXT, @long_errno=MYSQL_ERRNO;\n END;\n SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT=m;\nEND",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.55
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "call long",
+   "sql": "CALL s_long()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.58
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "select long",
+   "sql": "SELECT LENGTH(@long_msg),LEFT(@long_msg,3),@long_errno",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     47,
+     "Dat",
+     1648
+    ]
+   ],
+   "columns": [
+    "LENGTH(@long_msg)",
+    "LEFT(@long_msg,3)",
+    "@long_errno"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "signal message 128",
+   "sql": "CREATE PROCEDURE s_m128() BEGIN DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN GET STACKED DIAGNOSTICS CONDITION 1 @m128=MESSAGE_TEXT; END; SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT=REPEAT('y',128); END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'REPEAT('y',128); END' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'REPEAT('y',128); END' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "call m128",
+   "sql": "CALL s_m128()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "PROCEDURE d.s_m128 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "PROCEDURE d.s_m128 does not exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "select m128",
+   "sql": "SELECT LENGTH(@m128)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null
+    ]
+   ],
+   "columns": [
+    "LENGTH(@m128)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "signal message 129",
+   "sql": "CREATE PROCEDURE s_m129() BEGIN DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN GET STACKED DIAGNOSTICS CONDITION 1 @m129=MESSAGE_TEXT; END; SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT=REPEAT('z',129); END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'REPEAT('z',129); END' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'REPEAT('z',129); END' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "call m129",
+   "sql": "CALL s_m129()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "PROCEDURE d.s_m129 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "PROCEDURE d.s_m129 does not exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "select m129",
+   "sql": "SELECT LENGTH(@m129)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null
+    ]
+   ],
+   "columns": [
+    "LENGTH(@m129)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "diag stmt proc",
+   "sql": "CREATE PROCEDURE dg_stmt() BEGIN\n INSERT INTO t VALUES (3,30);\n GET DIAGNOSTICS @s1_num=NUMBER, @s1_rc=ROW_COUNT;\n SELECT 1 INTO @v1;\n GET DIAGNOSTICS @s2_num=NUMBER, @s2_rc=ROW_COUNT;\n UPDATE t SET a=a WHERE id=3;\n GET DIAGNOSTICS @s3_num=NUMBER, @s3_rc=ROW_COUNT;\n SELECT a INTO @v2 FROM t WHERE id=999;\n GET DIAGNOSTICS @s4_num=NUMBER, @s4_rc=ROW_COUNT;\n DO 0;\n GET DIAGNOSTICS @s5_num=NUMBER, @s5_rc=ROW_COUNT;\nEND",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "call dg_stmt",
+   "sql": "CALL dg_stmt()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.95
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "select dg_stmt",
+   "sql": "SELECT @s1_num,@s1_rc,@s2_num,@s2_rc,@s3_num,@s3_rc,@s4_num,@s4_rc,@s5_num,@s5_rc",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0,
+     1,
+     0,
+     1,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0
+    ]
+   ],
+   "columns": [
+    "@s1_num",
+    "@s1_rc",
+    "@s2_num",
+    "@s2_rc",
+    "@s3_num",
+    "@s3_rc",
+    "@s4_num",
+    "@s4_rc",
+    "@s5_num",
+    "@s5_rc"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "diag wc proc",
+   "sql": "CREATE PROCEDURE dg_wc() BEGIN\n INSERT IGNORE INTO t VALUES (1,1),(1,1),(2,1),(2,1);\n SET @wc_clean=@@warning_count, @ec_clean=@@error_count;\nEND",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.49
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "call dg_wc",
+   "sql": "CALL dg_wc()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.46
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "select wc",
+   "sql": "SELECT @wc_clean,@ec_clean",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     4,
+     0
+    ]
+   ],
+   "columns": [
+    "@wc_clean",
+    "@ec_clean"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "diag maxerr2",
+   "sql": "CREATE PROCEDURE dg_maxerr2() BEGIN\n SET SESSION max_error_count=2;\n INSERT IGNORE INTO t VALUES (1,1),(1,1),(2,1),(2,1);\n GET DIAGNOSTICS @mx2_num=NUMBER;\n SET SESSION max_error_count=64;\nEND",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "call maxerr2",
+   "sql": "CALL dg_maxerr2()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "select maxerr2",
+   "sql": "SELECT @mx2_num",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "@mx2_num"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "diag no rows proc",
+   "sql": "CREATE PROCEDURE dg_norows() BEGIN\n DECLARE v INT;\n SELECT a INTO v FROM t WHERE id=999;\n GET DIAGNOSTICS @nr_num=NUMBER;\n GET DIAGNOSTICS CONDITION 1 @nr_code=MYSQL_ERRNO, @nr_msg=MESSAGE_TEXT, @nr_state=RETURNED_SQLSTATE;\n SET @nr_after=1;\nEND",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.45
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "call no rows",
+   "sql": "CALL dg_norows()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "select no rows",
+   "sql": "SELECT @nr_num,@nr_code,@nr_msg,@nr_state,@nr_after",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     1329,
+     "No data - zero rows fetched, selected, or processed",
+     "02000",
+     1
+    ]
+   ],
+   "columns": [
+    "@nr_num",
+    "@nr_code",
+    "@nr_msg",
+    "@nr_state",
+    "@nr_after"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "diag cond user var proc",
+   "sql": "CREATE PROCEDURE dg_cond_user() BEGIN\n INSERT IGNORE INTO t VALUES (1,1),(2,2);\n SET @cn=2;\n GET DIAGNOSTICS CONDITION @cn @cu_errno=MYSQL_ERRNO;\nEND",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "call cond user",
+   "sql": "CALL dg_cond_user()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Error",
+     1758,
+     "Invalid condition number"
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "select cond user",
+   "sql": "SELECT @cu_errno",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null
+    ]
+   ],
+   "columns": [
+    "@cu_errno"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "handler outer catches resignal",
+   "sql": "CREATE PROCEDURE h_pass() BEGIN\n DECLARE CONTINUE HANDLER FOR SQLSTATE '45000' SET @pass=1;\n BEGIN\n  DECLARE EXIT HANDLER FOR SQLSTATE '45000' SET @inner=1;\n  SIGNAL SQLSTATE '45000';\n END;\n SET @after_inner=1;\nEND",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.08
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "call h_pass",
+   "sql": "CALL h_pass()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "select h_pass",
+   "sql": "SELECT @inner,@pass,@after_inner",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     null,
+     1
+    ]
+   ],
+   "columns": [
+    "@inner",
+    "@pass",
+    "@after_inner"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "handler continue inner block",
+   "sql": "CREATE PROCEDURE h_cont_inner() BEGIN\n DECLARE CONTINUE HANDLER FOR SQLSTATE '45000' SET @ci=1;\n BEGIN\n  DECLARE EXIT HANDLER FOR SQLSTATE '45000' SET @ci2=1;\n  SIGNAL SQLSTATE '45000';\n  SET @ci_after=1;\n END;\n SET @ci_outer=1;\nEND",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "call h_cont_inner",
+   "sql": "CALL h_cont_inner()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "select h_cont_inner",
+   "sql": "SELECT @ci,@ci2,@ci_after,@ci_outer",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null,
+     1,
+     null,
+     1
+    ]
+   ],
+   "columns": [
+    "@ci",
+    "@ci2",
+    "@ci_after",
+    "@ci_outer"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.24
+  }
+ ]
+}

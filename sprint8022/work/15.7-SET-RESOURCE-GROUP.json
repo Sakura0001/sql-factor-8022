@@ -1,0 +1,458 @@
+{
+ "id": "15.7-SET-RESOURCE-GROUP",
+ "name": "SET RESOURCE GROUP",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.2.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/set-resource-group.html",
+   "topic": "SET RESOURCE GROUP group_name [FOR thread_id [, thread_id] ...]；不带 FOR 时绑定当前会话线程；组或线程不存在报错；系统线程绑用户组或用户线程绑系统组产生警告；权限；不写 binlog；与 RESOURCE_GROUP 提示的关系"
+  },
+  {
+   "section": "10.9.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/optimizer-hints.html",
+   "topic": "RESOURCE_GROUP(group_name) 优化器提示：语句级临时绑定，需 RESOURCE_GROUP_ADMIN 或 RESOURCE_GROUP_USER"
+  },
+  {
+   "section": "7.1.16",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/resource-groups.html",
+   "topic": "资源组属性（名字/类型创建后固定；VCPU、THREAD_PRIORITY、启用状态可改）、默认组 SYS_default/USR_default 不可删除不可改、平台限制、information_schema.RESOURCE_GROUPS 与 performance_schema.threads 的观察方式"
+  },
+  {
+   "section": "28.3.26",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-resource-groups-table.html",
+   "topic": "information_schema.RESOURCE_GROUPS 的列定义（列名以本次实测为准）"
+  }
+ ],
+ "syntax": "SET RESOURCE GROUP group_name [FOR thread_id [, thread_id] ...]。thread_id 取自 performance_schema.threads 的 THREAD_ID（不是 PROCESSLIST_ID）；FOR 后必须是整数列表（实测 FOR 空、FOR abc 都是 1064）；8.0.22 解析器接受 FOR 1, 1（重复线程 ID），拒绝 FOR 1,（尾逗号）与缺组名的 SET RESOURCE GROUP（1064）",
+ "optional_items": [
+  {
+   "item": "FOR thread_id [, thread_id] ...",
+   "meaning": "把指定线程绑到该组；省略时绑定当前会话线程",
+   "range": "线程 ID 来自 performance_schema.threads",
+   "version": "8.0.22",
+   "source": "15.7.2.4"
+  },
+  {
+   "item": "RESOURCE_GROUP 提示",
+   "meaning": "语句级替代方案，仅在该语句执行期间绑定",
+   "range": "需 RESOURCE_GROUP_ADMIN 或 RESOURCE_GROUP_USER",
+   "version": "8.0.22",
+   "source": "10.9.3"
+  },
+  {
+   "item": "RESOURCE_GROUP(group_name) 提示的语句位置",
+   "meaning": "必须出现在起始关键字 SELECT/INSERT/REPLACE/UPDATE/DELETE 之后；组不存在时产生警告并忽略提示",
+   "range": "手册 10.9.3；空参数 RESOURCE_GROUP() 在 8.0.22 产生 Warning 1064 级别优化器提示语法错误",
+   "version": "8.0.22",
+   "source": "10.9.3"
+  },
+  {
+   "item": "线程 ID 来源",
+   "meaning": "取自 performance_schema.THREADS.THREAD_ID（不是 PROCESSLIST_ID）",
+   "range": "手册 15.7.2.4；跨类型绑定产生警告",
+   "version": "8.0.22",
+   "source": "15.7.2.4"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SET RESOURCE GROUP rg1",
+   "subject": "当前会话线程与资源组的绑定",
+   "preconditions": [
+    "rg1 存在且已启用",
+    "RESOURCE_GROUP_ADMIN 或 RESOURCE_GROUP_USER",
+    "平台支持资源组（本次 macOS 不支持）"
+   ],
+   "setup": [
+    "CREATE RESOURCE GROUP rg1 TYPE = USER"
+   ],
+   "action": "SET RESOURCE GROUP rg1",
+   "variations": [
+    {
+     "axis": "目标",
+     "replace": "SET RESOURCE GROUP USR_default FOR 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "数量",
+     "replace": "SET RESOURCE GROUP USR_default FOR 1, 2, 3",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "SET RESOURCE GROUP nosuch（不存在的组）",
+     "kind": "负例"
+    },
+    {
+     "axis": "对象",
+     "replace": "SET RESOURCE GROUP USR_default FOR 999999（不存在的线程）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "errno 与 message（平台不支持时统一 3658）",
+    "绑定后 performance_schema.THREADS 中本线程的 RESOURCE_GROUP 是否变为组名",
+    "跨类型绑定是否只产生警告",
+    "Com_set_resource_group 是否自增"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      49,
+      50,
+      51,
+      52,
+      53
+     ],
+     "proves": "8.0.22 macOS 上不带 FOR、FOR 单线程、FOR 多线程、组不存在、线程不存在的五种 SET RESOURCE GROUP 全部返回 3658，说明平台检查先于组与线程存在性检查"
+    },
+    {
+     "run": "work/evidence/R3/_rg-explore.json",
+     "seq": [
+      15,
+      16
+     ],
+     "proves": "另一轮运行中 SET RESOURCE GROUP 与 SET RESOURCE GROUP ... FOR 1 同样返回 3658"
+    }
+   ],
+   "unknown": [
+    "成功绑定后的 THREADS.RESOURCE_GROUP 变化、跨类型绑定的警告、组不存在与线程不存在的错误码均未实测"
+   ],
+   "branch_id": "15.7-SET-RESOURCE-GROUP#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "解析层校验：FOR 子句的记号",
+   "subject": "FOR 后面的线程列表",
+   "preconditions": [
+    "任何平台"
+   ],
+   "setup": [],
+   "action": "SET RESOURCE GROUP USR_default FOR",
+   "variations": [
+    {
+     "axis": "列表",
+     "replace": "SET RESOURCE GROUP USR_default FOR abc",
+     "kind": "负例"
+    },
+    {
+     "axis": "列表",
+     "replace": "SET RESOURCE GROUP USR_default FOR 1,",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "列表",
+     "replace": "SET RESOURCE GROUP USR_default FOR 1 2",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "列表",
+     "replace": "SET RESOURCE GROUP USR_default FOR -1",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "线程列表",
+     "replace": "SET RESOURCE GROUP rg1 FOR 1, 1（重复线程 ID）",
+     "kind": "边界"
+    },
+    {
+     "axis": "线程列表",
+     "replace": "SET RESOURCE GROUP rg1 FOR 1,（尾逗号）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "组名",
+     "replace": "SET RESOURCE GROUP（缺组名）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "是否 1064（解析层）还是 3658（平台层）",
+    "1064 报文中 near 指向的记号",
+    "逗号分隔的多线程列表是否被接受",
+    "FOR 1, 1 重复线程 ID 通过解析（本平台 3658，重复项的语义需支持平台验证）",
+    "FOR 1, 尾逗号与缺组名均为 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      54,
+      55
+     ],
+     "proves": "FOR 后为空与 FOR abc 都报 1064（near 指向语句结尾 / 'abc'），而 FOR 1, 2, 3 返回 3658，说明线程列表必须是逗号分隔的整数"
+    },
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      51
+     ],
+     "proves": "FOR 1, 2, 3 通过解析层（返回 3658 而非 1064）"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch1.json",
+     "seq": [
+      51,
+      52,
+      53
+     ],
+     "proves": "FOR 1, 1 通过解析（3658）；FOR 1, 与 SET RESOURCE GROUP 缺组名为 1064"
+    }
+   ],
+   "unknown": [
+    "FOR 1,（尾逗号）、FOR 1 2、FOR -1 的解析结果未实测，属候选负例"
+   ],
+   "branch_id": "15.7-SET-RESOURCE-GROUP#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "RESOURCE_GROUP 优化器提示（语句级替代方案）",
+   "subject": "带提示的语句执行与警告",
+   "preconditions": [
+    "root"
+   ],
+   "setup": [],
+   "action": "SELECT /*+ RESOURCE_GROUP(USR_default) */ 1",
+   "variations": [
+    {
+     "axis": "组名",
+     "replace": "SELECT /*+ RESOURCE_GROUP(nosuch) */ 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "提示语法",
+     "replace": "SELECT /*+ RESOURCE_GROUP() */ 1",
+     "kind": "负例"
+    },
+    {
+     "axis": "提示位置",
+     "replace": "SELECT 1 FROM DUAL WHERE 1=1 /*+ RESOURCE_GROUP(USR_default) */",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "语句是否照常返回结果（提示失败不终止语句）",
+    "warnings 中的 3658 或 1064 文案",
+    "提示不在语句开头时是否被静默忽略"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      56,
+      57
+     ],
+     "proves": "平台不支持时提示只产生 Warning 3658 且语句照常执行；组名不存在时同样只有 3658 警告（平台检查先于组名校验）"
+    },
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      58,
+      59
+     ],
+     "proves": "空参数提示产生 Warning 1064；提示不在语句开头时被完全忽略且无警告"
+    }
+   ],
+   "unknown": [
+    "支持平台上提示与 SET RESOURCE GROUP 的绑定范围差异（语句级 vs 会话线程级）未实测"
+   ],
+   "branch_id": "15.7-SET-RESOURCE-GROUP#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "跨类型绑定与被禁用组（需支持平台验证）",
+   "subject": "系统线程/用户线程与组类型的匹配、组的启用状态",
+   "preconditions": [
+    "Linux 实例"
+   ],
+   "setup": [
+    "CREATE RESOURCE GROUP rg_sys TYPE = SYSTEM",
+    "CREATE RESOURCE GROUP rg_usr TYPE = USER DISABLE"
+   ],
+   "action": "SET RESOURCE GROUP rg_sys FOR <系统线程 THREAD_ID>",
+   "variations": [
+    {
+     "axis": "类型匹配",
+     "replace": "把用户线程绑到 SYSTEM 组",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组状态",
+     "replace": "SET RESOURCE GROUP rg_usr（组被 DISABLE）",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "线程",
+     "replace": "FOR 一个已结束的线程 ID",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "ID 来源",
+     "replace": "用 PROCESSLIST_ID 代替 THREAD_ID",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "跨类型绑定是否只警告（手册称 warning occurs）且是否真的生效",
+    "被禁用组的错误码",
+    "THREAD_ID 与 PROCESSLIST_ID 混用时的行为"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "全部未实测（macOS 平台 3658）"
+   ],
+   "branch_id": "15.7-SET-RESOURCE-GROUP#B4",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "目标",
+   "normal": [
+    "当前会话线程（省略 FOR）",
+    "指定线程（FOR）"
+   ],
+   "boundary": [
+    "FOR 单个线程",
+    "FOR 多个线程"
+   ],
+   "abnormal": [
+    "FOR 空（1064）",
+    "FOR 非整数（1064）"
+   ],
+   "note": "thread_id 是 performance_schema.threads.THREAD_ID"
+  },
+  {
+   "axis": "组",
+   "normal": [
+    "已启用的用户组",
+    "默认组 USR_default/SYS_default"
+   ],
+   "boundary": [
+    "刚创建的空组"
+   ],
+   "abnormal": [
+    "不存在的组",
+    "被 DISABLE 的组"
+   ],
+   "note": "组不存在时报错"
+  },
+  {
+   "axis": "线程类型",
+   "normal": [
+    "用户线程→USER 组",
+    "系统线程→SYSTEM 组"
+   ],
+   "boundary": [
+    "后台线程"
+   ],
+   "abnormal": [
+    "系统线程→USER 组（警告）",
+    "用户线程→SYSTEM 组（警告）"
+   ],
+   "note": "手册称跨类型绑定产生警告"
+  },
+  {
+   "axis": "权限",
+   "normal": [
+    "RESOURCE_GROUP_ADMIN",
+    "RESOURCE_GROUP_USER"
+   ],
+   "boundary": [
+    "只有 RESOURCE_GROUP_USER 时绑他人线程"
+   ],
+   "abnormal": [
+    "无权限"
+   ],
+   "note": "probe 只能用 root，权限分支未测"
+  },
+  {
+   "axis": "提示形式",
+   "normal": [
+    "语句开头 /*+ RESOURCE_GROUP(组) */"
+   ],
+   "boundary": [
+    "提示指向不存在的组"
+   ],
+   "abnormal": [
+    "空参数（Warning 1064）",
+    "提示不在开头（静默忽略）"
+   ],
+   "note": "提示失败不终止语句"
+  },
+  {
+   "axis": "线程列表边界",
+   "normal": [
+    "FOR 1, 2, 3",
+    "FOR 1, 1（重复）"
+   ],
+   "boundary": [
+    "FOR 1,（尾逗号，1064）",
+    "FOR 999999（不存在）"
+   ],
+   "abnormal": [
+    "FOR abc（1064）",
+    "缺组名（1064）"
+   ],
+   "note": "重复 ID 在解析层被接受；线程存在性检查在平台检查之后"
+  }
+ ],
+ "combinable": [
+  "与 CREATE/ALTER/DROP RESOURCE GROUP 组成生命周期",
+  "与 RESOURCE_GROUP 优化器提示对照（会话级 vs 语句级）",
+  "绑定结果可在 performance_schema.THREADS 的 RESOURCE_GROUP 列观察"
+ ],
+ "exclusive": [
+  "不能绑到被 DISABLE 的组",
+  "跨类型绑定只警告（是否生效需实测）",
+  "不写 binlog、不复制",
+  "macOS 与线程池插件环境不可用"
+ ],
+ "version_limits": [
+  "资源组能力与平台相关：手册 7.1.16「Resource Group Restrictions」写明 macOS 上资源组不可用（无绑定 CPU 到线程的 API），本次实测实例为 macOS（arm64，10 个逻辑 CPU），所有资源组语句都被 3658 拒绝",
+  "安装线程池插件（thread pool）时资源组不可用",
+  "FreeBSD 与 Solaris 上线程优先级不生效；Windows 上 -20..19 映射到 5 个优先级档；Linux 上可能需要 CAP_SYS_NICE 或 setcap",
+  "CREATE/ALTER/DROP RESOURCE GROUP 需要 RESOURCE_GROUP_ADMIN 权限；SET RESOURCE GROUP 与 RESOURCE_GROUP 提示需要 RESOURCE_GROUP_ADMIN 或 RESOURCE_GROUP_USER",
+  "资源组定义存放在数据字典 resource_groups 表中，重启后保留；管理语句不写 binlog、不复制",
+  "组名不区分大小写，最长 64 字符，创建后名字与类型不可修改",
+  "8.0.22 解析器接受 SET RESOURCE GROUP rg1 FOR 1, 1（重复线程 ID），拒绝尾逗号与缺组名（1064）；macOS 全部 3658",
+  "RESOURCE_GROUP 提示仅适用于 SELECT/INSERT/REPLACE/UPDATE/DELETE 起始的语句，必须写在起始关键字之后（手册 10.9.3）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R3/rg-syntax-matrix.json",
+   "work/evidence/R3/_rg-explore.json",
+   "work/evidence/G2/g2-batch1.json"
+  ],
+  "notes": "验证了 FOR 子句的记号层校验、提示的警告行为与 macOS 统一 3658；绑定成功、跨类型警告、组/线程不存在的错误码均未实测。 G2 新增：FOR 重复 ID、尾逗号、缺组名的解析层结果。"
+ },
+ "omissions": [
+  "未实测：绑定成功后的 THREADS.RESOURCE_GROUP 变化",
+  "未实测：跨类型绑定是否只警告",
+  "未实测：组/线程不存在、被禁用组的错误码",
+  "未实测：权限分支"
+ ],
+ "next": [
+  "在 Linux 8.0.22 上验证跨类型绑定的警告文案与是否生效",
+  "验证 THREAD_ID 与 PROCESSLIST_ID 混用的行为"
+ ],
+ "notes_for_integrator": "需要复核：performance_schema.THREADS 在本实例上 DESCRIBE/SHOW COLUMNS 只返回 6 列，但 SELECT RESOURCE_GROUP 可用（supp1.json seq 35-39）；做线程绑定断言时不要依赖 SHOW COLUMNS 的列清单。 G2 补充：FOR 重复 ID 解析通过，尾逗号/缺组名 1064；RESOURCE_GROUP 提示仅适用于五类起始关键字且组不存在时警告并忽略（手册 10.9.3）。",
+ "card": {
+  "form": "SET RESOURCE GROUP 组 [FOR 线程ID [, 线程ID] ...]",
+  "aliases": "-",
+  "axes": "目标=当前会话线程|指定线程；线程数量=一个|多个；组=已启用组|默认组|被禁用组|不存在的组；类型匹配=同类型|跨类型",
+  "variants": "省略 FOR 与 FOR 单个/多个线程对照 THREADS.RESOURCE_GROUP 变化；把用户线程绑到 SYSTEM 组观察警告；把组名或线程 ID 换成不存在的值观察错误码",
+  "check": "记录 errno 与 warnings、performance_schema.THREADS 中目标线程的 RESOURCE_GROUP 取值、Com_set_resource_group 计数",
+  "limits": "需 RESOURCE_GROUP_ADMIN 或 RESOURCE_GROUP_USER；线程 ID 取自 performance_schema.threads；macOS 实测统一 3658；不写 binlog"
+ }
+}

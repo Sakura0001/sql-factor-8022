@@ -1,0 +1,2357 @@
+{
+  "package": "F-str-substring",
+  "claims": [
+    {
+      "claim_id": "clm.F-str-substring.unit-model",
+      "statement": "在 BINARY(5)、VARBINARY(5) 与 utf8mb4 VARCHAR(5) 上，SUBSTRING 的起点与长度按列类型的单位计算（二进制按字节、文本按字符）；192 个（列类型 × 起点 × 长度 × 语法）组合的实测 HEX 结果与独立语义模型的预期逐例一致。",
+      "conditions": {
+        "input": "_utf8mb4'A中'（4 字节 2 字符）",
+        "columns": "BINARY(5) / VARBINARY(5) / VARCHAR(5) utf8mb4",
+        "starts": "-(N+1)、-N、-1、0、1、N、N+1、NULL",
+        "lengths": "省略、0、1、-1",
+        "table": "InnoDB ROW_FORMAT=DYNAMIC 单列表，sql_mode 为实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "预期由独立的 Python 语义模型给出（负 pos 从末尾计、pos=0 或越界返回空串、len<1 返回空串、NULL 传播；计划 step.basis 记为手册 string-functions）；s05 另断言 OCTET_LENGTH/CHAR_LENGTH 以区分字节与字符单位。依据分层（fix-04 C06/C07 复核）：手册 14.8 逐字给出「负 pos 从串尾计」「pos=0 返回空串」「任一参数为 NULL 时结果为 NULL」「len<1 返回空串」「省略 len 时取到串尾」；「起点落在串外时返回空串」与「len 大于剩余单位数时截到串尾」手册没有逐字句子，属于由 14.8 定义推导的规则；列类型单位依据 13.3.3「BINARY/VARBINARY 存储字节串、长度按字节计」与 14.8「multibyte safe」。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_ids": [
+              "scn.F-str-substring.grid-binary-5",
+              "scn.F-str-substring.grid-varbinary-5",
+              "scn.F-str-substring.grid-varchar-5-utf8mb4"
+            ]
+          },
+          "steps": [
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "192 个 grid 用例：s03（该用例 syntax 因子对应的形态）与 s04（另一形态）的 HEX 结果各自与模型预期一致（rows 判据，verdict=match）；s05 断言列值的字节数与字符数，区分二进制列与 utf8mb4 文本列的单位。"
+        }
+      ],
+      "notes": [
+        "不含 SELECT 列表以外的其它使用位置（如 WHERE/ORDER BY）与表达式约束",
+        "本结论的独立判据是手写语义模型，不是手册原文：模型中「起点落在串外时返回空串」「len 大于剩余单位数时截到串尾」两条属于推导规则，引用本结论时不要把它们当作手册逐字条款。"
+      ]
+    },
+    {
+      "claim_id": "clm.F-str-substring.syntax-equivalence",
+      "statement": "在全部 192 个被测组合中，同一用例内的逗号形态 SUBSTRING(b,p[,l]) 与 FROM…FOR 形态 SUBSTRING(b FROM p [FOR l]) 各自与同一独立预期比对且均成立，两者预期值与实测 HEX 相同。",
+      "conditions": {
+        "syntax": "SUBSTRING(x,p[,l]) 与 SUBSTRING(x FROM p [FOR l])",
+        "columns": "BINARY(5) / VARBINARY(5) / VARCHAR(5) utf8mb4",
+        "starts": "-(N+1)、-N、-1、0、1、N、N+1、NULL",
+        "lengths": "省略、0、1、-1"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "两种语法在同一用例内互为对照：s03 与 s04 的 expected 由同一语义模型给出（计划中两者的 expected 逐例相等）。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_ids": [
+              "scn.F-str-substring.grid-binary-5",
+              "scn.F-str-substring.grid-varbinary-5",
+              "scn.F-str-substring.grid-varchar-5-utf8mb4"
+            ],
+            "factors": {
+              "fac.F-str-substring.syntax": "lvl.F-str-substring.syntax.comma"
+            }
+          },
+          "steps": [
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "syntax=comma 的 96 个用例：s03 为该形态、s04 为另一形态，两步 expected 与实测 rows 逐例相等且均为 match。"
+        },
+        {
+          "select": {
+            "scenario_ids": [
+              "scn.F-str-substring.grid-binary-5",
+              "scn.F-str-substring.grid-varbinary-5",
+              "scn.F-str-substring.grid-varchar-5-utf8mb4"
+            ],
+            "factors": {
+              "fac.F-str-substring.syntax": "lvl.F-str-substring.syntax.from-for"
+            }
+          },
+          "steps": [
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "syntax=from-for 的 96 个用例：s03 为该形态、s04 为另一形态，两步 expected 与实测 rows 逐例相等且均为 match。"
+        }
+      ]
+    },
+    {
+      "claim_id": "clm.F-str-substring.alias-equivalence",
+      "statement": "在被测组合（起点 -1 与 1、长度省略与 1、两种语法、三种列类型，共 48 例）中，SUBSTR 与 MID 的实测 HEX 与相同（列类型、起点、长度、语法）组合下 SUBSTRING 用例的实测 HEX 相同，且两者各自与同一语义模型的预期一致。",
+      "conditions": {
+        "aliases": "SUBSTR / MID",
+        "starts": "-1、1",
+        "lengths": "省略、1",
+        "columns": "BINARY(5) / VARBINARY(5) / VARCHAR(5) utf8mb4"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "alias 用例与对应 grid 用例的 expected 由同一语义模型给出；本次离线核对 48/48 组（列类型、pos、length 相同）的 expected 与实测 rows 相等。源码依据：三者共用同一 token（sql/lex.h:810/820/821）。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_ids": [
+              "scn.F-str-substring.alias-substr-binary-5",
+              "scn.F-str-substring.alias-substr-varbinary-5",
+              "scn.F-str-substring.alias-substr-varchar-5-utf8mb4"
+            ],
+            "factors": {
+              "fac.F-str-substring.alias": "lvl.F-str-substring.alias.substr",
+              "fac.F-str-substring.syntax": "lvl.F-str-substring.syntax.comma"
+            }
+          },
+          "steps": [
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTR(b,",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTR(b FROM",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "SUBSTR 用例（syntax=comma）：s03/s04 两种语法形态的 HEX 结果与模型预期一致。"
+        },
+        {
+          "select": {
+            "scenario_ids": [
+              "scn.F-str-substring.alias-substr-binary-5",
+              "scn.F-str-substring.alias-substr-varbinary-5",
+              "scn.F-str-substring.alias-substr-varchar-5-utf8mb4"
+            ],
+            "factors": {
+              "fac.F-str-substring.alias": "lvl.F-str-substring.alias.substr",
+              "fac.F-str-substring.syntax": "lvl.F-str-substring.syntax.from-for"
+            }
+          },
+          "steps": [
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTR(b FROM",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTR(b,",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "SUBSTR 用例（syntax=from-for）：s03/s04 两种语法形态的 HEX 结果与模型预期一致。"
+        },
+        {
+          "select": {
+            "scenario_ids": [
+              "scn.F-str-substring.alias-mid-binary-5",
+              "scn.F-str-substring.alias-mid-varbinary-5",
+              "scn.F-str-substring.alias-mid-varchar-5-utf8mb4"
+            ],
+            "factors": {
+              "fac.F-str-substring.alias": "lvl.F-str-substring.alias.mid",
+              "fac.F-str-substring.syntax": "lvl.F-str-substring.syntax.comma"
+            }
+          },
+          "steps": [
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(MID(b,",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(MID(b FROM",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "MID 用例（syntax=comma）：s03/s04 两种语法形态的 HEX 结果与模型预期一致。"
+        },
+        {
+          "select": {
+            "scenario_ids": [
+              "scn.F-str-substring.alias-mid-binary-5",
+              "scn.F-str-substring.alias-mid-varbinary-5",
+              "scn.F-str-substring.alias-mid-varchar-5-utf8mb4"
+            ],
+            "factors": {
+              "fac.F-str-substring.alias": "lvl.F-str-substring.alias.mid",
+              "fac.F-str-substring.syntax": "lvl.F-str-substring.syntax.from-for"
+            }
+          },
+          "steps": [
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(MID(b FROM",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(MID(b,",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "MID 用例（syntax=from-for）：s03/s04 两种语法形态的 HEX 结果与模型预期一致。"
+        },
+        {
+          "select": {
+            "scenario_ids": [
+              "scn.F-str-substring.grid-binary-5",
+              "scn.F-str-substring.grid-varbinary-5",
+              "scn.F-str-substring.grid-varchar-5-utf8mb4"
+            ],
+            "factors_in": {
+              "fac.F-str-substring.start-position": [
+                "lvl.F-str-substring.start-position.neg-one",
+                "lvl.F-str-substring.start-position.one"
+              ],
+              "fac.F-str-substring.length": [
+                "lvl.F-str-substring.length.omitted",
+                "lvl.F-str-substring.length.one"
+              ]
+            },
+            "factors": {
+              "fac.F-str-substring.syntax": "lvl.F-str-substring.syntax.comma"
+            }
+          },
+          "steps": [
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "对照组（syntax=comma）：相同（列类型、起点、长度、语法）的 SUBSTRING grid 用例，其 expected 与上述 alias 用例逐对相等，实测 rows 亦逐对相等。"
+        },
+        {
+          "select": {
+            "scenario_ids": [
+              "scn.F-str-substring.grid-binary-5",
+              "scn.F-str-substring.grid-varbinary-5",
+              "scn.F-str-substring.grid-varchar-5-utf8mb4"
+            ],
+            "factors_in": {
+              "fac.F-str-substring.start-position": [
+                "lvl.F-str-substring.start-position.neg-one",
+                "lvl.F-str-substring.start-position.one"
+              ],
+              "fac.F-str-substring.length": [
+                "lvl.F-str-substring.length.omitted",
+                "lvl.F-str-substring.length.one"
+              ]
+            },
+            "factors": {
+              "fac.F-str-substring.syntax": "lvl.F-str-substring.syntax.from-for"
+            }
+          },
+          "steps": [
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "对照组（syntax=from-for）：相同（列类型、起点、长度、语法）的 SUBSTRING grid 用例，其 expected 与上述 alias 用例逐对相等，实测 rows 亦逐对相等。"
+        }
+      ]
+    },
+    {
+      "claim_id": "clm.F-str-substring.padding-affects-tail",
+      "statement": "BINARY(5) 因保存时补 0x00，起点 -1 长度 1 的结果为 00；VARBINARY(5) 同条件为 AD（'中' 的末字节）。",
+      "conditions": {
+        "start": -1,
+        "length": 1,
+        "columns": "BINARY(5) 与 VARBINARY(5)",
+        "input": "_utf8mb4'A中'"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "BINARY(5) 保存值右补 0x00 至 5 字节，末字节为 00；VARBINARY(5) 不补齐，末字节为 '中' 的末字节 AD。预期由语义模型按列类型的字节数独立给出。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_ids": [
+              "scn.F-str-substring.grid-binary-5",
+              "scn.F-str-substring.grid-varbinary-5"
+            ],
+            "factors": {
+              "fac.F-str-substring.start-position": "lvl.F-str-substring.start-position.neg-one",
+              "fac.F-str-substring.length": "lvl.F-str-substring.length.one"
+            }
+          },
+          "steps": [
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "4 个用例（BINARY(5) 与 VARBINARY(5) 各 2 例，两种语法各一）：s03/s04 的 rows 判据在 BINARY(5) 为 00、在 VARBINARY(5) 为 AD。"
+        }
+      ]
+    },
+    {
+      "claim_id": "clm.F-str-substring.null-source-returns-null",
+      "statement": "源列值为 NULL 时，SUBSTRING(b, p[, l]) 与 SUBSTRING(b FROM p [FOR l]) 的结果均为 NULL（HEX(...) 回读为 NULL）：在 BINARY(5)、VARBINARY(5) 与 utf8mb4 VARCHAR(5) 三种列类型、起点 1 省略长度、起点 1 长度 1、起点 -1 长度 1 三种参数组合上均成立；同一用例的 s05 显示 OCTET_LENGTH(b) 与 CHAR_LENGTH(b) 也均为 NULL。",
+      "conditions": {
+        "input": "NULL",
+        "columns": "BINARY(5) / VARBINARY(5) / VARCHAR(5) CHARACTER SET utf8mb4",
+        "starts": "1（省略长度）、1 长度 1、-1 长度 1",
+        "syntax": "逗号形态（s03）与 FROM…FOR 形态（s04）各一次",
+        "readback": "HEX(SUBSTRING(...))",
+        "table": "InnoDB ROW_FORMAT=DYNAMIC 单列表，sql_mode 为实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "预期由独立的 Python 文档语义模型在执行前给出（计划 step.basis：pos>0 从 1 起计、pos<0 从末尾计、len 省略取到结尾、NULL 传播；候选依据为手册 string-functions），模型与 8.0.22 实测逐例比对；s05 的 rows 判据另给出保存值的字节数与字符数。",
+      "assertion_scope": "behavior",
+      "evidence": [
+        {
+          "select": {
+            "scenario_ids": [
+              "scn.F-str-substring.ext-null-source-binary-5",
+              "scn.F-str-substring.ext-null-source-varbinary-5",
+              "scn.F-str-substring.ext-null-source-varchar-5-utf8mb4"
+            ]
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "9 个用例（3 种列类型 × 3 种参数组合）：s01 建表、s02 写入 NULL 为准备步骤；s03（逗号形态）与 s04（FROM…FOR 形态）的 rows 判据各自断言结果为 NULL；s05 的 rows 判据断言列值本身为 NULL（OCTET_LENGTH 与 CHAR_LENGTH 均为 NULL）。"
+        }
+      ],
+      "notes": [
+        "只覆盖源列值为 NULL 的情形；长度参数写成 NULL 的情形见 null-length-returns-null。",
+        "本组用例的输入全部是单字节字符或 NULL，因此不区分字节单位与字符单位；单位差异见 unit-model。"
+      ]
+    },
+    {
+      "claim_id": "clm.F-str-substring.null-length-returns-null",
+      "statement": "长度参数显式写成 NULL 时（SUBSTRING(b, p, NULL) 与 SUBSTRING(b FROM p FOR NULL)），结果均为 NULL，与起点无关：在 BINARY(5)、VARBINARY(5) 与 utf8mb4 VARCHAR(5) 上，起点 1、-1 与 N（该列保存值的单元数，分别为 5、4、2）三种组合都返回 NULL；同一用例的 s05 显示列值本身不是 NULL（OCTET_LENGTH/CHAR_LENGTH 分别为 5/5、4/4、4/2）。",
+      "conditions": {
+        "input": "_utf8mb4'A中'",
+        "length": "显式 NULL",
+        "starts": "1、-1、N（该列保存值的单元数）",
+        "columns": "BINARY(5) / VARBINARY(5) / VARCHAR(5) CHARACTER SET utf8mb4",
+        "syntax": "逗号形态（s03）与 FROM…FOR 形态（s04）各一次",
+        "readback": "HEX(SUBSTRING(...))",
+        "table": "InnoDB ROW_FORMAT=DYNAMIC 单列表，sql_mode 为实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "预期由独立的 Python 文档语义模型在执行前给出（计划 step.basis：pos>0 从 1 起计、pos<0 从末尾计、len 省略取到结尾、NULL 传播；候选依据为手册 string-functions），模型与 8.0.22 实测逐例比对；s05 的 rows 判据另给出保存值的字节数与字符数。",
+      "assertion_scope": "behavior",
+      "evidence": [
+        {
+          "select": {
+            "scenario_ids": [
+              "scn.F-str-substring.ext-null-length-binary-5",
+              "scn.F-str-substring.ext-null-length-varbinary-5",
+              "scn.F-str-substring.ext-null-length-varchar-5-utf8mb4"
+            ]
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "9 个用例（3 种列类型 × 起点 1 / -1 / N）：s03 与 s04 的 rows 判据各自断言结果为 NULL；s05 的 rows 判据断言列值不是 NULL（BINARY(5) 5/5、VARBINARY(5) 4/4、VARCHAR(5) 4/2），用来排除「因为源列为 NULL 才返回 NULL」这一替代解释。"
+        }
+      ],
+      "notes": [
+        "s05 在 VARCHAR(5) 上给出 4 字节 2 字符，是本组唯一能区分字节数与字符数的输入；但由于结果是 NULL，本结论不对单位差异下结论。"
+      ]
+    },
+    {
+      "claim_id": "clm.F-str-substring.internal-zero-is-a-position",
+      "statement": "输入 _utf8mb4 X'410042'（字节 41 00 42）保存后，内部零字节 00 仍占一个位置并可被单独取出：起点 2 长度 1 的 HEX 结果为 00；起点 2 省略长度时结果以该零字节开头（BINARY(5) 为 00420000，VARBINARY(5) 与 utf8mb4 VARCHAR(5) 为 0042）。s05 显示保存值的字节数与字符数分别为 5/5（BINARY(5)）、3/3（VARBINARY(5)）与 3/3（VARCHAR(5)）。",
+      "conditions": {
+        "input": "_utf8mb4 X'410042'",
+        "columns": "BINARY(5) / VARBINARY(5) / VARCHAR(5) CHARACTER SET utf8mb4",
+        "starts": "2",
+        "lengths": "1、省略",
+        "readback": "HEX(SUBSTRING(...))",
+        "table": "InnoDB ROW_FORMAT=DYNAMIC 单列表，sql_mode 为实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "预期由独立的 Python 文档语义模型在执行前给出（计划 step.basis：pos>0 从 1 起计、pos<0 从末尾计、len 省略取到结尾、NULL 传播；候选依据为手册 string-functions），模型与 8.0.22 实测逐例比对；s05 的 rows 判据另给出保存值的字节数与字符数。",
+      "assertion_scope": "behavior",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-binary-5",
+            "resolved": {
+              "pos": 2,
+              "length": 1
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "BINARY(5) 起点 2 长度 1：s03/s04 的 rows 判据断言 HEX 结果为 00；s05 断言 5 字节 5 字符。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-binary-5",
+            "resolved": {
+              "pos": 2,
+              "length": null,
+              "length_given": false
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "BINARY(5) 起点 2 省略长度：s03/s04 断言 00420000（零字节 + 42 + 保存时右补的两个 00）。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-varbinary-5",
+            "resolved": {
+              "pos": 2,
+              "length": 1
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARBINARY(5) 起点 2 长度 1：s03/s04 断言 00；s05 断言 3 字节 3 字符。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-varbinary-5",
+            "resolved": {
+              "pos": 2,
+              "length": null,
+              "length_given": false
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARBINARY(5) 起点 2 省略长度：s03/s04 断言 0042。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-varchar-5-utf8mb4",
+            "resolved": {
+              "pos": 2,
+              "length": 1
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARCHAR(5) utf8mb4 起点 2 长度 1：s03/s04 断言 00；s05 断言 3 字节 3 字符。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-varchar-5-utf8mb4",
+            "resolved": {
+              "pos": 2,
+              "length": null,
+              "length_given": false
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARCHAR(5) utf8mb4 起点 2 省略长度：s03/s04 断言 0042。"
+        }
+      ],
+      "notes": [
+        "本组输入的三个字符都是单字节，因此 BINARY/VARBINARY 的字节单位与 VARCHAR 的字符单位给出相同结果，本结论不声称区分了这两种单位。",
+        "零字节位于输入内部（第 2 个单元），与尾零输入的对照见 trailing-zero-byte-selected。"
+      ]
+    },
+    {
+      "claim_id": "clm.F-str-substring.internal-zero-tail-and-whole-value",
+      "statement": "同一输入 _utf8mb4 X'410042' 下，起点 -1 长度 1 取到保存值的最后一个单元：BINARY(5) 为 00（保存时右补 0x00 后的末字节），VARBINARY(5) 与 utf8mb4 VARCHAR(5) 为 42（输入的末字节）；起点 1 省略长度取到整个保存值：BINARY(5) 为 4100420000（5 字节），VARBINARY(5) 与 VARCHAR(5) 为 410042（3 个单元）。",
+      "conditions": {
+        "input": "_utf8mb4 X'410042'",
+        "columns": "BINARY(5) / VARBINARY(5) / VARCHAR(5) CHARACTER SET utf8mb4",
+        "starts": "-1（长度 1）、1（省略长度）",
+        "readback": "HEX(SUBSTRING(...))",
+        "table": "InnoDB ROW_FORMAT=DYNAMIC 单列表，sql_mode 为实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "预期由独立的 Python 文档语义模型在执行前给出（计划 step.basis：pos>0 从 1 起计、pos<0 从末尾计、len 省略取到结尾、NULL 传播；候选依据为手册 string-functions），模型与 8.0.22 实测逐例比对；s05 的 rows 判据另给出保存值的字节数与字符数。",
+      "assertion_scope": "behavior",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-binary-5",
+            "resolved": {
+              "pos": -1,
+              "length": 1
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "BINARY(5) 起点 -1 长度 1：s03/s04 断言 00（保存值 41 00 42 00 00 的末字节）。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-binary-5",
+            "resolved": {
+              "pos": 1,
+              "length": null,
+              "length_given": false
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "BINARY(5) 起点 1 省略长度：s03/s04 断言 4100420000。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-varbinary-5",
+            "resolved": {
+              "pos": -1,
+              "length": 1
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARBINARY(5) 起点 -1 长度 1：s03/s04 断言 42（保存值 41 00 42 的末字节）。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-varbinary-5",
+            "resolved": {
+              "pos": 1,
+              "length": null,
+              "length_given": false
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARBINARY(5) 起点 1 省略长度：s03/s04 断言 410042。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-varchar-5-utf8mb4",
+            "resolved": {
+              "pos": -1,
+              "length": 1
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARCHAR(5) utf8mb4 起点 -1 长度 1：s03/s04 断言 42。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-varchar-5-utf8mb4",
+            "resolved": {
+              "pos": 1,
+              "length": null,
+              "length_given": false
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARCHAR(5) utf8mb4 起点 1 省略长度：s03/s04 断言 410042。"
+        }
+      ],
+      "notes": [
+        "起点 -1 的三种列类型结果不同，来自保存长度不同（BINARY(5) 补齐到 5 字节，VARBINARY/VARCHAR 保存 3 个单元），与 padding-affects-tail 记录的是同一机制在另一组输入上的表现。"
+      ]
+    },
+    {
+      "claim_id": "clm.F-str-substring.internal-zero-window-beyond-stored-length",
+      "statement": "同一输入 _utf8mb4 X'410042' 下，窗口超出保存值长度时按可用单元截断：BINARY(5) 起点 5 长度 5 只返回末字节 00，起点 1 长度 6 返回全部 5 字节 4100420000；VARBINARY(5) 与 utf8mb4 VARCHAR(5) 起点 3 长度 3 只返回 42，起点 1 长度 4 返回全部 3 个单元 410042。",
+      "conditions": {
+        "input": "_utf8mb4 X'410042'",
+        "columns": "BINARY(5) / VARBINARY(5) / VARCHAR(5) CHARACTER SET utf8mb4",
+        "starts": "5 / 1（BINARY(5)）、3 / 1（VARBINARY(5) 与 VARCHAR(5)）",
+        "lengths": "5 / 6（BINARY(5)）、3 / 4（VARBINARY(5) 与 VARCHAR(5)）",
+        "readback": "HEX(SUBSTRING(...))",
+        "table": "InnoDB ROW_FORMAT=DYNAMIC 单列表，sql_mode 为实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "预期由独立的 Python 文档语义模型在执行前给出（计划 step.basis：pos>0 从 1 起计、pos<0 从末尾计、len 省略取到结尾、NULL 传播；候选依据为手册 string-functions），模型与 8.0.22 实测逐例比对；s05 的 rows 判据另给出保存值的字节数与字符数。",
+      "assertion_scope": "behavior",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-binary-5",
+            "resolved": {
+              "pos": 5,
+              "length": 5
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "BINARY(5) 起点 5 长度 5：s03/s04 断言 00（只剩末字节可用）。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-binary-5",
+            "resolved": {
+              "pos": 1,
+              "length": 6
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "BINARY(5) 起点 1 长度 6：s03/s04 断言 4100420000（长度超过保存值 5 字节时取到末尾）。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-varbinary-5",
+            "resolved": {
+              "pos": 3,
+              "length": 3
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARBINARY(5) 起点 3 长度 3：s03/s04 断言 42。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-varbinary-5",
+            "resolved": {
+              "pos": 1,
+              "length": 4
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARBINARY(5) 起点 1 长度 4：s03/s04 断言 410042。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-varchar-5-utf8mb4",
+            "resolved": {
+              "pos": 3,
+              "length": 3
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARCHAR(5) utf8mb4 起点 3 长度 3：s03/s04 断言 42。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-embedded-zero-varchar-5-utf8mb4",
+            "resolved": {
+              "pos": 1,
+              "length": 4
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARCHAR(5) utf8mb4 起点 1 长度 4：s03/s04 断言 410042。"
+        }
+      ],
+      "notes": [
+        "本结论只断言「窗口超出保存长度时按可用单元截断」；长度参数为负或 0 的情形不在本组用例内。"
+      ]
+    },
+    {
+      "claim_id": "clm.F-str-substring.trailing-zero-byte-selected",
+      "statement": "输入 _utf8mb4 X'4100'（字节 41 00）下，起点 -1 长度 1 与起点 2 长度 1 的 HEX 结果在 BINARY(5)、VARBINARY(5) 与 utf8mb4 VARCHAR(5) 上均为 00；s05 显示 VARBINARY(5) 与 VARCHAR(5) 的保存值为2 字节 2 字符，BINARY(5) 为 5 字节 5 字符。",
+      "conditions": {
+        "input": "_utf8mb4 X'4100'",
+        "columns": "BINARY(5) / VARBINARY(5) / VARCHAR(5) CHARACTER SET utf8mb4",
+        "starts": "-1、2",
+        "lengths": "1",
+        "readback": "HEX(SUBSTRING(...))",
+        "table": "InnoDB ROW_FORMAT=DYNAMIC 单列表，sql_mode 为实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "预期由独立的 Python 文档语义模型在执行前给出（计划 step.basis：pos>0 从 1 起计、pos<0 从末尾计、len 省略取到结尾、NULL 传播；候选依据为手册 string-functions），模型与 8.0.22 实测逐例比对；s05 的 rows 判据另给出保存值的字节数与字符数。",
+      "assertion_scope": "behavior",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-trailing-zero-binary-5",
+            "resolved": {
+              "pos": -1,
+              "length": 1
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "BINARY(5) 起点 -1 长度 1：s03/s04 断言 00；s05 断言 5 字节 5 字符。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-trailing-zero-binary-5",
+            "resolved": {
+              "pos": 2,
+              "length": 1
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "BINARY(5) 起点 2 长度 1：s03/s04 断言 00。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-trailing-zero-varbinary-5",
+            "resolved": {
+              "pos": -1,
+              "length": 1
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARBINARY(5) 起点 -1 长度 1：s03/s04 断言 00；s05 断言 2 字节 2 字符。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-trailing-zero-varbinary-5",
+            "resolved": {
+              "pos": 2,
+              "length": 1
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARBINARY(5) 起点 2 长度 1：s03/s04 断言 00。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-trailing-zero-varchar-5-utf8mb4",
+            "resolved": {
+              "pos": -1,
+              "length": 1
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARCHAR(5) utf8mb4 起点 -1 长度 1：s03/s04 断言 00；s05 断言 2 字节 2 字符。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-trailing-zero-varchar-5-utf8mb4",
+            "resolved": {
+              "pos": 2,
+              "length": 1
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARCHAR(5) utf8mb4 起点 2 长度 1：s03/s04 断言 00。"
+        }
+      ],
+      "notes": [
+        "BINARY(5) 的保存值是 41 00 00 00 00：第 2 个单元的零字节来自输入本身，第 3–5 个单元来自保存时右补 0x00，本组用例无法区分这两类零字节；VARBINARY(5) 与 VARCHAR(5) 不补齐，零字节只可能来自输入。",
+        "输入字面量 X'4100' 的零字节位于输入末尾，不是内部零字节；内部零字节的对照见 internal-zero-is-a-position。"
+      ]
+    },
+    {
+      "claim_id": "clm.F-str-substring.trailing-zero-whole-value-and-padding",
+      "statement": "输入 _utf8mb4 X'4100' 下，起点 1 取整个保存值或取到保存值末尾：BINARY(5) 在省略长度、长度 5 与长度 6 三种写法下都返回 4100000000（输入 2 字节，保存时右补 0x00 至 5 字节）；VARBINARY(5) 与 utf8mb4 VARCHAR(5) 在省略长度、长度 2 与长度 3 三种写法下都返回 4100（2 个单元，不补齐），长度超过保存长度时结果不追加字节。",
+      "conditions": {
+        "input": "_utf8mb4 X'4100'",
+        "columns": "BINARY(5) / VARBINARY(5) / VARCHAR(5) CHARACTER SET utf8mb4",
+        "starts": "1",
+        "lengths": "省略、5、6（BINARY(5)）；省略、2、3（VARBINARY(5) 与 VARCHAR(5)）",
+        "readback": "HEX(SUBSTRING(...))",
+        "table": "InnoDB ROW_FORMAT=DYNAMIC 单列表，sql_mode 为实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "预期由独立的 Python 文档语义模型在执行前给出（计划 step.basis：pos>0 从 1 起计、pos<0 从末尾计、len 省略取到结尾、NULL 传播；候选依据为手册 string-functions），模型与 8.0.22 实测逐例比对；s05 的 rows 判据另给出保存值的字节数与字符数。",
+      "assertion_scope": "behavior",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-trailing-zero-binary-5",
+            "resolved": {
+              "pos": 1,
+              "length": null,
+              "length_given": false
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "BINARY(5) 起点 1 省略长度：s03/s04 断言 4100000000。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-trailing-zero-binary-5",
+            "resolved": {
+              "pos": 1,
+              "length": 5
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "BINARY(5) 起点 1 长度 5：s03/s04 断言 4100000000。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-trailing-zero-binary-5",
+            "resolved": {
+              "pos": 1,
+              "length": 6
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "BINARY(5) 起点 1 长度 6（超过保存长度 5）：s03/s04 断言 4100000000。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-trailing-zero-varbinary-5",
+            "resolved": {
+              "pos": 1,
+              "length": null,
+              "length_given": false
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARBINARY(5) 起点 1 省略长度：s03/s04 断言 4100。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-trailing-zero-varbinary-5",
+            "resolved": {
+              "pos": 1,
+              "length": 2
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARBINARY(5) 起点 1 长度 2：s03/s04 断言 4100。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-trailing-zero-varbinary-5",
+            "resolved": {
+              "pos": 1,
+              "length": 3
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARBINARY(5) 起点 1 长度 3（超过保存长度 2）：s03/s04 断言 4100。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-trailing-zero-varchar-5-utf8mb4",
+            "resolved": {
+              "pos": 1,
+              "length": null,
+              "length_given": false
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARCHAR(5) utf8mb4 起点 1 省略长度：s03/s04 断言 4100。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-trailing-zero-varchar-5-utf8mb4",
+            "resolved": {
+              "pos": 1,
+              "length": 2
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARCHAR(5) utf8mb4 起点 1 长度 2：s03/s04 断言 4100。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.F-str-substring.ext-trailing-zero-varchar-5-utf8mb4",
+            "resolved": {
+              "pos": 1,
+              "length": 3
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b ",
+              "use": "prepare"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "use": "prepare"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b,",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(SUBSTRING(b FROM",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ],
+              "use": "support"
+            }
+          ],
+          "note": "VARCHAR(5) utf8mb4 起点 1 长度 3（超过保存长度 2）：s03/s04 断言 4100。"
+        }
+      ],
+      "notes": [
+        "本结论与 padding-affects-tail 记录的是同一补齐机制，区别在于本组输入自带一个尾随零字节。"
+      ]
+    }
+  ]
+}

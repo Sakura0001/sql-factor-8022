@@ -1,0 +1,431 @@
+{
+ "label": "CREATE LOGFILE GROUP 在非 NDB 隔离实例上的实际行为与残留检查（隔离实例 8.0.22，未创建任何 UNDO 文件）",
+ "run_id": "probe-20261215T100325Z-2b48b8",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-mfh7lmg3/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "SELECT @@default_storage_engine, @@version",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "InnoDB",
+     "8.0.22"
+    ]
+   ],
+   "columns": [
+    "@@default_storage_engine",
+    "@@version"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "SELECT COUNT(*) AS files_rows FROM information_schema.FILES",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     6
+    ]
+   ],
+   "columns": [
+    "files_rows"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.68
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "SELECT DISTINCT LOGFILE_GROUP_NAME FROM information_schema.FILES",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     null
+    ]
+   ],
+   "columns": [
+    "LOGFILE_GROUP_NAME"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.73
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "default-engine-innodb",
+   "sql": "CREATE LOGFILE GROUP lg1 ADD UNDOFILE 'undo_b.dat' INITIAL_SIZE = 10M",
+   "expect_errno": 3658,
+   "expect_rows": null,
+   "errno": 3658,
+   "message": "Feature LOGFILE GROUP is unsupported (by InnoDB).",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3658,
+     "Feature LOGFILE GROUP is unsupported (by InnoDB)."
+    ],
+    [
+     "Error",
+     1178,
+     "The storage engine for the table doesn't support CREATE/ALTER/DROP LOGFILE GROUP"
+    ]
+   ],
+   "duration_ms": 0.31,
+   "errno_ok": true
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "files-after-lg1",
+   "sql": "SELECT COUNT(*) FROM information_schema.FILES WHERE LOGFILE_GROUP_NAME='lg1'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     0
+    ]
+   ],
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.59,
+   "rows_ok": true
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "undo-files",
+   "sql": "SELECT COUNT(*) FROM information_schema.FILES WHERE FILE_NAME LIKE '%undo_b%'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     0
+    ]
+   ],
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.31,
+   "rows_ok": true
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "drop-lg1-ndb",
+   "sql": "DROP LOGFILE GROUP lg1 ENGINE = NDB",
+   "expect_errno": 1286,
+   "expect_rows": null,
+   "errno": 1286,
+   "message": "Unknown storage engine 'NDB'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1286,
+     "Unknown storage engine 'NDB'"
+    ]
+   ],
+   "duration_ms": 0.13,
+   "errno_ok": true
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "drop-lg1-plain",
+   "sql": "DROP LOGFILE GROUP lg1",
+   "expect_errno": 3658,
+   "expect_rows": null,
+   "errno": 3658,
+   "message": "Feature LOGFILE GROUP is unsupported (by InnoDB).",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3658,
+     "Feature LOGFILE GROUP is unsupported (by InnoDB)."
+    ],
+    [
+     "Error",
+     1178,
+     "The storage engine for the table doesn't support CREATE/ALTER/DROP LOGFILE GROUP"
+    ]
+   ],
+   "duration_ms": 0.13,
+   "errno_ok": true
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "explicit-ndb",
+   "sql": "CREATE LOGFILE GROUP lg2 ADD UNDOFILE 'undo_b2.dat' INITIAL_SIZE = 10M ENGINE = NDB",
+   "expect_errno": 1286,
+   "expect_rows": null,
+   "errno": 1286,
+   "message": "Unknown storage engine 'NDB'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1286,
+     "Unknown storage engine 'NDB'"
+    ]
+   ],
+   "duration_ms": 0.12,
+   "errno_ok": true
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "explicit-ndbcluster",
+   "sql": "CREATE LOGFILE GROUP lg3 ADD UNDOFILE 'undo_b3.dat' ENGINE = NDBCLUSTER",
+   "expect_errno": 1286,
+   "expect_rows": null,
+   "errno": 1286,
+   "message": "Unknown storage engine 'NDBCLUSTER'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1286,
+     "Unknown storage engine 'NDBCLUSTER'"
+    ]
+   ],
+   "duration_ms": 0.11,
+   "errno_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "two-undofiles",
+   "sql": "CREATE LOGFILE GROUP lg4 ADD UNDOFILE 'u1.dat' ADD UNDOFILE 'u2.dat' ENGINE = NDB",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ADD UNDOFILE 'u2.dat' ENGINE = NDB' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ADD UNDOFILE 'u2.dat' ENGINE = NDB' at line 1"
+    ]
+   ],
+   "duration_ms": 0.1,
+   "errno_ok": true
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "no-undofile",
+   "sql": "CREATE LOGFILE GROUP lg5 ENGINE = NDB",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ENGINE = NDB' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ENGINE = NDB' at line 1"
+    ]
+   ],
+   "duration_ms": 0.09,
+   "errno_ok": true
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "ignored-options",
+   "sql": "CREATE LOGFILE GROUP lg6 ADD UNDOFILE 'undo_b6.dat' INITIAL_SIZE = 1M UNDO_BUFFER_SIZE = 2M REDO_BUFFER_SIZE = 4M NODEGROUP = 1 WAIT COMMENT = 'ignored'",
+   "expect_errno": 3658,
+   "expect_rows": null,
+   "errno": 3658,
+   "message": "Feature LOGFILE GROUP is unsupported (by InnoDB).",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3658,
+     "Feature LOGFILE GROUP is unsupported (by InnoDB)."
+    ],
+    [
+     "Error",
+     1178,
+     "The storage engine for the table doesn't support CREATE/ALTER/DROP LOGFILE GROUP"
+    ]
+   ],
+   "duration_ms": 0.12,
+   "errno_ok": true
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "repeat-same-name",
+   "sql": "CREATE LOGFILE GROUP lg1 ADD UNDOFILE 'undo_b.dat' INITIAL_SIZE = 10M",
+   "expect_errno": 3658,
+   "expect_rows": null,
+   "errno": 3658,
+   "message": "Feature LOGFILE GROUP is unsupported (by InnoDB).",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3658,
+     "Feature LOGFILE GROUP is unsupported (by InnoDB)."
+    ],
+    [
+     "Error",
+     1178,
+     "The storage engine for the table doesn't support CREATE/ALTER/DROP LOGFILE GROUP"
+    ]
+   ],
+   "duration_ms": 0.1,
+   "errno_ok": true
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "logfile-group-names-final",
+   "sql": "SELECT COUNT(*) FROM information_schema.FILES WHERE LOGFILE_GROUP_NAME IS NOT NULL",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     0
+    ]
+   ],
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.51,
+   "rows_ok": true
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "files-total-final",
+   "sql": "SELECT COUNT(*) FROM information_schema.FILES",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     6
+    ]
+   ],
+   "affected": 1,
+   "rows": [
+    [
+     6
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.23,
+   "rows_ok": true
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "engine-list",
+   "sql": "SELECT ENGINE, SUPPORT FROM information_schema.ENGINES WHERE ENGINE IN ('NDB','NDBCLUSTER','InnoDB')",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "InnoDB",
+     "DEFAULT"
+    ]
+   ],
+   "affected": 1,
+   "rows": [
+    [
+     "InnoDB",
+     "DEFAULT"
+    ]
+   ],
+   "columns": [
+    "ENGINE",
+    "SUPPORT"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.22,
+   "rows_ok": true
+  }
+ ]
+}

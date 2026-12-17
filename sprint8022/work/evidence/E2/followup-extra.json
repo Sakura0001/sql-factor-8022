@@ -1,0 +1,892 @@
+{
+ "label": "E2 补充：ODKU ... SELECT 的来源列引用（派生表别名、单表、DISTINCT、GROUP BY 与派生表绕行、UNION 与派生表绕行）、手册多唯一键 IGNORE 示例、HANDLER 在 FLUSH TABLES（带/不带读锁）并 UNLOCK 后的行为",
+ "run_id": "probe-20261216T025407Z-783333",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-3z6ppp8g/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.31
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.39
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "",
+   "sql": "CREATE TABLE u(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.96
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "",
+   "sql": "INSERT INTO u VALUES (1,10)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 3.91
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "odku_derived_alias_exact",
+   "sql": "INSERT INTO u (id,v) SELECT * FROM (SELECT id, v+1 AS e FROM u) AS dt ON DUPLICATE KEY UPDATE v=e",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 1.01
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "rows_u1",
+   "sql": "SELECT * FROM u",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     11
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "",
+   "sql": "CREATE TABLE uk(id INT PRIMARY KEY, k INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.59
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "",
+   "sql": "INSERT INTO uk VALUES (1,5),(2,6)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 1.1
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "",
+   "sql": "CREATE TABLE uk2(id INT PRIMARY KEY, k INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.38
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "",
+   "sql": "INSERT INTO uk2 VALUES (1,7)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.5
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "odku_single_table_source_col",
+   "sql": "INSERT INTO u (id,v) SELECT id, k FROM uk ON DUPLICATE KEY UPDATE v=v+k",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 3,
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "rows_u2",
+   "sql": "SELECT * FROM u ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     16
+    ],
+    [
+     2,
+     6
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "odku_distinct_source_col",
+   "sql": "INSERT INTO u (id,v) SELECT DISTINCT id, k FROM uk ON DUPLICATE KEY UPDATE v=v+k",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 4,
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "rows_u3",
+   "sql": "SELECT * FROM u ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     21
+    ],
+    [
+     2,
+     12
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "odku_groupby_source_col",
+   "sql": "INSERT INTO u (id,v) SELECT id, MAX(k) AS mk FROM uk GROUP BY id ON DUPLICATE KEY UPDATE v=v+k",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1054,
+   "message": "Unknown column 'k' in 'field list'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1054,
+     "Unknown column 'k' in 'field list'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "rows_u4",
+   "sql": "SELECT * FROM u ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     21
+    ],
+    [
+     2,
+     12
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "odku_groupby_derived_mk",
+   "sql": "INSERT INTO u (id,v) SELECT * FROM (SELECT id, MAX(k) AS mk FROM uk GROUP BY id) dt ON DUPLICATE KEY UPDATE v=mk",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 4,
+   "duration_ms": 0.5
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "rows_u5",
+   "sql": "SELECT * FROM u ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     5
+    ],
+    [
+     2,
+     6
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "odku_union_source_col",
+   "sql": "INSERT INTO u (id,v) SELECT id, k FROM uk UNION SELECT id, k FROM uk2 ON DUPLICATE KEY UPDATE v=v+k",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1054,
+   "message": "Unknown column 'k' in 'field list'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1054,
+     "Unknown column 'k' in 'field list'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "odku_union_derived_col",
+   "sql": "INSERT INTO u (id,v) SELECT * FROM (SELECT id, k FROM uk UNION SELECT id, k FROM uk2) dt ON DUPLICATE KEY UPDATE v=v+k",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 6,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 6,
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "rows_u6",
+   "sql": "SELECT * FROM u ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     17
+    ],
+    [
+     2,
+     12
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "",
+   "sql": "CREATE TABLE mt(a SERIAL, b BIGINT NOT NULL, UNIQUE KEY (b)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.79
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "",
+   "sql": "INSERT INTO mt VALUES ROW(1,1), ROW(2,2)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 0.47
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "odku_multiunique_error",
+   "sql": "INSERT INTO mt VALUES ROW(2,3), ROW(3,3) ON DUPLICATE KEY UPDATE a=a+1, b=b-1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1062,
+   "message": "Duplicate entry '1' for key 'mt.b'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1062,
+     "Duplicate entry '1' for key 'mt.b'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "rows_mt1",
+   "sql": "SELECT * FROM mt ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     2
+    ]
+   ],
+   "columns": [
+    "a",
+    "b"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "odku_multiunique_ignore",
+   "sql": "INSERT IGNORE INTO mt VALUES ROW(2,3), ROW(3,3) ON DUPLICATE KEY UPDATE a=a+1, b=b-1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Warning",
+     1062,
+     "Duplicate entry '1' for key 'mt.b'"
+    ]
+   ],
+   "row_count": 1,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "rows_mt2",
+   "sql": "SELECT * FROM mt ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     2
+    ],
+    [
+     3,
+     3
+    ]
+   ],
+   "columns": [
+    "a",
+    "b"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "",
+   "sql": "CREATE TABLE ht(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.34
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "",
+   "sql": "INSERT INTO ht VALUES (1,10),(2,20),(3,30)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 3,
+   "duration_ms": 0.45
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "",
+   "sql": "HANDLER ht OPEN AS h",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "h_first",
+   "sql": "HANDLER h READ `PRIMARY` FIRST",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     10
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "flush_read_lock",
+   "sql": "FLUSH TABLES ht WITH READ LOCK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 697.34
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "unlock",
+   "sql": "UNLOCK TABLES",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.82
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "h_next_after_flush_unlock",
+   "sql": "HANDLER h READ `PRIMARY` NEXT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     10
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.54
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "h_close",
+   "sql": "HANDLER h CLOSE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "",
+   "sql": "HANDLER ht OPEN AS h2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "h2_first",
+   "sql": "HANDLER h2 READ `PRIMARY` FIRST",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     10
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "flush_no_lock",
+   "sql": "FLUSH TABLES ht",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "h2_next_after_flush_no_lock",
+   "sql": "HANDLER h2 READ `PRIMARY` NEXT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     10
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.09
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "h2_close",
+   "sql": "HANDLER h2 CLOSE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.29
+  }
+ ]
+}

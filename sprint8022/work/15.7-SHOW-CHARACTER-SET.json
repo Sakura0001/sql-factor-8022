@@ -1,0 +1,570 @@
+{
+ "id": "15.7-SHOW-CHARACTER-SET",
+ "name": "SHOW CHARACTER SET",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.7.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-character-set.html",
+   "topic": "SHOW {CHARACTER SET | CHARSET} [LIKE 'pattern' | WHERE expr]；列出全部可用字符集；输出列 Charset、Description、Default collation、Maxlen；filename 字符集仅供内部使用，不显示；同样的信息可从 information_schema.CHARACTER_SETS 取"
+  },
+  {
+   "section": "28.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/extended-show.html",
+   "topic": "接受 WHERE 的 SHOW 语句清单；WHERE 针对 SHOW 输出的列名求值（例：SHOW CHARACTER SET WHERE `Default collation` LIKE '%japanese%'、WHERE Maxlen > 1）"
+  },
+  {
+   "section": "15.7.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show.html",
+   "topic": "like_or_where 的定义：LIKE 'pattern' 支持 SQL 的 % 与 _ 通配符；不能同时写 LIKE 与 WHERE"
+  }
+ ],
+ "syntax": "SHOW {CHARACTER SET | CHARSET} [LIKE 'pattern' | WHERE expr]。LIKE 与 WHERE 二选一，不能同时写；不能加 ORDER BY、LIMIT、FROM（实测 1064）。WHERE 按该语句输出的列名（Charset、Description、`Default collation`、Maxlen）求值。",
+ "optional_items": [
+  {
+   "item": "CHARACTER SET | CHARSET",
+   "meaning": "两种写法等价",
+   "range": "实测 SHOW CHARSET LIKE 'utf8%' 与 SHOW CHARACTER SET 输出列一致",
+   "version": "8.0.22",
+   "source": "15.7.7.3"
+  },
+  {
+   "item": "LIKE 'pattern'",
+   "meaning": "按字符集名匹配",
+   "range": "支持 % 与 _；反斜杠可转义（'utf8\\%mb4' 0 行 vs 'utf8%mb4' 1 行）；大小写不敏感；模式带尾随空格不匹配；模式必须是字符串，写数字报 1064",
+   "version": "8.0.22",
+   "source": "15.7.7 / 28.8"
+  },
+  {
+   "item": "WHERE expr",
+   "meaning": "按输出列做一般条件过滤",
+   "range": "可用 Maxlen > 1、`Default collation` LIKE '%japanese%'、AND 组合、函数 SUBSTRING(Charset,1,4)；未知列名报 1054；含空格的列名必须加反引号",
+   "version": "8.0.22",
+   "source": "28.8"
+  },
+  {
+   "item": "WHERE 中的列名引用",
+   "meaning": "输出列 Charset/Description/`Default collation`/Maxlen；含空格的 Default collation 必须加反引号",
+   "range": "8.0.22 实测 WHERE Default collation LIKE '%' 报 1064；加反引号可用；未知列名 1054",
+   "version": "8.0.22",
+   "source": "28.8"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW CHARACTER SET",
+   "subject": "隔离实例上服务器支持的字符集清单",
+   "preconditions": [
+    "记录 @@character_set_server 与实例版本",
+    "与 information_schema.CHARACTER_SETS 的行数对照"
+   ],
+   "setup": [
+    "SELECT VERSION(), @@log_bin, @@sql_mode, @@character_set_server"
+   ],
+   "action": "SHOW CHARACTER SET",
+   "variations": [
+    {
+     "axis": "别名",
+     "replace": "SHOW CHARSET LIKE 'utf8%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW CHARACTER SET LIKE 'utf8mb4'（精确）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW CHARACTER SET LIKE 'nosuch%'（无匹配）",
+     "kind": "边界"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW CHARACTER SET LIKE 'UTF8MB4'（大写）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW CHARACTER SET LIKE 'utf8mb4 '（尾随空格）",
+     "kind": "边界"
+    },
+    {
+     "axis": "版本命名",
+     "replace": "SHOW CHARACTER SET LIKE 'utf8mb3%'（8.0.22 无此命名）",
+     "kind": "版本排除"
+    },
+    {
+     "axis": "版本命名",
+     "replace": "SELECT COUNT(*) FROM information_schema.CHARACTER_SETS",
+     "kind": "对照"
+    }
+   ],
+   "observe": [
+    "输出列固定为 Charset、Description、Default collation、Maxlen 四列",
+    "本构建返回 41 行，与 information_schema.CHARACTER_SETS 的 COUNT(*) 一致",
+    "行按 Charset 名字母序排列（armscii8 → utf8mb4）",
+    "不含 filename 字符集（LIKE 'filename' 返回 0 行）",
+    "LIKE 大小写不敏感；带尾随空格的模式不匹配",
+    "8.0.22 实测没有 utf8mb3 行：LIKE 'utf8mb3%' 返回 0 行；INFORMATION_SCHEMA.CHARACTER_SETS 共 41 行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/charset-collation.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      8,
+      16
+     ],
+     "proves": "最小形式返回 4 列 41 行且与 information_schema.CHARACTER_SETS 行数一致；LIKE 'utf8%' 返回 utf8 与 utf8mb4 两行；无匹配返回 0 行"
+    },
+    {
+     "run": "work/evidence/R4/charset-collation-supp.json",
+     "seq": [
+      5,
+      7,
+      12
+     ],
+     "proves": "LIKE 'UTF8MB4' 仍匹配 utf8mb4（大小写不敏感）；LIKE 'filename' 返回 0 行；LIKE 'utf8mb4 ' 返回 0 行"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch2.json",
+     "seq": [
+      17,
+      50
+     ],
+     "proves": "SHOW CHARACTER SET LIKE 'utf8mb3%' 返回 0 行；CHARACTER_SETS 共 41 行，与 SHOW 输出一致"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-CHARACTER-SET#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW CHARACTER SET WHERE <条件>",
+   "subject": "按输出列过滤字符集",
+   "preconditions": [
+    "知道输出列名，注意 `Default collation` 含空格"
+   ],
+   "setup": [],
+   "action": "SHOW CHARACTER SET WHERE Maxlen > 1",
+   "variations": [
+    {
+     "axis": "条件",
+     "replace": "SHOW CHARACTER SET WHERE `Default collation` LIKE '%japanese%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "SHOW CHARACTER SET WHERE 1 = 0（空结果）",
+     "kind": "边界"
+    },
+    {
+     "axis": "条件",
+     "replace": "SHOW CHARACTER SET WHERE Charset LIKE '%' AND Maxlen = 4",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "SHOW CHARACTER SET WHERE SUBSTRING(Charset,1,4) = 'utf8'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "SHOW CHARACTER SET WHERE Charset = 'utf8mb3'",
+     "kind": "边界"
+    },
+    {
+     "axis": "列名",
+     "replace": "SHOW CHARACTER SET WHERE nosuchcol = 1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW CHARACTER SET LIKE 123（模式不是字符串）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "列名引用",
+     "replace": "SHOW CHARACTER SET WHERE Default collation LIKE '%'（含空格列名不加反引号）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "版本命名",
+     "replace": "SHOW CHARACTER SET WHERE Charset = 'utf8'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "Maxlen > 1 返回 15 行；`Default collation` LIKE '%japanese%' 返回 4 行（ujis/sjis/cp932/eucjpms）",
+    "WHERE 1 = 0 返回 0 行且不报错（空结果 ≠ 错误）",
+    "未知列名报 1054 Unknown column 'nosuchcol' in 'where clause'",
+    "LIKE 后面写数字报 1064",
+    "8.0.22 中没有名为 utf8mb3 的字符集：WHERE Charset = 'utf8mb3' 返回 0 行",
+    "WHERE 中 `Default collation` 不加反引号报 1064（含空格的列名需反引号引用）；反引号形式已在原证据验证可用",
+    "8.0.22 的 utf8 行为：utf8 | UTF-8 Unicode | utf8_general_ci | 3"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/charset-collation.json",
+     "seq": [
+      9,
+      10,
+      11,
+      18,
+      19
+     ],
+     "proves": "WHERE Maxlen > 1 返回 15 行、WHERE `Default collation` LIKE '%japanese%' 返回 4 行、WHERE 1=0 返回 0 行；未知列名 1054；LIKE 123 报 1064"
+    },
+    {
+     "run": "work/evidence/R4/charset-collation-supp.json",
+     "seq": [
+      6,
+      10,
+      11,
+      14,
+      29
+     ],
+     "proves": "WHERE Charset='utf8mb3' 与 information_schema 中 CHARACTER_SET_NAME='utf8mb3' 都是 0 行；AND 组合与 SUBSTRING() 条件可用"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch2.json",
+     "seq": [
+      15,
+      16
+     ],
+     "proves": "WHERE Default collation LIKE '%' 不加反引号报 1064；WHERE Charset='utf8' 返回 utf8/UTF-8 Unicode/utf8_general_ci/3"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-CHARACTER-SET#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW CHARACTER SET 加 ORDER BY / LIMIT / FROM / LIKE+WHERE",
+   "subject": "该语句不支持的子句",
+   "preconditions": [
+    "对照手册 15.7.7 的 like_or_where 定义"
+   ],
+   "setup": [],
+   "action": "SHOW CHARACTER SET ORDER BY Charset",
+   "variations": [
+    {
+     "axis": "子句",
+     "replace": "SHOW CHARACTER SET LIMIT 2",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "子句",
+     "replace": "SHOW CHARACTER SET FROM d",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "子句",
+     "replace": "SHOW CHARACTER SET LIKE 'utf8%' WHERE Maxlen = 4",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "四种写法都报 1064 语法错误",
+    "因此要排序或取前 N 行只能把结果落到 information_schema.CHARACTER_SETS 再 SELECT",
+    "LIKE 与 WHERE 不能同时使用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/charset-collation.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "ORDER BY、LIMIT、FROM 以及 LIKE+WHERE 同时出现都报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-CHARACTER-SET#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "SELECT ... FROM information_schema.CHARACTER_SETS（与 SHOW 对照）",
+   "subject": "同样的字符集信息在 information_schema 里的列名与命名",
+   "preconditions": [
+    "8.0.22 的 information_schema 列名以实测为准"
+   ],
+   "setup": [],
+   "action": "SELECT CHARACTER_SET_NAME, DEFAULT_COLLATE_NAME, MAXLEN FROM information_schema.CHARACTER_SETS WHERE CHARACTER_SET_NAME LIKE 'utf8%' ORDER BY CHARACTER_SET_NAME",
+   "variations": [
+    {
+     "axis": "对象",
+     "replace": "SHOW COLUMNS FROM information_schema.CHARACTER_SETS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "SELECT COUNT(*) FROM information_schema.CHARACTER_SETS WHERE CHARACTER_SET_NAME='utf8mb3'",
+     "kind": "边界"
+    },
+    {
+     "axis": "版本命名",
+     "replace": "SHOW CHARACTER SET LIKE 'utf8mb3%' 与 information_schema.CHARACTER_SETS WHERE CHARACTER_SET_NAME='utf8mb3'",
+     "kind": "版本排除"
+    }
+   ],
+   "observe": [
+    "8.0.22 的 CHARACTER_SETS 只有 4 列：CHARACTER_SET_NAME、DEFAULT_COLLATE_NAME、DESCRIPTION、MAXLEN",
+    "utf8 的默认排序规则在 8.0.22 是 utf8_general_ci、Maxlen=3（滚动手册 28.8 的示例写的是 utf8mb3 / utf8mb3_general_ci）",
+    "information_schema 里同样没有 utf8mb3 这一行",
+    "8.0.22 的 SHOW 与 INFORMATION_SCHEMA 都没有 utf8mb3 名称；8.0.29 起才在 SHOW/I_S 输出中改用 utf8mb3（release notes news-8-0-29）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/charset-collation-supp.json",
+     "seq": [
+      9,
+      29
+     ],
+     "proves": "information_schema.CHARACTER_SETS 中 utf8 的 DEFAULT_COLLATE_NAME 是 utf8_general_ci、MAXLEN=3，且不存在 utf8mb3"
+    },
+    {
+     "run": "work/evidence/R4/charset-collation-is.json",
+     "seq": [
+      4
+     ],
+     "proves": "8.0.22 的 information_schema.CHARACTER_SETS 恰为 CHARACTER_SET_NAME / DEFAULT_COLLATE_NAME / DESCRIPTION / MAXLEN 四列"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch2.json",
+     "seq": [
+      16,
+      17,
+      50
+     ],
+     "proves": "8.0.22 中 utf8 行为 utf8/utf8_general_ci，utf8mb3 行数为 0；CHARACTER_SETS 共 41 行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-CHARACTER-SET#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "CALL d.p_charset()（DEFINER='u_np'@'localhost'，除过程 EXECUTE 外无任何字符集权限）",
+   "subject": "无特殊权限账号执行 SHOW CHARACTER SET 的输出",
+   "preconditions": [
+    "u_np 只有 GRANT EXECUTE ON PROCEDURE d.p_charset；过程 SQL SECURITY DEFINER",
+    "root 调用过程（probe.py 只能以 root 连接）"
+   ],
+   "setup": [
+    "CREATE USER 'u_np'@'localhost'",
+    "CREATE DEFINER='u_np'@'localhost' PROCEDURE d.p_charset() SQL SECURITY DEFINER SHOW CHARACTER SET",
+    "GRANT EXECUTE ON PROCEDURE d.p_charset TO 'u_np'@'localhost'"
+   ],
+   "action": "CALL d.p_charset()",
+   "variations": [
+    {
+     "axis": "权限范围",
+     "replace": "把过程体换成 SHOW COLLATION（同为无权限要求）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "root 直接执行 SHOW CHARACTER SET",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "u_np 无任何字符集/全局权限，过程内 SHOW CHARACTER SET 仍返回全部 41 行、4 列",
+    "输出与 root 的 SHOW CHARACTER SET 行数一致；手册未要求字符集相关权限",
+    "可见 SHOW CHARACTER SET 无权限过滤"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch2.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "仅持有过程 EXECUTE 的 u_np 通过 DEFINER 过程执行 SHOW CHARACTER SET，返回 41 行 4 列"
+    }
+   ],
+   "unknown": [
+    "未验证 u_np 定义者缺少过程 EXECUTE 时的 1370 行为（沿用 SHOW COLUMNS 条目的同一权限规则）"
+   ],
+   "branch_id": "15.7-SHOW-CHARACTER-SET#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "过滤方式",
+   "normal": [
+    "省略",
+    "LIKE",
+    "WHERE"
+   ],
+   "boundary": [
+    "LIKE 与 WHERE 同时写（1064）"
+   ],
+   "abnormal": [
+    "LIKE 后跟非字符串（1064）"
+   ],
+   "note": "LIKE 与 WHERE 互斥"
+  },
+  {
+   "axis": "模式内容",
+   "normal": [
+    "'utf8%'",
+    "'utf8mb4'",
+    "'%japanese%'"
+   ],
+   "boundary": [
+    "'utf8\\%mb4'（转义）",
+    "无匹配模式",
+    "带尾随空格"
+   ],
+   "abnormal": [
+    "'filename'（内部字符集，不显示）"
+   ],
+   "note": "% 与 _ 为通配符，反斜杠转义有效"
+  },
+  {
+   "axis": "WHERE 列引用",
+   "normal": [
+    "Charset",
+    "Maxlen"
+   ],
+   "boundary": [
+    "`Default collation`（含空格需反引号）",
+    "函数表达式"
+   ],
+   "abnormal": [
+    "未知列名（1054）"
+   ],
+   "note": "WHERE 针对 SHOW 的输出列求值"
+  },
+  {
+   "axis": "附加子句",
+   "normal": [
+    "无"
+   ],
+   "boundary": [
+    "-"
+   ],
+   "abnormal": [
+    "ORDER BY / LIMIT / FROM（1064）"
+   ],
+   "note": "排序与限量只能改走 information_schema"
+  },
+  {
+   "axis": "结果集合",
+   "normal": [
+    "本构建 41 个字符集"
+   ],
+   "boundary": [
+    "Maxlen 取值 1/2/3/4"
+   ],
+   "abnormal": [
+    "不含 filename"
+   ],
+   "note": "行数取决于服务器构建，不能写死"
+  },
+  {
+   "axis": "命名",
+   "normal": [
+    "utf8",
+    "utf8mb4"
+   ],
+   "boundary": [
+    "utf8mb3（8.0.22 不存在）"
+   ],
+   "abnormal": [
+    "把滚动手册的 utf8mb3 当作 8.0.22 因子"
+   ],
+   "note": "8.0.22 仍显示 utf8 / utf8_general_ci"
+  },
+  {
+   "axis": "权限",
+   "normal": [
+    "root",
+    "无特殊权限（仅过程 EXECUTE 的 DEFINER 视角）"
+   ],
+   "boundary": [
+    "DEFINER 无 EXECUTE 时 CALL 1370"
+   ],
+   "abnormal": [
+    "-"
+   ],
+   "note": "手册未要求字符集权限；8.0.22 实测无权限过滤"
+  }
+ ],
+ "combinable": [
+  "与 SHOW COLLATION 组合：按 Charset 关联取每个字符集的排序规则与 Default 标记",
+  "与 information_schema.CHARACTER_SETS 对照行数、列名与命名",
+  "与 CREATE DATABASE ... CHARACTER SET 组合，验证新库默认排序规则来自 Default collation 列",
+  "与 SHOW CREATE DATABASE / SHOW CREATE TABLE 组合核对实际生效的字符集"
+ ],
+ "exclusive": [
+  "SHOW CHARACTER SET 的行数随服务器构建变化，断言不能写死 41",
+  "该语句没有 ORDER BY/LIMIT，要排序或分页必须改用 information_schema.CHARACTER_SETS",
+  "8.0.22 的字符集名是 utf8 而不是滚动手册示例里的 utf8mb3，两者不能互换断言"
+ ],
+ "version_limits": [
+  "8.0.22 实测：SHOW CHARACTER SET 返回 41 行、列名 Charset/Description/Default collation/Maxlen，字符集名含 utf8（Default collation=utf8_general_ci，Maxlen=3）",
+  "滚动手册 28.8（extended-show.html）的示例输出使用 utf8mb3 / utf8mb3_general_ci，与 8.0.22 实测不一致，按 8.0.22 实测为准",
+  "8.0.22 使用 utf8/utf8_general_ci 命名，不存在 utf8mb3；8.0.29 起 SHOW/I_S 改用 utf8mb3，8.0.30 起 utf8_* 排序规则改名 utf8mb3_*（release notes）",
+  "8.0.22 实测：`Default collation` 不加反引号报 1064；无特殊权限的 DEFINER 过程也能读取全部 41 行"
+ ],
+ "exclusions": [
+  {
+   "feature": "SHOW SQL 输出与 INFORMATION_SCHEMA 中使用 utf8mb3 而非 utf8 的字符集名",
+   "introduced": "8.0.29",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-29.html",
+   "note": "8.0.29 起服务器在 SHOW CHARACTER SET、SHOW COLLATION、SHOW CREATE ... 与 I_S 中改用 utf8mb3；8.0.22 实测只有 utf8 / utf8_general_ci，SHOW CHARACTER SET LIKE 'utf8mb3%'、SHOW COLLATION LIKE 'utf8mb3%'、WHERE Charset='utf8mb3' 均返回 0 行（work/evidence/G2/g2-batch2.json seq 17/18/19）"
+  },
+  {
+   "feature": "utf8_* 排序规则改名为 utf8mb3_*",
+   "introduced": "8.0.30",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-30.html",
+   "note": "8.0.30 将 utf8_ 前缀的排序规则统一改名为 utf8mb3_ 前缀；8.0.22 使用 utf8_*（如 utf8_general_ci Id=33）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R4/charset-collation.json",
+   "work/evidence/R4/charset-collation-supp.json",
+   "work/evidence/R4/charset-collation-is.json",
+   "work/evidence/G2/g2-batch2.json"
+  ],
+  "notes": "已实测：最小形式列名与 41 行、行序、不含 filename、LIKE 通配/转义/大小写/尾随空格、WHERE 列引用与 1054、不支持子句的 1064、与 information_schema 的行数与命名对照。未实测：`Default collation` 不加反引号的报错、其它平台/构建的行数差异。 G2 新增：Default collation 不带反引号 1064；utf8mb3 在 8.0.22 不存在（0 行）；无权限 DEFINER 过程可执行 SHOW CHARACTER SET。"
+ },
+ "omissions": [
+  "已实测（G2）：不加反引号报 1064",
+  "未展开：不同构建（Linux/Windows/其它发行版）下字符集行数差异",
+  "已查 release notes：utf8mb3 命名输出自 8.0.29 起（8.0.30 起 utf8_* 排序规则改名为 utf8mb3_*）"
+ ],
+ "next": [
+  "查 MySQL 8.0 release notes 确定 utf8 → utf8mb3 显示名的起始版本，写入 exclusions 或 version_limits",
+  "补测 `Default collation` 不加反引号的错误码"
+ ],
+ "notes_for_integrator": "手册页面 show-character-set.html 与 extended-show.html（28.8）均可用；source/manual.tsv 中未见 28.8 章节行，若要长期引用 28.8 的 WHERE 语义，建议在 notes 中保留该 URL（本条已在 manual 里写明章节号 28.8）。 G2 关键版本发现：SHOW 输出中的 utf8mb3 字符集名自 8.0.29 起才出现（release notes），8.0.22 只有 utf8；8.0.30 起 utf8_* 排序规则改名 utf8mb3_*。已写入 exclusions。",
+ "card": {
+  "form": "SHOW {CHARACTER SET | CHARSET} [LIKE 'pattern' | WHERE expr]",
+  "aliases": "SHOW CHARSET",
+  "axes": "过滤=省略|LIKE|WHERE；模式=utf8%|utf8mb4|转义|无匹配|尾随空格；条件=Maxlen>1|`Default collation` LIKE|未知列；子句=无|ORDER BY|LIMIT|FROM",
+  "variants": "同一语句把 LIKE 换成 WHERE 并改条件列；把模式从 utf8% 改成转义的 utf8\\%mb4；加 ORDER BY/LIMIT/FROM 观察 1064",
+  "check": "核对输出列名与顺序、行数是否与 information_schema.CHARACTER_SETS 一致、是否含 filename、LIKE 大小写与转义、WHERE 未知列 1054、子句 1064",
+  "limits": "行数随服务器构建变化，断言不能写死；8.0.22 字符集名为 utf8 而非滚动手册示例的 utf8mb3"
+ }
+}

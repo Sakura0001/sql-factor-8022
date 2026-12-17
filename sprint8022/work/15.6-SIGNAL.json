@@ -1,0 +1,880 @@
+{
+ "id": "15.6-SIGNAL",
+ "name": "SIGNAL",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.6.7.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/signal.html",
+   "topic": "SIGNAL condition_value [SET signal_information_item [, ...]] 语法；condition_value 为 SQLSTATE [VALUE] 或命名条件；12/13 个条件信息项；SET 项只能一次且不能 NULL；SQLSTATE 不能以 00 开头；错误类/警告类/未找到类效果；SIGNAL 在处理器外也允许（MySQL 扩展）；SQLSTATE/项默认值；mysql_errno/message/sqlstate 的 C API 暴露"
+  },
+  {
+   "section": "15.6.7.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/declare-condition.html",
+   "topic": "命名条件由 SQLSTATE 定义才能用于 SIGNAL；条件名作用域最内层优先；未定义报 Undefined CONDITION"
+  },
+  {
+   "section": "15.6.7.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/diagnostics-area.html",
+   "topic": "SIGNAL 填充诊断区；NUMBER=1、ROW_COUNT=-1（错误）/0（非错误）；其他项默认空/0；条件项长度与类型（MESSAGE_TEXT VARCHAR(128)、MYSQL_ERRNO SMALLINT UNSIGNED）"
+  },
+  {
+   "section": "15.6.7.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/resignal.html",
+   "topic": "RESIGNAL 与 SIGNAL 的 condition_value/SET 规则相同，但 RESIGNAL 只能传递处理器上下文中的条件"
+  },
+  {
+   "section": "27.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/stored-program-restrictions.html",
+   "topic": "SIGNAL 不可作为预处理语句但在存储程序内允许；SIGNAL 是存储程序限制例外之一"
+  }
+ ],
+ "syntax": "SIGNAL condition_value [SET signal_information_item [, signal_information_item] ...]；condition_value: SQLSTATE [VALUE] sqlstate_value | condition_name；signal_information_item: {CLASS_ORIGIN | SUBCLASS_ORIGIN | MESSAGE_TEXT | MYSQL_ERRNO | CONSTRAINT_CATALOG | CONSTRAINT_SCHEMA | CONSTRAINT_NAME | CATALOG_NAME | SCHEMA_NAME | TABLE_NAME | COLUMN_NAME | CURSOR_NAME} = simple_value_specification。simple_value_specification 可为存储程序参数、局部变量、用户变量、系统变量或字面量（字符字面量可带字符集 introducer）；函数调用/表达式不是合法 simple_value_specification（实测 1064）。每个条件信息项在一条 SIGNAL 中只能出现一次（1641），不可赋 NULL（1231）。SQLSTATE 必须 5 字符且不以 '00' 开头（1407）；命名条件必须在作用域内且由 SQLSTATE 定义（未定义 1319、错误号定义 1646）。",
+ "optional_items": [
+  {
+   "item": "SQLSTATE [VALUE] sqlstate_value",
+   "meaning": "直接指定 5 字符 SQLSTATE；VALUE 可省略",
+   "range": "5 字符且不以 '00' 开头；非法长度/00 类报 1407；'45000' 通用异常、'01000' 警告、'02000' 未找到、'40000' 等 >02 为异常",
+   "version": "8.0.22",
+   "source": "15.6.7.5"
+  },
+  {
+   "item": "condition_name",
+   "meaning": "引用先前 DECLARE CONDITION 声明的名字",
+   "range": "必须由 SQLSTATE 定义（错误号定义报 1646）；必须在作用域内（1319）；嵌套同名时最内层生效",
+   "version": "8.0.22",
+   "source": "15.6.7.5"
+  },
+  {
+   "item": "SET signal_information_item",
+   "meaning": "设置条件信息项；可多个，逗号分隔",
+   "range": "12 个可设置项（不包含 RETURNED_SQLSTATE）；每个项一次；值不能 NULL；类型：字符项 VARCHAR(64/128) UTF-8，MYSQL_ERRNO SMALLINT UNSIGNED；实测 MESSAGE_TEXT 128 通过、129 触发 1648；MYSQL_ERRNO 0 与 65536 报 1231，65535 接受",
+   "version": "8.0.22",
+   "source": "15.6.7.5"
+  },
+  {
+   "item": "simple_value_specification",
+   "meaning": "SET 右侧的来源形式",
+   "range": "参数/局部变量/用户变量/系统变量/字面量（可带 _charset introducer）；函数表达式（如 REPEAT()）实测 1064；变量值在 SIGNAL 执行时求值",
+   "version": "8.0.22",
+   "source": "15.6.7.5"
+  },
+  {
+   "item": "类效果与默认值",
+   "meaning": "SQLSTATE 前两位决定类别、默认 MESSAGE_TEXT/MYSQL_ERRNO 与处理器类",
+   "range": "01→默认消息 Unhandled user-defined warning condition/1642，警告计数增加、不终止、SQLWARNING 捕获；02→...not found.../1643，NOT FOUND 捕获、不改游标；>02→...exception.../1644，SQLEXCEPTION 捕获；40 类按普通异常",
+   "version": "8.0.22",
+   "source": "15.6.7.5"
+  },
+  {
+   "item": "NUMBER 与 ROW_COUNT",
+   "meaning": "SIGNAL 设置语句信息",
+   "range": "NUMBER=1；ROW_COUNT 手册称错误为 -1、否则 0；8.0.22 实测 01 为 0，02 与 45000 均为 -1",
+   "version": "8.0.22",
+   "source": "15.6.7.7"
+  },
+  {
+   "item": "处理器外允许",
+   "meaning": "SIGNAL 是 MySQL 扩展，可在处理器上下文外执行",
+   "range": "8.0.22 实测顶层 SIGNAL SQLSTATE '45000' 可执行并返回 1644；触发器、事件定义也可直接包含 SIGNAL",
+   "version": "8.0.22",
+   "source": "15.6.7.5"
+  },
+  {
+   "item": "存储程序与预处理",
+   "meaning": "SIGNAL 允许出现在存储程序中，但不能作为预处理语句",
+   "range": "PREPARE 'SIGNAL ...' 报 1295；trigger/event/procedure/function 内 SIGNAL 可创建",
+   "version": "8.0.22",
+   "source": "27.8"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SIGNAL SQLSTATE '45000'（顶层与存储程序内）",
+   "subject": "SQLSTATE 形式、默认项、错误类效果与顶层扩展",
+   "preconditions": [
+    "会话已连接；顶层或存储程序内",
+    "sql_mode 默认严格模式（SIGNAL 不受 strict/IGNORE 影响）"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "SIGNAL SQLSTATE '45000'",
+   "variations": [
+    {
+     "axis": "SQLSTATE 类",
+     "replace": "SIGNAL SQLSTATE '01000'（警告）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "SQLSTATE 类",
+     "replace": "SIGNAL SQLSTATE '02000'（未找到）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类",
+     "replace": "SIGNAL SQLSTATE '40000'（40 类）",
+     "kind": "边界"
+    },
+    {
+     "axis": "写法",
+     "replace": "SIGNAL SQLSTATE VALUE '77777'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "SET",
+     "replace": "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='boom', MYSQL_ERRNO=1001",
+     "kind": "单因素"
+    },
+    {
+     "axis": "非法",
+     "replace": "SIGNAL SQLSTATE '00000' / '0'",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "45000 返回 errno 1644 消息 Unhandled user-defined exception condition",
+    "77777 同样 1644",
+    "01000 返回 Warning 1642 且不终止",
+    "02000 返回 errno 1643",
+    "SET 后 errno=1001、消息 boom",
+    "00000/0 报 1407 Bad SQLSTATE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      5
+     ],
+     "proves": "顶层 SIGNAL SQLSTATE '45000' 返回 errno 1644、消息 Unhandled user-defined exception condition"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      8
+     ],
+     "proves": "顶层 SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='boom', MYSQL_ERRNO=1001 返回 errno 1001、消息 boom"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      11
+     ],
+     "proves": "顶层 SIGNAL SQLSTATE '01000' 返回 Warning 1642（不报错）"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      15
+     ],
+     "proves": "顶层 SIGNAL SQLSTATE '02000' 返回 errno 1643 Unhandled user-defined not found condition"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      18
+     ],
+     "proves": "SIGNAL SQLSTATE VALUE '77777' 被接受并返回 1644，说明 VALUE 关键字可用且非 ISO 类也按 >02 处理"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      21,
+      22
+     ],
+     "proves": "SQLSTATE '00000' 与 '0' 均报 1407 Bad SQLSTATE"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      8,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "SIGNAL '40000' 被 SQLEXCEPTION 类处理器捕获，默认消息 Unhandled user-defined exception condition/1644"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics-supp2.json",
+     "seq": [
+      17,
+      18,
+      19
+     ],
+     "proves": "SIGNAL '01000' SET MESSAGE_TEXT='wmeta', MYSQL_ERRNO=1000 后 GET DIAGNOSTICS 得 NUMBER=1、MYSQL_ERRNO=1000、消息 wmeta、返回 SQLSTATE 01000、warning_count=1"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-SIGNAL#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SIGNAL SQLSTATE '45000' SET <条件信息项>",
+   "subject": "12 个可设置条件项、simple_value_specification 来源、长度/范围边界、重复与 NULL",
+   "preconditions": [
+    "存储程序上下文可读取 STACKED；顶层仅能观察 errno/消息",
+    "条件信息项类型见手册"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT) ENGINE=InnoDB",
+    "INSERT INTO t VALUES (1,10),(2,20)"
+   ],
+   "action": "CREATE PROCEDURE s_items() BEGIN DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN GET STACKED DIAGNOSTICS @i_num=ROW_COUNT; GET STACKED DIAGNOSTICS @i_cnt=NUMBER; GET STACKED DIAGNOSTICS CONDITION 1 @i_state=RETURNED_SQLSTATE, @i_errno=MYSQL_ERRNO, @i_msg=MESSAGE_TEXT, @i_class=CLASS_ORIGIN, @i_subclass=SUBCLASS_ORIGIN, @i_ccat=CONSTRAINT_CATALOG, @i_cschema=CONSTRAINT_SCHEMA, @i_cname=CONSTRAINT_NAME, @i_cat=CATALOG_NAME, @i_schema=SCHEMA_NAME, @i_table=TABLE_NAME, @i_column=COLUMN_NAME, @i_cursor=CURSOR_NAME; END; SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='all', MYSQL_ERRNO=1234, CLASS_ORIGIN='co', SUBCLASS_ORIGIN='sq', CONSTRAINT_CATALOG='cc', CONSTRAINT_SCHEMA='cs', CONSTRAINT_NAME='cn', CATALOG_NAME='cat', SCHEMA_NAME='sch', TABLE_NAME='tab', COLUMN_NAME='col', CURSOR_NAME='cur'; END",
+   "variations": [
+    {
+     "axis": "全部项",
+     "replace": "一次 SET 全部 12 个可设置项",
+     "kind": "单因素"
+    },
+    {
+     "axis": "来源",
+     "replace": "MESSAGE_TEXT=局部变量、TABLE_NAME=用户变量、COLUMN_NAME=过程参数、SCHEMA_NAME=字面量、CONSTRAINT_NAME=系统变量 @@max_error_count",
+     "kind": "单因素"
+    },
+    {
+     "axis": "字符集",
+     "replace": "MESSAGE_TEXT=_utf8mb4'错误消息'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "长度",
+     "replace": "MESSAGE_TEXT 经局部变量赋 128 字符 / 129 字符",
+     "kind": "边界"
+    },
+    {
+     "axis": "整数范围",
+     "replace": "MYSQL_ERRNO=0 / 65535 / 65536",
+     "kind": "边界"
+    },
+    {
+     "axis": "非法",
+     "replace": "MESSAGE_TEXT=NULL、MESSAGE_TEXT 出现两次、未知项名、RETURNED_SQLSTATE 项",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "表达式",
+     "replace": "MESSAGE_TEXT=REPEAT('y',128)（函数表达式作右侧）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "SET 全部 12 项后 GET STACKED 读回完整取值，NUMBER=1、ROW_COUNT=-1",
+    "局部变量/用户变量/过程参数/系统变量/字面量均可作为值来源",
+    "字符集 introducer 可用",
+    "128 字符成功、129 字符报 1648 Data too long for condition item 'MESSAGE_TEXT'",
+    "MYSQL_ERRNO 0/65536 报 1231，65535 被接受（probe 将该错误 errno 记为 -1，但 SHOW WARNINGS 为 65535）",
+    "重复项 1641、NULL 1231、未知项/ RETURNED_SQLSTATE 1064、函数表达式 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      5,
+      6,
+      7
+     ],
+     "proves": "一次 SIGNAL SET 全部 12 项后处理器 GET STACKED 读回：NUMBER=1、ROW_COUNT=-1、RETURNED_SQLSTATE 45000、MYSQL_ERRNO 1234、MESSAGE_TEXT all、CLASS_ORIGIN co、SUBCLASS_ORIGIN sq、CONSTRAINT_CATALOG cc、CONSTRAINT_SCHEMA cs、CONSTRAINT_NAME cn、CATALOG_NAME cat、SCHEMA_NAME sch、TABLE_NAME tab、COLUMN_NAME col、CURSOR_NAME cur"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      17,
+      18,
+      19
+     ],
+     "proves": "局部变量、过程参数、用户变量、字面量、系统变量 @@max_error_count 都可用于 SET 项并读回（@v_msg=local,@v_table=user,@v_col=77,@v_schema=lit,@v_cc=1024）"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      30
+     ],
+     "proves": "MESSAGE_TEXT=_utf8mb4'错误消息' 被接受，错误消息为中文"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics-supp2.json",
+     "seq": [
+      5,
+      6,
+      7
+     ],
+     "proves": "MESSAGE_TEXT 128 字符经局部变量成功传递，处理器读回长度 128、默认 errno 1644"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics-supp2.json",
+     "seq": [
+      8,
+      9,
+      10
+     ],
+     "proves": "MESSAGE_TEXT 129 字符触发 1648 Data too long for condition item 'MESSAGE_TEXT'"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      23
+     ],
+     "proves": "SIGNAL SET MESSAGE_TEXT=NULL 报 1231 Variable 'MESSAGE_TEXT' can't be set to the value of 'NULL'"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      24
+     ],
+     "proves": "MESSAGE_TEXT 重复两次报 1641 Duplicate condition information item 'MESSAGE_TEXT'"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      25,
+      26
+     ],
+     "proves": "未知条件项名与 RETURNED_SQLSTATE 项均报 1064"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      28,
+      29
+     ],
+     "proves": "MYSQL_ERRNO=65536 与 0 均报 1231"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics-supp2.json",
+     "seq": [
+      20
+     ],
+     "proves": "MYSQL_ERRNO=65535 被服务器接受（SHOW WARNINGS 显示 Error 65535；probe 记录 errno=-1 为客户端读错误号的表现，不代表服务端拒绝）"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics-supp.json",
+     "seq": [
+      8,
+      11
+     ],
+     "proves": "SET 右侧写 REPEAT('y',128) 函数表达式在 CREATE PROCEDURE 时报 1064，说明右侧必须是 simple_value_specification"
+    }
+   ],
+   "unknown": [
+    "未逐一测试 CLASS_ORIGIN 等字符项最大长度 64 的截断/报错行为（只测了 MESSAGE_TEXT 128/129）",
+    "未测试 MYSQL_ERRNO 的允许最小值是否严格为 1（0 已拒绝，未测负值）"
+   ],
+   "branch_id": "15.6-SIGNAL#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SIGNAL condition_name（命名条件）",
+   "subject": "SQLSTATE 定义的条件名、未定义条件、错误号定义条件、嵌套同名条件作用域",
+   "preconditions": [
+    "条件名需在 SIGNAL 作用域内声明；只有 SQLSTATE 定义可用于 SIGNAL"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE s_named() BEGIN DECLARE e CONDITION FOR SQLSTATE '45000'; SIGNAL e SET MESSAGE_TEXT = 'named'; END",
+   "variations": [
+    {
+     "axis": "定义形式",
+     "replace": "DECLARE e CONDITION FOR SQLSTATE VALUE '45000'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "定义形式",
+     "replace": "DECLARE e CONDITION FOR 1051 后 SIGNAL e",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "未定义",
+     "replace": "SIGNAL no_such_condition",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "作用域",
+     "replace": "内外层声明同名 e（分别为 45000 与 22012），在不同位置 SIGNAL e",
+     "kind": "单因素"
+    },
+    {
+     "axis": "SET 组合",
+     "replace": "SIGNAL e SET MESSAGE_TEXT='named'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SQLSTATE 定义的条件名 SIGNAL 返回 1644 和指定消息",
+    "SQLSTATE VALUE 定义同样可用",
+    "错误号定义的条件名 SIGNAL 时 CREATE 报 1646",
+    "未定义条件名 SIGNAL 报 1319",
+    "内层 SIGNAL 触发 22012 处理器、外层触发 45000 处理器"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      33,
+      34
+     ],
+     "proves": "SIGNAL 命名条件 e（SQLSTATE '45000'）并 SET MESSAGE_TEXT='named'，CALL 返回 1644、消息 named"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      42,
+      43
+     ],
+     "proves": "SQLSTATE VALUE '45000' 定义的条件名同样可用于 SIGNAL，CALL 返回 1644、消息 sv"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      35
+     ],
+     "proves": "用错误号 1051 定义的条件名用于 SIGNAL，CREATE PROCEDURE 报 1646"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      27
+     ],
+     "proves": "SIGNAL 引用未定义条件名报 1319 Undefined CONDITION: no_such_condition"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      37,
+      38,
+      39,
+      40,
+      41
+     ],
+     "proves": "内外层同名条件 e：内层 SIGNAL 由 '22012' 处理器捕获（@s_scope=22012），外层 SIGNAL 由 '45000' 处理器捕获（@s_scope=45000）"
+    }
+   ],
+   "unknown": [
+    "未测：条件名在存储函数/触发器内作为 SIGNAL 目标（仅过程实测）"
+   ],
+   "branch_id": "15.6-SIGNAL#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "SIGNAL 的类效果、默认项、处理器与计数",
+   "subject": "01/02/>02/40 类默认项、SQLWARNING/NOT FOUND/SQLEXCEPTION 处理器、警告与错误传播、warning_count",
+   "preconditions": [
+    "存储过程内声明对应类处理器读取 STACKED",
+    "sql_mode 默认"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE s_defaults(p INT) BEGIN DECLARE CONTINUE HANDLER FOR SQLWARNING BEGIN GET STACKED DIAGNOSTICS @d_w_num=NUMBER, @d_w_rc=ROW_COUNT; GET STACKED DIAGNOSTICS CONDITION 1 @d_w_msg=MESSAGE_TEXT, @d_w_errno=MYSQL_ERRNO, @d_w_cls=CLASS_ORIGIN, @d_w_scls=SUBCLASS_ORIGIN; END; DECLARE CONTINUE HANDLER FOR NOT FOUND BEGIN GET STACKED DIAGNOSTICS @d_n_num=NUMBER, @d_n_rc=ROW_COUNT; GET STACKED DIAGNOSTICS CONDITION 1 @d_n_msg=MESSAGE_TEXT, @d_n_errno=MYSQL_ERRNO; END; DECLARE CONTINUE HANDLER FOR SQLEXCEPTION BEGIN GET STACKED DIAGNOSTICS @d_e_num=NUMBER, @d_e_rc=ROW_COUNT; GET STACKED DIAGNOSTICS CONDITION 1 @d_e_msg=MESSAGE_TEXT, @d_e_errno=MYSQL_ERRNO; END; IF p=1 THEN SIGNAL SQLSTATE '01000'; ELSEIF p=2 THEN SIGNAL SQLSTATE '02000'; ELSEIF p=3 THEN SIGNAL SQLSTATE '45000'; ELSEIF p=4 THEN SIGNAL SQLSTATE '40000'; END IF; END",
+   "variations": [
+    {
+     "axis": "类",
+     "replace": "SIGNAL '01000' 无处理器时继续执行并计入 warning_count",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类",
+     "replace": "SIGNAL '02000' 无处理器（存储函数内）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类",
+     "replace": "SIGNAL '45000' 无处理器（存储函数内）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "先后",
+     "replace": "先 SIGNAL '01000' 再 SIGNAL '45000'（手册 pval=3 示例）",
+     "kind": "边界"
+    },
+    {
+     "axis": "处理器",
+     "replace": "SIGNAL '45000' 被 CONTINUE HANDLER 捕获后继续执行",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "01 默认消息/1642、02 默认消息/1643、45 与 40 默认消息/1644",
+    "NUMBER=1、ROW_COUNT：01=0、02=-1、45=-1",
+    "01 无处理器不终止且 warning_count 增加；02/45 无处理器在函数/过程中终止",
+    "先警告后错误的示例最终返回错误 1001、消息 An error occurred（警告被错误替换）",
+    "CONTINUE 处理器捕获后继续"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      8,
+      9,
+      10
+     ],
+     "proves": "SIGNAL '01000' STACKED 默认项：Unhandled user-defined warning condition/1642/CLASS_ORIGIN 与 SUBCLASS_ORIGIN 空串/TABLE_NAME 空串、NUMBER=1、ROW_COUNT=0"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      11,
+      12
+     ],
+     "proves": "SIGNAL '02000' 默认消息与 1643、NUMBER=1、ROW_COUNT=-1"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "SIGNAL '45000' 与 '40000' 由 SQLEXCEPTION 处理器捕获，默认消息/1644、NUMBER=1、ROW_COUNT=-1"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      60,
+      61,
+      62,
+      63,
+      64,
+      67
+     ],
+     "proves": "手册 pval 示例：pval=0 SIGNAL '01000' 返回 Warning 1642 且过程继续；pval=1/2 返回 1644 消息 An error occurred；pval=3（先警告后错误）最终返回 1001/An error occurred；pval=0 再调用仍为 Warning 1642"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      71,
+      72
+     ],
+     "proves": "存储函数 f_warn 内 SIGNAL '01000' 未处理时函数仍返回 1（警告不会从函数返回，RETURN 清空诊断区）"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      73,
+      74
+     ],
+     "proves": "存储函数 f_nf 内 SIGNAL '02000' 未处理时 SELECT f_nf() 报 1643，语句终止"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      75,
+      76
+     ],
+     "proves": "存储函数 f_exc 内 SIGNAL '45000' 未处理时 SELECT f_exc() 报 1644"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics-supp2.json",
+     "seq": [
+      17,
+      18,
+      19
+     ],
+     "proves": "SIGNAL '01000' SET MESSAGE_TEXT/MYSQL_ERRNO 后 NUMBER=1、MYSQL_ERRNO=1000、消息 wmeta、RETURNED_SQLSTATE=01000、warning_count=1"
+    }
+   ],
+   "unknown": [
+    "未测：SIGNAL '02000' 对打开游标的影响（手册称无影响，但未构造游标对照）",
+    "未测：存储函数内 SIGNAL '01000' 的 warning_count 在函数返回后是否确实清零的单独 SHOW WARNINGS 观察"
+   ],
+   "branch_id": "15.6-SIGNAL#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "SIGNAL 的宿主与预处理限制",
+   "subject": "存储函数、触发器、事件、过程内 SIGNAL；SIGNAL 不可预处理",
+   "preconditions": [
+    "存储对象与预处理接口可用"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT) ENGINE=InnoDB"
+   ],
+   "action": "CREATE TRIGGER trg_sig BEFORE INSERT ON t FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='trg'",
+   "variations": [
+    {
+     "axis": "宿主",
+     "replace": "CREATE EVENT ... DO SIGNAL SQLSTATE '45000'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "CREATE FUNCTION ... SIGNAL SQLSTATE '45000'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "CREATE PROCEDURE ... SIGNAL SQLSTATE '45000'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "预处理",
+     "replace": "PREPARE s FROM 'SIGNAL SQLSTATE ''45000'''",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "触发器创建成功，INSERT 触发时返回 1644 消息 trg",
+    "事件定义可创建（未调度）",
+    "存储函数可创建，未处理异常调用时报 1644",
+    "过程中 SIGNAL 被处理器捕获",
+    "SIGNAL 作预处理报 1295"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      68,
+      69
+     ],
+     "proves": "CREATE TRIGGER trg_sig ... SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='trg' 成功；INSERT 返回 1644、消息 trg"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      70
+     ],
+     "proves": "CREATE EVENT ev_sig ... DO SIGNAL SQLSTATE '45000' 成功"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      75,
+      76
+     ],
+     "proves": "存储函数内 SIGNAL 可创建并在 SELECT 时报 1644"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      97,
+      98,
+      99
+     ],
+     "proves": "存储函数内 SIGNAL 被 CONTINUE HANDLER 捕获后继续 RETURN 7"
+    },
+    {
+     "run": "work/evidence/F2/prepared-supp.json",
+     "seq": [
+      17,
+      18
+     ],
+     "proves": "PREPARE s_sig FROM 'SIGNAL SQLSTATE ''45000''' 报 1295 This command is not supported in the prepared statement protocol yet"
+    }
+   ],
+   "unknown": [
+    "未测：事件被调度执行时 SIGNAL 的实际效果（event_scheduler 未开启）",
+    "未测：SIGNAL 在存储函数/触发器内被处理器捕获的全部组合"
+   ],
+   "branch_id": "15.6-SIGNAL#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "condition_value",
+   "normal": [
+    "SQLSTATE 'xxxxx'",
+    "SQLSTATE VALUE 'xxxxx'",
+    "命名条件（SQLSTATE 定义）"
+   ],
+   "boundary": [
+    "非 ISO 类 77777",
+    "40 类",
+    "01 类",
+    "02 类"
+   ],
+   "abnormal": [
+    "SQLSTATE '00000'（1407）",
+    "SQLSTATE '0'（1407）",
+    "未定义条件名（1319）",
+    "错误号定义条件名（1646）"
+   ],
+   "note": "SQLSTATE 必须 5 字符且不能以 00 开头"
+  },
+  {
+   "axis": "SET 条件信息项",
+   "normal": [
+    "省略",
+    "MESSAGE_TEXT",
+    "MYSQL_ERRNO",
+    "CLASS_ORIGIN",
+    "SUBCLASS_ORIGIN",
+    "CONSTRAINT_CATALOG",
+    "CONSTRAINT_SCHEMA",
+    "CONSTRAINT_NAME",
+    "CATALOG_NAME",
+    "SCHEMA_NAME",
+    "TABLE_NAME",
+    "COLUMN_NAME",
+    "CURSOR_NAME"
+   ],
+   "boundary": [
+    "MESSAGE_TEXT 128 字符接受/129 报 1648",
+    "MYSQL_ERRNO 65535 接受",
+    "字符集 introducer"
+   ],
+   "abnormal": [
+    "重复项（1641）",
+    "NULL 值（1231）",
+    "MYSQL_ERRNO 0 或 65536（1231）",
+    "未知项或 RETURNED_SQLSTATE（1064）",
+    "函数表达式（1064）"
+   ],
+   "note": "每个项只能出现一次且在 SET 中不可 NULL"
+  },
+  {
+   "axis": "simple_value_specification",
+   "normal": [
+    "字面量",
+    "局部变量",
+    "存储过程参数",
+    "用户变量",
+    "系统变量",
+    "带字符集 introducer 的字面量"
+   ],
+   "boundary": [
+    "变量值在 SIGNAL 执行时求值"
+   ],
+   "abnormal": [
+    "函数调用/表达式（1064）"
+   ],
+   "note": "手册列出的 5 类 designator"
+  },
+  {
+   "axis": "条件命名与作用域",
+   "normal": [
+    "同一块声明的条件名",
+    "外层条件名"
+   ],
+   "boundary": [
+    "嵌套同名条件最内层优先"
+   ],
+   "abnormal": [
+    "作用域外/未定义（1319）",
+    "错误号定义的条件名（1646）"
+   ],
+   "note": "SIGNAL 只能使用 SQLSTATE 形式定义的条件名"
+  },
+  {
+   "axis": "类效果",
+   "normal": [
+    "01 警告继续并计入 warning_count",
+    "02 NOT FOUND",
+    "SQLEXCEPTION 异常"
+   ],
+   "boundary": [
+    "40 类按普通异常",
+    "先警告后错误的组合"
+   ],
+   "abnormal": [
+    "未处理异常终止过程/函数",
+    "未处理 02 在函数内终止"
+   ],
+   "note": "忽略 sql_mode 与 IGNORE；SIGNAL 永不被忽略"
+  },
+  {
+   "axis": "语句信息/诊断区",
+   "normal": [
+    "NUMBER=1",
+    "ROW_COUNT=-1（错误）",
+    "ROW_COUNT=0（警告）"
+   ],
+   "boundary": [
+    "02 类 ROW_COUNT 实测 -1"
+   ],
+   "abnormal": [
+    "MAX_ERROR_COUNT=0（未测）"
+   ],
+   "note": "处理器可 GET STACKED 读取默认项与 SET 项"
+  },
+  {
+   "axis": "宿主与接口",
+   "normal": [
+    "过程",
+    "函数",
+    "触发器",
+    "事件"
+   ],
+   "boundary": [
+    "触发器/事件定义可创建，执行效果部分未测"
+   ],
+   "abnormal": [
+    "作为预处理语句（1295）",
+    "存储程序外顶层（允许，MySQL 扩展）"
+   ],
+   "note": "27.8 将 SIGNAL 列为不可预处理但允许在存储程序内"
+  }
+ ],
+ "combinable": [
+  "与 DECLARE CONDITION 组合（命名条件）以及嵌套条件作用域",
+  "与 DECLARE HANDLER（SQLWARNING/NOT FOUND/SQLEXCEPTION/具体错误）组合",
+  "与 GET DIAGNOSTICS / GET STACKED DIAGNOSTICS 组合读取默认与 SET 条件项",
+  "与 RESIGNAL 组合（先 SIGNAL 再在处理器内 RESIGNAL 传递）",
+  "与存储函数/触发器/事件/过程宿主、IF/CASE/LOOP 控制流组合",
+  "与 warning_count/error_count 会话状态组合观察警告计数"
+ ],
+ "exclusive": [
+  "SQLSTATE 不能以 '00' 开头，且必须为 5 字符（1407）",
+  "SET 中条件信息项不能重复（1641）或为 NULL（1231）",
+  "RETURNED_SQLSTATE 不能由 SET 直接赋值（1064）",
+  "命名条件必须由 SQLSTATE 定义（1646）且在作用域内（1319）",
+  "SET 右侧不能是函数调用/表达式（1064），只能是 simple_value_specification",
+  "SIGNAL 不能作为预处理语句（1295）"
+ ],
+ "version_limits": [
+  "摆动手册 15.6.7.5 未标注 8.0.23 及之后新增语法，本条目按 8.0.22 实测",
+  "8.0.22 实测：MESSAGE_TEXT 128 字符接受、129 字符报 1648 Data too long for condition item；MYSQL_ERRNO 0 与 65536 报 1231，65535 接受",
+  "8.0.22 实测：SIGNAL '02000' 的 ROW_COUNT=-1，'01000' 为 0；手册 15.6.7.7 文字称仅错误为 -1，存在文案/行为差异",
+  "8.0.22 实测：SIGNAL 可在顶层执行（1644），可在触发器/事件定义中出现；不可预处理（1295）",
+  "8.0.22 实测：SQLSTATE '00000'/'0' 报 1407；未定义条件 1319；错误号定义条件 1646；重复项 1641"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F2/signal.json",
+   "work/evidence/F2/diagnostics.json",
+   "work/evidence/F2/diagnostics-supp.json",
+   "work/evidence/F2/diagnostics-supp2.json",
+   "work/evidence/F2/prepared-supp.json"
+  ],
+  "notes": "已实测：SQLSTATE/VALUE/命名条件、类默认值与处理器、顶层扩展、触发器/事件/函数/过程宿主、SET 全部 12 项与各种值来源、MESSAGE_TEXT 128/129、MYSQL_ERRNO 0/65535/65536、重复项/NULL/未知项/RETURNED_SQLSTATE/表达式、命名条件作用域与错误号定义、NOT FOUND/异常在函数内未处理行为、预处理 1295。未测：事件调度执行时效果、SIGNAL 02 对游标影响、字符项 64 字节上限、负 MYSQL_ERRNO。"
+ },
+ "omissions": [
+  "未测：事件被调度执行时 SIGNAL 的实际客户端错误",
+  "未测：SIGNAL '02000' 对已打开游标的影响（手册称无影响）",
+  "未测：CLASS_ORIGIN/SUBCLASS_ORIGIN/CONSTRAINT_*/CATALOG_NAME 等字符项 64 字节长度边界",
+  "未测：负的 MYSQL_ERRNO 或非整数类型值",
+  "未测：SIGNAL 在 trigger/function 内被处理器捕获的所有组合（过程/函数有部分覆盖）"
+ ],
+ "next": [
+  "补事件调度执行与游标影响验证",
+  "补 64 字节条件项长度边界与负 MYSQL_ERRNO",
+  "补存储函数/触发器内 SIGNAL + 处理器组合矩阵"
+ ],
+ "notes_for_integrator": "15.6.7.5 signal.html 已在 source/subpages.tsv；15.6.7.7 diagnostics-area.html 若引用需补 subpages。实测注意：MESSAGE_TEXT 超 128 不是截断而是 1648 错误；probe.py 对 MYSQL_ERRNO=65535 的顶层 SIGNAL 记录 errno=-1（客户端读错误号的表现），SHOW WARNINGS 显示 Error 65535；SIGNAL '02000' 的 ROW_COUNT 实测为 -1，与手册文字不一致。",
+ "card": {
+  "form": "SIGNAL {SQLSTATE [VALUE] sqlstate_value | condition_name} [SET condition_information_item = simple_value_specification [, ...]]",
+  "aliases": "-",
+  "axes": "条件值=SQLSTATE|SQLSTATE VALUE|命名条件；类=01警告|02未找到|>02异常|40类|00非法；SET=省略|MESSAGE_TEXT|MYSQL_ERRNO|其余10项|全部项|重复项|NULL；值来源=字面量|局部变量|参数|用户变量|系统变量|字符集introducer|表达式；命名条件=同层|嵌套遮蔽|未定义|错误号定义；宿主=顶层|过程|函数|触发器|事件；预处理=允许|不允许",
+  "variants": "把 SQLSTATE 由 '45000' 改为 '01000'/'02000'/'40000'，观察默认消息、errno、处理器类与是否终止；把 SET 的 MESSAGE_TEXT 由 128 字符改为 129 字符，观察 1648；把 MYSQL_ERRNO 由 1001 改为 0/65535/65536；把值来源由字面量改为局部变量/参数/用户变量/系统变量或函数表达式；用错误号定义条件名再 SIGNAL，观察 1646；在顶层、触发器、函数、事件中写 SIGNAL；尝试 PREPARE SIGNAL 观察 1295",
+  "check": "errno、SQLSTATE、MESSAGE_TEXT、GET STACKED 条件项与 NUMBER/ROW_COUNT、warning_count、处理器是否命中/继续、函数/触发器/事件是否接受",
+  "limits": "SQLSTATE 5 字符且不能以 00 开头；命名条件必须 SQLSTATE 定义且在作用域；SET 项不可重复/NULL，右侧只能简单值说明；MESSAGE_TEXT 上限 128（129 报 1648）；MYSQL_ERRNO 0 被拒；不可预处理；忽略 sql_mode/IGNORE；顶层可用是 MySQL 扩展"
+ }
+}

@@ -1,0 +1,564 @@
+{
+ "id": "15.4-RESET-REPLICA",
+ "name": "RESET REPLICA",
+ "category": "复制",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.4.2.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/reset-replica.html",
+   "topic": "RESET REPLICA [ALL] [FOR CHANNEL] 语法、清空元数据仓库与删除中继日志、保留与清除连接参数的差别、需 RELOAD 权限、需先停止两个线程、8.0.22 起取代 RESET SLAVE"
+  },
+  {
+   "section": "19.2.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/replication-metadata-repositories.html",
+   "topic": "mysql.slave_master_info / mysql.slave_relay_log_info 的作用（仅整理）"
+  }
+ ],
+ "syntax": "RESET REPLICA [ALL] [FOR CHANNEL channel]；RESET REPLICA 清空复制元数据仓库、删除全部中继日志并新建中继日志、把 MASTER_DELAY 归零，但保留连接参数（HOST/PORT/USER/PASSWORD、PRIVILEGE_CHECKS_USER、REQUIRE_ROW_FORMAT、REQUIRE_TABLE_PRIMARY_KEY_CHECK、IGNORE_SERVER_IDS）；RESET REPLICA ALL 额外清除全部连接参数与 IGNORE_SERVER_IDS；带 FOR CHANNEL 时 ALL 会删除该通道；多通道下不带 FOR CHANNEL 的 ALL 删除所有通道并只重建默认通道；需要 RELOAD 权限；执行前两个复制线程必须停止；不影响 gtid_executed / gtid_purged",
+ "optional_items": [
+  {
+   "item": "ALL",
+   "meaning": "同时清除连接参数",
+   "range": "省略=保留连接参数；ALL=清除",
+   "version": "8.0.22",
+   "source": "15.4.2.4"
+  },
+  {
+   "item": "FOR CHANNEL channel",
+   "meaning": "限定通道；与 ALL 同用会删除该通道",
+   "range": "通道不存在报 3074",
+   "version": "8.0.22",
+   "source": "15.4.2.4"
+  },
+  {
+   "item": "RESET SLAVE",
+   "meaning": "已弃用的同义写法",
+   "range": "8.0.22 仍可用并给警告 1287",
+   "version": "8.0.22",
+   "source": "15.4.2.4"
+  },
+  {
+   "item": "Group Replication 成员状态",
+   "meaning": "在组复制组成员上使用 RESET REPLICA 时，成员状态必须为 OFFLINE（插件已加载但未属于任何组）；可用 STOP GROUP_REPLICATION 使成员离线",
+   "range": "手册 15.4.2.4；本实例未安装组复制插件，仅文档整理",
+   "version": "8.0.22",
+   "source": "15.4.2.4"
+  },
+  {
+   "item": "复制元数据仓库与连接参数保留",
+   "meaning": "master_info_repository=TABLE 且 relay_log_info_repository=TABLE（8.0 默认）时 RESET REPLICA 保留连接参数于 mysql.slave_master_info/slave_relay_log_info，异常退出或重启后可恢复；FILE 仓库（已弃用）时参数仅保存在内存",
+   "range": "手册 15.4.2.4；已有 repl-reset-all-restart 证据涉及重启后保留，进一步读取表内容未测",
+   "version": "8.0.22",
+   "source": "15.4.2.4"
+  }
+ ],
+ "branches": [
+  {
+   "form": "RESET REPLICA",
+   "subject": "默认通道的连接元数据与中继日志",
+   "preconditions": [
+    "通道已配置且两个线程已停止"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1', MASTER_PORT=33061",
+    "START REPLICA",
+    "STOP REPLICA"
+   ],
+   "action": "RESET REPLICA",
+   "variations": [
+    {
+     "axis": "清除范围",
+     "replace": "RESET REPLICA ALL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "通道",
+     "replace": "RESET REPLICA FOR CHANNEL 'ch2'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "通道",
+     "replace": "RESET REPLICA ALL FOR CHANNEL 'ch2'（删除该通道）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "写法",
+     "replace": "RESET SLAVE（弃用写法）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "未配置任何通道的实例上执行",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "errno 与警告 1287",
+    "mysql.slave_master_info / mysql.slave_relay_log_info 的行数",
+    "SHOW REPLICA STATUS 的 Source_Host/Relay_Log_File/Relay_Log_Pos",
+    "多通道下不带 FOR CHANNEL 是否报错"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-start-stop-reset.json",
+     "seq": [
+      51,
+      52,
+      53,
+      54
+     ],
+     "proves": "RESET REPLICA 保留连接参数（master_info 仍有 1 行），RESET REPLICA ALL 之后行数为 0"
+    },
+    {
+     "run": "work/evidence/R2/repl-cmt-options.json",
+     "seq": [
+      28,
+      29,
+      30
+     ],
+     "proves": "存在两个通道时 RESET REPLICA 与 RESET REPLICA ALL 均返回成功"
+    },
+    {
+     "run": "work/evidence/R2/repl-reset-start-stop.json",
+     "seq": [
+      5,
+      6,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "未配置通道的实例上执行也返回成功；RESET 前后 Relay_Log_File 名称与位点未变；master_info 保留 1 行、relay_log_info 为 0 行"
+    },
+    {
+     "run": "work/evidence/R2/repl-reset-all-restart.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28,
+      29
+     ],
+     "proves": "多通道下不带 FOR CHANNEL 的 RESET REPLICA 返回成功，RESET REPLICA ALL 之后两个通道都被删除（0 行）"
+    },
+    {
+     "run": "work/evidence/R2/repl-start-stop-reset.json",
+     "seq": [
+      55
+     ],
+     "proves": "RESET SLAVE 仍可用并给警告 1287"
+    }
+   ],
+   "unknown": [
+    "中继日志文件是否被物理删除未验证（实例 --skip-log-bin 且无法读取数据目录）"
+   ],
+   "branch_id": "15.4-RESET-REPLICA#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "线程运行中或通道不存在",
+   "subject": "语句的前置条件错误",
+   "preconditions": [
+    "默认通道已配置"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1', MASTER_PORT=33061",
+    "START REPLICA"
+   ],
+   "action": "RESET REPLICA",
+   "variations": [
+    {
+     "axis": "线程状态",
+     "replace": "两个线程都在运行（3081）",
+     "kind": "负例"
+    },
+    {
+     "axis": "线程状态",
+     "replace": "仅接收线程运行（3081）",
+     "kind": "负例"
+    },
+    {
+     "axis": "通道",
+     "replace": "FOR CHANNEL 'nosuch'（3074）",
+     "kind": "负例"
+    },
+    {
+     "axis": "写法",
+     "replace": "RESET REPLICA SOME（1064）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "errno 与错误文本（错误文本仍使用 SLAVE 术语）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-start-stop-reset.json",
+     "seq": [
+      47,
+      48,
+      49
+     ],
+     "proves": "线程运行时 RESET REPLICA 报 3081；未存在的通道报 3074"
+    },
+    {
+     "run": "work/evidence/R2/repl-reset-during-start.json",
+     "seq": [
+      4,
+      6,
+      7
+     ],
+     "proves": "仅接收线程运行时同样报 3081"
+    },
+    {
+     "run": "work/evidence/R2/repl-cmt-bounds.json",
+     "seq": [
+      71,
+      72
+     ],
+     "proves": "RESET REPLICA SOME 为 1064；对不存在的通道使用 ALL FOR CHANNEL 报 3074"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.4-RESET-REPLICA#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "RESET REPLICA 之后重新启动复制",
+   "subject": "RESET 之后的启动路径（与 START REPLICA 的交互）",
+   "preconditions": [
+    "复制线程曾经启动过（mysql.slave_relay_log_info 已有行）"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1', MASTER_PORT=33061",
+    "START REPLICA",
+    "STOP REPLICA"
+   ],
+   "action": "RESET REPLICA",
+   "variations": [
+    {
+     "axis": "启动方式",
+     "replace": "START REPLICA（两个线程）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "启动方式",
+     "replace": "START REPLICA IO_THREAD",
+     "kind": "单因素"
+    },
+    {
+     "axis": "启动方式",
+     "replace": "START REPLICA SQL_THREAD（1871）",
+     "kind": "负例"
+    },
+    {
+     "axis": "恢复",
+     "replace": "先重新 CHANGE MASTER TO 再 START REPLICA SQL_THREAD",
+     "kind": "单因素"
+    },
+    {
+     "axis": "恢复",
+     "replace": "再执行一次 RESET REPLICA 后重试",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "errno（1871）",
+    "performance_schema.replication_applier_status 的 SERVICE_STATE",
+    "mysql.slave_master_info 是否仍然完整"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-1871-narrow.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56
+     ],
+     "proves": "线程启动过之后执行 RESET REPLICA，再单独 START REPLICA SQL_THREAD 稳定报 1871（5 种前置形状均复现）"
+    },
+    {
+     "run": "work/evidence/R2/repl-1871-recovery.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      29,
+      30,
+      31,
+      32,
+      39,
+      40,
+      41,
+      42,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      61,
+      62,
+      63,
+      64,
+      73,
+      74,
+      75,
+      76
+     ],
+     "proves": "RESET 之后 START REPLICA（两线程）与 START REPLICA IO_THREAD 正常；单独 SQL_THREAD（含带 UNTIL 的形式）报 1871；重新 CHANGE MASTER TO 之后可以恢复；再 RESET 一次仍报 1871"
+    },
+    {
+     "run": "work/evidence/R2/repl-1871-replay.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "按原始序列重放同样复现 1871"
+    }
+   ],
+   "unknown": [
+    "1871 的根因未定位（mysql.slave_master_info 内容完整，relay_log_info 仍有行）；是否与 relay_log_info_repository=TABLE 有关未验证"
+   ],
+   "branch_id": "15.4-RESET-REPLICA#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "RESET REPLICA ALL 与复制过滤器",
+   "subject": "过滤器与通道删除的关系",
+   "preconditions": [
+    "存在全局过滤器与通道级过滤器"
+   ],
+   "setup": [
+    "CHANGE REPLICATION FILTER REPLICATE_DO_DB=(d1), REPLICATE_IGNORE_DB=(d2)"
+   ],
+   "action": "RESET REPLICA ALL",
+   "variations": [
+    {
+     "axis": "过滤器",
+     "replace": "只执行 RESET REPLICA（不删通道）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "replication_applier_global_filters 是否保留",
+    "replication_applier_filters 中已删除通道的行是否消失"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-state-filters.json",
+     "seq": [
+      57,
+      58,
+      59,
+      60
+     ],
+     "proves": "RESET REPLICA ALL 之后全局过滤器仍在，通道级过滤器随通道一起消失"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.4-RESET-REPLICA#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "RESET REPLICA 在 Group Replication 成员上的前置条件（文档）",
+   "subject": "组复制成员状态 OFFLINE 要求",
+   "preconditions": [
+    "实例已安装 group_replication 插件并属于某个组",
+    "本工具链实例未安装组复制插件"
+   ],
+   "setup": [
+    "成员处于 ONLINE/RECOVERING 状态时执行 RESET REPLICA",
+    "先 STOP GROUP_REPLICATION 使成员 OFFLINE 再执行"
+   ],
+   "action": "RESET REPLICA",
+   "variations": [
+    {
+     "axis": "成员状态",
+     "replace": "ONLINE / RECOVERING 状态下执行（手册称必须 OFFLINE）",
+     "kind": "边界"
+    },
+    {
+     "axis": "成员状态",
+     "replace": "STOP GROUP_REPLICATION 使 OFFLINE 后执行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "没有 RELOAD 权限的账号执行",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "成员状态不满足时的错误码",
+    "OFFLINE 后是否成功",
+    "缺 RELOAD 权限的错误码"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "组复制成员 OFLINE 要求与缺 RELOAD 权限的错误码未实测"
+   ],
+   "branch_id": "15.4-RESET-REPLICA#B5",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "清除范围",
+   "normal": [
+    "RESET REPLICA（保留连接参数）"
+   ],
+   "boundary": [
+    "RESET REPLICA ALL"
+   ],
+   "abnormal": [
+    "RESET REPLICA SOME（1064）"
+   ],
+   "note": "ALL 还会清空 IGNORE_SERVER_IDS"
+  },
+  {
+   "axis": "通道",
+   "normal": [
+    "默认通道",
+    "FOR CHANNEL 命名通道"
+   ],
+   "boundary": [
+    "多通道且不带 FOR CHANNEL"
+   ],
+   "abnormal": [
+    "不存在的通道（3074）"
+   ],
+   "note": "8.0.22 实测多通道下不带 FOR CHANNEL 也返回成功"
+  },
+  {
+   "axis": "线程状态",
+   "normal": [
+    "两线程停止"
+   ],
+   "boundary": [
+    "未配置通道的实例"
+   ],
+   "abnormal": [
+    "任一线程运行（3081）"
+   ],
+   "note": "错误文本仍使用 SLAVE 术语"
+  },
+  {
+   "axis": "后续动作",
+   "normal": [
+    "START REPLICA（两线程）",
+    "START REPLICA IO_THREAD"
+   ],
+   "boundary": [
+    "重新 CHANGE MASTER TO 后再启动"
+   ],
+   "abnormal": [
+    "START REPLICA SQL_THREAD（1871）"
+   ],
+   "note": "RESET 之后单独启动应用线程在 8.0.22 稳定失败"
+  }
+ ],
+ "combinable": [
+  "与 CHANGE MASTER TO / START REPLICA / STOP REPLICA 组成通道生命周期",
+  "与 CHANGE REPLICATION FILTER 组合（全局过滤器不受 RESET 影响）"
+ ],
+ "exclusive": [
+  "不能在复制线程运行时执行",
+  "不影响 gtid_executed / gtid_purged（要清 GTID 历史须用 RESET MASTER）"
+ ],
+ "version_limits": [
+  "8.0.22 起 RESET REPLICA 取代 RESET SLAVE（后者仍可用但已弃用）",
+  "8.0.22 无 GTID_ONLY 选项（8.0.27 起才有），因此 RESET REPLICA 不涉及该选项的同步语义",
+  "手册 15.4.2.4：RESET REPLICA 清空复制元数据仓库、删除全部中继日志并新建；把 MASTER_DELAY 归零；gtid_mode=ON 时不影响 gtid_executed/gtid_purged 与 mysql.gtid_executed（重置 GTID 历史需 RESET MASTER）",
+  "手册 15.4.2.4：需要 RELOAD 权限；两复制线程必须停止；组复制成员必须 OFFLINE；RESET REPLICA 不改变复制过滤器，RESET REPLICA ALL 会删除被删通道的过滤器"
+ ],
+ "exclusions": [
+  {
+   "feature": "GTID_ONLY 选项及其与 RESET REPLICA 的元数据同步语义",
+   "introduced": "8.0.27",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/reset-replica.html",
+   "note": "8.0.22 不支持该选项（CHANGE MASTER TO GTID_ONLY=1 报 1064）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R2/repl-cmt-options.json",
+   "work/evidence/R2/repl-start-stop-reset.json",
+   "work/evidence/R2/repl-cmt-bounds.json",
+   "work/evidence/R2/repl-state-filters.json",
+   "work/evidence/R2/repl-reset-start-stop.json",
+   "work/evidence/R2/repl-reset-all-restart.json",
+   "work/evidence/R2/repl-reset-during-start.json",
+   "work/evidence/R2/repl-1871-replay.json",
+   "work/evidence/R2/repl-1871-narrow.json",
+   "work/evidence/R2/repl-1871-recovery.json"
+  ],
+  "notes": "只验证了语句可执行性、错误码与元数据表行数变化；中继日志文件是否被物理删除、GTID 历史是否保持均未验证（实例 --skip-log-bin 且 gtid_mode=OFF）。手册与实测分歧：①手册称多通道下 RESET REPLICA ALL 会“删除所有通道并只重建默认通道”，8.0.22 实测执行后 mysql.slave_master_info 与 performance_schema.replication_connection_configuration 均为 0 行（repl-reset-all-restart.json seq 27-29）；②手册未提到 RESET REPLICA 之后单独 START REPLICA SQL_THREAD 会失败，8.0.22 实测稳定报 1871（repl-1871-narrow.json、repl-1871-recovery.json），疑似缺陷，需主模型复核；③手册称 RESET REPLICA 需要两个线程都停止，8.0.22 实测未配置通道的实例上执行不报错（repl-reset-start-stop.json seq 5/6）。"
+ },
+ "omissions": [
+  "未测：中继日志物理删除、GTID 历史保持、RELOAD 权限不足时的报错",
+  "未测：RESET REPLICA 之后 mysql.slave_relay_log_info 的行内容变化细节"
+ ],
+ "next": [
+  "在 relay_log_info_repository=FILE 的实例上复测 1871",
+  "用真实拓扑确认 RESET 后中继日志是否重建",
+  "复核 1871 是否为已知缺陷并补最小复现"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：19.2.4 replication-metadata-repositories.html。1871 线索请转交主模型复核。 G2 补充：组复制 OFFLINE 前置、元数据仓库对连接参数保留的影响、GTID 历史不动与 RELOAD 权限来自手册 15.4.2.4；未执行新的复制测试。",
+ "card": {
+  "form": "RESET REPLICA [ALL] [FOR CHANNEL 通道]",
+  "aliases": "RESET SLAVE",
+  "axes": "清除范围=RESET REPLICA|RESET REPLICA ALL；通道=默认|命名|多通道省略|不存在；线程状态=全部停止|接收线程运行|两线程运行；后续动作=START 两线程|START IO_THREAD|START SQL_THREAD|重新 CHANGE MASTER TO",
+  "variants": "对比 RESET REPLICA 与 RESET REPLICA ALL 后 mysql.slave_master_info 的行数与连接参数；在线程运行时执行观察 3081；对不存在的通道执行观察 3074；RESET 之后分别用两线程、IO_THREAD、SQL_THREAD 启动观察是否出现 1871",
+  "check": "记录 errno 与警告 1287；读 mysql.slave_master_info / mysql.slave_relay_log_info 行数与字段；用 SHOW REPLICA STATUS 与 performance_schema.replication_connection_status 核对线程与通道状态",
+  "limits": "需 RELOAD 权限且两个线程必须停止（3081）；不影响 GTID 执行历史；RESET SLAVE 已弃用；8.0.22 实测 RESET 之后单独 START REPLICA SQL_THREAD 报 1871，重新 CHANGE MASTER TO 可恢复"
+ }
+}

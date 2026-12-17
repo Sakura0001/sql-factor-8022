@@ -1,0 +1,290 @@
+{
+ "id": "15.1-DROP-SERVER",
+ "name": "DROP SERVER",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.1.30",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/drop-server.html",
+   "topic": "DROP SERVER 语法、mysql.servers 行删除、SUPER 权限、隐式提交与不写 binlog"
+  },
+  {
+   "section": "15.3.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/implicit-commit.html",
+   "topic": "DROP SERVER 导致隐式提交"
+  },
+  {
+   "section": "15.1.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/atomic-ddl.html",
+   "topic": "DROP SERVER 不在原子 DDL 支持范围"
+  }
+ ],
+ "syntax": "DROP SERVER [IF EXISTS] server_name。删除 server_name 的服务器定义，即删除 mysql.servers 中对应的行；需要 SUPER 权限；删除某个 server 定义不会影响创建时使用过该连接信息的 FEDERATED 表；造成隐式提交；不写二进制日志（与日志格式无关）。",
+ "optional_items": [
+  {
+   "item": "IF EXISTS",
+   "meaning": "服务器定义不存在时不报错",
+   "range": "产生告警而不是错误",
+   "version": "8.0.22",
+   "source": "15.1.30"
+  },
+  {
+   "item": "server_name",
+   "meaning": "目标服务器定义名",
+   "range": "全局唯一、大小写不敏感、最长 64 字符",
+   "version": "8.0.22",
+   "source": "15.1.30"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DROP SERVER s",
+   "subject": "mysql.servers 中的服务器定义 s",
+   "preconditions": [
+    "s 已由 CREATE SERVER 创建",
+    "执行者有 SUPER 权限",
+    "不触发任何远程连接"
+   ],
+   "setup": [
+    "CREATE SERVER s FOREIGN DATA WRAPPER mysql OPTIONS (USER 'u', HOST '198.51.100.106', DATABASE 'test')"
+   ],
+   "action": "DROP SERVER s",
+   "variations": [
+    {
+     "axis": "保护",
+     "replace": "DROP SERVER IF EXISTS s / DROP SERVER IF EXISTS nosuch",
+     "kind": "单因素"
+    },
+    {
+     "axis": "负例",
+     "replace": "DROP SERVER nosuch（无 IF EXISTS）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "依赖",
+     "replace": "存在使用该 server 定义的 FEDERATED 表时删除",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "名称",
+     "replace": "名称大小写不同 / 超过 64 字符",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "mysql.servers 中该行是否被删除",
+    "不存在的 server 的错误码与 IF EXISTS 告警",
+    "FEDERATED 表是否受影响（手册：不受影响）",
+    "是否写 binlog（手册：不写）"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "按分工，SERVER 系列语句依赖外部环境，本次只做文档整理；未在隔离实例执行"
+   ],
+   "branch_id": "15.1-DROP-SERVER#B1",
+   "citation": "candidate"
+  },
+  {
+   "form": "事务内执行 DROP SERVER",
+   "subject": "隐式提交",
+   "preconditions": [
+    "s 存在"
+   ],
+   "setup": [
+    "CREATE SERVER s ...",
+    "START TRANSACTION",
+    "对某表 INSERT 一行"
+   ],
+   "action": "DROP SERVER s",
+   "variations": [
+    {
+     "axis": "事务",
+     "replace": "执行后 ROLLBACK 观察事务内数据是否保留",
+     "kind": "单因素候选"
+    },
+    {
+     "axis": "日志",
+     "replace": "对比 binlog 中是否出现 DROP SERVER",
+     "kind": "单因素候选"
+    }
+   ],
+   "observe": [
+    "ROLLBACK 后事务内数据是否仍在（手册：隐式提交）",
+    "binlog 是否不记录"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未实测"
+   ],
+   "branch_id": "15.1-DROP-SERVER#B2",
+   "citation": "candidate"
+  },
+  {
+   "form": "DROP SERVER 与 CREATE/ALTER SERVER 的生命周期",
+   "subject": "服务器定义的增删改",
+   "preconditions": [
+    "s 存在"
+   ],
+   "setup": [
+    "CREATE SERVER s ...",
+    "ALTER SERVER s OPTIONS (USER 'sally')"
+   ],
+   "action": "DROP SERVER s 后再次 CREATE SERVER 同名定义",
+   "variations": [
+    {
+     "axis": "重建",
+     "replace": "删除后用不同 OPTIONS 重建同名 server",
+     "kind": "单因素候选"
+    },
+    {
+     "axis": "重复",
+     "replace": "连续两次 DROP SERVER，第二次加 IF EXISTS",
+     "kind": "单因素候选"
+    }
+   ],
+   "observe": [
+    "同名定义是否可重建",
+    "mysql.servers 的列值",
+    "第二次删除的告警"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未实测"
+   ],
+   "branch_id": "15.1-DROP-SERVER#B3",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "目标",
+   "normal": [
+    "存在的 server 定义"
+   ],
+   "boundary": [
+    "大小写不同",
+    "超长名称"
+   ],
+   "abnormal": [
+    "不存在的 server"
+   ],
+   "note": "名称全局唯一且大小写不敏感"
+  },
+  {
+   "axis": "保护",
+   "normal": [
+    "IF EXISTS",
+    "无"
+   ],
+   "boundary": [
+    "对存在的定义加 IF EXISTS"
+   ],
+   "abnormal": [
+    "无 IF EXISTS 删不存在定义"
+   ],
+   "note": "IF EXISTS 降级为告警"
+  },
+  {
+   "axis": "依赖",
+   "normal": [
+    "未被引用"
+   ],
+   "boundary": [
+    "被 FEDERATED 表引用"
+   ],
+   "abnormal": [
+    "远程连接进行中"
+   ],
+   "note": "手册称删除不影响已创建的 FEDERATED 表"
+  },
+  {
+   "axis": "事务与日志",
+   "normal": [
+    "隐式提交",
+    "不写 binlog"
+   ],
+   "boundary": [
+    "显式事务内执行"
+   ],
+   "abnormal": [
+    "复制到副本"
+   ],
+   "note": "副本不会收到该变更"
+  },
+  {
+   "axis": "变更后状态",
+   "normal": [
+    "mysql.servers 行消失"
+   ],
+   "boundary": [
+    "同名定义可重建"
+   ],
+   "abnormal": [
+    "权限不足"
+   ],
+   "note": "只改本地元数据，不建立连接"
+  },
+  {
+   "axis": "IF EXISTS 与错误",
+   "normal": [
+    "删除已存在 server 定义",
+    "IF EXISTS 删除不存在 server"
+   ],
+   "boundary": [
+    "不存在的 server_name 无 IF EXISTS",
+    "删除时 FEDERATED 表仍使用旧连接信息"
+   ],
+   "abnormal": [
+    "非 SUPER 账号权限不足",
+    "IF EXISTS 的告警级别待测"
+   ],
+   "note": "隔离实例未执行，等待本地 mysql.servers 验证"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE SERVER / ALTER SERVER 组合观察生命周期",
+  "可与 mysql.servers 表对照",
+  "可与 FEDERATED 表、binlog、隐式提交观察组合"
+ ],
+ "exclusive": [
+  "不属于原子 DDL 支持的语句（CREATE/ALTER/DROP SERVER 都被排除）",
+  "不写 binlog，因此不能通过复制传播",
+  "需要 SUPER 权限"
+ ],
+ "version_limits": [
+  "8.0.22 中 DROP SERVER 需要 SUPER 权限并造成隐式提交",
+  "DROP SERVER 不写二进制日志，与日志格式无关",
+  "删除 server 定义不影响创建时使用该连接信息的 FEDERATED 表"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "candidate",
+  "runs": [],
+  "notes": "按分工只做文档整理，未执行任何语句"
+ },
+ "omissions": [
+  "未实测任何分支",
+  "未展开：mysql.servers 的实际列变化与错误码",
+  "未展开：FEDERATED 表在 server 定义删除后的行为",
+  "未验证 IF EXISTS 的告警级别与不存在 server_name 的错误码",
+  "未验证删除后 mysql.servers 行与 FEDERATED 表的实际行为"
+ ],
+ "next": [
+  "在隔离实例中执行 CREATE SERVER + DROP SERVER（只改本地 mysql.servers、不建连接）验证行删除、IF EXISTS 告警与隐式提交",
+  "（需人工确认）在隔离实例 CREATE SERVER + DROP SERVER 检查 mysql.servers 行"
+ ],
+ "notes_for_integrator": "- 本轮按分工不执行 SERVER，补 IF EXISTS/隐式提交依据。",
+ "card": {
+  "form": "DROP SERVER [IF EXISTS] s",
+  "aliases": "-",
+  "axes": "目标=存在|不存在|大小写不同|超长名称；保护=IF EXISTS|无；依赖=未引用|FEDERATED 表引用；事务=隐式提交|显式事务内；日志=不写 binlog|副本不执行",
+  "variants": "移除自建未引用定义并核对 mysql.servers；重复移除时加 IF EXISTS 观察告警；事务内删除后 ROLLBACK 观察隐式提交",
+  "check": "核对 mysql.servers 的行变化、非敏感元数据、错误码与告警，并确认 binlog 中无该语句",
+  "limits": "限自建空定义，不触发远程连接；需 SUPER；隐式提交；不写 binlog；非原子 DDL"
+ }
+}

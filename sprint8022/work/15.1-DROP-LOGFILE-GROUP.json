@@ -1,0 +1,278 @@
+{
+ "id": "15.1-DROP-LOGFILE-GROUP",
+ "name": "DROP LOGFILE GROUP",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.1.28",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/drop-logfile-group.html",
+   "topic": "DROP LOGFILE GROUP 语法、ENGINE 必填与删除前置条件"
+  },
+  {
+   "section": "15.1.16",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-logfile-group.html",
+   "topic": "日志文件组的创建与依赖表空间"
+  },
+  {
+   "section": "25.6.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/mysql-cluster-disk-data.html",
+   "topic": "NDB Cluster Disk Data 表空间与 UNDO 日志组"
+  },
+  {
+   "section": "28.3.15",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-files-table.html",
+   "topic": "删除后核对 INFORMATION_SCHEMA.FILES 中表空间与 UNDO 文件行"
+  }
+ ],
+ "syntax": "DROP LOGFILE GROUP logfile_group ENGINE [=] engine_name。日志文件组必须已存在，否则报错；删除前必须先删除所有使用该日志文件组做 UNDO 日志的表空间；ENGINE 子句必填，目前只允许 NDB 与 NDBCLUSTER。仅用于 NDB Cluster Disk Data。",
+ "optional_items": [
+  {
+   "item": "logfile_group",
+   "meaning": "目标日志文件组名",
+   "range": "不存在时报错",
+   "version": "8.0.22",
+   "source": "15.1.28"
+  },
+  {
+   "item": "ENGINE [=] engine_name",
+   "meaning": "日志文件组使用的存储引擎",
+   "range": "必填；只允许 NDB / NDBCLUSTER",
+   "version": "8.0.22",
+   "source": "15.1.28"
+  },
+  {
+   "item": "FILES 表核对",
+   "meaning": "删除日志文件组前后查询 INFORMATION_SCHEMA.FILES",
+   "range": "删除前必须已删除所有引用该日志文件组的表空间；NDB 中每个数据节点各有一行文件记录",
+   "version": "8.0.22",
+   "source": "15.1.28"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DROP LOGFILE GROUP lg_3 ENGINE=NDBCLUSTER",
+   "subject": "NDB 日志文件组 lg_3",
+   "preconditions": [
+    "NDB Cluster 环境",
+    "lg_3 已存在且没有被任何表空间使用"
+   ],
+   "setup": [
+    "CREATE LOGFILE GROUP lg_3 ADD UNDOFILE 'undo_1.dat' INITIAL_SIZE=16M ENGINE=NDBCLUSTER"
+   ],
+   "action": "DROP LOGFILE GROUP lg_3 ENGINE=NDBCLUSTER",
+   "variations": [
+    {
+     "axis": "引擎写法",
+     "replace": "ENGINE=NDB",
+     "kind": "单因素"
+    },
+    {
+     "axis": "依赖",
+     "replace": "仍有表空间使用该日志文件组时删除",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "负例",
+     "replace": "省略 ENGINE 子句 / ENGINE=InnoDB",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "负例",
+     "replace": "删除不存在的日志文件组",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "information_schema.FILES 中该组的 UNDO 文件行是否消失",
+    "仍有表空间依赖时的错误码",
+    "缺 ENGINE 或引擎非 NDB 时的报错",
+    "不存在组的错误码"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "依赖 NDB Cluster Disk Data，隔离实例无 NDB 引擎，按分工只做文档整理"
+   ],
+   "branch_id": "15.1-DROP-LOGFILE-GROUP#B1",
+   "citation": "candidate"
+  },
+  {
+   "form": "先 DROP TABLESPACE 再 DROP LOGFILE GROUP",
+   "subject": "删除顺序与依赖解除",
+   "preconditions": [
+    "NDB Cluster 环境",
+    "存在使用 lg_3 的表空间 ts1"
+   ],
+   "setup": [
+    "CREATE LOGFILE GROUP lg_3 ...",
+    "CREATE TABLESPACE ts1 ADD DATAFILE 'ts1.dat' USE LOGFILE GROUP lg_3 ENGINE=NDBCLUSTER"
+   ],
+   "action": "DROP LOGFILE GROUP lg_3 ENGINE=NDBCLUSTER（应被拒绝），再 DROP TABLESPACE ts1 后重试",
+   "variations": [
+    {
+     "axis": "顺序",
+     "replace": "先删表空间再删日志文件组",
+     "kind": "单因素候选"
+    },
+    {
+     "axis": "残留",
+     "replace": "表空间已删但数据文件仍在时的行为",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "被依赖时的错误码",
+    "依赖解除后是否可删除",
+    "FILES 视图中组与文件的映射变化"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未实测"
+   ],
+   "branch_id": "15.1-DROP-LOGFILE-GROUP#B2",
+   "citation": "candidate"
+  },
+  {
+   "form": "DROP LOGFILE GROUP 与 ALTER LOGFILE GROUP 的关系",
+   "subject": "日志文件组的生命周期",
+   "preconditions": [
+    "NDB Cluster 环境"
+   ],
+   "setup": [
+    "CREATE LOGFILE GROUP lg_3 ADD UNDOFILE 'undo_1.dat' ENGINE=NDBCLUSTER"
+   ],
+   "action": "ALTER LOGFILE GROUP lg_3 ADD UNDOFILE 'undo_2.dat' ENGINE=NDBCLUSTER 后再 DROP LOGFILE GROUP lg_3 ENGINE=NDBCLUSTER",
+   "variations": [
+    {
+     "axis": "文件数",
+     "replace": "组内有多个 UNDO 文件时删除",
+     "kind": "单因素候选"
+    }
+   ],
+   "observe": [
+    "组内多个 UNDO 文件是否随组一起删除",
+    "FILES 视图是否清空"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未实测"
+   ],
+   "branch_id": "15.1-DROP-LOGFILE-GROUP#B3",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "依赖",
+   "normal": [
+    "无表空间使用"
+   ],
+   "boundary": [
+    "仍有表空间使用"
+   ],
+   "abnormal": [
+    "表空间已删但文件残留"
+   ],
+   "note": "手册要求先删表空间"
+  },
+  {
+   "axis": "目标",
+   "normal": [
+    "已存在的日志文件组"
+   ],
+   "boundary": [
+    "含多个 UNDO 文件的组"
+   ],
+   "abnormal": [
+    "不存在的组"
+   ],
+   "note": "不存在时报错"
+  },
+  {
+   "axis": "ENGINE",
+   "normal": [
+    "NDBCLUSTER",
+    "NDB"
+   ],
+   "boundary": [
+    "大小写混写"
+   ],
+   "abnormal": [
+    "省略 ENGINE",
+    "ENGINE=InnoDB"
+   ],
+   "note": "ENGINE 必填且只接受 NDB"
+  },
+  {
+   "axis": "变更后状态",
+   "normal": [
+    "FILES 视图中该组的文件行消失"
+   ],
+   "boundary": [
+    "组内所有 UNDO 文件一并删除"
+   ],
+   "abnormal": [
+    "部分节点删除失败"
+   ],
+   "note": "需在多节点 NDB 上观察"
+  },
+  {
+   "axis": "验证方式",
+   "normal": [
+    "INFORMATION_SCHEMA.FILES 过滤 LOGFILE_GROUP_NAME",
+    "SHOW CREATE 表空间依赖核对"
+   ],
+   "boundary": [
+    "依赖表空间存在时拒绝",
+    "删除日志文件组后残留检查"
+   ],
+   "abnormal": [
+    "ENGINE 非 NDB/NDBCLUSTER",
+    "日志文件组不存在"
+   ],
+   "note": "无 NDB 环境未执行"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE LOGFILE GROUP / ALTER LOGFILE GROUP / CREATE TABLESPACE / DROP TABLESPACE 组合观察生命周期",
+  "可与 information_schema.FILES 对照"
+ ],
+ "exclusive": [
+  "只能用于 NDB Cluster Disk Data",
+  "ENGINE 子句必填且只接受 NDB/NDBCLUSTER",
+  "删除前必须先删除所有依赖它的表空间"
+ ],
+ "version_limits": [
+  "8.0.22 中该语句仅对 NDB Cluster Disk Data 有意义",
+  "删除前必须先删除使用该日志文件组做 UNDO 日志的所有表空间"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "candidate",
+  "runs": [],
+  "notes": "依赖 NDB Cluster，按分工只做文档整理，未执行任何语句"
+ },
+ "omissions": [
+  "未实测任何分支",
+  "未展开：多节点下部分失败的行为",
+  "未在 NDB 环境验证删除依赖顺序与具体错误码",
+  "未验证 FILES 表记录删除后的清理"
+ ],
+ "next": [
+  "在 NDB Cluster 测试环境中验证依赖解除前后的删除行为与错误码",
+  "在 NDB 环境做 CREATE LOGFILE GROUP → CREATE TABLESPACE → 删除顺序验证"
+ ],
+ "notes_for_integrator": "- 本轮补 FILES 核对路径，仍为 candidate。",
+ "card": {
+  "form": "DROP LOGFILE GROUP g ENGINE=NDB",
+  "aliases": "-",
+  "axes": "依赖=无表空间使用|仍有表空间使用；目标=存在|不存在|含多个 UNDO 文件；引擎=NDBCLUSTER|NDB|其它|省略；变更后=FILES 视图清空|部分残留",
+  "variants": "对照解除表空间依赖前后删除；用不存在的组名测试拒绝路径；省略 ENGINE 或写非 NDB 引擎作负例",
+  "check": "检查 information_schema.FILES 中组与文件的映射、错误码与删除后是否残留",
+  "limits": "NDB Disk Data 专属，默认不执行；ENGINE 必填且只接受 NDB/NDBCLUSTER；删除前须先删依赖表空间"
+ }
+}

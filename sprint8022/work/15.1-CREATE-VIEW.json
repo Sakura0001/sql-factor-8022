@@ -1,0 +1,1211 @@
+{
+ "id": "15.1-CREATE-VIEW",
+ "name": "CREATE VIEW",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 4,
+ "manual": [
+  {
+   "section": "15.1.23",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-view.html",
+   "topic": "语法骨架与 OR REPLACE / ALGORITHM / DEFINER / SQL SECURITY / column_list / WITH CHECK OPTION；视图定义在创建时冻结，不受基表后续变更影响（SELECT * 不会带上后加的列，删除被引用列后查询报错）；需要 CREATE VIEW 权限与被选列的权限，OR REPLACE 还需要 DROP 权限；视图属于某个库，基表与视图共用命名空间；视图列名必须唯一，column_list 的个数必须与 SELECT 列数一致；可从基表、其他视图、JOIN、UNION、子查询创建，也可不引用任何表；8.0.19 起可用 VALUES 或 TABLE 作为来源；定义限制（不能引用系统变量或用户变量、存储程序内不能引用参数或局部变量、不能引用预处理语句参数、被引用的表或视图必须存在、不能引用临时表、不能创建临时视图、不能给视图关联触发器、列别名按 64 字符上限检查）；ORDER BY 在外层有 ORDER BY 时被忽略，其他子句效果未定义；DEFINER 与 SQL SECURITY 决定权限上下文；ALGORITHM 三值；可更新视图的一对一要求；生成列在视图中可更新但只能赋 DEFAULT；WITH CHECK OPTION 的 LOCAL 与 CASCADED 语义，默认 CASCADED"
+  }
+ ],
+ "syntax": "CREATE [OR REPLACE] [ALGORITHM = {UNDEFINED | MERGE | TEMPTABLE}] [DEFINER = user] [SQL SECURITY {DEFINER | INVOKER}] VIEW view_name [(column_list)] AS select_statement [WITH [CASCADED | LOCAL] CHECK OPTION]",
+ "optional_items": [
+  {
+   "item": "OR REPLACE",
+   "meaning": "视图已存在时替换定义；不存在时等同 CREATE VIEW",
+   "range": "可选（需要 DROP 权限）",
+   "version": "8.0.22",
+   "source": "15.1.23"
+  },
+  {
+   "item": "ALGORITHM = {UNDEFINED|MERGE|TEMPTABLE}",
+   "meaning": "视图处理方式；默认 UNDEFINED",
+   "range": "三选一",
+   "version": "8.0.22",
+   "source": "15.1.23"
+  },
+  {
+   "item": "DEFINER = user",
+   "meaning": "引用视图时用于权限检查的账户",
+   "range": "'user'@'host' / CURRENT_USER / CURRENT_USER()",
+   "version": "8.0.22",
+   "source": "15.1.23"
+  },
+  {
+   "item": "SQL SECURITY {DEFINER|INVOKER}",
+   "meaning": "权限上下文；默认 DEFINER",
+   "range": "二选一",
+   "version": "8.0.22",
+   "source": "15.1.23"
+  },
+  {
+   "item": "(column_list)",
+   "meaning": "显式视图列名，个数必须与 SELECT 列数一致",
+   "range": "可选",
+   "version": "8.0.22",
+   "source": "15.1.23"
+  },
+  {
+   "item": "WITH [CASCADED|LOCAL] CHECK OPTION",
+   "meaning": "限制只能插入或更新满足 WHERE 的行；默认 CASCADED",
+   "range": "可选",
+   "version": "8.0.22",
+   "source": "15.1.23"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE VIEW v AS SELECT ...（最小形式与元数据）",
+   "subject": "视图 d.v_min",
+   "preconditions": [
+    "需要 CREATE VIEW 权限与被选列权限",
+    "记录 @@sql_mode 与 @@lower_case_table_names"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT, s VARCHAR(20))",
+    "INSERT INTO t VALUES (1,10,'a'),(2,20,'b'),(3,30,'c')"
+   ],
+   "action": "CREATE VIEW v_min AS SELECT id FROM t",
+   "variations": [
+    {
+     "axis": "列名",
+     "replace": "显式 column_list",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列名",
+     "replace": "column_list 个数不符 / SELECT 列名重复",
+     "kind": "负例（1353 / 1060）"
+    },
+    {
+     "axis": "来源",
+     "replace": "表达式列 / 不引用任何表 / 引用不存在的表",
+     "kind": "单因素 + 负例（1146）"
+    },
+    {
+     "axis": "命名空间",
+     "replace": "与基表同名 / OR REPLACE 作用在基表上",
+     "kind": "负例（1050 / 1347）"
+    }
+   ],
+   "observe": [
+    "information_schema.VIEWS 的 VIEW_DEFINITION / CHECK_OPTION / IS_UPDATABLE / DEFINER / SECURITY_TYPE",
+    "SHOW CREATE VIEW 的完整定义",
+    "information_schema.TABLES 的 TABLE_TYPE",
+    "COLUMNS 中的视图列名与顺序",
+    "各负例的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-view.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "最小视图落到 VIEWS（CHECK_OPTION=NONE、IS_UPDATABLE=YES、SECURITY_TYPE=DEFINER）与 TABLES（TABLE_TYPE=VIEW）；显式列名生效；column_list 个数不符报 1353、重复列名报 1060；表达式列与不引用表的视图可建；引用不存在的表报 1146；OR REPLACE 可替换已有视图，但作用在基表上报 1347，与基表同名报 1050"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：最小视图落到 VIEWS（CHECK_OPTION=NONE、IS_UPDATABLE=YES、SECURITY_TYPE=DEFINER）与 TABLES（TABLE_TYPE=VIEW）；显式列名生效；column_list 个数不符报 1353、重复列名报 1060；表达式列与不引用表的视图可建；引用不存在的表报 1146；OR REPLACE 可替换已有视图，但作用在基表上报 1347，与基表同名报 1050"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-CREATE-VIEW#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-view.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 6
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 6
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CREATE VIEW v AS SELECT ...（最小形式与元数据）；动作：CREATE VIEW v_min AS SELECT id FROM t"
+    ]
+   }
+  },
+  {
+   "form": "ALGORITHM / DEFINER / SQL SECURITY",
+   "subject": "v_merge / v_temp / v_undef / v_def / v_inv",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE ALGORITHM = MERGE VIEW v_merge AS SELECT id, v FROM t",
+   "variations": [
+    {
+     "axis": "算法",
+     "replace": "TEMPTABLE 与 UNDEFINED",
+     "kind": "单因素"
+    },
+    {
+     "axis": "算法",
+     "replace": "非法算法值",
+     "kind": "负例（1064）"
+    },
+    {
+     "axis": "安全",
+     "replace": "DEFINER = CURRENT_USER SQL SECURITY DEFINER 与 SQL SECURITY INVOKER",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE VIEW 是否带 ALGORITHM",
+    "VIEWS 的 DEFINER 与 SECURITY_TYPE",
+    "非法算法值的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-view.json",
+     "seq": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "三种算法都能创建且定义文本一致；非法算法值报 1064；DEFINER/SECURITY 分别落 root@localhost 与 DEFINER/INVOKER"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+     "seq": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：三种算法都能创建且定义文本一致；非法算法值报 1064；DEFINER/SECURITY 分别落 root@localhost 与 DEFINER/INVOKER"
+    }
+   ],
+   "unknown": [
+    "MERGE 与 TEMPTABLE 在执行计划上的差异未做 EXPLAIN 对比",
+    "多用户下 DEFINER/INVOKER 的权限差异未测"
+   ],
+   "branch_id": "15.1-CREATE-VIEW#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-view.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 24
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 24
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALGORITHM / DEFINER / SQL SECURITY；动作：CREATE ALGORITHM = MERGE VIEW v_merge AS SELECT id, v FROM t"
+    ]
+   }
+  },
+  {
+   "form": "可更新性：简单视图、JOIN、聚合、DISTINCT、UNION、派生表",
+   "subject": "v_min / v_join / v_agg / v_dist / v_union / v_derived",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "UPDATE v_min SET v = 99 WHERE id = 1",
+   "variations": [
+    {
+     "axis": "写入",
+     "replace": "INSERT / DELETE 通过视图",
+     "kind": "单因素"
+    },
+    {
+     "axis": "来源",
+     "replace": "JOIN 视图",
+     "kind": "单因素"
+    },
+    {
+     "axis": "来源",
+     "replace": "聚合 / DISTINCT / UNION / 派生表",
+     "kind": "单因素 + 负例（1288）"
+    }
+   ],
+   "observe": [
+    "VIEWS.IS_UPDATABLE 的取值",
+    "通过视图的写入是否落到基表",
+    "对不可更新视图执行 UPDATE 的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-view.json",
+     "seq": [
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48
+     ],
+     "proves": "简单视图的 UPDATE/INSERT/DELETE 都落到基表；JOIN 视图与派生表视图 IS_UPDATABLE=YES 且 JOIN 视图可更新；聚合、DISTINCT、UNION 视图 IS_UPDATABLE=NO，对聚合视图 UPDATE 报 1288"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+     "seq": [
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：简单视图的 UPDATE/INSERT/DELETE 都落到基表；JOIN 视图与派生表视图 IS_UPDATABLE=YES 且 JOIN 视图可更新；聚合、DISTINCT、UNION 视图 IS_UPDATABLE=NO，对聚合视图 UPDATE 报 1288"
+    }
+   ],
+   "unknown": [
+    "JOIN 视图可更新的具体条件（一对一映射）未做边界验证"
+   ],
+   "branch_id": "15.1-CREATE-VIEW#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-view.json",
+      "seq": 32
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 32
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 32
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "可更新性：简单视图、JOIN、聚合、DISTINCT、UNION、派生表；动作：UPDATE v_min SET v = 99 WHERE id = 1"
+    ]
+   }
+  },
+  {
+   "form": "WITH CHECK OPTION 与 LOCAL / CASCADED",
+   "subject": "v_chk / v_base / v_local / v_casc",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1",
+    "CREATE VIEW v_base AS SELECT id, v FROM t WHERE v > 10"
+   ],
+   "action": "CREATE VIEW v_chk AS SELECT id, v FROM t WHERE v > 15 WITH CHECK OPTION",
+   "variations": [
+    {
+     "axis": "检查",
+     "replace": "满足条件的插入 / 违反条件的插入与更新",
+     "kind": "单因素 + 负例（1369）"
+    },
+    {
+     "axis": "范围",
+     "replace": "嵌套视图上 WITH LOCAL CHECK OPTION 与 WITH CASCADED CHECK OPTION",
+     "kind": "单因素"
+    },
+    {
+     "axis": "范围",
+     "replace": "插入满足外层条件但不满足内层条件的行",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "VIEWS.CHECK_OPTION 的取值",
+    "违反条件时的 errno 与最终行",
+    "LOCAL 与 CASCADED 对内层视图条件的检查差异"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-view.json",
+     "seq": [
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61
+     ],
+     "proves": "省略关键字时 CHECK_OPTION=CASCADED；满足条件的插入成功，违反条件的插入与更新都报 1369；嵌套视图上 LOCAL 只检查外层条件（插入 v=8 成功），CASCADED 同时检查内层 v_base 的条件（同样插入报 1369）"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+     "seq": [
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61
+     ],
+     "proves": "R1 独立隔离实例自包含复测：同序号步骤设置显式 expect_errno/expect_rows 并全部匹配；原判据：省略关键字时 CHECK_OPTION=CASCADED；违反条件的 INSERT/UPDATE 报 1369；嵌套视图 LOCAL 只检查外层条件、CASCADED 同时检查内层并报 1369。"
+    }
+   ],
+   "unknown": [
+    "CHECK OPTION 与 GROUP BY/DISTINCT/TEMPTABLE 不可更新视图的组合已由 B2 验证报 1368；JOIN 视图边界未测"
+   ],
+   "branch_id": "15.1-CREATE-VIEW#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CREATE VIEW v_chk ... WITH CHECK OPTION 创建成功（expect_errno=0）",
+     "information_schema.VIEWS 记录 CHECK_OPTION=CASCADED、IS_UPDATABLE=YES（期望行匹配）",
+     "违反 v>15 的 INSERT 与 UPDATE 均报 1369，违规行未写入（期望行读回）",
+     "嵌套 LOCAL CHECK OPTION 只查外层条件，插入 v=8 成功",
+     "嵌套 CASCADED CHECK OPTION 同时检查内层 v_base 条件，同样插入报 1369"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 49
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 50
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 52
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 53
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 54
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 58
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 59
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 60
+     }
+    ],
+    "basis": "R1 隔离实例复测 repl-create-view 第 49 步为目标 DDL 且 expect_errno=0；50/58 的显式期望行证明 CHECK_OPTION 元数据，52/53/60 的显式 expect_errno 证明违规拒绝，54/61 的显式期望行证明最终行状态。",
+    "reviewed": "r2-highfreq-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "定义冻结与依赖失效",
+   "subject": "v_min / v_s 与基表 t",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1",
+    "CREATE VIEW v_s AS SELECT id, s FROM t"
+   ],
+   "action": "ALTER TABLE t ADD COLUMN extra INT",
+   "variations": [
+    {
+     "axis": "冻结",
+     "replace": "基表加列后查询视图",
+     "kind": "单因素"
+    },
+    {
+     "axis": "失效",
+     "replace": "删除被视图引用的列后查询视图",
+     "kind": "负例（1356）"
+    },
+    {
+     "axis": "检查",
+     "replace": "CHECK TABLE 视图",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "加列后视图是否带出新列",
+    "删列后查询视图的 errno",
+    "CHECK TABLE 的结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-view.json",
+     "seq": [
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68
+     ],
+     "proves": "基表加列后视图仍只返回原有列（定义冻结）；删除被视图引用的列后查询该视图报 1356；未受影响的视图仍可查询；CHECK TABLE 视图返回 OK"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+     "seq": [
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：基表加列后视图仍只返回原有列（定义冻结）；删除被视图引用的列后查询该视图报 1356；未受影响的视图仍可查询；CHECK TABLE 视图返回 OK"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-CREATE-VIEW#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-view.json",
+      "seq": 62
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 62
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 62
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "定义冻结与依赖失效；动作：ALTER TABLE t ADD COLUMN extra INT"
+    ]
+   }
+  },
+  {
+   "form": "来源与定义限制：临时表、临时视图、VALUES、TABLE、变量、ORDER BY、存储函数",
+   "subject": "tt_v / v_tmp / v_values / v_table / v_var / v_sysvar / v_order / v_limit / v_fn",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1",
+    "CREATE TEMPORARY TABLE tt_v(id INT)",
+    "CREATE FUNCTION f_v(x INT) RETURNS INT DETERMINISTIC RETURN x*10"
+   ],
+   "action": "CREATE VIEW v_temp_src AS SELECT id FROM tt_v",
+   "variations": [
+    {
+     "axis": "来源",
+     "replace": "VALUES 与 TABLE 语句作为来源",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限制",
+     "replace": "引用临时表 / 创建临时视图",
+     "kind": "负例（1352 / 1064）"
+    },
+    {
+     "axis": "限制",
+     "replace": "引用用户变量 / 系统变量",
+     "kind": "负例（1351）"
+    },
+    {
+     "axis": "子句",
+     "replace": "ORDER BY 与 LIMIT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "依赖",
+     "replace": "引用存储函数",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "各来源的列名与数据",
+    "各限制的 errno",
+    "ORDER BY 与外层 ORDER BY 的关系",
+    "存储函数是否被调用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-view.json",
+     "seq": [
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83
+     ],
+     "proves": "引用临时表报 1352；CREATE TEMPORARY VIEW 报 1064；VALUES 来源可建且返回两行；TABLE 来源可建；引用用户变量与系统变量都报 1351；带 ORDER BY 的视图在外层 ORDER BY 下按外层排序；带 LIMIT 的视图可建；引用存储函数的视图可建且返回计算值"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+     "seq": [
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：引用临时表报 1352；CREATE TEMPORARY VIEW 报 1064；VALUES 来源可建且返回两行；TABLE 来源可建；引用用户变量与系统变量都报 1351；带 ORDER BY 的视图在外层 ORDER BY 下按外层排序；带 LIMIT 的视图可建；引用存储函数的视图可建且返回计算值"
+    }
+   ],
+   "unknown": [
+    "视图定义中其他子句（INTO、FOR UPDATE、PROCEDURE）的未定义行为未测"
+   ],
+   "branch_id": "15.1-CREATE-VIEW#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-view.json",
+      "seq": 70
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 70
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-view.json",
+      "seq": 70
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "来源与定义限制：临时表、临时视图、VALUES、TABLE、变量、ORDER BY、存储函数；动作：CREATE VIEW v_temp_src AS SELECT id FROM tt_v"
+    ]
+   }
+  },
+  {
+   "form": "命名长度、列别名长度与删除",
+   "subject": "视图名与列别名",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE VIEW v_alias AS SELECT id AS cccc...（64 字符） FROM t",
+   "variations": [
+    {
+     "axis": "长度",
+     "replace": "64 字符与 65 字符视图名",
+     "kind": "边界（65 报 1059）"
+    },
+    {
+     "axis": "长度",
+     "replace": "64 字符与 65 字符列别名",
+     "kind": "边界（65 报 1166）"
+    },
+    {
+     "axis": "生命周期",
+     "replace": "DROP VIEW",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "名字与别名的长度边界",
+    "删除后 VIEWS 中是否消失"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-view.json",
+     "seq": [
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91
+     ],
+     "proves": "64 字符视图名与 64 字符列别名可建；65 字符视图名报 1059、65 字符列别名报 1166；DROP VIEW 后 VIEWS 中该视图消失"
+    },
+    {
+     "run": "work/evidence/R2/readback/view.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "R2 读回复测：视图名与列别名 64/65 字符边界和 DROP VIEW"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-CREATE-VIEW#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "64 字符视图名可建（expect_errno=0）且 VIEWS 中存在；65 字符视图名报 1059 且 VIEWS 中不存在",
+     "64 字符列别名可建且 COLUMNS 读回该 64 字符列名；65 字符列别名报 1166 且视图不存在",
+     "DROP VIEW 后 VIEWS 中该视图消失"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/readback/view.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R2/readback/view.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/readback/view.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/readback/view.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/readback/view.json",
+      "seq": 13
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/readback/view.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R2/readback/view.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/readback/view.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/readback/view.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/readback/view.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/readback/view.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R2/readback/view.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/readback/view.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/readback/view.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/readback/view.json",
+      "seq": 14
+     }
+    ],
+    "basis": "R2/readback/view.json#4/#6 建 64 字符视图名/别名并显式 expect_errno=0；#5/#7 65 字符分别显式 1059/1166；#8/#9 读 VIEWS 显式存在/不存在；#10 读 COLUMNS 显式 64 字符别名；#11/#12 读 v_alias/v_alias2 存在性；#13 DROP VIEW 后 #14 显式 [[0]]。旧 #89 读的是 v_today（非目标 v_alias），且长度边界无显式预期，故补充新运行。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "WITH CHECK OPTION 仅适用于可更新视图（GROUP BY / DISTINCT / TEMPTABLE）",
+   "subject": "vt 与 v_grp、v_tmp、v_dist",
+   "preconditions": [
+    "InnoDB",
+    "vt 有数据"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE vt(a INT, b INT)",
+    "INSERT INTO vt VALUES (1,10),(1,20),(2,30)"
+   ],
+   "action": "CREATE VIEW v_grp AS SELECT a, COUNT(*) AS c FROM vt GROUP BY a WITH CHECK OPTION",
+   "variations": [
+    {
+     "axis": "查询形态",
+     "replace": "CREATE VIEW v_dist AS SELECT DISTINCT a FROM vt WITH CHECK OPTION",
+     "kind": "负例（1368）"
+    },
+    {
+     "axis": "算法",
+     "replace": "CREATE ALGORITHM=TEMPTABLE VIEW v_tmp AS SELECT * FROM vt WITH CHECK OPTION",
+     "kind": "负例（1368）"
+    }
+   ],
+   "observe": [
+    "创建 errno 与错误消息",
+    "视图是否被创建"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/core-ddl.json",
+     "seq": [
+      63,
+      64,
+      65,
+      66,
+      67
+     ],
+     "proves": "GROUP BY 视图、ALGORITHM=TEMPTABLE 视图与 DISTINCT 视图加 WITH CHECK OPTION 都报 1368（CHECK OPTION on non-updatable view）"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+     "seq": [
+      63,
+      64,
+      65,
+      66,
+      67
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：GROUP BY 视图、ALGORITHM=TEMPTABLE 视图与 DISTINCT 视图加 WITH CHECK OPTION 都报 1368（CHECK OPTION on non-updatable view）"
+    }
+   ],
+   "unknown": [
+    "JOIN 视图的 CHECK OPTION 可更新边界未测",
+    "其他不可更新形态（UNION/派生表/聚合子查询）未逐一验证"
+   ],
+   "branch_id": "15.1-CREATE-VIEW#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B2/core-ddl.json",
+      "seq": 65
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 65
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 65
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "WITH CHECK OPTION 仅适用于可更新视图（GROUP BY / DISTINCT / TEMPTABLE）；动作：CREATE VIEW v_grp AS SELECT a, COUNT(*) AS c FROM vt GROUP BY a WITH CHECK OPTION"
+    ]
+   }
+  },
+  {
+   "form": "CREATE OR REPLACE VIEW / CREATE VIEW IF NOT EXISTS / 重复定义",
+   "subject": "视图 d.v1 的定义、列与算法",
+   "preconditions": [
+    "基表 t 有 2 行",
+    "记录 VIEWS/COLUMNS"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(id INT, v INT) ENGINE=InnoDB",
+    "INSERT INTO t VALUES (1,10),(2,20)",
+    "CREATE VIEW v1 AS SELECT id FROM t"
+   ],
+   "action": "CREATE OR REPLACE VIEW v1 AS SELECT id, v FROM t",
+   "variations": [
+    {
+     "axis": "重复定义",
+     "replace": "不带 OR REPLACE 再 CREATE VIEW v1",
+     "kind": "负例（1050）"
+    },
+    {
+     "axis": "不支持的选项",
+     "replace": "CREATE VIEW IF NOT EXISTS",
+     "kind": "非法候选（1064）"
+    },
+    {
+     "axis": "属性",
+     "replace": "OR REPLACE 同时改 ALGORITHM=TEMPTABLE 与 SQL SECURITY INVOKER",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象类型",
+     "replace": "CREATE OR REPLACE VIEW 作用在基表 t",
+     "kind": "负例（1347）"
+    }
+   ],
+   "observe": [
+    "VIEWS/COLUMNS 中定义与列数变化",
+    "查询视图行数",
+    "OR REPLACE 后算法/安全属性",
+    "1050/1064/1347 错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-ddl/create-view-new.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "R1 显式断言：重复 CREATE VIEW 报 1050；CREATE VIEW IF NOT EXISTS 报 1064；OR REPLACE 后列数变为 2、视图返回 2 行；再以 TEMPTABLE+INVOKER 替换后 SECURITY_TYPE=INVOKER；作用于基表报 1347"
+    }
+   ],
+   "unknown": [
+    "OR REPLACE 对依赖视图与权限对象的影响未在本分支展开"
+   ],
+   "citation": "behavior",
+   "branch_id": "15.1-CREATE-VIEW#B9",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/create-view-new.json",
+      "seq": 8
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/create-view-new.json",
+      "seq": 8
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CREATE OR REPLACE VIEW / CREATE VIEW IF NOT EXISTS / 重复定义；动作：CREATE OR REPLACE VIEW v1 AS SELECT id, v FROM t"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "查询",
+   "normal": [
+    "单表",
+    "JOIN",
+    "表达式列",
+    "不引用表",
+    "VALUES",
+    "TABLE"
+   ],
+   "boundary": [
+    "ORDER BY / LIMIT"
+   ],
+   "abnormal": [
+    "引用不存在的表（1146）",
+    "引用临时表（1352）",
+    "变量（1351）"
+   ],
+   "note": "定义在创建时冻结"
+  },
+  {
+   "axis": "列名",
+   "normal": [
+    "SELECT 列名",
+    "显式 column_list",
+    "表达式别名"
+   ],
+   "boundary": [
+    "64 字符别名"
+   ],
+   "abnormal": [
+    "个数不符（1353）",
+    "重复列名（1060）",
+    "65 字符别名（1166）"
+   ],
+   "note": "列名必须唯一"
+  },
+  {
+   "axis": "算法与安全",
+   "normal": [
+    "UNDEFINED",
+    "MERGE",
+    "TEMPTABLE",
+    "DEFINER",
+    "INVOKER"
+   ],
+   "boundary": [
+    "省略全部"
+   ],
+   "abnormal": [
+    "非法算法值（1064）"
+   ],
+   "note": "默认 UNDEFINED 与 DEFINER"
+  },
+  {
+   "axis": "可更新性",
+   "normal": [
+    "简单视图",
+    "JOIN 视图",
+    "派生表视图"
+   ],
+   "boundary": [
+    "生成列（只能赋 DEFAULT）"
+   ],
+   "abnormal": [
+    "聚合 / DISTINCT / UNION（IS_UPDATABLE=NO，UPDATE 报 1288）"
+   ],
+   "note": "需要行与基表行一对一"
+  },
+  {
+   "axis": "检查选项",
+   "normal": [
+    "省略",
+    "CASCADED",
+    "LOCAL"
+   ],
+   "boundary": [
+    "嵌套视图"
+   ],
+   "abnormal": [
+    "违反条件（1369）"
+   ],
+   "note": "默认 CASCADED；LOCAL 只检查本层"
+  },
+  {
+   "axis": "命名空间与生命周期",
+   "normal": [
+    "新建",
+    "OR REPLACE",
+    "DROP VIEW"
+   ],
+   "boundary": [
+    "64 字符名"
+   ],
+   "abnormal": [
+    "与基表同名（1050）",
+    "OR REPLACE 作用在基表（1347）",
+    "65 字符名（1059）",
+    "临时视图（1064）"
+   ],
+   "note": "基表与视图共用命名空间"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE TABLE ... SELECT、CREATE TABLE LIKE 对照来源与列推导",
+  "可与触发器（不能关联视图）、存储函数、外键组合",
+  "可与 information_schema.VIEWS / TABLES / COLUMNS、SHOW CREATE VIEW、CHECK TABLE 对照"
+ ],
+ "exclusive": [
+  "基表与视图共用命名空间",
+  "不能创建临时视图",
+  "不能引用临时表",
+  "不能引用系统变量或用户变量",
+  "不能给视图关联触发器",
+  "column_list 个数必须与 SELECT 列数一致",
+  "视图列名必须唯一"
+ ],
+ "version_limits": [
+  "8.0.19 起可用 VALUES 或 TABLE 作为来源",
+  "视图定义在创建时冻结",
+  "列别名按 64 字符上限检查（不是别名上限 256）",
+  "手册未标注 8.0.23+ 专属语法项",
+  "WITH CHECK OPTION 省略关键字时默认 CASCADED"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/B/create-view.json",
+   "work/evidence/B2/core-ddl.json"
+  ],
+  "notes": "覆盖最小形式与元数据、列名规则、算法与安全、可更新性、CHECK OPTION 的 LOCAL/CASCADED 差异、定义冻结与依赖失效、来源与限制、命名长度；多用户权限与执行计划差异未测 B2 新增：GROUP BY/DISTINCT/TEMPTABLE 不可更新视图加 WITH CHECK OPTION 报 1368。"
+ },
+ "omissions": [
+  "多用户下 DEFINER/INVOKER 的权限差异未测",
+  "MERGE 与 TEMPTABLE 的执行计划差异未测",
+  "JOIN 视图可更新的边界未验证",
+  "视图定义中其他子句的未定义行为未测"
+ ],
+ "next": [
+  "补多用户 DEFINER/INVOKER 权限差异",
+  "补 MERGE 与 TEMPTABLE 的 EXPLAIN 对照",
+  "补 JOIN 视图可更新边界"
+ ],
+ "notes_for_integrator": "本条目实测确认了 WITH CHECK OPTION 的 LOCAL 与 CASCADED 差异（内层视图条件是否被检查），以及定义冻结后删除被引用列报 1356；多用户权限相关分支未执行 B2 补充：WITH CHECK OPTION 用于 GROUP BY/DISTINCT/TEMPTABLE 非可更新视图时报 1368。",
+ "card": {
+  "form": "CREATE [OR REPLACE] [ALGORITHM={UNDEFINED|MERGE|TEMPTABLE}] [DEFINER=user] [SQL SECURITY {DEFINER|INVOKER}] VIEW v [(列名)] AS 查询 [WITH [CASCADED|LOCAL] CHECK OPTION]",
+  "aliases": "-",
+  "axes": "查询=单表|连接|聚合|DISTINCT|UNION|派生表|表达式|VALUES|TABLE|不引用表；算法=UNDEFINED|MERGE|TEMPTABLE|非法值；身份=DEFINER|INVOKER；检查=省略|CASCADED|LOCAL；列名=SELECT 列名|显式列名|别名超长|个数不符|重复；命名=新名|与基表同名|OR REPLACE|64 字符|65 字符；来源限制=临时表|临时视图|变量|不存在的表；CHECK OPTION 查询=可更新视图|GROUP BY|DISTINCT|ALGORITHM=TEMPTABLE",
+  "variants": "比较显式列名与 SELECT 别名；替换视图后检查依赖视图；嵌套过滤时分别用 LOCAL 与 CASCADED 尝试写入边界值；把查询换成聚合、DISTINCT、UNION 与派生表对照 IS_UPDATABLE；基表加列与删列后分别查询视图；在 GROUP BY、DISTINCT 与 ALGORITHM=TEMPTABLE 视图上加 WITH CHECK OPTION 对照 1368",
+  "check": "核对 SHOW CREATE VIEW、information_schema.VIEWS 的 CHECK_OPTION/IS_UPDATABLE/SECURITY_TYPE、可见行、通过视图写入后底表的变化、定义冻结与依赖失效时的错误码；新增核对不可更新视图 WITH CHECK OPTION 的 1368",
+  "limits": "OR REPLACE 不能代替修改同名基表；定义成功不证明可更新；不能引用临时表、变量或创建临时视图；基表与视图共用命名空间；列别名上限 64 字符；定义在创建时冻结；WITH CHECK OPTION 只能用于可更新视图；GROUP BY/DISTINCT/TEMPTABLE 视图报 1368"
+ }
+}

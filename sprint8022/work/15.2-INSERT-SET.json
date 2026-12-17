@@ -1,0 +1,981 @@
+{
+ "id": "15.2-INSERT-SET",
+ "name": "INSERT SET",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.2.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/insert.html",
+   "topic": "INSERT ... SET 语法骨架、SET 子句按列名赋值、可与 PARTITION/IGNORE/优先级/行别名/ON DUPLICATE KEY UPDATE 组合"
+  },
+  {
+   "section": "E2 深化",
+   "url": "https://docs.oracle.com/cd/E17952_01/mysql-8.0-en/insert.html",
+   "topic": "SET 形式的非严格缺省列、生成列 DEFAULT/显式值、视图与 TEMPORARY、自增列引用、列别名与 AS 行别名"
+  }
+ ],
+ "syntax": "INSERT [LOW_PRIORITY | DELAYED | HIGH_PRIORITY] [IGNORE] [INTO] tbl_name [PARTITION (partition_name[, ...])] SET assignment_list [AS row_alias[(col_alias[, ...])]] [ON DUPLICATE KEY UPDATE assignment_list] ；assignment = col_name = value；SET 形式一次只插入一行，不能与 VALUES 列表或 SELECT/TABLE 同现。",
+ "optional_items": [
+  {
+   "item": "assignment_list",
+   "meaning": "按列名给出的赋值列表",
+   "range": "至少一个赋值；同一列出现两次报 1110",
+   "version": "8.0.22",
+   "source": "15.2.7"
+  },
+  {
+   "item": "value",
+   "meaning": "赋给列的值",
+   "range": "expr | DEFAULT；也可用 DEFAULT(col)",
+   "version": "8.0.22",
+   "source": "15.2.7"
+  },
+  {
+   "item": "PARTITION (...)",
+   "meaning": "限定分区",
+   "range": "与 VALUES 形式同义",
+   "version": "8.0.22",
+   "source": "15.2.7"
+  },
+  {
+   "item": "AS row_alias[(col_alias...)]",
+   "meaning": "待插入行别名",
+   "range": "供 ON DUPLICATE KEY UPDATE 引用；自 8.0.19 起",
+   "version": "8.0.19 引入",
+   "source": "15.2.7.2"
+  },
+  {
+   "item": "IGNORE / 优先级修饰符",
+   "meaning": "与 VALUES 形式同义",
+   "range": "见 15.2-INSERT-IGNORE",
+   "version": "8.0.22",
+   "source": "15.2.7"
+  }
+ ],
+ "branches": [
+  {
+   "form": "INSERT INTO t SET v=1",
+   "subject": "表 t 的行（按列名赋值）",
+   "preconditions": [
+    "InnoDB",
+    "t(id INT PRIMARY KEY AUTO_INCREMENT, v INT NOT NULL DEFAULT 7, s VARCHAR(10) DEFAULT 'x')"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, v INT NOT NULL DEFAULT 7, s VARCHAR(10) DEFAULT 'x', KEY k(v)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t SET v=1",
+   "variations": [
+    {
+     "axis": "赋值个数",
+     "replace": "INSERT INTO t SET v=2, s='a'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "默认值",
+     "replace": "INSERT INTO t SET v=3, s=DEFAULT 与 DEFAULT(s)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表达式",
+     "replace": "INSERT INTO t SET v=(1+1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "自增",
+     "replace": "INSERT INTO t SET id=100, v=1 后再 INSERT INTO t SET v=2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "赋值个数",
+     "replace": "INSERT INTO t SET（空 SET）",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "来源",
+     "replace": "INSERT INTO t SET v=1 VALUES (2)",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "affected 与写入行",
+    "未赋值的列是否取默认值",
+    "LAST_INSERT_ID()",
+    "空 SET 与混用 VALUES 的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-set.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      19,
+      20
+     ],
+     "proves": "单赋值、多赋值、DEFAULT、DEFAULT(s)、表达式都能写入；未赋值列取默认值；LAST_INSERT_ID() 为最后一次插入的自增值"
+    },
+    {
+     "run": "work/evidence/E/insert-set.json",
+     "seq": [
+      22,
+      23
+     ],
+     "proves": "空 SET 与 SET 后接 VALUES 都报 1064"
+    },
+    {
+     "run": "work/evidence/E/insert-set.json",
+     "seq": [
+      33,
+      34,
+      35
+     ],
+     "proves": "显式写 id=100 后下一次自增得到 101"
+    },
+    {
+     "run": "work/evidence/R2/dml-rest/r2-insert-set.json",
+     "seq": [
+      4,
+      5
+     ],
+     "proves": "R2 新运行：INSERT INTO t SET v=1 写入并读回 (1,1,'x')（显式预期匹配）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-SET#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "INSERT INTO t SET v=1 写入 1 行，未指定 id 自增为 1，s 取默认 'x'，读回 (1,1,'x')"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-set.json",
+      "seq": 9
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-set.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-set.json",
+      "seq": 5
+     }
+    ],
+    "basis": "R2 新运行 r2-insert-set.json：seq4 目标 INSERT ... SET v=1 显式 expect_errno=0；seq5 读回 expect_rows=[[1,1,'x']]，证明自增 id 与默认值。旧 E/insert-set 第9/10步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "INSERT INTO u2 SET a=15, b=a*2",
+   "subject": "赋值之间的列引用",
+   "preconditions": [
+    "SET 形式的赋值按书写顺序求值",
+    "未赋值列取 NULL 或隐式默认值"
+   ],
+   "setup": [
+    "CREATE TABLE u2(a INT, b INT) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO u2 SET a=15, b=a*2",
+   "variations": [
+    {
+     "axis": "引用方向",
+     "replace": "INSERT INTO u2 SET a=b*2, b=15",
+     "kind": "单因素"
+    },
+    {
+     "axis": "自引用",
+     "replace": "INSERT INTO t SET v=5, s=CONCAT(s,'!')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "重复列",
+     "replace": "INSERT INTO t SET v=1, v=2",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "未知列",
+     "replace": "INSERT INTO t SET v=1, s='a', id=5, nosuch=1",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "引用已赋值列的结果",
+    "引用未赋值列写入的值",
+    "是否有警告",
+    "重复列与未知列的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-set.json",
+     "seq": [
+      15,
+      16,
+      17
+     ],
+     "proves": "引用已赋值列得到 (15,30)；引用未赋值列被接受并写入 (NULL,15)"
+    },
+    {
+     "run": "work/evidence/E/insert-set.json",
+     "seq": [
+      18,
+      19
+     ],
+     "proves": "引用带默认值的自身列时使用默认值，s 写入 'x!'"
+    },
+    {
+     "run": "work/evidence/E/insert-set.json",
+     "seq": [
+      21,
+      25
+     ],
+     "proves": "同一列赋值两次报 1110；未知列报 1054"
+    },
+    {
+     "run": "work/evidence/R2/dml-rest/r2-insert-set.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9
+     ],
+     "proves": "R2 新运行：SET 中引用已赋值列得 (15,30)，引用未赋值列得 (NULL,15)"
+    }
+   ],
+   "unknown": [
+    "SET 形式下引用未赋值列与 VALUES 形式表现一致，手册未单独说明"
+   ],
+   "branch_id": "15.2-INSERT-SET#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "INSERT INTO u2 SET a=15, b=a*2 引用已赋值列得到 (15,30)",
+     "INSERT INTO u2 SET a=b*2, b=15 引用未赋值列得到 (NULL,15)"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-set.json",
+      "seq": 15
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-set.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-set.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-set.json",
+      "seq": 9
+     }
+    ],
+    "basis": "R2 新运行 r2-insert-set.json：seq7 目标 SET 显式 expect_errno=0；seq8 反向引用列显式 expect_errno=0；seq9 读回 expect_rows=[[null,15],[15,30]]，证明赋值顺序与未赋值列取 NULL。旧 E/insert-set 第15-17步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "INSERT INTO nn SET id=1（严格模式缺默认值）",
+   "subject": "nn(id INT NOT NULL, v INT NOT NULL) 的必填列",
+   "preconditions": [
+    "严格模式默认开启"
+   ],
+   "setup": [
+    "CREATE TABLE nn(id INT NOT NULL, v INT NOT NULL) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO nn SET id=1",
+   "variations": [
+    {
+     "axis": "模式",
+     "replace": "SET SESSION sql_mode='' 后重试",
+     "kind": "单因素"
+    },
+    {
+     "axis": "修饰",
+     "replace": "INSERT IGNORE INTO nn SET id=1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "严格模式的 errno（1364）",
+    "非严格模式写入的值与警告",
+    "IGNORE 下的结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-set.json",
+     "seq": [
+      24
+     ],
+     "proves": "严格模式下缺 NOT NULL 无默认值列报 1364"
+    },
+    {
+     "run": "work/evidence/E/insert-modes.json",
+     "seq": [
+      21,
+      22
+     ],
+     "proves": "非严格模式下同类缺省给 1364 警告并写入隐式默认值 0（VALUES 形式实测，SET 形式同规则）"
+    }
+   ],
+   "unknown": [
+    "SET 形式在非严格模式下的缺省列行为未单独实测（以 VALUES 形式结果为参照）"
+   ],
+   "branch_id": "15.2-INSERT-SET#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-set.json",
+      "seq": 24
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/E/insert-set.json",
+      "seq": 24
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO nn SET id=1（严格模式缺默认值）"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO pt PARTITION (p0) SET id=1, v=1",
+   "subject": "分区表 pt 与修饰符组合",
+   "preconditions": [
+    "pt 按 RANGE(id) 分区：p0 <3，p1 <6"
+   ],
+   "setup": [
+    "CREATE TABLE pt(id INT, v INT) ENGINE=InnoDB PARTITION BY RANGE(id) (PARTITION p0 VALUES LESS THAN (3), PARTITION p1 VALUES LESS THAN (6))",
+    "CREATE TABLE u(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO u VALUES (1,10)"
+   ],
+   "action": "INSERT INTO pt PARTITION (p0) SET id=1, v=1",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO pt PARTITION (p0) SET id=5, v=5",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "优先级",
+     "replace": "INSERT LOW_PRIORITY INTO t SET v=6 / INSERT HIGH_PRIORITY INTO t SET v=7",
+     "kind": "单因素"
+    },
+    {
+     "axis": "修饰",
+     "replace": "INSERT IGNORE INTO u SET id=1, v=99",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "分区不匹配时的 errno（1748）",
+    "优先级修饰符是否被接受",
+    "IGNORE 下冲突是否降级为警告且 affected=0"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-set.json",
+     "seq": [
+      26,
+      27,
+      28
+     ],
+     "proves": "SET 形式带 PARTITION 可写入匹配行，不匹配报 1748"
+    },
+    {
+     "run": "work/evidence/E/insert-set.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "LOW_PRIORITY/HIGH_PRIORITY 被接受；IGNORE 下主键冲突降级为 1062 警告且 affected=0，u 保持 (1,10)"
+    },
+    {
+     "run": "work/evidence/R2/dml-rest/r2-insert-set.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "R2 新运行：分区 SET 写入匹配行并读回 (1,1)；不匹配分区报 1748 且表不变"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-SET#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "INSERT INTO pt PARTITION (p0) SET id=1,v=1 写入匹配分区，读回 (1,1)",
+     "写不匹配分区 PARTITION (p0) SET id=5,v=5 报 1748 且表不变"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-set.json",
+      "seq": 26
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-set.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-set.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-set.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-set.json",
+      "seq": 14
+     }
+    ],
+    "basis": "R2 新运行 r2-insert-set.json：seq11 目标分区 SET 显式 expect_errno=0；seq12 读回 expect_rows=[[1,1]]；seq13 不匹配分区显式 expect_errno=1748；seq14 读回保持 [[1,1]]。旧 E/insert-set 第26-28步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "INSERT INTO sset SET id=1（非严格模式缺 NOT NULL 列）",
+   "subject": "SET 形式在非严格模式下的缺省列与 DEFAULT 赋值",
+   "preconditions": [
+    "SET SESSION sql_mode=''",
+    "表 sset(id INT PRIMARY KEY AUTO_INCREMENT, v INT NOT NULL, s VARCHAR(5) DEFAULT 'x')"
+   ],
+   "setup": [
+    "SET SESSION sql_mode=''",
+    "CREATE TABLE sset(id INT PRIMARY KEY AUTO_INCREMENT, v INT NOT NULL, s VARCHAR(5) DEFAULT 'x') ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO sset SET id=1",
+   "variations": [
+    {
+     "axis": "值",
+     "replace": "INSERT INTO sset SET id=2, v=DEFAULT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SET SESSION sql_mode=DEFAULT 后重复",
+     "kind": "单因素"
+    },
+    {
+     "axis": "重复列",
+     "replace": "INSERT INTO sset SET id=3, v=3, s='a', s='b'",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "affected、警告码 1364 与 s 是否取默认值",
+    "插入后 v 的隐式默认值",
+    "重复列的 1110"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/insert-extra.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "非严格模式 SET 缺 NOT NULL 列 v 得到 0 并带 1364 警告，s 取默认值 x；v=DEFAULT 同样 1364 警告并插入；重复列报 1110"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-set.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "R1 显式断言：非严格模式下 SET 缺 NOT NULL 列得到 0 且两行成功；重复列 s 报 1110"
+    }
+   ],
+   "unknown": [
+    "严格模式下的同语句见既有 insert-set.json 证据；非严格与 IGNORE 交叉未在 SET 形式单独测"
+   ],
+   "branch_id": "15.2-INSERT-SET#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/insert-extra.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-set.json",
+      "seq": 27
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-set.json",
+      "seq": 27
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO sset SET id=1（非严格模式缺 NOT NULL 列）"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO gset SET id=1, v=5, gc=DEFAULT",
+   "subject": "SET 形式写生成列与虚拟生成列",
+   "preconditions": [
+    "gset 含 STORED 生成列 gc AS (v*2) 与 VIRTUAL 生成列 gv AS (v*3)",
+    "严格模式"
+   ],
+   "setup": [
+    "CREATE TABLE gset(id INT PRIMARY KEY, v INT, gc INT AS (v*2) STORED, gv INT AS (v*3) VIRTUAL) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO gset SET id=1, v=5, gc=DEFAULT",
+   "variations": [
+    {
+     "axis": "值",
+     "replace": "INSERT INTO gset SET id=2, v=5, gc=10",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "生成列类型",
+     "replace": "INSERT INTO gset SET id=3, v=5, gv=15",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "errno 3105 与最终行",
+    "DEFAULT 写生成列是否允许"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/insert-extra.json",
+     "seq": [
+      18,
+      19,
+      20
+     ],
+     "proves": "SET 形式用 DEFAULT 写 STORED 生成列成功；显式值写 STORED 或 VIRTUAL 生成列均报 3105"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-set.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "R1 显式断言：SET 用 DEFAULT 写 STORED 生成列成功（gc=10,gv=15），显式写 gc/gv 报 3105"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-SET#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/insert-extra.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-set.json",
+      "seq": 11
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-set.json",
+      "seq": 11
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO gset SET id=1, v=5, gc=DEFAULT"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO vset SET id=10, v=10",
+   "subject": "SET 形式写视图与 TEMPORARY 表",
+   "preconditions": [
+    "vset 为可更新视图；tmp_set 为 TEMPORARY 表"
+   ],
+   "setup": [
+    "CREATE VIEW vset AS SELECT id, v FROM sset",
+    "CREATE TEMPORARY TABLE tmp_set(id INT, v INT)"
+   ],
+   "action": "INSERT INTO vset SET id=10, v=10",
+   "variations": [
+    {
+     "axis": "对象",
+     "replace": "INSERT INTO tmp_set SET id=1, v=2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列引用",
+     "replace": "INSERT INTO ai SET v=id（引用自增列）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected 与目标表/临时表行",
+    "视图写入是否落到基表",
+    "引用 AUTO_INCREMENT 列得到 0"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/insert-extra.json",
+     "seq": [
+      22,
+      24,
+      25,
+      27,
+      28
+     ],
+     "proves": "SET 形式可写可更新视图（落到 sset）与 TEMPORARY 表；SET v=id 引用自增列得到 0"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-set.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "R1 显式断言：SET 写可更新视图落到基表、写 TEMPORARY 表成功、SET v=id 引用自增列得 0"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-SET#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/insert-extra.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-set.json",
+      "seq": 15
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-set.json",
+      "seq": 15
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO vset SET id=10, v=10"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO one SET id=1, v=20（主键已存在）",
+   "subject": "SET 形式的冲突语义",
+   "preconditions": [
+    "one(id INT PRIMARY KEY, v INT)",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE one(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO one SET id=1, v=10"
+   ],
+   "action": "INSERT INTO one SET id=1, v=20",
+   "variations": [
+    {
+     "axis": "处理方式",
+     "replace": "INSERT INTO one SET id=1, v=20 ON DUPLICATE KEY UPDATE v=v+1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "修饰",
+     "replace": "INSERT IGNORE INTO one SET id=1, v=20",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno 1062",
+    "affected",
+    "SELECT id,v FROM one 是否保持 (1,10)"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-set.json",
+     "seq": [
+      21,
+      22,
+      23
+     ],
+     "proves": "R1 显式断言：SET 形式重复主键报 1062，行保持 (1,10)"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-SET#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-set.json",
+      "seq": 22
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-set.json",
+      "seq": 22
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO one SET id=1, v=20（主键已存在）"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO t SET id=5, v=DEFAULT, s=DEFAULT",
+   "subject": "SET 形式中 DEFAULT 取列默认值",
+   "preconditions": [
+    "t(id INT PRIMARY KEY AUTO_INCREMENT, v INT NOT NULL DEFAULT 7, s VARCHAR(10) DEFAULT 'x')"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, v INT NOT NULL DEFAULT 7, s VARCHAR(10) DEFAULT 'x')"
+   ],
+   "action": "INSERT INTO t SET id=5, v=DEFAULT, s=DEFAULT",
+   "variations": [
+    {
+     "axis": "列",
+     "replace": "INSERT INTO t SET id=6, v=DEFAULT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "值",
+     "replace": "INSERT INTO t SET id=7, v=9, s=DEFAULT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected",
+    "SELECT id,v,s FROM t WHERE id=5 的默认值",
+    "警告"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-set.json",
+     "seq": [
+      24,
+      25
+     ],
+     "proves": "R1 显式断言：SET 中 v=DEFAULT、s=DEFAULT 写入列默认值 7/x"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-SET#B9",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-set.json",
+      "seq": 24
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-set.json",
+      "seq": 24
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO t SET id=5, v=DEFAULT, s=DEFAULT"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "赋值",
+   "normal": [
+    "常量",
+    "表达式",
+    "DEFAULT",
+    "DEFAULT(col)"
+   ],
+   "boundary": [
+    "单个赋值",
+    "多个赋值"
+   ],
+   "abnormal": [
+    "空 SET",
+    "同一列两次",
+    "未知列"
+   ],
+   "note": "重复列 1110，未知列 1054"
+  },
+  {
+   "axis": "依赖",
+   "normal": [
+    "引用前列",
+    "引用自身默认值"
+   ],
+   "boundary": [
+    "引用未赋值列"
+   ],
+   "abnormal": [
+    "引用自增列（未测）"
+   ],
+   "note": "引用未赋值列写入 NULL/隐式默认值"
+  },
+  {
+   "axis": "列状态",
+   "normal": [
+    "可空",
+    "有默认值",
+    "自增"
+   ],
+   "boundary": [
+    "NOT NULL 无默认值（严格）"
+   ],
+   "abnormal": [
+    "生成列显式写入（未测）"
+   ],
+   "note": "严格模式缺默认值报 1364"
+  },
+  {
+   "axis": "组合",
+   "normal": [
+    "PARTITION",
+    "IGNORE",
+    "LOW_PRIORITY",
+    "HIGH_PRIORITY",
+    "AS 行别名"
+   ],
+   "boundary": [
+    "SET + ON DUPLICATE KEY UPDATE"
+   ],
+   "abnormal": [
+    "SET 与 VALUES/SELECT 同现"
+   ],
+   "note": "混用报 1064"
+  },
+  {
+   "axis": "对象",
+   "normal": [
+    "InnoDB 表"
+   ],
+   "boundary": [
+    "分区表"
+   ],
+   "abnormal": [
+    "视图（未测）",
+    "TEMPORARY 表（未测）"
+   ],
+   "note": "SET 形式只插一行"
+  }
+ ],
+ "combinable": [
+  "可与 PARTITION、IGNORE、优先级修饰符、AS 行别名、ON DUPLICATE KEY UPDATE 组合",
+  "可与触发器、生成列组合"
+ ],
+ "exclusive": [
+  "不能与 VALUES 列表或 SELECT/TABLE 同现",
+  "一次只插入一行"
+ ],
+ "version_limits": [
+  "SET 形式自 8.0.19 起可带 AS row_alias 供 ON DUPLICATE KEY UPDATE 引用",
+  "refman/8.0 的 insert.html 未标注 8.0.23 及之后新增语法"
+ ],
+ "exclusions": [
+  {
+   "feature": "不可见列 INVISIBLE",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-23.html",
+   "note": "8.0.22 无 INVISIBLE 列语法（CREATE TABLE 报 1064，E2 version-misc seq 12）"
+  },
+  {
+   "feature": "自动生成不可见主键 GIPK",
+   "introduced": "8.0.30",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-30.html",
+   "note": "8.0.22 无 sql_generate_invisible_primary_key（1193）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/E/insert-set.json",
+   "work/evidence/E/insert-modes.json",
+   "work/evidence/E2/insert-extra.json",
+   "work/evidence/R1/E-dml/r1-insert-set.json"
+  ],
+  "notes": "覆盖最小形式、多赋值、DEFAULT、表达式、列引用、重复列/未知列/空 SET/混用 VALUES 负例、严格模式缺默认值、分区、优先级、IGNORE；SET 形式在非严格模式下的缺省列、生成列、视图、TEMPORARY 表未单独实测；E2 新增覆盖非严格缺省列、生成列 DEFAULT/3105、视图与 TEMPORARY、自增列引用（insert-extra seq 12-15,18-28）"
+ },
+ "omissions": [
+  "未测：SET 形式在 IGNORE 下与非严格模式的交叉",
+  "未测：SET 形式带 AS new 行别名/列别名 + ON DUPLICATE KEY UPDATE 的完整组合（ODKU 条目已测一例）"
+ ],
+ "next": [
+  "补 SET + AS new + ODKU 的列别名对照（已有 insert-odku 覆盖 SET 形式，可复用）",
+  "补 SET 形式导入视图更新失败约束（WITH CHECK OPTION）"
+ ],
+ "notes_for_integrator": "SET 形式下引用未赋值列同样写入 NULL/隐式默认值（insert-set.json seq 16-17），与 VALUES 形式一致。 E2 实测：SET 形式写生成列只允许 DEFAULT（3105），非严格缺 NOT NULL 给 1364 警告并写隐式默认值 0，视图/TEMPORARY/引用自增列均可用（E2 insert-extra seq 12-28）。",
+ "card": {
+  "form": "INSERT [LOW_PRIORITY|HIGH_PRIORITY] [IGNORE] [INTO] t [PARTITION (p)] SET col=expr[,col=expr...] [AS new[(a,b)]] [ON DUPLICATE KEY UPDATE ...]",
+  "aliases": "-",
+  "axes": "赋值=常量|表达式|DEFAULT|DEFAULT(col)|空SET|同列两次；依赖=前列|后列|自身默认值；列状态=可空|有默认值|自增|必填无默认值；组合=PARTITION|IGNORE|LOW_PRIORITY|HIGH_PRIORITY|AS行别名|与VALUES混用；对象=InnoDB|分区表|视图；对象=基表|视图|TEMPORARY；生成列=DEFAULT|显式值；模式=严格|非严格",
+  "variants": "设 a=1,b=a+1 并调换顺序对照引用方向；与 VALUES (1,2) 对照同一组值；只设置必填列观察严格模式诊断；把 SET 与 VALUES 或 SELECT 同现作负例；加 PARTITION (p0) 与 IGNORE 对照；把 SET 放到非严格模式并省略 NOT NULL 列；用 SET 写 STORED/VIRTUAL 生成列的 DEFAULT 与显式值；把基表换成视图或 TEMPORARY 表",
+  "check": "按列检查写入结果、表达式引用、缺省列的诊断、affected、LAST_INSERT_ID() 与警告；核对 1364/1110/3105、隐式默认值 0 与 DEFAULT 取默认值",
+  "limits": "单行语法，不能与 VALUES/SELECT/TABLE 同现（1064）；同列两次报 1110；未知列 1054；严格模式缺 NOT NULL 无默认值列报 1364；引用未赋值列写入 NULL 或隐式默认值；SET 形式非严格模式缺 NOT NULL 给 1364 警告并写隐式默认值；生成列显式值 3105（STORED/VIRTUAL 同）"
+ }
+}

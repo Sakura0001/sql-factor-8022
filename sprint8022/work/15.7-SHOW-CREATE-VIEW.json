@@ -1,0 +1,461 @@
+{
+ "id": "15.7-SHOW-CREATE-VIEW",
+ "name": "SHOW CREATE VIEW",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.7.7.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-create-view.html",
+   "topic": "SHOW CREATE VIEW view_name；返回创建该视图的 CREATE VIEW 语句；输出列 View、Create View、character_set_client、collation_connection；character_set_client 与 collation_connection 是创建视图时的会话值；需要 SHOW VIEW 权限与对该视图的 SELECT 权限；视图定义以规范形式存储（ANSI 模式下的 || 会变成 CONCAT()），因此之后改 sql_mode 不影响视图结果，SELECT 之前的注释会被剥离"
+  },
+  {
+   "section": "28.3.48",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-views-table.html",
+   "topic": "information_schema.VIEWS 提供视图元数据"
+  },
+  {
+   "section": "7.1.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/server-system-variables.html",
+   "topic": "sql_quote_show_create 控制输出中的反引号"
+  }
+ ],
+ "syntax": "SHOW CREATE VIEW view_name。视图名可写成 db.view；不接受 IF NOT EXISTS、LIKE、WHERE、多名称（实测 1064）。视图名不区分大小写。",
+ "optional_items": [
+  {
+   "item": "view_name",
+   "meaning": "视图名，可带库名限定",
+   "range": "视图不存在报 1146 Table 'd.x' doesn't exist；库不存在报 1049；把表名当视图名报 1347 'd.t' is not VIEW",
+   "version": "8.0.22",
+   "source": "15.7.7.13"
+  },
+  {
+   "item": "character_set_client / collation_connection",
+   "meaning": "创建视图时的会话字符集与排序规则",
+   "range": "G2 已实测：latin1 会话下创建的视图显示 character_set_client=latin1、collation_connection=latin1_swedish_ci，与创建时会话一致；Database Collation 类列不在本语句输出中",
+   "version": "8.0.22",
+   "source": "15.7.7.13"
+  },
+  {
+   "item": "sql_quote_show_create",
+   "meaning": "控制输出中的反引号",
+   "range": "=0 时视图名与列引用都不加反引号",
+   "version": "8.0.22",
+   "source": "7.1.8"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW CREATE VIEW v",
+   "subject": "简单视图 v（SELECT id, a FROM d.t）",
+   "preconditions": [
+    "视图已创建；记录 @@sql_mode、@@sql_quote_show_create"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE d.t(id INT PRIMARY KEY AUTO_INCREMENT, a INT) ENGINE=InnoDB",
+    "CREATE VIEW d.v AS SELECT id, a FROM d.t"
+   ],
+   "action": "SHOW CREATE VIEW v",
+   "variations": [
+    {
+     "axis": "限定",
+     "replace": "SHOW CREATE VIEW d.v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称大小写",
+     "replace": "SHOW CREATE VIEW V",
+     "kind": "单因素"
+    },
+    {
+     "axis": "检查选项",
+     "replace": "SHOW CREATE VIEW v2（WITH CHECK OPTION）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "算法与身份",
+     "replace": "SHOW CREATE VIEW v3（ALGORITHM=TEMPTABLE + SQL SECURITY INVOKER）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "SHOW CREATE VIEW nosuchview / nosuchdb.v / t（表名）",
+     "kind": "边界"
+    },
+    {
+     "axis": "子句",
+     "replace": "不写名称 / 两个名称 / LIKE / WHERE / IF NOT EXISTS",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "引用",
+     "replace": "sql_quote_show_create=0 时同一视图的输出",
+     "kind": "单因素"
+    },
+    {
+     "axis": "会话字符集",
+     "replace": "character_set_client=latin1、collation_connection=latin1_swedish_ci 下 CREATE VIEW v_lat 后 SHOW CREATE VIEW v_lat",
+     "kind": "单因素"
+    },
+    {
+     "axis": "依赖对象",
+     "replace": "DROP 基表 tv 后 SHOW CREATE VIEW vv",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "输出 4 列：View、Create View、character_set_client、collation_connection",
+    "文本形如 CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v` AS select `t`.`id` AS `id`,`t`.`a` AS `a` from `t`",
+    "WITH CHECK OPTION 输出为 WITH CASCADED CHECK OPTION；ALGORITHM=TEMPTABLE 与 SQL SECURITY INVOKER 原样保留",
+    "视图名不区分大小写（V 命中，View 列回显 v）",
+    "视图不存在 1146；库不存在 1049；表名 1347 'd.t' is not VIEW",
+    "IF NOT EXISTS / LIKE / WHERE / 多名称 / 无名称都报 1064",
+    "sql_quote_show_create=0 时输出不带反引号",
+    "SHOW CREATE TABLE v 返回与本语句相同的 4 列输出",
+    "latin1 会话创建的视图：输出 4 列，character_set_client=latin1、collation_connection=latin1_swedish_ci",
+    "基表被 DROP 后 SHOW CREATE VIEW 仍成功返回原定义文本，并附带 Warning 1356（View references invalid table(s)）；而 SELECT * FROM vv 报 1356 错误"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-create-trigger-view.json",
+     "seq": [
+      21,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66
+     ],
+     "proves": "4 个输出列与最小形式文本；检查选项与算法/安全身份；名称大小写；1146/1049/1347/1064 矩阵；SHOW CREATE TABLE v 同输出；sql_quote_show_create=0 的输出"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch4.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      25,
+      26,
+      27
+     ],
+     "proves": "latin1 会话创建的视图在 SHOW CREATE VIEW 中保留 latin1 / latin1_swedish_ci；基表被删后仍返回定义并带 Warning 1356，查询视图报 1356"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-CREATE-VIEW#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "在 ANSI sql_mode 下创建视图后再用不同 sql_mode 查看",
+   "subject": "视图定义的规范形式与当前会话 sql_mode 对输出的影响",
+   "preconditions": [
+    "创建前 SET SESSION sql_mode='ANSI'，创建后改回默认再查看"
+   ],
+   "setup": [
+    "SET SESSION sql_mode='ANSI'",
+    "CREATE VIEW d.v_ansi AS SELECT 'a' || 'b' AS col1",
+    "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,...'"
+   ],
+   "action": "SHOW CREATE VIEW v_ansi",
+   "variations": [
+    {
+     "axis": "会话",
+     "replace": "在 ANSI sql_mode 会话中再次 SHOW CREATE VIEW v_ansi",
+     "kind": "单因素"
+    },
+    {
+     "axis": "注释",
+     "replace": "CREATE VIEW d.v_c AS /* leading comment */ SELECT id FROM d.t 后查看",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ANSI 会话中输出为 CREATE VIEW \"v_ansi\" AS select concat('a','b') AS \"col1\"（|| 被规范化为 CONCAT()，标识符用双引号，且不输出 ALGORITHM/DEFINER/SQL SECURITY）",
+    "改回默认 sql_mode 后同一视图输出为完整的 CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v_ansi` AS select concat('a','b') AS `col1`",
+    "说明输出文本随当前会话 sql_mode 变化，而视图定义本身以规范形式存储",
+    "SELECT 之前的注释被剥离（v_c 的输出里没有注释）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-create-trigger-view.json",
+     "seq": [
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75
+     ],
+     "proves": "ANSI 会话与默认会话下同一视图的两种输出文本；|| 被规范化为 concat()；前导注释被剥离"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-CREATE-VIEW#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "CALL d.p_view() / CALL d.p_view2()（DEFINER 为不同权限账号的 SQL SECURITY DEFINER 过程内执行 SHOW CREATE VIEW d.v）",
+   "subject": "无任何表权限的 u21 与只有 SELECT ON d.v 的 u22",
+   "preconditions": [
+    "u21：USAGE + EXECUTE ON d.*；u22：另有 SELECT ON d.v，没有 SHOW VIEW"
+   ],
+   "setup": [
+    "CREATE USER 'u21'@'localhost'",
+    "GRANT EXECUTE ON d.* TO 'u21'@'localhost'",
+    "CREATE DEFINER='u21'@'localhost' PROCEDURE d.p_view() SQL SECURITY DEFINER SHOW CREATE VIEW d.v",
+    "CREATE USER 'u22'@'localhost'",
+    "GRANT EXECUTE ON d.* TO 'u22'@'localhost'",
+    "GRANT SELECT ON d.v TO 'u22'@'localhost'",
+    "CREATE DEFINER='u22'@'localhost' PROCEDURE d.p_view2() SQL SECURITY DEFINER SHOW CREATE VIEW d.v"
+   ],
+   "action": "CALL d.p_view()",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "CALL d.p_view2()（有 SELECT、无 SHOW VIEW）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "给 u22 授 SHOW VIEW ON d.v 后再次 CALL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "GRANT SHOW VIEW ON d.vv 与 GRANT SELECT ON d.vv 后由 DEFINER 过程执行 SHOW CREATE VIEW d.vv",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "无任何表权限（u21）：1142 SELECT command denied to user 'u21'@'localhost' for table 'v'",
+    "有 SELECT 但无 SHOW VIEW（u22）：1142 SHOW VIEW command denied to user 'u22'@'localhost' for table 'v'",
+    "说明两个权限都要有，且 SELECT 检查的报错先出现",
+    "与手册“需要 SHOW VIEW 权限和该视图的 SELECT 权限”一致",
+    "同时具备 SHOW VIEW 与 SELECT 的受限账号成功返回 4 列完整视图定义（Case u_vv，G2 实测）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-create-trigger-view.json",
+     "seq": [
+      67,
+      68,
+      77,
+      78
+     ],
+     "proves": "u21 报 SELECT command denied、u22 报 SHOW VIEW command denied；两者授权清单分别为仅 EXECUTE 与 EXECUTE+SELECT ON d.v"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch4.json",
+     "seq": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "u_vv 同时有 SHOW VIEW 与 SELECT，通过 DEFINER 过程执行 SHOW CREATE VIEW d.vv 返回完整 4 列输出"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-CREATE-VIEW#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW CREATE VIEW v 与 information_schema.VIEWS 对照",
+   "subject": "视图元数据",
+   "preconditions": [
+    "库 d 中有 v、v2、v3、v_ansi、v_c 五个视图"
+   ],
+   "setup": [],
+   "action": "SELECT TABLE_NAME, DEFINER, SECURITY_TYPE, CHECK_OPTION, IS_UPDATABLE, CHARACTER_SET_CLIENT, COLLATION_CONNECTION FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d' ORDER BY TABLE_NAME",
+   "variations": [
+    {
+     "axis": "对照",
+     "replace": "SHOW CREATE VIEW v3（取同一视图的定义文本）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "8.0.22 的 information_schema.VIEWS 没有 SQL_SECURITY 列（用它查询报 1054），对应列是 SECURITY_TYPE（DEFINER/INVOKER）",
+    "CHECK_OPTION 取 NONE / CASCADED，与输出文本里的 WITH CASCADED CHECK OPTION 对应",
+    "IS_UPDATABLE 对 v3（表达式列）为 NO",
+    "CHARACTER_SET_CLIENT / COLLATION_CONNECTION 与 SHOW CREATE VIEW 的两列一致"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-create-trigger-view.json",
+     "seq": [
+      53,
+      76
+     ],
+     "proves": "VIEWS 的列取值与 v3 的定义文本对应；无 SQL_SECURITY 列（在 show-create-table.json seq 63 中用该列名查询报 1054）"
+    },
+    {
+     "run": "work/evidence/R4/show-create-table.json",
+     "seq": [
+      63
+     ],
+     "proves": "在 8.0.22 上 SELECT ... SQL_SECURITY FROM information_schema.VIEWS 报 1054 Unknown column"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-CREATE-VIEW#B4",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "对象",
+   "normal": [
+    "当前库视图",
+    "限定名 d.v"
+   ],
+   "boundary": [
+    "大写视图名",
+    "表名"
+   ],
+   "abnormal": [
+    "视图不存在（1146）",
+    "库不存在（1049）",
+    "对象是表（1347）"
+   ],
+   "note": "表名与视图名共享命名空间"
+  },
+  {
+   "axis": "视图属性",
+   "normal": [
+    "默认 ALGORITHM=UNDEFINED / SQL SECURITY DEFINER"
+   ],
+   "boundary": [
+    "ALGORITHM=TEMPTABLE",
+    "SQL SECURITY INVOKER",
+    "WITH CHECK OPTION"
+   ],
+   "abnormal": [
+    "-"
+   ],
+   "note": "属性原样保留在输出文本里"
+  },
+  {
+   "axis": "当前会话 sql_mode",
+   "normal": [
+    "默认"
+   ],
+   "boundary": [
+    "ANSI（双引号标识符、不输出 ALGORITHM/DEFINER/SQL SECURITY）"
+   ],
+   "abnormal": [
+    "-"
+   ],
+   "note": "输出文本随当前会话 sql_mode 变化"
+  },
+  {
+   "axis": "引用",
+   "normal": [
+    "sql_quote_show_create=1"
+   ],
+   "boundary": [
+    "sql_quote_show_create=0"
+   ],
+   "abnormal": [
+    "-"
+   ],
+   "note": "同一变量也影响 SHOW CREATE TABLE/DATABASE"
+  },
+  {
+   "axis": "权限",
+   "normal": [
+    "SHOW VIEW + SELECT"
+   ],
+   "boundary": [
+    "只有 SELECT"
+   ],
+   "abnormal": [
+    "无表权限（1142 SELECT command denied）",
+    "无 SHOW VIEW（1142 SHOW VIEW command denied）"
+   ],
+   "note": "两个权限缺一不可，报错文案不同"
+  },
+  {
+   "axis": "子句",
+   "normal": [
+    "无"
+   ],
+   "boundary": [
+    "-"
+   ],
+   "abnormal": [
+    "IF NOT EXISTS / LIKE / WHERE / 多名称 / 无名称（1064）"
+   ],
+   "note": "该语句只有一个视图名参数"
+  }
+ ],
+ "combinable": [
+  "与 CREATE VIEW / ALTER VIEW / DROP VIEW 组合核对定义",
+  "与 SHOW CREATE TABLE v（同样返回 4 列）对照",
+  "与 information_schema.VIEWS（8.0.22 用 SECURITY_TYPE）对照",
+  "与 DEFINER 存储过程组合验证 SHOW VIEW / SELECT 权限分支"
+ ],
+ "exclusive": [
+  "对表执行 SHOW CREATE VIEW 报 1347；对视图执行 SHOW CREATE TABLE 却能成功，两者不对称",
+  "8.0.22 的 information_schema.VIEWS 没有 SQL_SECURITY 列",
+  "输出文本随当前会话 sql_mode 变化（ANSI 下省略 ALGORITHM/DEFINER/SQL SECURITY 并用双引号），不能假定与创建时一致"
+ ],
+ "version_limits": [
+  "8.0.22 实测输出 4 列；ANSI 会话下输出省略 ALGORITHM/DEFINER/SQL SECURITY，与滚动手册 15.7.7.13 的示例一致",
+  "8.0.22 实测 information_schema.VIEWS 无 SQL_SECURITY 列（1054），对应列为 SECURITY_TYPE",
+  "8.0.22 实测：基表被 DROP 后 SHOW CREATE VIEW 仍成功并返回原定义（携带 Warning 1356），视图查询报 1356；latin1 会话创建视图的记录字符集与创建时一致"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R4/show-create-trigger-view.json",
+   "work/evidence/R4/show-create-table.json",
+   "work/evidence/G2/g2-batch4.json"
+  ],
+  "notes": "已实测：4 个输出列、三种视图属性的输出、名称大小写、1146/1049/1347/1064 矩阵、ANSI 与默认 sql_mode 的两种输出、注释剥离、sql_quote_show_create、与 SHOW CREATE TABLE / information_schema.VIEWS 对照、两种权限缺失的 1142 文案。未实测：非默认字符集会话下创建视图的 character_set_client 列、SHOW VIEW+SELECT 齐全后的受限账号成功路径。 G4 新增：latin1 创建视图的字符集列；SHOW VIEW+SELECT 成功路径；基表 DROP 后仍返回定义+Warning 1356。"
+ },
+ "omissions": [
+  "已实测（G4）：latin1 会话创建的视图保留 latin1/latin1_swedish_ci",
+  "已实测（G4）：SHOW VIEW+SELECT 齐全的受限账号可读完整定义",
+  "已实测（G4）：仍返回原定义并带 Warning 1356"
+ ],
+ "next": [
+  "补测非默认字符集会话下创建视图的两列取值",
+  "补测依赖表被删除或改名后的 SHOW CREATE VIEW"
+ ],
+ "notes_for_integrator": "手册页面 show-create-view.html、information-schema-views-table.html 已用；提示：8.0.22 的 information_schema.VIEWS 用 SECURITY_TYPE 而不是 SQL_SECURITY，已在 version_limits 记录。 G4 补充：视图字符集记录、受限权限成功路径、基表删除后 Warning 1356 均已实测。",
+ "card": {
+  "form": "SHOW CREATE VIEW view_name",
+  "aliases": "-",
+  "axes": "对象=当前库视图|限定名|大写名|表名|不存在|库不存在；属性=默认|TEMPTABLE|INVOKER|WITH CHECK OPTION；会话 sql_mode=默认|ANSI；引用=sql_quote_show_create=1|0；权限=SHOW VIEW+SELECT|仅 SELECT|无；子句=无|IF NOT EXISTS|LIKE|WHERE",
+  "variants": "同一视图在 ANSI 与默认 sql_mode 会话下各看一次输出文本；把视图名换成表名与不存在的库比较 1347/1146/1049；用仅 SELECT 与无权限账号各执行一次比较 1142 文案；置 sql_quote_show_create=0 比较反引号",
+  "check": "核对 4 个输出列名与顺序、Create View 文本中的 ALGORITHM/DEFINER/SQL SECURITY/检查选项、character_set_client 与 collation_connection、错误码 1146/1049/1347/1064/1142、与 information_schema.VIEWS 的一致性",
+  "limits": "输出随当前会话 sql_mode 变化；权限分支用 DEFINER 过程间接验证；非默认字符集会话未测"
+ }
+}

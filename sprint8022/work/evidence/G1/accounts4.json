@@ -1,0 +1,1089 @@
+{
+ "label": "账户管理补充3：DROP USER/ROLE 权限清理与角色账户、RENAME 角色、GRANT AS 仅全局权限与 WITH ROLE、8.0.22 orphan DEFINER 限制尝试（MySQL 8.0.22 隔离实例）",
+ "run_id": "probe-20261216T024929Z-ba3c18",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-u1rewenb/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "setup db",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.5
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "setup table",
+   "sql": "CREATE TABLE d.t(a INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.13
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "create du",
+   "sql": "CREATE USER 'du'@'localhost' IDENTIFIED BY 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.21
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "grant du",
+   "sql": "GRANT SELECT ON d.* TO 'du'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "observe du grants",
+   "sql": "SHOW GRANTS FOR 'du'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "GRANT USAGE ON *.* TO `du`@`localhost`"
+    ],
+    [
+     "GRANT SELECT ON `d`.* TO `du`@`localhost`"
+    ]
+   ],
+   "columns": [
+    "Grants for du@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "DROP USER with grants",
+   "sql": "DROP USER 'du'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.33
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "grants rows removed",
+   "sql": "SHOW GRANTS FOR 'du'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1141,
+   "message": "There is no such grant defined for user 'du' on host 'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1141,
+     "There is no such grant defined for user 'du' on host 'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "mysql.user row removed",
+   "sql": "SELECT COUNT(*) FROM mysql.user WHERE User='du'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.97
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "recreate du",
+   "sql": "CREATE USER 'du'@'localhost' IDENTIFIED BY 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.26
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "recreated user has no old privileges",
+   "sql": "SHOW GRANTS FOR 'du'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "GRANT USAGE ON *.* TO `du`@`localhost`"
+    ]
+   ],
+   "columns": [
+    "Grants for du@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "drop du again",
+   "sql": "DROP USER 'du'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "create role dr",
+   "sql": "CREATE ROLE 'dr'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "DROP USER on role account",
+   "sql": "DROP USER 'dr'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "observe dr dropped",
+   "sql": "SHOW CREATE USER 'dr'@'%'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation SHOW CREATE USER failed for 'dr'@'%'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation SHOW CREATE USER failed for 'dr'@'%'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "create du2",
+   "sql": "CREATE USER 'du2'@'localhost' IDENTIFIED BY 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.61
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "DROP ROLE on unlocked user account",
+   "sql": "DROP ROLE 'du2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.33
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "observe du2",
+   "sql": "SHOW CREATE USER 'du2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation SHOW CREATE USER failed for 'du2'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation SHOW CREATE USER failed for 'du2'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "cleanup du2",
+   "sql": "DROP USER 'du2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation DROP USER failed for 'du2'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation DROP USER failed for 'du2'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.43
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "create role rr",
+   "sql": "CREATE ROLE 'rr'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "RENAME USER on role",
+   "sql": "RENAME USER 'rr'@'%' TO 'rr2'@'%'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.33
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "observe rr2",
+   "sql": "SHOW CREATE USER 'rr2'@'%'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'rr2'@'%' IDENTIFIED WITH 'caching_sha2_password' REQUIRE NONE PASSWORD EXPIRE ACCOUNT LOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for rr2@%"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "drop rr2",
+   "sql": "DROP ROLE 'rr2'@'%'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "create role ra",
+   "sql": "CREATE ROLE 'ra'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "create gu",
+   "sql": "CREATE USER 'gu'@'localhost' IDENTIFIED BY 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.19
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "grant ra to gu",
+   "sql": "GRANT 'ra' TO 'gu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "grant ra to root",
+   "sql": "GRANT 'ra' TO 'root'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "GRANT AS global WITH ROLE",
+   "sql": "GRANT SELECT ON *.* TO 'gu'@'localhost' AS 'root'@'localhost' WITH ROLE 'ra'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "observe gu grants",
+   "sql": "SHOW GRANTS FOR 'gu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "GRANT SELECT ON *.* TO `gu`@`localhost`"
+    ],
+    [
+     "GRANT `ra`@`%` TO `gu`@`localhost`"
+    ]
+   ],
+   "columns": [
+    "Grants for gu@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "GRANT AS global no role",
+   "sql": "GRANT INSERT ON *.* TO 'gu'@'localhost' AS 'root'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "GRANT AS global WITH ROLE DEFAULT",
+   "sql": "GRANT UPDATE ON *.* TO 'gu'@'localhost' AS 'root'@'localhost' WITH ROLE DEFAULT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "GRANT AS global WITH ROLE NONE",
+   "sql": "GRANT DELETE ON *.* TO 'gu'@'localhost' AS 'root'@'localhost' WITH ROLE NONE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "GRANT AS global WITH ROLE ALL",
+   "sql": "GRANT CREATE ON *.* TO 'gu'@'localhost' AS 'root'@'localhost' WITH ROLE ALL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "GRANT AS missing user",
+   "sql": "GRANT DROP ON *.* TO 'gu'@'localhost' AS 'nosuch'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3836,
+   "message": "Either some of the authorization IDs in the AS clause are invalid or the current user lacks privileges to execute the statement.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1449,
+     "The user specified as a definer ('nosuch'@'localhost') does not exist"
+    ],
+    [
+     "Error",
+     3836,
+     "Either some of the authorization IDs in the AS clause are invalid or the current user lacks privileges to execute the statement."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "GRANT AS global missing role",
+   "sql": "GRANT SELECT ON *.* TO 'gu'@'localhost' AS 'root'@'localhost' WITH ROLE 'nosuchrole'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3836,
+   "message": "Either some of the authorization IDs in the AS clause are invalid or the current user lacks privileges to execute the statement.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3836,
+     "Either some of the authorization IDs in the AS clause are invalid or the current user lacks privileges to execute the statement."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "GRANT WITH ROLE without AS",
+   "sql": "GRANT SELECT ON *.* TO 'gu'@'localhost' WITH ROLE 'ra'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ROLE 'ra'' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ROLE 'ra'' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "observe final gu grants",
+   "sql": "SHOW GRANTS FOR 'gu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "GRANT SELECT, INSERT, UPDATE, DELETE, CREATE ON *.* TO `gu`@`localhost`"
+    ],
+    [
+     "GRANT `ra`@`%` TO `gu`@`localhost`"
+    ]
+   ],
+   "columns": [
+    "Grants for gu@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "create od",
+   "sql": "CREATE USER 'od'@'localhost' IDENTIFIED BY 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.2
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "create object with definer od",
+   "sql": "CREATE PROCEDURE d.p() DEFINER='od'@'localhost' SELECT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '='od'@'localhost' SELECT 1' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '='od'@'localhost' SELECT 1' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "observe definer",
+   "sql": "SELECT DEFINER FROM information_schema.ROUTINES WHERE ROUTINE_NAME='p'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "DEFINER"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.13
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "DROP USER that is definer",
+   "sql": "DROP USER 'od'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "observe od still exists",
+   "sql": "SHOW CREATE USER 'od'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation SHOW CREATE USER failed for 'od'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation SHOW CREATE USER failed for 'od'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "RENAME USER that is definer",
+   "sql": "RENAME USER 'od'@'localhost' TO 'od2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation RENAME USER failed for 'od'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation RENAME USER failed for 'od'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "drop procedure",
+   "sql": "DROP PROCEDURE d.p",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "PROCEDURE d.p does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "PROCEDURE d.p does not exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "drop od after procedure removed",
+   "sql": "DROP USER 'od'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation DROP USER failed for 'od'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation DROP USER failed for 'od'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "GRANT ALL global",
+   "sql": "GRANT ALL PRIVILEGES ON *.* TO 'gu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.44
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "observe all global",
+   "sql": "SHOW GRANTS FOR 'gu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, RELOAD, SHUTDOWN, PROCESS, FILE, REFERENCES, INDEX, ALTER, SHOW DATABASES, SUPER, CREATE TEMPORARY TABLES, LOCK TABLES, EXECUTE, REPLICATION SLAVE, REPLICATION CLIENT, CREATE VIEW, SHOW VIEW, CREATE ROUTINE, ALTER ROUTINE, CREATE USER, EVENT, TRIGGER, CREATE TABLESPACE, CREATE ROLE, DROP ROLE ON *.* TO `gu`@`localhost`"
+    ],
+    [
+     "GRANT APPLICATION_PASSWORD_ADMIN,AUDIT_ADMIN,BACKUP_ADMIN,BINLOG_ADMIN,BINLOG_ENCRYPTION_ADMIN,CLONE_ADMIN,CONNECTION_ADMIN,ENCRYPTION_KEY_ADMIN,GROUP_REPLICATION_ADMIN,INNODB_REDO_LOG_ARCHIVE,INNODB_REDO_LOG_ENABLE,PERSIST_RO_VARIABLES_ADMIN,REPLICATION_APPLIER,REPLICATION_SLAVE_ADMIN,RESOURCE_GROUP_ADMIN,RESOURCE_GROUP_USER,ROLE_ADMIN,SERVICE_CONNECTION_ADMIN,SESSION_VARIABLES_ADMIN,SET_USER_ID,SHOW_ROUTINE,SYSTEM_USER,SYSTEM_VARIABLES_ADMIN,TABLE_ENCRYPTION_ADMIN,XA_RECOVER_ADMIN ON *.* TO `gu`@`localhost`"
+    ],
+    [
+     "GRANT `ra`@`%` TO `gu`@`localhost`"
+    ]
+   ],
+   "columns": [
+    "Grants for gu@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "revoke select global",
+   "sql": "REVOKE SELECT ON *.* FROM 'gu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "REVOKE ALL ON *.*",
+   "sql": "REVOKE ALL ON *.* FROM 'gu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "observe revoke all global",
+   "sql": "SHOW GRANTS FOR 'gu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "GRANT USAGE ON *.* TO `gu`@`localhost`"
+    ],
+    [
+     "GRANT `ra`@`%` TO `gu`@`localhost`"
+    ]
+   ],
+   "columns": [
+    "Grants for gu@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "drop gu",
+   "sql": "DROP USER 'gu'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "drop ra",
+   "sql": "DROP ROLE 'ra'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "drop ra if exists",
+   "sql": "DROP ROLE IF EXISTS 'ra'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Note",
+     3162,
+     "Authorization ID 'ra'@'%' does not exist."
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.2
+  }
+ ]
+}

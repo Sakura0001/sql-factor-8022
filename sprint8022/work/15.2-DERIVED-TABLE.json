@@ -1,0 +1,831 @@
+{
+ "id": "15.2-DERIVED-TABLE",
+ "name": "DERIVED TABLE",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.2.15.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/derived-tables.html",
+   "topic": "派生表的定义、必须命名、列名唯一与列名列表、外层引用限制（8.0.14 起解除）、JSON_TABLE 作为派生表、EXPLAIN 可能修改数据的说明"
+  },
+  {
+   "section": "15.2.13.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/join.html",
+   "topic": "FROM 子句中派生表与其它表的连接"
+  },
+  {
+   "section": "10.2.2.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/derived-table-optimization.html",
+   "topic": "派生表、视图引用与 CTE 的合并或物化"
+  },
+  {
+   "section": "15.2.15.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/lateral-derived-tables.html",
+   "topic": "需要引用同一 SELECT 中其它表时必须改用 LATERAL"
+  }
+ ],
+ "syntax": "SELECT ... FROM (subquery) [AS] tbl_name [(col_list)] [JOIN/逗号 其它表 ...]；派生表是 FROM 子句中生成表的表达式，必须有名字（AS 可省略），列名必须唯一，可用 tbl_name (col_list) 显式给列名且个数必须与子查询列数一致。子查询内可以是 SELECT、UNION、TABLE、VALUES、CTE、窗口函数、JSON_TABLE 等任何返回结果集的查询。派生表不能引用同一 SELECT 中的其它表（需 LATERAL），自 8.0.14 起可以包含外层引用。",
+ "optional_items": [
+  {
+   "item": "tbl_name",
+   "meaning": "派生表名字（必需）",
+   "range": "任意标识符；AS 可省略；同名别名在同一 FROM 中唯一",
+   "version": "8.0.22",
+   "source": "15.2.15.8"
+  },
+  {
+   "item": "col_list",
+   "meaning": "显式列名列表",
+   "range": "个数必须等于子查询列数；列表内不得重复",
+   "version": "8.0.22",
+   "source": "15.2.15.8"
+  },
+  {
+   "item": "子查询形态",
+   "meaning": "派生表内部来源",
+   "range": "SELECT / UNION / TABLE / VALUES / WITH / JSON_TABLE / 窗口函数 / 聚合 / ORDER BY ... LIMIT",
+   "version": "8.0.22",
+   "source": "15.2.15.8"
+  },
+  {
+   "item": "外层引用",
+   "meaning": "子查询引用外层查询的表",
+   "range": "8.0.14 起允许；同一 SELECT 的表不允许（需 LATERAL）",
+   "version": "8.0.22",
+   "source": "15.2.15.8"
+  },
+  {
+   "item": "位置",
+   "meaning": "派生表可出现的位置",
+   "range": "FROM（含 JOIN、逗号列表）、子查询的 FROM、视图定义、INSERT ... SELECT 的 FROM",
+   "version": "8.0.22",
+   "source": "15.2.15.8"
+  }
+ ],
+ "branches": [
+  {
+   "form": "FROM (subquery) [AS] dt [(col_list)]",
+   "subject": "派生表的名字与列名",
+   "preconditions": [
+    "记录列名与列数",
+    "对比有无 col_list"
+   ],
+   "setup": [
+    "无需基表"
+   ],
+   "action": "SELECT * FROM (SELECT 1, 2, 3, 4) AS dt",
+   "variations": [
+    {
+     "axis": "列名",
+     "replace": "AS dt (a, b, c, d) 后按 a、d 投影",
+     "kind": "单因素"
+    },
+    {
+     "axis": "命名",
+     "replace": "省略 AS：FROM (SELECT 1, 2) dt",
+     "kind": "单因素"
+    },
+    {
+     "axis": "命名",
+     "replace": "完全省略别名：FROM (SELECT 1, 2)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "列名",
+     "replace": "子查询产生重复列名：FROM (SELECT 1, 1) AS dt",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "列名列表",
+     "replace": "列名列表个数与子查询列数不一致（少一个 / 多一个）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "列名列表",
+     "replace": "列名列表内重复：AS dt (a, a)",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "无别名是否报 1248",
+    "重复列名是否报 1060",
+    "列名列表个数不符是否报 1353",
+    "列表是否覆盖子查询自身列名"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S3/select-derived-lateral.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "最小形式返回 1,2,3,4；列名列表 a,b,c,d 生效并可按 a、d 投影；省略 AS 可执行；无别名报 1248 Every derived table must have its own alias；子查询重复列名报 1060；列名列表少一个或多一个都报 1353"
+    },
+    {
+     "run": "work/evidence/R1/B-derived/derived-table.json",
+     "seq": [
+      8,
+      9,
+      10
+     ],
+     "proves": "R1 自包含复测显式断言：派生表无别名 errno=1248，列名列表少一个/多一个均 errno=1353；与旧第28/31/32步实测一致，旧 expected 1064/1054 已更正。"
+    }
+   ],
+   "unknown": [],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 28,
+      "role": "target",
+      "expected": "expect_errno=1064",
+      "actual": "errno=1248，message=Every derived table must have its own alias",
+      "disposition": "expected_errno_corrected",
+      "basis": "MySQL 8.0 手册 15.2.15.8 要求每个派生表必须有别名，无别名报 1248，不是语法 1064。原始第28步与新运行 derived-table.json 第8步均为 errno=1248（errno_ok=true）；分支 proves 原已写 1248。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/derived-table.json",
+       "seq": [
+        8
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 31,
+      "role": "target",
+      "expected": "expect_errno=1054",
+      "actual": "errno=1353，message=In definition of view, derived table or common table expression, SELECT list and column names list have different column counts",
+      "disposition": "expected_errno_corrected",
+      "basis": "派生表列名列表个数少于 SELECT 列表时按手册 15.2.15.8 报 1353（列数不一致），不是 1054 Unknown column。原始第31步与新运行 derived-table.json 第9步一致（errno_ok=true）。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/derived-table.json",
+       "seq": [
+        9
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 32,
+      "role": "target",
+      "expected": "expect_errno=1054",
+      "actual": "errno=1353，message=In definition of view, derived table or common table expression, SELECT list and column names list have different column counts",
+      "disposition": "expected_errno_corrected",
+      "basis": "派生表列名列表个数多于 SELECT 列表时同样报 1353；旧 expected 1054 错。原始第32步与新运行 derived-table.json 第10步一致（errno_ok=true）。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/derived-table.json",
+       "seq": [
+        10
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.2-DERIVED-TABLE#B1",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 28
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 31
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 32
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-derived/derived-table.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R1/B-derived/derived-table.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R1/B-derived/derived-table.json",
+      "seq": 10
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "FROM (subquery) [AS] dt [(col_list)]；动作：SELECT * FROM (SELECT 1, 2, 3, 4) AS dt"
+    ]
+   }
+  },
+  {
+   "form": "派生表内部形态与嵌套组合",
+   "subject": "派生表内部的查询形态",
+   "preconditions": [
+    "每个变体只改内部形态",
+    "必要时回读外层结果"
+   ],
+   "setup": [
+    "CREATE TABLE t1(column1 INT, column2 INT, d INT) ENGINE=InnoDB",
+    "INSERT INTO t1 VALUES (5,6,1),(7,6,2),(9,7,3)",
+    "CREATE TABLE t2(column1 INT, column2 INT, c INT) ENGINE=InnoDB",
+    "INSERT INTO t2 VALUES (5,7,1),(5,6,2),(7,7,3)"
+   ],
+   "action": "SELECT AVG(sum_c) FROM (SELECT SUM(c) AS sum_c FROM t2 GROUP BY column2) AS s",
+   "variations": [
+    {
+     "axis": "子查询形态",
+     "replace": "内部用 UNION：FROM (SELECT 1 AS a UNION SELECT 2) AS dt",
+     "kind": "单因素"
+    },
+    {
+     "axis": "子查询形态",
+     "replace": "内部用窗口函数：FROM (SELECT column1, ROW_NUMBER() OVER (ORDER BY column1) AS rn FROM t1) AS dt",
+     "kind": "单因素"
+    },
+    {
+     "axis": "子查询形态",
+     "replace": "内部用 CTE：FROM (WITH c AS (SELECT 1 AS x) SELECT * FROM c) AS dt",
+     "kind": "单因素"
+    },
+    {
+     "axis": "子查询形态",
+     "replace": "内部用 JSON_TABLE：FROM JSON_TABLE('[{\"a\":1},{\"a\":2}]', '$[*]' COLUMNS (a INT PATH '$.a')) AS jt",
+     "kind": "单因素"
+    },
+    {
+     "axis": "子查询形态",
+     "replace": "内部用 ORDER BY ... LIMIT：FROM (SELECT column1 FROM t2 ORDER BY column1 DESC LIMIT 2) AS dt",
+     "kind": "单因素"
+    },
+    {
+     "axis": "嵌套",
+     "replace": "派生表套派生表：FROM (SELECT * FROM (SELECT 1 AS a) AS d1) AS d2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "派生表作为标量子查询的 FROM：SELECT (SELECT COUNT(*) FROM (SELECT 1) AS dt)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "派生表出现在 WHERE 的 IN 子查询中",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "聚合的聚合是否可行",
+    "UNION/窗口/CTE/JSON_TABLE 是否都能作为派生表",
+    "ORDER BY ... LIMIT 是否只影响派生表内部",
+    "嵌套派生表是否可执行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S3/select-derived-lateral.json",
+     "seq": [
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      42
+     ],
+     "proves": "AVG(SUM()) 通过派生表实现（返回 3.0000）；派生表可作为 IN 子查询来源；嵌套派生表、ORDER BY ... LIMIT、标量子查询内的派生表、JSON_TABLE 派生表、内部 UNION 都可执行"
+    },
+    {
+     "run": "work/evidence/S3/select-derived-lateral-supp.json",
+     "seq": [
+      33,
+      34,
+      35,
+      40
+     ],
+     "proves": "派生表内可用窗口函数与 CTE；派生表可出现在 select 列表的标量子查询中并返回 2；派生表内 UNION 列数不符报 1222"
+    },
+    {
+     "run": "work/evidence/R1/B-derived/derived-table.json",
+     "seq": [
+      7
+     ],
+     "proves": "R1 自包含复测按第35步原 SQL（GROUP BY column2）显式断言 AVG(sum_c)=3.0000（rows_ok=true）；旧 expected 2.5 已更正，分支 action/setup 也按原运行 schema 更正。"
+    }
+   ],
+   "unknown": [],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 35,
+      "role": "target",
+      "expected": "expect_rows=[[2.5]]",
+      "actual": "rows=[['3.0000']]",
+      "disposition": "expected_rows_corrected",
+      "basis": "原始第35步 SQL 为 SELECT AVG(sum_c) FROM (SELECT SUM(c) AS sum_c FROM t2 GROUP BY column2) AS s，t2(column1,column2,c)=(5,7,1),(5,6,2),(7,7,3)：column2=7 组 SUM(c)=4，column2=6 组 SUM(c)=2，AVG=3.0000（DECIMAL 由客户端返回字符串）。旧 expected 2.5 及旧分支 action 的 GROUP BY a 均与原始证据不一致；已按原运行 schema 更正 action/setup 与预期。新运行 derived-table.json 第7步显式 expect_rows=[['3.0000']]，rows_ok=true。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/derived-table.json",
+       "seq": [
+        7
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.2-DERIVED-TABLE#B2",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 35
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-derived/derived-table.json",
+      "seq": 7
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "派生表内部形态与嵌套组合；动作：SELECT AVG(sum_c) FROM (SELECT SUM(c) AS sum_c FROM t2 GROUP BY column2) AS s"
+    ]
+   }
+  },
+  {
+   "form": "派生表的外层引用（8.0.14 起）与同一 SELECT 内的引用",
+   "subject": "派生表子查询里被引用的表",
+   "preconditions": [
+    "区分“外层查询的表”与“同一 SELECT 的表”"
+   ],
+   "setup": [
+    "CREATE TABLE t1(a INT, b INT)",
+    "INSERT INTO t1 VALUES (1,10),(2,20),(3,30)",
+    "CREATE TABLE t2(a INT, c INT)",
+    "INSERT INTO t2 VALUES (1,100),(2,200)"
+   ],
+   "action": "SELECT * FROM t1 WHERE t1.b > (SELECT AVG(dt.a) FROM (SELECT SUM(t2.c) AS a FROM t2 WHERE t2.a = t1.a GROUP BY t2.a) dt WHERE dt.a > 10)",
+   "variations": [
+    {
+     "axis": "引用位置",
+     "replace": "引用同一 FROM 中的表：SELECT * FROM t1, (SELECT t1.a AS x) AS dt",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "引用层级",
+     "replace": "两层外层引用：WHERE 子查询里的派生表再引用外层表",
+     "kind": "单因素"
+    },
+    {
+     "axis": "写法",
+     "replace": "去掉 WHERE dt.a > 10 只保留外层引用",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "8.0.22 是否接受派生表内的外层引用",
+    "引用同一 SELECT 的表是否报 1109",
+    "多层外层引用是否可解析"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S3/select-derived-lateral.json",
+     "seq": [
+      33,
+      34
+     ],
+     "proves": "手册给出的 8.0.14+ 外层引用写法在 8.0.22 可执行（返回空集）；引用同一 FROM 中的表 t1 报 1109 Unknown table 't1' in field list（不是 1054）"
+    },
+    {
+     "run": "work/evidence/S3/select-derived-lateral-supp.json",
+     "seq": [
+      20,
+      36
+     ],
+     "proves": "WHERE 子查询内派生表引用外层表可执行；派生表内的派生表引用外层表同样可执行（均返回空集）"
+    },
+    {
+     "run": "work/evidence/R1/B-derived/derived-table.json",
+     "seq": [
+      11
+     ],
+     "proves": "R1 自包含复测显式断言：同一 FROM 中派生表引用 t1 报 errno=1109（Unknown table 't1' in field list），旧 expected 1054 已更正。"
+    },
+    {
+     "run": "work/evidence/R1/B-derived/claim-assertions.json",
+     "seq": [
+      12,
+      24,
+      25
+     ],
+     "proves": "R1 补充运行显式断言：S3 第33步的外层引用写法返回空集；supp 第20/36步的 WHERE 子查询内派生表与派生表内派生表引用外层表同样返回空集（rows_ok=true）。"
+    }
+   ],
+   "unknown": [
+    "外层引用被接受时是否逐行重算（无 EXPLAIN/性能证据）"
+   ],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 34,
+      "role": "target",
+      "expected": "expect_errno=1054",
+      "actual": "errno=1109，message=Unknown table 't1' in field list",
+      "disposition": "expected_errno_corrected",
+      "basis": "派生表在同一 FROM 中引用 t1 时 t1 不在其可见作用域，按手册 15.2.15.8 报 1109 Unknown table，不是 1054 Unknown column。原始第34步与新运行 derived-table.json 第11步均为 1109（errno_ok=true）；补充运行确认真正的外层引用可执行并返回空集。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/derived-table.json",
+       "seq": [
+        11
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.2-DERIVED-TABLE#B3",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 34
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-derived/derived-table.json",
+      "seq": 11
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "派生表的外层引用（8.0.14 起）与同一 SELECT 内的引用；动作：SELECT * FROM t1 WHERE t1.b > (SELECT AVG(dt.a) FROM (SELECT SUM(t2.c) AS a FROM t2 WHERE t2.a = t1.a GROUP BY t2.a) dt WHERE dt.a > 10)"
+    ]
+   }
+  },
+  {
+   "form": "派生表的受限位置与别名冲突",
+   "subject": "派生表不能出现的位置与别名规则",
+   "preconditions": [
+    "记录错误码"
+   ],
+   "setup": [
+    "CREATE TABLE t1(a INT, b INT)",
+    "INSERT INTO t1 VALUES (1,10)"
+   ],
+   "action": "EXPLAIN SELECT * FROM (SELECT a FROM t1) AS dt",
+   "variations": [
+    {
+     "axis": "位置",
+     "replace": "UPDATE t1 SET b=0 FROM (SELECT 1) AS dt",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "位置",
+     "replace": "DELETE FROM t1 USING (SELECT 1) AS dt",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "别名",
+     "replace": "同一 FROM 中两个同名派生表别名 dt",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "别名",
+     "replace": "两个不同别名但同名列，按别名限定投影",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "派生表写进视图定义后查询视图",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "UPDATE ... FROM 是否报 1064",
+    "DELETE ... USING 是否报 1109",
+    "同名别名是否报 1066",
+    "EXPLAIN 是否合并派生表"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S3/select-derived-lateral.json",
+     "seq": [
+      41,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+     ],
+     "proves": "EXPLAIN 显示派生表被合并（select 列表直接展开为 t1 的列）；UPDATE ... FROM (派生表) 报 1064；DELETE ... USING (派生表) 报 1109 Unknown table 't1' in MULTI DELETE；同名派生表别名报 1066；不同别名的同名列可按别名区分；派生表可写入视图并正常查询"
+    },
+    {
+     "run": "work/evidence/R1/B-derived/derived-table.json",
+     "seq": [
+      12
+     ],
+     "proves": "R1 自包含复测显式断言：DELETE FROM t1 USING (SELECT 1) AS dt 报 errno=1109（Unknown table 't1' in MULTI DELETE），旧 expected 1064 已更正。"
+    },
+    {
+     "run": "work/evidence/R1/B-derived/claim-assertions.json",
+     "seq": [
+      13
+     ],
+     "proves": "R1 补充运行显式断言：EXPLAIN SELECT * FROM (SELECT column1 FROM t2) AS dt 为单行 SIMPLE/t2/ALL，派生表被合并（rows_ok=true）。"
+    }
+   ],
+   "unknown": [
+    "物化（materialization）而非合并的场景未构造（需要阻止合并的条件）"
+   ],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 44,
+      "role": "target",
+      "expected": "expect_errno=1064",
+      "actual": "errno=1109，message=Unknown table 't1' in MULTI DELETE",
+      "disposition": "expected_errno_corrected",
+      "basis": "DELETE FROM t1 USING (SELECT 1) AS dt 被解析为多表删除，但 t1 不在目标表列表，报 1109 Unknown table 't1' in MULTI DELETE，不是语法 1064。原始第44步与新运行 derived-table.json 第12步一致（errno_ok=true）。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/derived-table.json",
+       "seq": [
+        12
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.2-DERIVED-TABLE#B4",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 44
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-derived/derived-table.json",
+      "seq": 12
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "派生表的受限位置与别名冲突；动作：EXPLAIN SELECT * FROM (SELECT a FROM t1) AS dt"
+    ]
+   }
+  },
+  {
+   "form": "EXPLAIN SELECT * FROM (subquery) AS dt",
+   "subject": "派生表合并/物化与 JSON 执行计划观察",
+   "preconditions": [
+    "观察 select_type=DERIVED 与 Extra；不同内层形态对比"
+   ],
+   "setup": [
+    "CREATE TABLE s1(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO s1 VALUES (1,10),(2,20),(3,20)"
+   ],
+   "action": "EXPLAIN SELECT * FROM (SELECT id, COUNT(*) AS c FROM s1 GROUP BY id) dt",
+   "variations": [
+    {
+     "axis": "仅过滤的派生表",
+     "replace": "EXPLAIN SELECT * FROM (SELECT * FROM s1 WHERE id=1) dt",
+     "kind": "单因素"
+    },
+    {
+     "axis": "带 LIMIT 的派生表",
+     "replace": "EXPLAIN SELECT * FROM (SELECT id FROM s1 LIMIT 1) dt",
+     "kind": "单因素"
+    },
+    {
+     "axis": "JSON 执行计划",
+     "replace": "EXPLAIN FORMAT=JSON SELECT * FROM (SELECT id, COUNT(*) AS c FROM s1 GROUP BY id) dt",
+     "kind": "单因素"
+    },
+    {
+     "axis": "VALUES 派生表",
+     "replace": "EXPLAIN SELECT * FROM (VALUES ROW(1)) dt(x)",
+     "kind": "边界"
+    },
+    {
+     "axis": "相关/物化标记",
+     "replace": "EXPLAIN SELECT * FROM s1, LATERAL (SELECT MAX(w) AS mx FROM s2 WHERE s2.id=s1.id) dt",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "GROUP BY 派生表是否物化为 DERIVED",
+    "过滤条件是否合并进外层（SIMPLE/const）",
+    "带 LIMIT 派生表是否物化",
+    "JSON 计划是否保留派生表信息"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/pqe-explain-routine-locking.json",
+     "seq": [
+      24,
+      25,
+      35,
+      30,
+      34
+     ],
+     "proves": "seq24：GROUP BY 派生表 EXPLAIN 出现 select_type=DERIVED 的 s1 行与 <derived2> 外层行；seq25：仅 WHERE 过滤的派生表 EXPLAIN 合并成 SIMPLE，直接访问 s1(type=const)；seq35：带 LIMIT 的派生表仍以 DERIVED 物化（<derived2> 外层 system）；seq30：VALUES 派生表 EXPLAIN 为 DERIVED/No tables used；seq34：EXPLAIN FORMAT=JSON 返回含派生表信息的 JSON。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-DERIVED-TABLE#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "命名",
+   "normal": [
+    "AS dt",
+    "dt（省略 AS）"
+   ],
+   "boundary": [
+    "带列名列表"
+   ],
+   "abnormal": [
+    "无别名（1248）",
+    "同名别名（1066）"
+   ],
+   "note": "FROM 中每个表都必须有名字"
+  },
+  {
+   "axis": "列名",
+   "normal": [
+    "取自子查询 select 列表",
+    "显式 col_list"
+   ],
+   "boundary": [
+    "列名列表与列数一致"
+   ],
+   "abnormal": [
+    "重复列名（1060）",
+    "列名列表个数不符（1353）",
+    "列表内重复（1060）"
+   ],
+   "note": "列名必须唯一"
+  },
+  {
+   "axis": "子查询形态",
+   "normal": [
+    "SELECT",
+    "UNION",
+    "TABLE",
+    "VALUES",
+    "WITH",
+    "JSON_TABLE"
+   ],
+   "boundary": [
+    "窗口函数",
+    "ORDER BY ... LIMIT",
+    "聚合 + GROUP BY"
+   ],
+   "abnormal": [
+    "内部 UNION 列数不符（1222）"
+   ],
+   "note": "任何返回结果集的查询都可作派生表"
+  },
+  {
+   "axis": "外层引用",
+   "normal": [
+    "无引用",
+    "引用外层查询的表（8.0.14+）"
+   ],
+   "boundary": [
+    "两层外层引用"
+   ],
+   "abnormal": [
+    "引用同一 SELECT 的表（1109，需 LATERAL）"
+   ],
+   "note": "8.0.14 起解除外层引用限制"
+  },
+  {
+   "axis": "位置",
+   "normal": [
+    "FROM",
+    "JOIN",
+    "子查询 FROM",
+    "视图定义"
+   ],
+   "boundary": [
+    "标量子查询内"
+   ],
+   "abnormal": [
+    "UPDATE ... FROM（1064）",
+    "DELETE ... USING（1109）"
+   ],
+   "note": "派生表只能出现在 FROM 语境"
+  },
+  {
+   "axis": "优化",
+   "normal": [
+    "合并（derived_merge=on）"
+   ],
+   "boundary": [
+    "物化"
+   ],
+   "abnormal": [
+    "EXPLAIN 触发存储函数修改数据"
+   ],
+   "note": "见 10.2.2.4"
+  }
+ ],
+ "combinable": [
+  "可与 JOIN、逗号表列表、LATERAL、UNION、CTE、窗口函数、JSON_TABLE、聚合、ORDER BY/LIMIT 组合",
+  "可作为 IN / EXISTS / 标量子查询的 FROM 来源",
+  "可写入视图、CREATE TABLE ... SELECT、INSERT ... SELECT"
+ ],
+ "exclusive": [
+  "派生表必须有别名",
+  "派生表列名必须唯一",
+  "派生表不能引用同一 SELECT 中的其它表（需 LATERAL）",
+  "派生表不能出现在 UPDATE ... FROM / DELETE ... USING 的目标位置"
+ ],
+ "version_limits": [
+  "8.0.14 起派生表可以包含外层引用（此前报 Unknown column）",
+  "8.0.14 起引入 LATERAL 派生表，用于引用同一 FROM 中前面的表",
+  "JSON_TABLE 自 8.0.4 起可作为派生表；8.0.14 起 LATERAL 对 JSON_TABLE 隐式且不允许显式写出",
+  "TABLE / VALUES 自 8.0.19 起可作为派生表内容",
+  "8.0.22 中派生表默认可合并；含 GROUP BY/LIMIT 等形态常物化为 derived table（EXPLAIN select_type=DERIVED）",
+  "派生表必须是 SELECT/TABLE/VALUES/括号化 query_expression，并需要别名（1248）"
+ ],
+ "exclusions": [
+  {
+   "feature": "派生表在 8.0.14 之前的外层引用限制",
+   "introduced": "8.0.14（限制解除）",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/derived-tables.html",
+   "note": "8.0.22 已可使用外层引用，不作为限制因子"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S3/select-derived-lateral.json",
+   "work/evidence/S3/select-derived-lateral-supp.json",
+   "work/evidence/D2/pqe-explain-routine-locking.json"
+  ],
+  "notes": "已实测：命名与列名规则（1248/1060/1353/1066）、内部形态（UNION/窗口/CTE/JSON_TABLE/ORDER BY LIMIT/聚合嵌套）、嵌套与子查询位置、外层引用与同一 SELECT 引用（1109）、受限位置（UPDATE FROM 1064、DELETE USING 1109）、视图与 EXPLAIN 合并观察。未实测：物化（materialization）场景、派生表在触发器/生成列中的使用、EXPLAIN 触发存储函数修改数据（手册 15.2.15.8 的例子）。 D2 补：EXPLAIN 观察派生表在 GROUP BY/LIMIT/VALUES 下物化为 DERIVED，过滤-only 派生表合并为 SIMPLE；JSON 计划可用。"
+ },
+ "omissions": [
+  "未展开：派生表的物化条件与 EXPLAIN 观察",
+  "未展开：派生表与 CTE 的优化差异（同为合并/物化）",
+  "未展开：派生表在触发器、存储函数、生成列中的可用性"
+ ],
+ "next": [
+  "构造阻止合并的派生表（如含 DISTINCT/聚合/LIMIT）观察物化 EXPLAIN",
+  "补手册中 EXPLAIN 触发存储函数写数据的例子（需可写表 + 存储函数）",
+  "补派生表在 INSERT ... SELECT 与 CREATE TABLE ... SELECT 中的列类型落表观察"
+ ],
+ "notes_for_integrator": "手册 15.2.15.8 的“派生表不能引用同一 SELECT 的其它表”在 8.0.22 实测报 1109 Unknown table 't1' in field list（select-derived-lateral.json seq 34），不是常见的 1054，建议在知识库中按 1109 记录。无需新增手册页面（derived-tables.html 已存在于 15.2.15.8）。",
+ "card": {
+  "form": "SELECT ... FROM (subquery) [AS] dt [(col_list)]",
+  "aliases": "DERIVED TABLES",
+  "axes": "命名=AS dt|dt|无别名|同名别名；列名=取自select列表|显式col_list|重复列名|列表个数不符；子查询形态=SELECT|UNION|TABLE|VALUES|WITH|JSON_TABLE|窗口函数|ORDER BY LIMIT；外层引用=无|引用外层表|引用同一SELECT的表；位置=FROM|JOIN|子查询FROM|视图|UPDATE FROM|DELETE USING",
+  "variants": "把 (SELECT 1,2,3,4) AS dt 改为带列名列表 AS dt(a,b,c,d) 并按列名投影；去掉别名、让子查询产生重复列名、让列名列表个数不符；把内部子查询换成 UNION、CTE、窗口函数、JSON_TABLE 与 ORDER BY ... LIMIT；在派生表里引用外层表，再改为引用同一 FROM 的表对比 1109；把派生表放进 UPDATE ... FROM 与 DELETE ... USING",
+  "check": "比较 1248/1060/1353/1066/1109/1064/1222 错误码、列名与列数、外层引用是否可执行、EXPLAIN 是否合并派生表、写入视图后能否查询",
+  "limits": "必须命名且列名唯一；列名列表个数必须一致；不能引用同一 SELECT 的表（需 LATERAL）；8.0.14 起可含外层引用；不能出现在 UPDATE ... FROM / DELETE ... USING 的目标位置"
+ }
+}

@@ -1,0 +1,366 @@
+{
+ "id": "15.7-CLONE",
+ "name": "CLONE",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/clone.html",
+   "topic": "CLONE { LOCAL DATA DIRECTORY [=] 'clone_dir' | INSTANCE FROM 'user'@'host':port IDENTIFIED BY 'password' [DATA DIRECTORY [=] 'clone_dir'] [REQUIRE [NO] SSL] }；需安装 clone 插件；LOCAL 从本机数据目录克隆到同机目录（绝对路径、目录不存在但父路径存在、需写权限）；INSTANCE 从 donor 克隆到 recipient；不写 DATA DIRECTORY 时 recipient 数据被替换并自动重启；REQUIRE [NO] SSL 控制传输加密，默认尝试加密、失败回退明文；加密数据必须安全连接；user/host/port 限制（IPv6 地址格式不支持，可用别名；不支持 X Protocol 端口与 MySQL Router）"
+  },
+  {
+   "section": "7.6.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/clone-plugin.html",
+   "topic": "The Clone Plugin：安装、本地/远程克隆、donor/recipient 用户权限与限制"
+  },
+  {
+   "section": "7.6.7.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/clone-plugin-remote.html",
+   "topic": "Cloning Remote Data"
+  }
+ ],
+ "syntax": "CLONE LOCAL DATA DIRECTORY [=] 'clone_dir'；CLONE INSTANCE FROM 'user'@'host':port IDENTIFIED BY 'password' [DATA DIRECTORY [=] 'clone_dir'] [REQUIRE [NO] SSL]。DATA DIRECTORY 在 INSTANCE 形式中须写在 REQUIRE 之前（实测顺序颠倒报 1064）。需要 clone 插件。",
+ "optional_items": [
+  {
+   "item": "LOCAL DATA DIRECTORY [=] dir",
+   "meaning": "本地克隆，目录绝对路径、必须不存在",
+   "range": "8.0.22 实测语法解析；= 可选",
+   "version": "8.0.22",
+   "source": "15.7.5"
+  },
+  {
+   "item": "INSTANCE FROM 'user'@'host':port IDENTIFIED BY 'password'",
+   "meaning": "从远程 donor 克隆，必须提供用户、主机、端口、密码",
+   "range": "8.0.22 实测语法解析",
+   "version": "8.0.22",
+   "source": "15.7.5"
+  },
+  {
+   "item": "DATA DIRECTORY [=] dir（INSTANCE）",
+   "meaning": "指定 recipient 克隆目录；省略则替换 recipient 数据目录并自动重启",
+   "range": "须在 REQUIRE 前",
+   "version": "8.0.22",
+   "source": "15.7.5"
+  },
+  {
+   "item": "REQUIRE [NO] SSL",
+   "meaning": "强制/禁止传输加密；不指定时默认尝试 SSL 失败回退",
+   "range": "8.0.22 语法可解析（未装插件报 1524 之前无 1064）",
+   "version": "8.0.22",
+   "source": "15.7.5"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CLONE LOCAL DATA DIRECTORY 'dir'",
+   "subject": "本地克隆与插件依赖",
+   "preconditions": [
+    "已安装 clone 插件",
+    "目录绝对路径且不存在",
+    "相应文件权限"
+   ],
+   "setup": [],
+   "action": "CLONE LOCAL DATA DIRECTORY '/tmp/clone_test_dir_xyz'",
+   "variations": [
+    {
+     "axis": "= 写法",
+     "replace": "CLONE LOCAL DATA DIRECTORY='/tmp/clone_test_dir_xyz2'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "缺目录",
+     "replace": "CLONE LOCAL（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "未装插件",
+     "replace": "本实例 SHOW PLUGINS 无 clone，报 1524 Plugin 'clone' is not loaded",
+     "kind": "版本/环境边界"
+    }
+   ],
+   "observe": [
+    "错误码 1524（插件未加载）",
+    "语法缺目录报 1064",
+    "克隆目录是否创建（未装插件时未创建）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/install.json",
+     "seq": [
+      16,
+      17,
+      18
+     ],
+     "proves": "未安装 clone 插件时 CLONE LOCAL DATA DIRECTORY 的两种 = 写法均报 1524；缺目录报 1064"
+    }
+   ],
+   "unknown": [
+    "未安装 clone 插件，本地克隆成功路径、目录要求、数据一致性均未验证"
+   ],
+   "branch_id": "15.7-CLONE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "CLONE INSTANCE FROM ...",
+   "subject": "远程克隆语法与依赖",
+   "preconditions": [
+    "clone 插件",
+    "donor 可达且有 clone 用户",
+    "recipient 配置"
+   ],
+   "setup": [],
+   "action": "CLONE INSTANCE FROM 'cloneuser'@'127.0.0.1':3307 IDENTIFIED BY 'x'",
+   "variations": [
+    {
+     "axis": "DATA DIRECTORY",
+     "replace": "CLONE INSTANCE ... IDENTIFIED BY 'x' DATA DIRECTORY='/tmp/clone_test_dir_xyz3'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "REQUIRE SSL",
+     "replace": "CLONE INSTANCE ... REQUIRE SSL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "REQUIRE NO SSL",
+     "replace": "CLONE INSTANCE ... REQUIRE NO SSL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "顺序颠倒",
+     "replace": "REQUIRE SSL DATA DIRECTORY='...'（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "未加引号的用户",
+     "replace": "FROM cloneuser@127.0.0.1:3307（1524，语法解析）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "未装插件均报 1524，说明语法解析通过",
+    "DATA DIRECTORY 在 REQUIRE 前的顺序要求（颠倒报 1064）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/install.json",
+     "seq": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "未装 clone 插件时各 CLONE INSTANCE 形式均报 1524（插件未加载）；REQUIRE SSL 后跟 DATA DIRECTORY 报 1064，证明 DATA DIRECTORY 必须在前"
+    }
+   ],
+   "unknown": [
+    "未安装 clone 插件，远程克隆成功/失败语义、donor 用户权限、端口限制、加密要求均未验证"
+   ],
+   "branch_id": "15.7-CLONE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "clone 插件安装与成功克隆",
+   "subject": "实际克隆语义",
+   "preconditions": [
+    "INSTALL PLUGIN clone SONAME 'libclone.so'（或发行版等价）",
+    "donor/recipient 配置与权限"
+   ],
+   "setup": [],
+   "action": "CLONE（成功路径）",
+   "variations": [
+    {
+     "axis": "本地克隆",
+     "replace": "目录须不存在且父路径存在；不重启",
+     "kind": "单因素"
+    },
+    {
+     "axis": "远程克隆省略 DATA DIRECTORY",
+     "replace": "替换 recipient 数据目录并自动重启",
+     "kind": "未执行"
+    },
+    {
+     "axis": "加密数据",
+     "replace": "必须安全连接",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "克隆目录内容",
+    "recipient 是否重启",
+    "数据一致性",
+    "错误码"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "按任务约束未在共享/现有环境执行真实克隆；隔离实例也未安装 clone 插件"
+   ],
+   "branch_id": "15.7-CLONE#B3",
+   "citation": "candidate"
+  },
+  {
+   "form": "CLONE 版本与限制",
+   "subject": "版本能力",
+   "preconditions": [
+    "clone 插件自 MySQL 8.0.17 提供"
+   ],
+   "setup": [],
+   "action": "CLONE（8.0.22 语法边界）",
+   "variations": [
+    {
+     "axis": "REQUIRE SSL/NO SSL",
+     "replace": "8.0.22 语法解析通过（1524 插件错误前未报 1064）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "IPv6/X Protocol/MySQL Router",
+     "replace": "文档：不允许或不支持",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "语法是否解析",
+    "错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/install.json",
+     "seq": [
+      21,
+      22
+     ],
+     "proves": "REQUIRE SSL 与 REQUIRE NO SSL 在 8.0.22 可被语法解析（未装插件时报 1524 而非 1064）"
+    }
+   ],
+   "unknown": [
+    "不同 8.0 小版本的 clone 能力差异未逐一核对；未执行真实克隆"
+   ],
+   "branch_id": "15.7-CLONE#B4",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "克隆模式",
+   "normal": [
+    "LOCAL",
+    "INSTANCE"
+   ],
+   "boundary": [
+    "INSTANCE 带 DATA DIRECTORY",
+    "INSTANCE 带 REQUIRE SSL/NO SSL"
+   ],
+   "abnormal": [
+    "LOCAL 缺目录（1064）",
+    "REQUIRE 与 DATA DIRECTORY 顺序颠倒（1064）"
+   ],
+   "note": "语法顺序为 DATA DIRECTORY 然后 REQUIRE"
+  },
+  {
+   "axis": "插件",
+   "normal": [
+    "clone 插件未加载（1524）"
+   ],
+   "boundary": [
+    "安装 clone 插件后的成功路径"
+   ],
+   "abnormal": [
+    "插件库缺失（未测）"
+   ],
+   "note": "真实克隆未执行"
+  },
+  {
+   "axis": "目录参数",
+   "normal": [
+    "绝对路径不存在目录"
+   ],
+   "boundary": [
+    "= 语法",
+    "父路径不存在/已存在（文档拒绝）"
+   ],
+   "abnormal": [
+    "相对路径（文档拒绝）"
+   ],
+   "note": "未真实执行"
+  },
+  {
+   "axis": "安全与网络",
+   "normal": [
+    "默认尝试 SSL 失败回退"
+   ],
+   "boundary": [
+    "REQUIRE SSL",
+    "REQUIRE NO SSL"
+   ],
+   "abnormal": [
+    "加密数据未用安全连接（文档报错）"
+   ],
+   "note": "未真实执行"
+  },
+  {
+   "axis": "version",
+   "normal": [
+    "8.0.22 基本语法与 REQUIRE SSL 解析"
+   ],
+   "boundary": [
+    "clone 插件 8.0.17+"
+   ],
+   "abnormal": [
+    "IPv6 地址格式/X Protocol/MySQL Router（文档不支持）"
+   ],
+   "note": "未发现 8.0.23+ 语法被误用"
+  }
+ ],
+ "combinable": [
+  "与 INSTALL PLUGIN clone、SHOW PLUGINS、mysql.plugin 组合",
+  "与 donor 用户 GRANT CLONE_ADMIN/BACKUP_ADMIN 等权限、keyring 加密数据交互",
+  "与重启行为（省略 DATA DIRECTORY 的远程克隆会自动重启）交互"
+ ],
+ "exclusive": [
+  "LOCAL 与 INSTANCE 互斥",
+  "未安装 clone 插件时任何 CLONE 报 1524",
+  "INSTANCE 中 DATA DIRECTORY 必须在 REQUIRE 之前",
+  "不支持 IPv6 地址字面量、X Protocol 端口、MySQL Router 连接"
+ ],
+ "version_limits": [
+  "clone 插件自 8.0.17 提供；8.0.22 实测 CLONE LOCAL/INSTANCE 语法被解析，未装插件报 1524",
+  "8.0.22 实测 REQUIRE SSL/NO SSL 与 DATA DIRECTORY 语法被接受，DATA DIRECTORY 必须在 REQUIRE 前",
+  "滚动手册中 CLONE 页无 8.0.23+ 新增语法标注（本批只核对了 8.0.22 实例的解析行为）",
+  "未发现需要列入排除表的 8.0.23+ CLONE 语法"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/install.json"
+  ],
+  "notes": "仅验证未安装 clone 插件时的 1524、语法缺目录 1064、DATA DIRECTORY/REQUIRE 顺序；真实本地/远程克隆未执行（按约束避免）"
+ },
+ "omissions": [
+  "未安装 clone 插件执行真实本地克隆",
+  "未执行远程克隆、donor 权限、加密要求、自动重启",
+  "未验证目录不存在/父路径/写权限等限制",
+  "未验证 IPv6/X Protocol/Router 限制"
+ ],
+ "next": [
+  "在专用一次性实例安装 clone 插件并做本地克隆（不动现有环境）",
+  "在测试集群验证远程克隆与 REQUIRE SSL",
+  "核对 8.0.22 发行说明中 clone 相关新增"
+ ],
+ "notes_for_integrator": "①CLONE 依赖 clone 插件，本实例未安装，报 1524；②8.0.22 实测 CLONE LOCAL/INSTANCE、REQUIRE SSL/NO SSL、DATA DIRECTORY 语法均被解析；③INSTANCE 中 DATA DIRECTORY 必须写在 REQUIRE 之前，否则 1064；④真实克隆涉及目录、重启、加密与远程权限，按约束未执行。",
+ "card": {
+  "form": "CLONE LOCAL DATA DIRECTORY [=] 'dir' | CLONE INSTANCE FROM 'user'@'host':port IDENTIFIED BY 'password' [DATA DIRECTORY [=] 'dir'] [REQUIRE [NO] SSL]",
+  "aliases": "-",
+  "axes": "模式=LOCAL|INSTANCE；目录=有 DATA DIRECTORY|无 DATA DIRECTORY|= 写法；安全=默认|REQUIRE SSL|REQUIRE NO SSL；插件=未加载|已加载；顺序=DATA DIRECTORY 在 REQUIRE 前|颠倒",
+  "variants": "把 LOCAL 改为 INSTANCE 并加入 DATA DIRECTORY/REQUIRE SSL，观察 1524 与语法解析；把 DATA DIRECTORY 与 REQUIRE 顺序颠倒观察 1064；去掉 LOCAL 目录观察 1064；安装 clone 插件后执行真实克隆观察数据与重启",
+  "check": "错误 1524/1064、clone 插件是否加载、克隆目录与数据一致性、recipient 是否重启",
+  "limits": "需 clone 插件；LOCAL 目录绝对且不存在；INSTANCE DATA DIRECTORY 在 REQUIRE 前；省略 DATA DIRECTORY 时替换数据并重启；IPv6/X Protocol/MySQL Router 不支持"
+ }
+}

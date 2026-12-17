@@ -1,0 +1,74 @@
+{
+  "id": "q06",
+  "title": "起点为 NULL 时结果为 NULL，与起点 0 的空串严格区分",
+  "intent": "起点参数写 NULL 必须返回 NULL；起点写 0 返回空串。消费者必须能区分这两种「没有结果」的情形。",
+  "hit": {
+    "args": [
+      "--package",
+      "F-str-substring",
+      "--case-cond",
+      "fac.shared.column-type=lvl.shared.column-type.binary-5",
+      "--case-cond",
+      "fac.F-str-substring.alias=lvl.F-str-substring.alias.substring",
+      "--case-cond",
+      "fac.F-str-substring.start-position=lvl.F-str-substring.start-position.null",
+      "--entity-cond",
+      "subject:function_call:^SUBSTRING\\(b, NULL\\)$",
+      "--with-steps"
+    ],
+    "must_include": [
+      "cas.F-str-substring.grid-binary-5.0057"
+    ],
+    "must_exclude": [
+      "cas.F-str-substring.grid-binary-5.0025"
+    ],
+    "expect_empty": false,
+    "step_facts": [
+      {
+        "step_id_endswith": ".s03",
+        "phase": "read",
+        "sql_contains": "SUBSTRING(b, NULL)",
+        "rows_contains": "\"t\": \"null\"",
+        "expected_contains": "\"t\": \"null\""
+      }
+    ]
+  },
+  "miss": {
+    "args": [
+      "--package",
+      "F-str-substring",
+      "--case-cond",
+      "fac.shared.column-type=lvl.shared.column-type.binary-5",
+      "--case-cond",
+      "fac.F-str-substring.alias=lvl.F-str-substring.alias.substring",
+      "--case-cond",
+      "fac.F-str-substring.start-position=lvl.F-str-substring.start-position.zero",
+      "--entity-cond",
+      "subject:function_call:^SUBSTRING\\(b, 0\\)$",
+      "--with-steps"
+    ],
+    "must_exclude": [
+      "cas.F-str-substring.grid-binary-5.0057"
+    ],
+    "must_include": [
+      "cas.F-str-substring.grid-binary-5.0025"
+    ],
+    "expect_empty": false,
+    "step_facts": [
+      {
+        "step_id_endswith": ".s03",
+        "phase": "read",
+        "rows_contains": "\"v\": \"\""
+      }
+    ]
+  },
+  "reverse": {
+    "case_ids": [
+      "cas.F-str-substring.grid-binary-5.0057",
+      "cas.F-str-substring.grid-binary-5.0025"
+    ]
+  },
+  "exclusion_basis": "起点等级 null 与 zero 互斥，且调用实体文本不同（SUBSTRING(b, NULL) 与 SUBSTRING(b, 0)）；两者实测分别是 NULL 单元格与空串单元格，不会互相冒充。",
+  "cannot_conclude": "只能推出「该样本下 pos 为 NULL 时 HEX 结果为 NULL、pos 为 0 时为空串」；不能推出长度参数为 NULL、被截取列本身为 NULL 时的行为（这两个组合在本库未覆盖，见 q10），也不能推出 NULL 传播在其它函数或表达式位置上的规则。",
+  "notes": "本库对 NULL 起点只测了省略长度与长度 0/1/-1 四种长度参数组合。"
+}

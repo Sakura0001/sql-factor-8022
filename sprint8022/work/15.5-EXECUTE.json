@@ -1,0 +1,748 @@
+{
+ "id": "15.5-EXECUTE",
+ "name": "EXECUTE",
+ "category": "预处理",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.5.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/execute.html",
+   "topic": "EXECUTE stmt_name [USING @var_name [, @var_name] ...] 语法、参数只能由用户变量提供、USING 变量数必须与占位符数一致、可多次执行"
+  },
+  {
+   "section": "15.5.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/prepare.html",
+   "topic": "8.0.22 起参数类型在准备时确定并保持、类型不匹配可能触发自动重新准备"
+  },
+  {
+   "section": "15.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/sql-prepared-statements.html",
+   "topic": "元数据变更触发重新准备、LIMIT 与 CALL 占位符支持、SQL 级预处理与客户端二进制协议的差异"
+  }
+ ],
+ "syntax": "EXECUTE stmt_name [USING @var_name [, @var_name] ...]；参数值只能来自用户变量，USING 中变量个数必须与语句中的 ? 个数完全一致；同一条预处理语句可多次执行，每次可传入不同变量或改变变量值；EXECUTE 自身没有 INTO 子句，需要把结果写入变量时应在被准备语句内部写 SELECT ... INTO @var",
+ "optional_items": [
+  {
+   "item": "USING @var_name [, ...]",
+   "meaning": "按顺序为语句中的 ? 绑定用户变量",
+   "range": "个数必须与占位符数一致，否则报 1210；无占位符语句带 USING 也报 1210",
+   "version": "8.0.22",
+   "source": "15.5.2"
+  },
+  {
+   "item": "多次执行",
+   "meaning": "同一语句可重复执行并更换参数值",
+   "range": "参数类型变化可能触发自动重新准备",
+   "version": "8.0.22",
+   "source": "15.5.1"
+  },
+  {
+   "item": "结果写入变量",
+   "meaning": "EXECUTE 没有 INTO 子句，需在被准备语句内部使用 SELECT ... INTO @var",
+   "range": "EXECUTE stmt INTO @var 报 1064",
+   "version": "8.0.22",
+   "source": "15.5.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "EXECUTE s1 USING @v",
+   "subject": "c1 的预处理语句 s1 与用户变量 @v",
+   "preconditions": [
+    "s1 已准备且含一个占位符",
+    "d.t 有 3 行"
+   ],
+   "setup": [
+    "PREPARE s1 FROM 'SELECT a FROM t WHERE a = ?'",
+    "SET @v = 2"
+   ],
+   "action": "EXECUTE s1 USING @v",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "SET @v = 3 后再次 EXECUTE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "参数数",
+     "replace": "两个占位符语句 EXECUTE s2 USING @a, @b",
+     "kind": "单因素"
+    },
+    {
+     "axis": "参数数",
+     "replace": "无占位符语句直接 EXECUTE s3",
+     "kind": "单因素"
+    },
+    {
+     "axis": "参数写法",
+     "replace": "EXECUTE p1 USING 1（字面量）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "参数写法",
+     "replace": "EXECUTE p1 USING ?（占位符作绑定值）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "参数写法",
+     "replace": "在存储过程内 EXECUTE s USING v（局部变量而非用户变量）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "返回行是否随变量变化",
+    "多参数是否按顺序绑定",
+    "无占位符语句是否可直接执行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "proves": "同一语句两次执行分别返回 2 与 3"
+    },
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      10,
+      11,
+      12
+     ],
+     "proves": "两个占位符按顺序绑定，返回 5.0"
+    },
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      13,
+      14,
+      15
+     ],
+     "proves": "无占位符语句不带 USING 即可执行"
+    },
+    {
+     "run": "work/evidence/F2/prepared-supp.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "EXECUTE p1 USING @v 正常绑定用户变量（1、'5'、NULL）；USING 1 与 USING ? 报 1064；过程内 EXECUTE s USING v（局部变量）在 CREATE 时报 1064，说明 USING 只接受 @ 用户变量"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.5-EXECUTE#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/ps-basic.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/F1/ps-basic.json",
+      "seq": 9
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/F1/ps-basic.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/F1/ps-basic.json",
+      "seq": 9
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "EXECUTE s1 USING @v"
+    ]
+   }
+  },
+  {
+   "form": "EXECUTE 的参数个数错误",
+   "subject": "USING 变量个数与占位符个数",
+   "preconditions": [
+    "存在含 0 个与 1 个占位符的语句"
+   ],
+   "setup": [
+    "PREPARE s3 FROM 'SELECT COUNT(*) FROM t'",
+    "PREPARE s7 FROM 'SELECT ?'"
+   ],
+   "action": "EXECUTE s7 USING @v",
+   "variations": [
+    {
+     "axis": "参数数",
+     "replace": "EXECUTE s7（缺少 USING）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "参数数",
+     "replace": "EXECUTE s7 USING @v, @v（过多）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "参数数",
+     "replace": "EXECUTE s3 USING @v（无占位符却带 USING）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误码是否为 1210（Incorrect arguments to EXECUTE）",
+    "数量正确时是否成功"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "无占位符语句带 USING、缺少 USING、USING 变量过多均报 1210；数量正确时返回 3"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.5-EXECUTE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "EXECUTE 的参数值与类型推导",
+   "subject": "用户变量的实际类型与派生类型",
+   "preconditions": [
+    "s21 已准备：'SELECT ? AS v, ? + 1 AS n'"
+   ],
+   "setup": [
+    "PREPARE s21 FROM 'SELECT ? AS v, ? + 1 AS n'"
+   ],
+   "action": "EXECUTE s21 USING @x, @x",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "SET @x = '5'（字符串）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "SET @y = 5（整数）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "SET @z = NULL",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "v 列与 n 列的返回值与类型",
+    "字符串参与算术时是否按派生类型计算",
+    "NULL 参数是否不触发重新准备"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67
+     ],
+     "proves": "字符串 '5' 执行返回 v='5'、n=6；整数 5 返回 v=5、n=6；NULL 返回两列均为 NULL"
+    },
+    {
+     "run": "work/evidence/F2/prepared-supp.json",
+     "seq": [
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105
+     ],
+     "proves": "SELECT ? + 1 在 @s='5' 时返回 6、@s='abc' 时返回 1 并告警 1292；CONCAT(?, 'x') 在 @s='a' 返回 ax、@s=5 返回 5x；说明 8.0.22 按派生类型处理实际值"
+    }
+   ],
+   "unknown": [
+    "参数类型在多次执行间变化是否触发自动重新准备未单独验证（本次两次执行的派生结果一致）"
+   ],
+   "branch_id": "15.5-EXECUTE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "EXECUTE 与结果写入变量",
+   "subject": "被准备语句内部的 SELECT ... INTO @var 与 EXECUTE 自身的 INTO",
+   "preconditions": [
+    "s10 已准备：'SELECT a INTO @out FROM t WHERE a = ?'"
+   ],
+   "setup": [
+    "PREPARE s10 FROM 'SELECT a INTO @out FROM t WHERE a = ?'",
+    "SET @v = 3"
+   ],
+   "action": "EXECUTE s10 USING @v",
+   "variations": [
+    {
+     "axis": "写法",
+     "replace": "EXECUTE s10 INTO @out2 USING @v（EXECUTE 自身 INTO）",
+     "kind": "负例"
+    },
+    {
+     "axis": "对照",
+     "replace": "执行后 SELECT @out 读取变量",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "语句内部 INTO 是否生效（@out 是否有值）",
+    "EXECUTE 自身 INTO 是否报 1064",
+    "未赋值的变量是否为 NULL"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      40,
+      41,
+      42,
+      43,
+      44
+     ],
+     "proves": "语句内部 SELECT ... INTO @out 生效（@out=3）；EXECUTE ... INTO @out2 USING @v 报 1064，@out2 保持 NULL"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.5-EXECUTE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "EXECUTE 未准备或已释放的名字",
+   "subject": "语句句柄是否存在",
+   "preconditions": [
+    "名字从未准备、已被 DEALLOCATE/DROP PREPARE、或同名 PREPARE 失败"
+   ],
+   "setup": [
+    "PREPARE s2 FROM 'SELECT SQRT(POW(?,2) + POW(?,2)) AS h'",
+    "DEALLOCATE PREPARE s2"
+   ],
+   "action": "EXECUTE s2",
+   "variations": [
+    {
+     "axis": "句柄",
+     "replace": "从未准备的名字 nope",
+     "kind": "负例"
+    },
+    {
+     "axis": "句柄",
+     "replace": "同名 PREPARE 失败后执行",
+     "kind": "负例"
+    },
+    {
+     "axis": "句柄",
+     "replace": "DROP PREPARE 之后执行",
+     "kind": "负例"
+    },
+    {
+     "axis": "会话",
+     "replace": "执行另一会话准备的语句",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "错误码是否为 1243（Unknown prepared statement handler）",
+    "错误信息中是否带语句名"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      20,
+      21,
+      32,
+      34,
+      35,
+      38,
+      39
+     ],
+     "proves": "未准备、已 DEALLOCATE、已 DROP PREPARE 以及同名 PREPARE 失败后的执行均报 1243 并带语句名"
+    },
+    {
+     "run": "work/evidence/F1/ps-scope.json",
+     "seq": [
+      19,
+      20
+     ],
+     "proves": "执行另一会话准备的语句报 1243"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.5-EXECUTE#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "EXECUTE 与 LIMIT / CALL 占位符",
+   "subject": "LIMIT 占位符与存储过程参数占位符",
+   "preconditions": [
+    "d.t 有 3 行",
+    "存在过程 pc(IN x INT, OUT y INT)"
+   ],
+   "setup": [
+    "PREPARE s17 FROM 'SELECT a FROM t ORDER BY a LIMIT ?'",
+    "CREATE PROCEDURE pc(IN x INT, OUT y INT) BEGIN SET y = x * 2; END"
+   ],
+   "action": "EXECUTE s17 USING @n",
+   "variations": [
+    {
+     "axis": "参数位置",
+     "replace": "CALL pc(?, @o)（IN 用占位符、OUT 用用户变量）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "参数位置",
+     "replace": "CALL pc(?, ?)（OUT 也用占位符）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "LIMIT 占位符是否生效",
+    "CALL 的 IN/OUT 占位符是否可用（8.0 起支持 OUT/INOUT 占位符）",
+    "OUT 变量是否被赋值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      55,
+      56,
+      57
+     ],
+     "proves": "LIMIT 占位符生效，返回前 2 行"
+    },
+    {
+     "run": "work/evidence/F1/ps-scope.json",
+     "seq": [
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47
+     ],
+     "proves": "CALL 的 IN 占位符与 OUT 用户变量可用（@o=42），OUT 也可使用占位符（@o2=42）"
+    }
+   ],
+   "unknown": [
+    "INOUT 参数与多结果集（CLIENT_MULTI_RESULTS）场景未测"
+   ],
+   "branch_id": "15.5-EXECUTE#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/ps-basic.json",
+      "seq": 57
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/F1/ps-basic.json",
+      "seq": 57
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "EXECUTE 与 LIMIT / CALL 占位符；动作：EXECUTE s17 USING @n"
+    ]
+   }
+  },
+  {
+   "form": "EXECUTE 与元数据变更",
+   "subject": "被准备语句引用的表结构变化",
+   "preconditions": [
+    "md 已准备：'SELECT a FROM t ORDER BY a'"
+   ],
+   "setup": [
+    "PREPARE md FROM 'SELECT a FROM t ORDER BY a'",
+    "EXECUTE md"
+   ],
+   "action": "ALTER TABLE t ADD COLUMN b INT",
+   "variations": [
+    {
+     "axis": "变更",
+     "replace": "加列后再次 EXECUTE（自动重新准备）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "变更",
+     "replace": "DROP TABLE 后再次 EXECUTE",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "加列后执行是否仍成功",
+    "表删除后是否报 1146"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-scope.json",
+     "seq": [
+      36,
+      37,
+      38,
+      39,
+      48,
+      49
+     ],
+     "proves": "ALTER TABLE 加列后已准备语句仍可执行（自动重新准备），DROP TABLE 后执行报 1146"
+    },
+    {
+     "run": "work/evidence/F2/prepared-supp.json",
+     "seq": [
+      106,
+      107,
+      108,
+      109,
+      110,
+      111
+     ],
+     "proves": "ALTER TABLE t ADD COLUMN b 后同一已准备 SELECT * 自动返回新列；DROP TABLE 后 EXECUTE 报 1146"
+    }
+   ],
+   "unknown": [
+    "视图或索引变更导致的重新准备未测"
+   ],
+   "branch_id": "15.5-EXECUTE#B7",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/ps-scope.json",
+      "seq": 38
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "EXECUTE 与元数据变更；动作：ALTER TABLE t ADD COLUMN b INT"
+    ]
+   }
+  },
+  {
+   "form": "EXECUTE stmt USING 非用户变量（负例）",
+   "subject": "USING 绑定的合法来源",
+   "preconditions": [
+    "已有 PREPARE p1 FROM 'SELECT ? AS x'",
+    "在会话中执行 EXECUTE"
+   ],
+   "setup": [
+    "PREPARE p1 FROM 'SELECT ? AS x'",
+    "SET @v=1"
+   ],
+   "action": "EXECUTE p1 USING 1",
+   "variations": [
+    {
+     "axis": "绑定来源",
+     "replace": "EXECUTE p1 USING ?",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "绑定来源",
+     "replace": "CREATE PROCEDURE px() BEGIN DECLARE v INT; PREPARE s FROM 'SELECT ?'; EXECUTE s USING v; END",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "绑定来源",
+     "replace": "EXECUTE p1 USING @v",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "字面量与 ? 在 EXECUTE USING 位置报 1064",
+    "局部变量也不能用于 EXECUTE USING（CREATE 时 1064）",
+    "只有 @ 用户变量可用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/prepared-supp.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "EXECUTE p1 USING 1、EXECUTE p1 USING ? 与在过程中 EXECUTE s USING v 均报 1064；用户变量 @v 可正常绑定"
+    }
+   ],
+   "unknown": [
+    "未测：用户变量值为 NULL/不同字符集时的绑定细节（已有 NULL 返回 NULL 的观察）"
+   ],
+   "branch_id": "15.5-EXECUTE#B8",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "参数个数",
+   "normal": [
+    "与占位符等量",
+    "无占位符且不带 USING"
+   ],
+   "boundary": [
+    "多占位符按顺序绑定"
+   ],
+   "abnormal": [
+    "缺少 USING（1210）",
+    "USING 过多（1210）",
+    "无占位符却带 USING（1210）"
+   ],
+   "note": "个数必须完全一致"
+  },
+  {
+   "axis": "参数值",
+   "normal": [
+    "整数",
+    "字符串",
+    "多变量"
+   ],
+   "boundary": [
+    "NULL",
+    "类型在多次执行间变化"
+   ],
+   "abnormal": [
+    "未赋值的用户变量"
+   ],
+   "note": "参数只能来自用户变量"
+  },
+  {
+   "axis": "结果处理",
+   "normal": [
+    "返回结果集",
+    "语句内部 SELECT ... INTO @var"
+   ],
+   "boundary": [
+    "CALL 的 OUT/INOUT 占位符"
+   ],
+   "abnormal": [
+    "EXECUTE 自身 INTO（1064）"
+   ],
+   "note": "EXECUTE 没有 INTO 子句"
+  },
+  {
+   "axis": "句柄状态",
+   "normal": [
+    "已准备",
+    "重复执行"
+   ],
+   "boundary": [
+    "刚被重新准备",
+    "刚被 DEALLOCATE"
+   ],
+   "abnormal": [
+    "未准备（1243）",
+    "已释放（1243）",
+    "另一会话的语句（1243）"
+   ],
+   "note": "错误信息带语句名"
+  },
+  {
+   "axis": "引用对象状态",
+   "normal": [
+    "表结构未变",
+    "加列后重新准备"
+   ],
+   "boundary": [
+    "LIMIT 与 CALL 占位符"
+   ],
+   "abnormal": [
+    "表已删除（1146）"
+   ],
+   "note": "元数据变更触发自动重新准备"
+  }
+ ],
+ "combinable": [
+  "可与 PREPARE / DEALLOCATE PREPARE / DROP PREPARE 组成完整流程",
+  "可与用户变量、存储过程参数占位符组合",
+  "可与事务、锁语句组合（被准备语句可以是 COMMIT）"
+ ],
+ "exclusive": [
+  "参数只能由用户变量提供，不能直接写字面量",
+  "EXECUTE 自身不能写 INTO",
+  "不能执行未准备或已释放的名字",
+  "不能跨会话执行"
+ ],
+ "version_limits": [
+  "15.5.1 手册明确：Beginning with MySQL 8.0.22 参数类型在首次准备时确定并在后续 EXECUTE 中保持（除非重新准备）——该行为正好落在目标版本",
+  "15.5 手册说明 CALL 的 OUT/INOUT 参数占位符支持自 MySQL 8.0 起可用（8.0.22 实测可用）",
+  "SQL 级预处理与客户端二进制协议（mysql_stmt_prepare）是两套接口，本条目只覆盖 SQL 级",
+  "8.0.22 实测：EXECUTE ... USING 只接受 @ 用户变量；USING 1、USING ?、过程内 USING 局部变量均报 1064",
+  "8.0.22 实测：SELECT ? + 1 对 @s='abc' 返回 1 并告警 1292；CONCAT(?, 'x') 接受字符串与整数"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F1/ps-basic.json",
+   "work/evidence/F1/ps-scope.json",
+   "work/evidence/F2/prepared-supp.json"
+  ],
+  "notes": "覆盖 USING 绑定、参数个数错误、类型推导、INTO 写法、句柄缺失、LIMIT/CALL 占位符与元数据变更；参数类型变化触发重新准备未单独验证；F2 补充：USING 只接受用户变量（字面量/?/局部变量均 1064）、参数类型推导结果、元数据重新准备（prepared-supp seq 7-15、96-111）"
+ },
+ "omissions": [
+  "未测：参数类型在多次执行间变化触发的自动重新准备",
+  "未测：INOUT 参数与多结果集",
+  "未测：视图或索引变更后的重新准备",
+  "未测：客户端二进制协议下的 EXECUTE（本条目不适用）"
+ ],
+ "next": [
+  "补类型变化触发重新准备的实测",
+  "补 INOUT 参数与多结果集场景",
+  "补被准备语句为 DDL 时的执行行为"
+ ],
+ "notes_for_integrator": "EXECUTE 语句自身不支持 INTO（run ps-basic.json seq 43 报 1064），需要写入变量时应在被准备语句内部写 SELECT ... INTO @var；CALL 的 OUT 占位符在 8.0.22 可用（run ps-scope.json seq 45-47）；F2 补充：EXECUTE USING 仅允许用户变量；8.0.22 参数类型推导与元数据重新准备已实测（prepared-supp）",
+ "card": {
+  "form": "EXECUTE 语句名 [USING @变量 [, @变量] ...]",
+  "aliases": "-",
+  "axes": "参数个数=与占位符等量|无占位符且不带 USING|缺少 USING|USING 过多|无占位符却带 USING；参数值=整数|字符串|NULL|类型变化；结果处理=返回结果集|语句内部 INTO @var|EXECUTE 自身 INTO|CALL 的 OUT 占位符；句柄状态=已准备|重复执行|已释放|未准备|另一会话；引用对象=表结构未变|加列后重新准备|表已删除；绑定来源=用户变量|字面量（1064）|占位符（1064）|局部变量（1064）；参数类型推导=数值运算|字符串 CONCAT",
+  "variants": "把 USING 变量个数改为缺少、过多与无占位符却带 USING，观察 1210；把参数值由整数改为字符串与 NULL，观察派生类型与返回值；把结果写入方式由语句内部 INTO 改为 EXECUTE 自身 INTO，观察 1064；把句柄改为未准备、已释放与另一会话的语句，观察 1243",
+  "check": "返回行与列值、错误码 1210/1243/1064/1146、@var 是否被赋值、重复执行是否随变量变化、元数据变更后是否仍可执行",
+  "limits": "参数只能来自用户变量且个数必须与占位符一致；EXECUTE 没有 INTO 子句；未准备或已释放报 1243；不能跨会话执行；8.0.22 起参数类型在准备时确定；USING 只接受 @ 用户变量，字面量/?/局部变量均 1064；SELECT ? + 1 对 abc 返回 1 并告警 1292"
+ }
+}

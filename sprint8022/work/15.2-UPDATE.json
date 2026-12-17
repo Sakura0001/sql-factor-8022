@@ -1,0 +1,1515 @@
+{
+ "id": "15.2-UPDATE",
+ "name": "UPDATE",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.2.17",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/update.html",
+   "topic": "单表 UPDATE 语法骨架、WITH 前缀、PARTITION、赋值从左到右（与标准 SQL 不同）、值未变则不更新、NOT NULL 置 NULL、生成列、LOW_PRIORITY/IGNORE、affected 只计实际变化、LIMIT 是 rows-matched 限制、ORDER BY 避免唯一键冲突、同表子查询限制与派生表绕行（derived_merge / NO_MERGE）、多表形式与外键、权限"
+  }
+ ],
+ "syntax": "[WITH cte[, ...]] UPDATE [LOW_PRIORITY] [IGNORE] table_reference [PARTITION (p[,p]...)] SET assignment_list [WHERE where_condition] [ORDER BY ...] [LIMIT row_count] ；assignment = col_name = value，value = expr | DEFAULT。table_reference 可以带别名；ORDER BY 与 LIMIT 仅单表可用。",
+ "optional_items": [
+  {
+   "item": "WITH",
+   "meaning": "定义可在 UPDATE 内引用的 CTE",
+   "range": "0..N 个",
+   "version": "8.0.22",
+   "source": "15.2.17 / 15.2.20"
+  },
+  {
+   "item": "LOW_PRIORITY",
+   "meaning": "等待无其它客户端读表",
+   "range": "只影响表级锁引擎",
+   "version": "8.0.22",
+   "source": "15.2.17"
+  },
+  {
+   "item": "IGNORE",
+   "meaning": "唯一键冲突的行不更新、转换错误改为取最近合法值",
+   "range": "解析阶段错误照常报错",
+   "version": "8.0.22",
+   "source": "15.2.17"
+  },
+  {
+   "item": "PARTITION (...)",
+   "meaning": "只检查列出的分区",
+   "range": "列出分区无匹配行时仍算成功（与 INSERT/REPLACE 不同）",
+   "version": "8.0.22",
+   "source": "15.2.17 / 26.5"
+  },
+  {
+   "item": "ORDER BY",
+   "meaning": "按顺序更新",
+   "range": "单表专用；可用于避免唯一键冲突",
+   "version": "8.0.22",
+   "source": "15.2.17"
+  },
+  {
+   "item": "LIMIT row_count",
+   "meaning": "rows-matched 限制",
+   "range": "找到 row_count 个满足 WHERE 的行即停，无论是否真的改变",
+   "version": "8.0.22",
+   "source": "15.2.17"
+  },
+  {
+   "item": "DEFAULT",
+   "meaning": "把列设为默认值",
+   "range": "生成列显式更新只允许 DEFAULT",
+   "version": "8.0.22",
+   "source": "15.2.17"
+  }
+ ],
+ "branches": [
+  {
+   "form": "UPDATE t SET a=11 WHERE id=1",
+   "subject": "t(id INT PRIMARY KEY, a INT, b INT, s VARCHAR(10) DEFAULT 'z') 的行",
+   "preconditions": [
+    "InnoDB",
+    "记录 sql_mode",
+    "默认连接标志（无 CLIENT_FOUND_ROWS）"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT, b INT, s VARCHAR(10) DEFAULT 'z') ENGINE=InnoDB",
+    "INSERT INTO t VALUES (1,10,100,'x'),(2,20,200,'y'),(3,30,300,'w')"
+   ],
+   "action": "UPDATE t SET a=11 WHERE id=1",
+   "variations": [
+    {
+     "axis": "谓词",
+     "replace": "UPDATE t SET b=b+1（无 WHERE，全部行）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "谓词",
+     "replace": "UPDATE t SET a=11 WHERE id=1（值未变）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "赋值",
+     "replace": "UPDATE t SET s=DEFAULT WHERE id=1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "赋值",
+     "replace": "UPDATE t SET a=(SELECT MAX(v) FROM u) WHERE id=1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "谓词",
+     "replace": "WITH cte AS (SELECT 2 AS x) UPDATE t SET a=77 WHERE id IN (SELECT x FROM cte)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "修饰符",
+     "replace": "UPDATE LOW_PRIORITY t SET a=1 WHERE id=3",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected 只计实际变化的行",
+    "值未变时 affected 是否为 0",
+    "DEFAULT 与子查询赋值的结果",
+    "WITH 前缀是否可用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/update-basic.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "单行更新 affected=1；无 WHERE 更新 3 行；值未变时 affected=0 且行不变"
+    },
+    {
+     "run": "work/evidence/E/update-basic.json",
+     "seq": [
+      63,
+      64,
+      74,
+      75,
+      76
+     ],
+     "proves": "WITH CTE 前缀可用；SET s=DEFAULT 写入 'z'；子查询赋值写入另一表的最大值；LOW_PRIORITY 被接受"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-update.json",
+     "seq": [
+      4,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "R1 显式断言：单行更新 affected=1；无 WHERE 更新 3 行；值未变 affected=0 且行不变"
+    }
+   ],
+   "unknown": [
+    "CLIENT_FOUND_ROWS 连接标志下 affected 的差异未测"
+   ],
+   "branch_id": "15.2-UPDATE#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/update-basic.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/E/update-basic.json",
+      "seq": 30
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 25
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 25
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UPDATE t SET a=11 WHERE id=1"
+    ]
+   }
+  },
+  {
+   "form": "UPDATE t SET a=a+1, b=a WHERE id=1",
+   "subject": "同一 SET 列表内的赋值顺序",
+   "preconditions": [
+    "单表赋值一般从左到右求值（与标准 SQL 不同）",
+    "多表更新不保证顺序"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT, b INT, s VARCHAR(10) DEFAULT 'z') ENGINE=InnoDB"
+   ],
+   "action": "UPDATE t SET a=a+1, b=a WHERE id=1",
+   "variations": [
+    {
+     "axis": "顺序",
+     "replace": "UPDATE t SET b=a, a=a+1 WHERE id=2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引用",
+     "replace": "UPDATE t SET a=a, b=a WHERE id=1（引用未变列）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "b 取的是更新后的 a 还是原值",
+    "两种顺序下 (a,b) 的最终值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/update-basic.json",
+     "seq": [
+      32,
+      33,
+      34,
+      35
+     ],
+     "proves": "SET a=a+1, b=a 时 b 取更新后的 a（(a,b)=(12,12)）；SET b=a, a=a+1 时 b 取原值（(21,20)）"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-update.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "R1 显式断言：SET a=a+1,b=a 得 (12,12)；SET b=a,a=a+1 得 (21,20)"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UPDATE#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/update-basic.json",
+      "seq": 32
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 27
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 27
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UPDATE t SET a=a+1, b=a WHERE id=1"
+    ]
+   }
+  },
+  {
+   "form": "UPDATE t SET a=a+1 ORDER BY id DESC LIMIT 1",
+   "subject": "更新顺序与行数上限",
+   "preconditions": [
+    "LIMIT 是 rows-matched 限制",
+    "ORDER BY 可避免唯一键冲突"
+   ],
+   "setup": [
+    "CREATE TABLE lm(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO lm VALUES (1,99),(2,99),(3,1)",
+    "CREATE TABLE dk(id INT PRIMARY KEY) ENGINE=InnoDB",
+    "INSERT INTO dk VALUES (1),(2)"
+   ],
+   "action": "UPDATE t SET a=a+1 ORDER BY id DESC LIMIT 1",
+   "variations": [
+    {
+     "axis": "限量",
+     "replace": "UPDATE lm SET v=99 ORDER BY id LIMIT 2（前两行已是 99）",
+     "kind": "边界"
+    },
+    {
+     "axis": "限量",
+     "replace": "UPDATE t SET a=a+1 LIMIT 1（无 ORDER BY）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "排序键",
+     "replace": "ORDER BY s DESC LIMIT 1（非索引列）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "唯一键",
+     "replace": "UPDATE dk SET id=id+1 与加 ORDER BY id DESC 对照",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "被更新的行与 affected",
+    "前两行值未变时是否继续更新第三行（rows-matched 语义）",
+    "无 ORDER BY 时更新哪一行",
+    "唯一键冲突时的 errno 与加 ORDER BY 后的结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/update-basic.json",
+     "seq": [
+      36,
+      37,
+      38,
+      39,
+      40,
+      41
+     ],
+     "proves": "ORDER BY id DESC LIMIT 1 只更新最大 id；LIMIT 2 命中前两行（值未变，affected=0）后停止，第三行 v=1 保持不变，证明 LIMIT 是 rows-matched 限制；LIMIT 1 与非索引列排序各更新 1 行"
+    },
+    {
+     "run": "work/evidence/E/update-basic.json",
+     "seq": [
+      42,
+      43,
+      44
+     ],
+     "proves": "UPDATE dk SET id=id+1 报 1062；加 ORDER BY id DESC 后成功，dk 变为 (2),(3)"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-update.json",
+     "seq": [
+      6,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37
+     ],
+     "proves": "R1 显式断言：ORDER BY+LIMIT 只更新目标行；自增主键直接加 1 报 1062，加 ORDER BY 后成功"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UPDATE#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "UPDATE ... ORDER BY id LIMIT n 的 LIMIT 按匹配行计数：LIMIT 2 命中前两行后停止，第三行 v=1 保持",
+     "UPDATE ... ORDER BY id DESC LIMIT 1 只更新最大 id 行",
+     "自增主键 UPDATE id=id+1 报 1062；加 ORDER BY id DESC 后成功并读回 id 2,3"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 33
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 31
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 35
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 36
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 32
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 34
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 35
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 37
+     }
+    ],
+    "basis": "R1 显式断言运行直接复测目标语义：seq31/32 证明 LIMIT 2 rows-matched；seq33/34 证明 DESC LIMIT 1 只改最大 id；seq35 显式 1062，seq36/37 显式成功与读回。",
+    "reviewed": "r2-highfreq-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "UPDATE nn SET v=NULL WHERE id=1",
+   "subject": "nn(id INT NOT NULL, v INT NOT NULL) 与 u(id PK, v UNIQUE) 的冲突与转换",
+   "preconditions": [
+    "严格模式默认开启",
+    "IGNORE 让唯一键冲突的行不更新、转换错误取最近合法值"
+   ],
+   "setup": [
+    "CREATE TABLE nn(id INT NOT NULL, v INT NOT NULL) ENGINE=InnoDB",
+    "INSERT INTO nn VALUES (1,1),(2,2)",
+    "CREATE TABLE u(id INT PRIMARY KEY, v INT, UNIQUE KEY uk(v)) ENGINE=InnoDB",
+    "INSERT INTO u VALUES (1,10),(2,20)"
+   ],
+   "action": "UPDATE nn SET v=NULL WHERE id=1",
+   "variations": [
+    {
+     "axis": "模式",
+     "replace": "SET SESSION sql_mode='' 后重试",
+     "kind": "单因素"
+    },
+    {
+     "axis": "冲突",
+     "replace": "UPDATE IGNORE u SET v=20 WHERE id=1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "冲突",
+     "replace": "去掉 IGNORE 的同一语句",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "转换",
+     "replace": "UPDATE IGNORE t SET a='x' WHERE id=1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "严格模式下的 errno（1048）",
+    "非严格模式写入的隐式默认值与警告",
+    "IGNORE 下冲突行是否保持原值且 affected=0",
+    "IGNORE 下转换错误写入的值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/update-basic.json",
+     "seq": [
+      45,
+      46,
+      47,
+      48
+     ],
+     "proves": "严格模式 NOT NULL 置 NULL 报 1048；非严格模式写入 0 并给 1048 警告"
+    },
+    {
+     "run": "work/evidence/E/update-basic.json",
+     "seq": [
+      50,
+      51,
+      52,
+      53,
+      54
+     ],
+     "proves": "IGNORE 下唯一键冲突的行不更新（u 保持 (1,10)）、affected=0 并给 1062 警告；去掉 IGNORE 报 1062；IGNORE 下 'x' 写入 0 并给 1366 警告"
+    }
+   ],
+   "unknown": [
+    "IGNORE 是否能降级锁等待超时或死锁未测"
+   ],
+   "branch_id": "15.2-UPDATE#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/update-basic.json",
+      "seq": 45
+     },
+     {
+      "run": "work/evidence/E/update-basic.json",
+      "seq": 47
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/E/update-basic.json",
+      "seq": 45
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UPDATE nn SET v=NULL WHERE id=1"
+    ]
+   }
+  },
+  {
+   "form": "UPDATE g SET v=5, gc=DEFAULT WHERE id=1",
+   "subject": "生成列 gc（STORED，AS (v*2)）",
+   "preconditions": [
+    "生成列显式更新只允许 DEFAULT"
+   ],
+   "setup": [
+    "CREATE TABLE g(id INT PRIMARY KEY, v INT, gc INT AS (v*2) STORED) ENGINE=InnoDB",
+    "INSERT INTO g(id,v) VALUES (1,1)"
+   ],
+   "action": "UPDATE g SET v=5, gc=DEFAULT WHERE id=1",
+   "variations": [
+    {
+     "axis": "生成列",
+     "replace": "UPDATE g SET gc=99 WHERE id=1",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "生成列",
+     "replace": "只更新 v 不提 gc",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "生成列的重算值",
+    "显式非 DEFAULT 的 errno（3105）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/update-basic.json",
+     "seq": [
+      55,
+      56,
+      57
+     ],
+     "proves": "写 DEFAULT 得到 gc=10；显式写 99 报 3105"
+    },
+    {
+     "run": "work/evidence/E2/update-delete-extra.json",
+     "seq": [
+      46,
+      47,
+      48,
+      49,
+      50
+     ],
+     "proves": "VIRTUAL 生成列随基列更新重算为 12；UPDATE ... gv=DEFAULT 允许且 affected=0；gv=12 显式赋值报 3105（表上另有非唯一索引 kg(gv)）"
+    },
+    {
+     "run": "work/evidence/R2/dml/r2-update-extras.json",
+     "seq": [
+      5,
+      6,
+      7
+     ],
+     "proves": "目标 UPDATE 写 DEFAULT 后同运行读回 gc=10；显式非 DEFAULT 更新生成列报 3105"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UPDATE#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "UPDATE g SET v=5, gc=DEFAULT WHERE id=1 成功，读回 id=1,v=5,gc=10",
+     "显式 UPDATE g SET gc=99 WHERE id=1 报 3105"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/dml/r2-update-extras.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-update-extras.json",
+      "seq": 7
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml/r2-update-extras.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-update-extras.json",
+      "seq": 7
+     }
+    ],
+    "basis": "R2 新运行：seq5 为目标 UPDATE（expect_errno=0），seq6 为同运行写入后 SELECT 读回并显式 expect_rows=[[1,5,10]]；seq7 显式 3105。",
+    "reviewed": "r2-highfreq-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "UPDATE pt PARTITION (p0) SET v=99",
+   "subject": "分区表 pt 的指定分区",
+   "preconditions": [
+    "只检查列出的分区",
+    "列出分区无匹配行时仍算成功"
+   ],
+   "setup": [
+    "CREATE TABLE pt(id INT, v INT) ENGINE=InnoDB PARTITION BY RANGE(id) (PARTITION p0 VALUES LESS THAN (3), PARTITION p1 VALUES LESS THAN (6))",
+    "INSERT INTO pt VALUES (1,1),(2,2),(3,3),(4,4)"
+   ],
+   "action": "UPDATE pt PARTITION (p0) SET v=99",
+   "variations": [
+    {
+     "axis": "条件",
+     "replace": "UPDATE pt PARTITION (p1) SET v=77 WHERE id=1（条件命中其它分区的行）",
+     "kind": "边界"
+    },
+    {
+     "axis": "分区名",
+     "replace": "UPDATE pt PARTITION (p9) SET v=1",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "只更新列出分区的行",
+    "列出分区无匹配行时是否成功且不影响其它分区",
+    "未知分区的 errno（1735）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/update-basic.json",
+     "seq": [
+      58,
+      59,
+      60,
+      61,
+      62
+     ],
+     "proves": "PARTITION (p0) 只更新 id 1、2；PARTITION (p1) WHERE id=1 成功但无行被更新（p0 的行不受影响）；未知分区报 1735"
+    },
+    {
+     "run": "work/evidence/R2/dml/r2-update-extras.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "PARTITION (p0) 更新只影响 p0 行并读回；p1 条件未命中时状态不变；未知分区 1735"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UPDATE#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "UPDATE pt PARTITION (p0) SET v=99 只更新 p0 的 id 1、2，p1 行 3、4 不变",
+     "UPDATE pt PARTITION (p1) SET v=77 WHERE id=1 成功但不改变任何行",
+     "未知分区 PARTITION (p9) 报 1735"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/dml/r2-update-extras.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-update-extras.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-update-extras.json",
+      "seq": 14
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml/r2-update-extras.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-update-extras.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/dml/r2-update-extras.json",
+      "seq": 14
+     }
+    ],
+    "basis": "R2 新运行：seq10 目标 UPDATE 后 seq11 同运行读回显式 expect_rows 证明仅 p0 行变化；seq12/13 证明 p1 条件不命中时状态不变；seq14 显式 1735。",
+    "reviewed": "r2-highfreq-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "UPDATE t SET a=1 WHERE id IN (SELECT id FROM t)",
+   "subject": "同表子查询与派生表绕行",
+   "preconditions": [
+    "不能更新表又在子查询里直接选它",
+    "派生表绕行需要强制物化（derived_merge=off 或 NO_MERGE 提示）"
+   ],
+   "setup": [
+    "CREATE TABLE items(id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, wholesale DECIMAL(6,2) NOT NULL DEFAULT 0.00, retail DECIMAL(6,2) NOT NULL DEFAULT 0.00, quantity BIGINT NOT NULL DEFAULT 0) ENGINE=InnoDB",
+    "INSERT INTO items(wholesale,retail,quantity) VALUES (100.00,150.00,50),(100.00,120.00,200)"
+   ],
+   "action": "UPDATE t SET a=1 WHERE id IN (SELECT id FROM t)",
+   "variations": [
+    {
+     "axis": "绕行",
+     "replace": "UPDATE items, (SELECT id FROM items WHERE quantity < 100) AS discounted SET items.retail = items.retail * 0.9 WHERE items.id = discounted.id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "绕行",
+     "replace": "派生表内再嵌同表子查询（手册示例）",
+     "kind": "边界"
+    },
+    {
+     "axis": "物化",
+     "replace": "加 /*+ NO_MERGE(discounted) */ 或 SET SESSION optimizer_switch='derived_merge=off'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "同表子查询的 errno（1093）",
+    "单层派生表在 derived_merge=on 下是否可用",
+    "嵌套派生表在 derived_merge=on 下的 errno",
+    "NO_MERGE 提示与 derived_merge=off 下是否成功"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/update-basic.json",
+     "seq": [
+      65
+     ],
+     "proves": "同表子查询报 1093"
+    },
+    {
+     "run": "work/evidence/E/update-basic.json",
+     "seq": [
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72
+     ],
+     "proves": "单层派生表在 derived_merge=on、NO_MERGE 提示、derived_merge=off 三种情况下都成功更新 items"
+    },
+    {
+     "run": "work/evidence/E/update-basic.json",
+     "seq": [
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92
+     ],
+     "proves": "嵌套派生表（派生表内再选同表）在 derived_merge=on 下报 1093；加 NO_MERGE 提示或 derived_merge=off 后成功执行"
+    },
+    {
+     "run": "work/evidence/E2/update-delete-extra.json",
+     "seq": [
+      53,
+      54
+     ],
+     "proves": "手册第三种绕行：把子查询移入表引用列表并项目列，不经 IN/EXISTS，UPDATE 成功只改命中行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UPDATE#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/update-basic.json",
+      "seq": 65
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/E/update-basic.json",
+      "seq": 65
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UPDATE t SET a=1 WHERE id IN (SELECT id FROM t)"
+    ]
+   }
+  },
+  {
+   "form": "UPDATE tr SET v=v+1 WHERE id=1（带 BEFORE/AFTER UPDATE 触发器）",
+   "subject": "tr 表的触发器与值未变的情形",
+   "preconditions": [
+    "tr 上有 BEFORE UPDATE 与 AFTER UPDATE 触发器"
+   ],
+   "setup": [
+    "CREATE TABLE tr(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO tr VALUES (1,10),(2,20)",
+    "CREATE TABLE tlog(seq INT AUTO_INCREMENT PRIMARY KEY, ev VARCHAR(10), id INT, oldv INT, newv INT) ENGINE=InnoDB",
+    "CREATE TRIGGER tr_bu BEFORE UPDATE ON tr FOR EACH ROW INSERT INTO tlog(ev,id,oldv,newv) VALUES ('BU', OLD.id, OLD.v, NEW.v)",
+    "CREATE TRIGGER tr_au AFTER UPDATE ON tr FOR EACH ROW INSERT INTO tlog(ev,id,oldv,newv) VALUES ('AU', OLD.id, OLD.v, NEW.v)"
+   ],
+   "action": "UPDATE tr SET v=v+1 WHERE id=1",
+   "variations": [
+    {
+     "axis": "值变化",
+     "replace": "UPDATE tr SET v=v WHERE id=2（值未变）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "UPDATE vw SET v=33 WHERE id=1（可更新视图）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "自增",
+     "replace": "UPDATE ai SET id=100 WHERE id=1 后再 INSERT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "触发器日志的顺序与 OLD/NEW",
+    "值未变时触发器是否仍触发、affected 是否为 0",
+    "视图更新是否落到基表",
+    "显式改自增列后新插入的 id"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/update-basic.json",
+     "seq": [
+      77,
+      78,
+      79
+     ],
+     "proves": "值变化时触发 BU、AU 且 affected=1；值未变时 affected=0 但 BU、AU 仍然触发（tlog 记录 oldv=newv=20）"
+    },
+    {
+     "run": "work/evidence/E/update-basic.json",
+     "seq": [
+      80,
+      81,
+      82,
+      83,
+      84
+     ],
+     "proves": "可更新视图的 UPDATE 落到基表；把自增列改成 100 后新插入得到 id=101"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-update.json",
+     "seq": [
+      11,
+      12,
+      13,
+      38,
+      39,
+      40,
+      41
+     ],
+     "proves": "R1 显式断言：值变化与未变化都触发 BU/AU；日志为 BU/AU 各两条"
+    }
+   ],
+   "unknown": [
+    "值未变时触发器仍触发与手册“不更新该行”的表述是否矛盾，需主模型复核"
+   ],
+   "branch_id": "15.2-UPDATE#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/update-basic.json",
+      "seq": 77
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 38
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 38
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UPDATE tr SET v=v+1 WHERE id=1（带 BEFORE/AFTER UPDATE 触发器）"
+    ]
+   }
+  },
+  {
+   "form": "UPDATE uv SET a=6 WHERE id=1（VIRTUAL 生成列与 gv 上索引）",
+   "subject": "VIRTUAL 生成列的重算、DEFAULT 与显式值",
+   "preconditions": [
+    "uv(id INT PRIMARY KEY, a INT, gv INT AS (a*2) VIRTUAL, KEY kg(gv))",
+    "初始 (1,5)"
+   ],
+   "setup": [
+    "CREATE TABLE uv(id INT PRIMARY KEY, a INT, gv INT AS (a*2) VIRTUAL, KEY kg (gv)) ENGINE=InnoDB",
+    "INSERT INTO uv(id,a) VALUES (1,5)"
+   ],
+   "action": "UPDATE uv SET a=6 WHERE id=1",
+   "variations": [
+    {
+     "axis": "目标列",
+     "replace": "UPDATE uv SET gv=DEFAULT WHERE id=1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "值",
+     "replace": "UPDATE uv SET gv=12 WHERE id=1",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "gv 是否从 10 重算为 12",
+    "gv=DEFAULT 的 affected",
+    "gv=12 的 3105"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/update-delete-extra.json",
+     "seq": [
+      46,
+      47,
+      48,
+      49,
+      50
+     ],
+     "proves": "更新 a=6 后 gv 自动为 12；SET gv=DEFAULT 成功 affected=0；SET gv=12 报 3105"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-update.json",
+     "seq": [
+      15,
+      42,
+      43,
+      44,
+      45
+     ],
+     "proves": "R1 显式断言：更新 a=6 后 gv=12；SET gv=DEFAULT 成功；SET gv=12 报 3105"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UPDATE#B9",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/update-delete-extra.json",
+      "seq": 46
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 42
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 42
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UPDATE uv SET a=6 WHERE id=1（VIRTUAL 生成列与 gv 上索引）"
+    ]
+   }
+  },
+  {
+   "form": "UPDATE items, (SELECT id, retail/wholesale AS markup, quantity FROM items) AS discounted SET items.retail=items.retail*2 WHERE discounted.markup>=1.3 AND discounted.quantity<100 AND items.id=discounted.id",
+   "subject": "同表子查询的第三种绕行（不带 IN/EXISTS）",
+   "preconditions": [
+    "items 两行；retail/wholesale 比率 >=1.3 且 quantity<100 的行"
+   ],
+   "setup": [
+    "CREATE TABLE items(id INT PRIMARY KEY, wholesale INT, retail INT, quantity INT) ENGINE=InnoDB",
+    "INSERT INTO items VALUES (1,100,150,10),(2,100,120,5)"
+   ],
+   "action": "UPDATE items, (SELECT id, retail/wholesale AS markup, quantity FROM items) AS discounted SET items.retail=items.retail*2 WHERE discounted.markup>=1.3 AND discounted.quantity<100 AND items.id=discounted.id",
+   "variations": [
+    {
+     "axis": "绕行形式",
+     "replace": "使用 IN (SELECT ... FROM items)",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "投影列",
+     "replace": "把 markup 换成 wholesale=100 的条件",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno 1093 与成功情况的对比",
+    "命中行 retail 是否翻倍",
+    "affected"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/update-delete-extra.json",
+     "seq": [
+      53,
+      54
+     ],
+     "proves": "派生表作为表引用且不带 IN/EXISTS 时 UPDATE 成功，只把 id=1 的 retail 从 150 改为 300"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-update.json",
+     "seq": [
+      17,
+      46,
+      47
+     ],
+     "proves": "R1 显式断言：派生表作为表引用不带 IN/EXISTS 时只更新 id=1，retail 150→300"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UPDATE#B10",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/update-delete-extra.json",
+      "seq": 53
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 46
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 46
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UPDATE items, (SELECT id, retail/wholesale AS markup, quantity FROM items) AS discounted SET items.retail=items.retail*2 WHERE discounted.markup>=1.3 AND discounted.quantity<100 AND items.id=discounted.id"
+    ]
+   }
+  },
+  {
+   "form": "UPDATE ul SET v=11 WHERE id=1（c2 事务未提交）",
+   "subject": "UPDATE 的行锁与 READ COMMITTED 可见性（两连接）",
+   "preconditions": [
+    "c2 autocommit=0 执行 UPDATE",
+    "c3 使用 READ COMMITTED"
+   ],
+   "setup": [
+    "CREATE TABLE ul(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO ul VALUES (1,10),(2,20)"
+   ],
+   "action": "UPDATE ul SET v=11 WHERE id=1",
+   "variations": [
+    {
+     "axis": "隔离级别",
+     "replace": "c3 改为 REPEATABLE READ 后 SELECT 同 id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "其它行",
+     "replace": "c3 更新 id=2",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "c3 是否看到旧值 10",
+    "performance_schema.data_locks 的锁类型/模式",
+    "c3 更新 id=2 是否被阻塞",
+    "c2 COMMIT 后 c3 是否看到 11"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/update-delete-extra.json",
+     "seq": [
+      57,
+      58,
+      59,
+      60,
+      61,
+      62
+     ],
+     "proves": "c2 未提交 UPDATE 后 c3(READ COMMITTED) 仍读到旧值 10；data_locks 显示 TABLE IX 与 RECORD X,REC_NOT_GAP；c3 更新 id=2 不阻塞；c2 提交后 c3 读到 (1,11),(2,0)"
+    }
+   ],
+   "unknown": [
+    "未测：范围条件与唯一键范围更新产生的间隙锁（gap lock）差异"
+   ],
+   "branch_id": "15.2-UPDATE#B11",
+   "citation": "observed"
+  },
+  {
+   "form": "UPDATE al AS x SET x.v=5 WHERE x.id=1",
+   "subject": "单表 UPDATE 的表别名",
+   "preconditions": [
+    "al(id INT PRIMARY KEY, v INT)"
+   ],
+   "setup": [
+    "CREATE TABLE al(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO al VALUES (1,1),(2,2)"
+   ],
+   "action": "UPDATE al AS x SET x.v=5 WHERE x.id=1",
+   "variations": [
+    {
+     "axis": "省略 AS",
+     "replace": "UPDATE al x SET x.v=5 WHERE x.id=1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "别名写错",
+     "replace": "UPDATE al AS x SET x.v=5 WHERE y.id=1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno",
+    "affected",
+    "SELECT id,v FROM al ORDER BY id"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-update.json",
+     "seq": [
+      48,
+      49
+     ],
+     "proves": "R1 显式断言：单表别名 UPDATE 将 id=1 更新为 5，id=2 保持 2"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UPDATE#B12",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 48
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 48
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UPDATE al AS x SET x.v=5 WHERE x.id=1"
+    ]
+   }
+  },
+  {
+   "form": "UPDATE al SET v=9 WHERE id=99（无匹配行）",
+   "subject": "UPDATE 无匹配行",
+   "preconditions": [
+    "al(id INT PRIMARY KEY, v INT)"
+   ],
+   "setup": [
+    "CREATE TABLE al(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO al VALUES (1,1),(2,2)"
+   ],
+   "action": "UPDATE al SET v=9 WHERE id=99",
+   "variations": [
+    {
+     "axis": "命中一行",
+     "replace": "UPDATE al SET v=9 WHERE id=1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "值不变",
+     "replace": "UPDATE al SET v=5 WHERE id=1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno=0",
+    "affected=0",
+    "SELECT id,v FROM al 是否完全不变"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-update.json",
+     "seq": [
+      50,
+      51
+     ],
+     "proves": "R1 显式断言：无匹配行时 UPDATE 成功且 affected=0，表不变"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UPDATE#B13",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 50
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 50
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UPDATE al SET v=9 WHERE id=99（无匹配行）"
+    ]
+   }
+  },
+  {
+   "form": "UPDATE dd SET v=DEFAULT WHERE id=1",
+   "subject": "UPDATE 恢复列默认值",
+   "preconditions": [
+    "dd(id INT PRIMARY KEY, v INT DEFAULT 7)"
+   ],
+   "setup": [
+    "CREATE TABLE dd(id INT PRIMARY KEY, v INT DEFAULT 7)",
+    "INSERT INTO dd VALUES (1,5)"
+   ],
+   "action": "UPDATE dd SET v=DEFAULT WHERE id=1",
+   "variations": [
+    {
+     "axis": "显式值",
+     "replace": "UPDATE dd SET v=9 WHERE id=1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "无默认值列",
+     "replace": "UPDATE dd SET id=DEFAULT WHERE id=1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected",
+    "SELECT id,v FROM dd 是否恢复为 7"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-update.json",
+     "seq": [
+      52,
+      53
+     ],
+     "proves": "R1 显式断言：UPDATE v=DEFAULT 将 id=1 的 v 恢复为列默认值 7"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UPDATE#B14",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 52
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update.json",
+      "seq": 52
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UPDATE dd SET v=DEFAULT WHERE id=1"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "赋值",
+   "normal": [
+    "常量",
+    "表达式",
+    "DEFAULT",
+    "子查询"
+   ],
+   "boundary": [
+    "引用同 SET 列表中已更新的列",
+    "引用未变列"
+   ],
+   "abnormal": [
+    "生成列显式非 DEFAULT"
+   ],
+   "note": "单表赋值从左到右"
+  },
+  {
+   "axis": "谓词",
+   "normal": [
+    "主键等值",
+    "范围",
+    "无 WHERE"
+   ],
+   "boundary": [
+    "命中但值未变",
+    "不命中"
+   ],
+   "abnormal": [
+    "同表子查询"
+   ],
+   "note": "同表子查询 1093"
+  },
+  {
+   "axis": "限量与顺序",
+   "normal": [
+    "ORDER BY + LIMIT",
+    "LIMIT"
+   ],
+   "boundary": [
+    "命中行值未变时的 rows-matched",
+    "非索引列排序"
+   ],
+   "abnormal": [
+    "唯一键递增冲突"
+   ],
+   "note": "LIMIT 是 rows-matched 限制"
+  },
+  {
+   "axis": "冲突与转换",
+   "normal": [
+    "无冲突",
+    "IGNORE"
+   ],
+   "boundary": [
+    "NOT NULL 置 NULL"
+   ],
+   "abnormal": [
+    "唯一键冲突",
+    "非法值",
+    "越界"
+   ],
+   "note": "IGNORE 下冲突行不更新"
+  },
+  {
+   "axis": "分区",
+   "normal": [
+    "省略",
+    "命中"
+   ],
+   "boundary": [
+    "列出分区无匹配行"
+   ],
+   "abnormal": [
+    "未知分区"
+   ],
+   "note": "无匹配行仍算成功"
+  },
+  {
+   "axis": "对象",
+   "normal": [
+    "InnoDB 表",
+    "可更新视图",
+    "带触发器"
+   ],
+   "boundary": [
+    "生成列",
+    "自增列"
+   ],
+   "abnormal": [
+    "派生表目标（多表形式）"
+   ],
+   "note": "自增列被显式改大后计数跟随"
+  },
+  {
+   "axis": "模式",
+   "normal": [
+    "严格",
+    "非严格"
+   ],
+   "boundary": [
+    "非严格下 NOT NULL 置 NULL"
+   ],
+   "abnormal": [
+    "严格模式下非法值"
+   ],
+   "note": "非严格写隐式默认值并给警告"
+  },
+  {
+   "axis": "绕行",
+   "normal": [
+    "单层派生表"
+   ],
+   "boundary": [
+    "嵌套派生表"
+   ],
+   "abnormal": [
+    "derived_merge=on 下的嵌套派生表"
+   ],
+   "note": "嵌套派生表需 NO_MERGE 或 derived_merge=off"
+  },
+  {
+   "axis": "生成列",
+   "normal": [
+    "STORED 显式 DEFAULT",
+    "VIRTUAL 由基列重算"
+   ],
+   "boundary": [
+    "带索引的 VIRTUAL 生成列"
+   ],
+   "abnormal": [
+    "显式非 DEFAULT 赋值 3105"
+   ],
+   "note": "STORED/VIRTUAL 都不能显式赋非 DEFAULT 值"
+  },
+  {
+   "axis": "并发与锁",
+   "normal": [
+    "单连接"
+   ],
+   "boundary": [
+    "两连接未提交 UPDATE"
+   ],
+   "abnormal": [
+    "READ COMMITTED 下仍见旧值"
+   ],
+   "note": "唯一键等值更新持 X,REC_NOT_GAP；提交前不可见"
+  }
+ ],
+ "combinable": [
+  "可与 WITH/CTE、PARTITION、IGNORE、LOW_PRIORITY、ORDER BY+LIMIT、触发器、生成列、自增列组合",
+  "可与多表形式组合（见 15.2-UPDATE-MULTI-TABLE）",
+  "可与 VIRTUAL 生成列、派生表绕行、两连接锁/READ COMMITTED、外键 ON UPDATE 级联组合"
+ ],
+ "exclusive": [
+  "不能在子查询里直接选被更新的表",
+  "生成列显式更新只允许 DEFAULT"
+ ],
+ "version_limits": [
+  "单表赋值从左到右求值，第二个赋值看到的是更新后的值（与标准 SQL 不同）",
+  "UPDATE IGNORE（含带 ORDER BY 的）被标为语句复制不安全",
+  "refman/8.0 的 update.html 未标注 8.0.23 及之后新增语法",
+  "VIRTUAL 生成列随基列更新自动重算，显式赋值非 DEFAULT 报 3105，DEFAULT 允许（E2 update-delete seq 46-50）",
+  "同表子查询的第三种绕行（把子查询投影为派生表且不使用 IN/EXISTS）在 8.0.22 可用（E2 update-delete seq 53-54）",
+  "两连接下唯一键等值 UPDATE 持 X,REC_NOT_GAP 记录锁；READ COMMITTED 下另一连接未提交前读到旧值，提交后读到新值（E2 seq 57-62）"
+ ],
+ "exclusions": [
+  {
+   "feature": "不可见列 INVISIBLE",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-23.html",
+   "note": "8.0.22 无 INVISIBLE 列语法（1064）"
+  },
+  {
+   "feature": "EXCEPT 与 INTERSECT 集合运算用于 UPDATE 子查询",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-31.html",
+   "note": "8.0.22 报 1064"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/E/update-basic.json",
+   "work/evidence/E2/update-delete-extra.json",
+   "work/evidence/R1/E-dml/r1-update.json"
+  ],
+  "notes": "覆盖 WHERE/无 WHERE、affected 只计变化、赋值顺序、ORDER BY+LIMIT 与 rows-matched、唯一键冲突与 ORDER BY、NOT NULL 置 NULL（严格与非严格）、IGNORE、生成列、分区、WITH、同表子查询与单层/嵌套派生表绕行、DEFAULT、子查询赋值、LOW_PRIORITY、触发器（含值未变）、视图、自增列更新；E2 新增覆盖 VIRTUAL 生成列与索引、第三种同表子查询绕行、两连接行锁与 READ COMMITTED 可见性"
+ },
+ "omissions": [
+  "未测：CLIENT_FOUND_ROWS 下的 affected",
+  "未测：IGNORE 是否能降级锁等待超时或死锁",
+  "未测：MyISAM 上 LOW_PRIORITY 的等待行为",
+  "未测：范围/间隙锁的细粒度组合"
+ ],
+ "next": [
+  "补两连接下范围更新与间隙锁",
+  "补 CLIENT_FOUND_ROWS 连接与 VIRTUAL 生成列更多边界"
+ ],
+ "notes_for_integrator": "需要复核：手册称“把列设为当前值时 MySQL 会注意到并且不更新它”，实测值未变时 affected=0 但 BEFORE/AFTER UPDATE 触发器仍然触发（update-basic.json seq 78-79）。另：多表 UPDATE 的 ORDER BY/LIMIT 禁用报 1221，而多表 DELETE 报 1064。 E2 补充：VIRTUAL 生成列与索引更新、第三种绕行、两连接 X,REC_NOT_GAP 锁与 RC 可见性（E2 update-delete seq 46-62）。",
+ "card": {
+  "form": "[WITH cte] UPDATE [LOW_PRIORITY] [IGNORE] t [[AS] a] [PARTITION (p)] SET col=expr[,col=expr...] [WHERE cond] [ORDER BY keys] [LIMIT n]",
+  "aliases": "UPDATE SET",
+  "axes": "赋值=常量|表达式|DEFAULT|子查询|引用已更新列|生成列；谓词=主键|范围|无WHERE|命中未变|不命中|同表子查询；限量=ORDER BY加LIMIT|LIMIT|非索引排序|唯一键递增；冲突=无|唯一键|IGNORE；转换=NOT NULL置NULL|非法值|越界；分区=省略|命中|无匹配|未知分区；对象=InnoDB|视图|触发器|自增列；绕行=单层派生表|嵌套派生表|NO_MERGE；生成列类型=STORED|VIRTUAL|带索引 VIRTUAL；并发=单连接|两连接 READ COMMITTED",
+  "variants": "比较 SET a=a+1,b=a 与反向赋值；唯一键递增时切换 ASC 与 DESC；LIMIT 2 命中前两行且值未变以验证 rows-matched；把 NOT NULL 列置 NULL 在严格与非严格模式各跑一次；嵌套派生表在 derived_merge=on 与 NO_MERGE 下对照；值未变时观察触发器是否触发；更新带索引 VIRTUAL 生成列并分别尝试 DEFAULT 与显式值；把子查询投影到派生表且不使用 IN/EXISTS；两连接观察 UPDATE 未提交时的 READ COMMITTED 读取与 data_locks",
+  "check": "记录匹配数、实际变化数（affected）、警告、触发器日志 OLD/NEW、出错前后行镜像、分区归属与自增计数；核对 VIRTUAL 重算 12、3105、data_locks 模式与提交后可见性",
+  "limits": "affected 只计实际变化的行（CLIENT_FOUND_ROWS 会改变）；LIMIT 是 rows-matched 限制；同表子查询报 1093，嵌套派生表需 NO_MERGE 或 derived_merge=off；生成列显式赋值限 DEFAULT（3105）；IGNORE 下冲突行不更新；列出分区无匹配行仍算成功；VIRTUAL 生成列自动重算、显式非 DEFAULT 仍 3105；第三种派生表绕行可用；唯一键等值更新持 X,REC_NOT_GAP"
+ }
+}

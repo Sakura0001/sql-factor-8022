@@ -1,0 +1,412 @@
+{
+ "id": "15.6-FETCH",
+ "name": "FETCH",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.6.6.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/fetch.html",
+   "topic": "FETCH [[NEXT] FROM] cursor_name INTO var_name [, var_name] ... 语法；取下一行并推进游标；列数必须与变量个数匹配；没有更多行时产生 SQLSTATE 02000 的 No Data 条件；其它操作（如 SELECT 或另一个 FETCH）也可能触发同一条件，需要区分时把操作放进自己的 BEGIN...END 块"
+  },
+  {
+   "section": "15.6.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/cursors.html",
+   "topic": "标准 read_loop 写法：FETCH + NOT FOUND 处理器 + LEAVE"
+  },
+  {
+   "section": "15.6.7.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/declare-handler.html",
+   "topic": "NOT FOUND 处理器与 CONTINUE/EXIT 处理器的区别"
+  }
+ ],
+ "syntax": "FETCH [[NEXT] FROM] cursor_name INTO var_name [, var_name] ...。从已打开的游标取下一行并把各列存入变量，然后推进游标指针；NEXT 与 FROM 都是可选的；INTO 必需且变量个数必须与 SELECT 的列数一致；游标必须处于打开状态；没有更多行时产生 SQLSTATE '02000' 的 No Data 条件——有处理器时被处理器捕获，没有处理器时报 1329；其它操作（SELECT ... INTO 无行、另一个游标的 FETCH）也可能触发同一个 NOT FOUND 条件。",
+ "optional_items": [
+  {
+   "item": "NEXT",
+   "meaning": "可选关键字",
+   "range": "省略后语义相同",
+   "version": "8.0.22",
+   "source": "15.6.6.3"
+  },
+  {
+   "item": "FROM",
+   "meaning": "可选关键字",
+   "range": "FETCH c INTO ...、FETCH FROM c INTO ...、FETCH NEXT FROM c INTO ... 三种写法等价",
+   "version": "8.0.22",
+   "source": "15.6.6.3"
+  },
+  {
+   "item": "INTO var_name 列表",
+   "meaning": "接收列值的变量",
+   "range": "必需（省略报 1064）；个数必须与列数一致（不一致报 1328）；类型按变量声明转换，不匹配时报错",
+   "version": "8.0.22",
+   "source": "15.6.6.3"
+  }
+ ],
+ "branches": [
+  {
+   "form": "FETCH c INTO v1, v2",
+   "subject": "从已打开的游标取下一行",
+   "preconditions": [
+    "游标已 OPEN",
+    "记录每次 FETCH 的取值"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, data VARCHAR(16)) ENGINE=InnoDB",
+    "INSERT INTO t1 VALUES (1,'a'),(2,'b'),(3,'c')"
+   ],
+   "action": "CREATE PROCEDURE pf1() BEGIN DECLARE v1 INT; DECLARE v2 VARCHAR(16); DECLARE c CURSOR FOR SELECT id, data FROM t1 ORDER BY id; OPEN c; FETCH c INTO v1, v2; SET @a = CONCAT(v1,':',v2); FETCH NEXT FROM c INTO v1, v2; SET @b = CONCAT(v1,':',v2); FETCH FROM c INTO v1, v2; SET @c = CONCAT(v1,':',v2); CLOSE c; END",
+   "variations": [
+    {
+     "axis": "写法",
+     "replace": "FETCH NEXT FROM c INTO ... / FETCH FROM c INTO ...",
+     "kind": "单因素"
+    },
+    {
+     "axis": "遍历",
+     "replace": "read_loop: LOOP FETCH ... IF done THEN LEAVE read_loop; END IF; ... END LOOP",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列数",
+     "replace": "FETCH 的变量个数与 SELECT 列数不一致",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "FETCH c（不写 INTO）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "类型",
+     "replace": "把 VARCHAR 列 FETCH 进 INT 变量",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "三种写法等价，依次取到 1:a、2:b、3:c（按 ORDER BY 顺序）",
+    "标准 read_loop 读完三行后累加得到 6",
+    "变量个数与列数不一致报 1328 Incorrect number of FETCH variables",
+    "不写 INTO 报 1064",
+    "列类型与变量类型不匹配时报错（1366 Incorrect integer value）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/cursor-open-fetch-close.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      37,
+      38,
+      39,
+      73
+     ],
+     "proves": "三种 FETCH 写法依次取到 1:a、2:b、3:c；变量个数错配报 1328；缺 INTO 报 1064；read_loop 读完三行累加 6；SHOW CREATE PROCEDURE 保留定义"
+    },
+    {
+     "run": "work/evidence/S2/declare-cursor.json",
+     "seq": [
+      15,
+      16
+     ],
+     "proves": "把 VARCHAR 列 FETCH 进 INT 变量时在 FETCH 处报 1366 Incorrect integer value"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-FETCH#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "FETCH <游标未打开 / 已关闭 / 越过末尾>",
+   "subject": "游标状态与末尾行为",
+   "preconditions": [
+    "分别构造未打开、已关闭、读完三种状态"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, data VARCHAR(16)) ENGINE=InnoDB",
+    "INSERT INTO t1 VALUES (1,'a'),(2,'b'),(3,'c')",
+    "CREATE TABLE tempty(id INT PRIMARY KEY) ENGINE=InnoDB"
+   ],
+   "action": "CREATE PROCEDURE pf6() BEGIN DECLARE v INT; DECLARE done INT DEFAULT 0; DECLARE c CURSOR FOR SELECT id FROM t1 ORDER BY id; DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = 1; OPEN c; FETCH c INTO v; FETCH c INTO v; FETCH c INTO v; SET @v3 = v; FETCH c INTO v; SET @done = done; SET @v4 = v; CLOSE c; END",
+   "variations": [
+    {
+     "axis": "末尾",
+     "replace": "没有 NOT FOUND 处理器时越过末尾",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "对从未打开的游标 FETCH",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "对已 CLOSE 的游标 FETCH",
+     "kind": "单因素"
+    },
+    {
+     "axis": "结果集",
+     "replace": "空表上 FETCH",
+     "kind": "单因素"
+    },
+    {
+     "axis": "处理器",
+     "replace": "其它语句（SELECT ... INTO 无行）触发同一个 NOT FOUND 条件",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "三次 FETCH 取到三行，第四次越过末尾触发 NOT FOUND：处理器把 done 置 1，变量保持上一行的值 3",
+    "没有处理器时越过末尾报 1329 No data - zero rows fetched, selected, or processed",
+    "对未打开或已关闭的游标 FETCH 报 1326 Cursor is not open",
+    "空表第一次 FETCH 就触发 NOT FOUND（done=1）",
+    "SELECT ... INTO 无行同样触发 NOT FOUND 处理器（done=1），说明需要把操作放进独立块来区分"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/cursor-open-fetch-close.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48
+     ],
+     "proves": "越过末尾时处理器置 done=1 且变量保持 3；无处理器报 1329；未打开与已关闭游标 FETCH 均报 1326；空表第一次 FETCH 触发 NOT FOUND；SELECT INTO 无行也触发同一 NOT FOUND 处理器"
+    }
+   ],
+   "unknown": [
+    "未测：把每个 FETCH 放进独立 BEGIN...END 块并各自声明处理器来区分来源（手册推荐写法）"
+   ],
+   "branch_id": "15.6-FETCH#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "FETCH（多游标独立块 / WHILE 遍历 / 变量遮蔽列 / 遍历中删除行 / 函数内遍历）",
+   "subject": "NOT FOUND 条件的来源区分与遍历写法",
+   "preconditions": [
+    "两个游标各自放在独立的 BEGIN...END 块并各自声明处理器"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, data VARCHAR(16)) ENGINE=InnoDB",
+    "INSERT INTO t1 VALUES (1,'a'),(2,'b'),(3,'c')"
+   ],
+   "action": "CREATE PROCEDURE pf13() BEGIN DECLARE a INT; DECLARE b INT; DECLARE da INT DEFAULT 0; DECLARE db INT DEFAULT 0; DECLARE c1 CURSOR FOR SELECT id FROM t1 WHERE id = 1; DECLARE c2 CURSOR FOR SELECT id FROM t1 ORDER BY id DESC; OPEN c1; OPEN c2; BEGIN DECLARE CONTINUE HANDLER FOR NOT FOUND SET da = 1; FETCH c1 INTO a; FETCH c1 INTO a; END; BEGIN DECLARE CONTINUE HANDLER FOR NOT FOUND SET db = 1; FETCH c2 INTO b; END; SET @r = CONCAT(a,':',b,':',da,':',db); CLOSE c1; CLOSE c2; END",
+   "variations": [
+    {
+     "axis": "条件来源",
+     "replace": "两个游标都不越界（两个处理器都不触发）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "遍历",
+     "replace": "WHILE NOT done DO FETCH ... END WHILE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名字解析",
+     "replace": "游标 SELECT 的列名与局部变量同名",
+     "kind": "单因素"
+    },
+    {
+     "axis": "并发修改",
+     "replace": "第一次 FETCH 之后 DELETE 掉下一行，再 FETCH",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "存储函数内 read_loop 遍历后 RETURN",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "把每个 FETCH 放进各自的 BEGIN...END 块并各自声明处理器后，c1 越界只触发 da（1），c2 的 db 保持 0——可以区分 NOT FOUND 的来源",
+    "两个游标都未越界时两个处理器都不触发（da=0、db=0）",
+    "WHILE NOT done 写法可以正确遍历并累加（total=6）",
+    "游标 SELECT 中与局部变量同名的列引用被解释为变量：SELECT id FROM t1 取到的是变量值 99",
+    "第一次 FETCH 之后删除下一行，再 FETCH 仍然取到被删的那一行（2）",
+    "函数内 read_loop 遍历后 RETURN（删除后的表剩 1、3，累加为 4）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/cursor-supp.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "两个游标各自独立块与处理器时 c1 越界只置 da=1、db=0；都不越界时两者都为 0；WHILE 遍历累加 6；变量遮蔽列时 FETCH 得到 99；FETCH 后删除下一行仍取到 2；函数内遍历返回 4"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-FETCH#B3",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "写法",
+   "normal": [
+    "FETCH c INTO",
+    "FETCH FROM c INTO",
+    "FETCH NEXT FROM c INTO"
+   ],
+   "boundary": [
+    "NEXT 与 FROM 都省略"
+   ],
+   "abnormal": [
+    "缺 INTO 1064"
+   ],
+   "note": "三种写法等价"
+  },
+  {
+   "axis": "列数",
+   "normal": [
+    "变量个数与列数一致"
+   ],
+   "boundary": [
+    "单列",
+    "多列"
+   ],
+   "abnormal": [
+    "个数不一致 1328"
+   ],
+   "note": "必须在 FETCH 处匹配"
+  },
+  {
+   "axis": "游标状态",
+   "normal": [
+    "已打开"
+   ],
+   "boundary": [
+    "读完全部行"
+   ],
+   "abnormal": [
+    "未打开 1326",
+    "已关闭 1326",
+    "未声明 1324"
+   ],
+   "note": "FETCH 要求游标已打开"
+  },
+  {
+   "axis": "末尾行为",
+   "normal": [
+    "有 NOT FOUND 处理器（CONTINUE）"
+   ],
+   "boundary": [
+    "空表",
+    "变量保持上一次的值"
+   ],
+   "abnormal": [
+    "无处理器 1329"
+   ],
+   "note": "SQLSTATE 02000"
+  },
+  {
+   "axis": "条件来源",
+   "normal": [
+    "FETCH 越界"
+   ],
+   "boundary": [
+    "另一个游标的 FETCH"
+   ],
+   "abnormal": [
+    "SELECT ... INTO 无行也会触发同一处理器"
+   ],
+   "note": "手册提醒需要用独立块区分"
+  },
+  {
+   "axis": "类型",
+   "normal": [
+    "类型匹配"
+   ],
+   "boundary": [
+    "数值转字符串"
+   ],
+   "abnormal": [
+    "VARCHAR 进 INT 变量 1366"
+   ],
+   "note": "按变量声明类型转换"
+  }
+ ],
+ "combinable": [
+  "与 DECLARE CURSOR / OPEN / CLOSE 组成生命周期",
+  "与 DECLARE CONTINUE HANDLER FOR NOT FOUND + LEAVE 组成标准 read_loop",
+  "与 LOOP/WHILE/REPEAT 组合遍历",
+  "与 SELECT ... INTO、另一个游标的 FETCH 组合观察 NOT FOUND 条件来源",
+  "与 DECLARE HANDLER 声明顺序组合：变量 → 游标 → 处理器；F2 conditions seq 54-56 在同一过程内声明游标后再声明 NOT FOUND 处理器并 OPEN/FETCH/CLOSE"
+ ],
+ "exclusive": [
+  "INTO 必需，变量个数必须与 SELECT 列数一致",
+  "FETCH 只能作用于已打开的游标",
+  "游标只能单向推进，不能回退或跳过行",
+  "FETCH 越界产生的 NOT FOUND 条件与其它语句产生的同类条件无法仅靠处理器区分"
+ ],
+ "version_limits": [
+  "8.0.22 中变量个数错配报 1328，缺 INTO 报 1064，游标未打开报 1326，越界无处理器报 1329",
+  "8.0.22 中越界时变量保持上一次 FETCH 的值（不会被清空）",
+  "8.0.22 中 SELECT ... INTO 无行与 FETCH 越界触发同一个 NOT FOUND 处理器"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S2/cursor-open-fetch-close.json",
+   "work/evidence/S2/declare-cursor.json",
+   "work/evidence/S2/cursor-supp.json",
+   "work/evidence/F2/conditions.json"
+  ],
+  "notes": "已实测：三种 FETCH 写法、标准 read_loop、变量个数错配 1328、缺 INTO 1064、越界有/无处理器、变量保持上一次的值、未打开与已关闭 1326、空表、SELECT INTO 触发同一 NOT FOUND、类型不匹配 1366。未实测：独立块内各自处理器区分条件来源、两个游标交替 FETCH 的条件来源 补充实测（cursor-supp.json）：两个游标各用独立块与处理器可区分 NOT FOUND 来源、WHILE 遍历、变量遮蔽列、遍历中删除行、函数内遍历。"
+ },
+ "omissions": [
+  "未展开：把每个 FETCH 放进独立 BEGIN...END 块并各自声明处理器的写法",
+  "未展开：两个游标交替 FETCH 时 NOT FOUND 条件的归属",
+  "未展开：FETCH 期间底层表被并发修改"
+ ],
+ "next": [
+  "补测独立块 + 独立处理器区分条件来源",
+  "补测两个游标交替 FETCH 时的 NOT FOUND 归属"
+ ],
+ "notes_for_integrator": "-",
+ "card": {
+  "form": "FETCH [NEXT FROM] 游标 INTO 变量列表",
+  "aliases": "-",
+  "axes": "列数=匹配|错配；位置=首行|中间行|末尾之后；状态=已打开|未打开|已关闭；写法=FETCH c|FETCH FROM c|FETCH NEXT FROM c|缺 INTO；末尾=有 NOT FOUND 处理器|无处理器；类型=匹配|不匹配",
+  "variants": "改变列数，对比匹配与错配；改变位置，对比首行、中间行与末尾之后；改变游标状态，对比已打开、未打开与已关闭；改变写法，对比三种等价写法与缺 INTO；改变末尾处理，对比有无 NOT FOUND 处理器",
+  "check": "记录每次 FETCH 绑定的值、变量是否保持上一次的值、NOT FOUND 是否触发、错误码 1328/1326/1329/1064/1366",
+  "limits": "存储程序内使用；INTO 必需且个数必须匹配；游标必须已打开；NOT FOUND 条件可能由其它语句触发"
+ }
+}

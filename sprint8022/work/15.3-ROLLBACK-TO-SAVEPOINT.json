@@ -1,0 +1,613 @@
+{
+ "id": "15.3-ROLLBACK-TO-SAVEPOINT",
+ "name": "ROLLBACK TO SAVEPOINT",
+ "category": "事务与锁",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.3.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/savepoint.html",
+   "topic": "ROLLBACK [WORK] TO [SAVEPOINT] identifier 语法、部分回滚不终止事务、晚于该点的保存点被删除、InnoDB 不释放内存中记录的行锁、错误 1305"
+  },
+  {
+   "section": "15.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/commit.html",
+   "topic": "与完整 ROLLBACK/COMMIT 的边界：完整回滚与提交会删除全部保存点"
+  },
+  {
+   "section": "17.7.2.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/innodb-transaction-isolation-levels.html",
+   "topic": "行锁与隔离级别对回滚到保存点后锁保留的影响（未逐级实测）"
+  }
+ ],
+ "syntax": "ROLLBACK [WORK] TO [SAVEPOINT] identifier；回滚到指定保存点但不终止当前事务；保存点之后做的修改被撤销；比该保存点更晚设置的保存点被删除；InnoDB 不释放保存点之后记录在内存中的行锁（新插入行的锁随 undo 释放）；保存点不存在时报 ERROR 1305 (42000): SAVEPOINT identifier does not exist",
+ "optional_items": [
+  {
+   "item": "WORK",
+   "meaning": "可选关键字，InnoDB 支持",
+   "range": "ROLLBACK WORK TO SAVEPOINT 名",
+   "version": "8.0.22",
+   "source": "15.3.4"
+  },
+  {
+   "item": "SAVEPOINT 关键字",
+   "meaning": "可省略，直接写保存点名称",
+   "range": "ROLLBACK TO 名",
+   "version": "8.0.22",
+   "source": "15.3.4"
+  },
+  {
+   "item": "identifier",
+   "meaning": "目标保存点名称，需与 SAVEPOINT 时一致（含反引号引用）",
+   "range": "不存在/已释放/已被更早回滚删除的名称报 1305",
+   "version": "8.0.22",
+   "source": "15.3.4"
+  }
+ ],
+ "branches": [
+  {
+   "form": "ROLLBACK TO SAVEPOINT s1",
+   "subject": "c1 事务中保存点 s1 之后的写入（行 11）",
+   "preconditions": [
+    "c1 处于显式事务中",
+    "d.t 为 InnoDB"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "INSERT INTO t VALUES (10)",
+    "SAVEPOINT s1",
+    "INSERT INTO t VALUES (11)"
+   ],
+   "action": "ROLLBACK TO SAVEPOINT s1",
+   "variations": [
+    {
+     "axis": "写法",
+     "replace": "ROLLBACK WORK TO SAVEPOINT s1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "写法",
+     "replace": "ROLLBACK TO s1（省略 SAVEPOINT 关键字）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "回滚到更早的保存点 a1（其后的 a2 被删除）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称大小写",
+     "replace": "SAVEPOINT SpA 后用 ROLLBACK TO SAVEPOINT spa",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "哪些行被撤销、哪些保留",
+    "事务是否仍在进行（能否继续写入并提交）",
+    "更晚的保存点是否被删除"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "回滚到 s1 后 11 被撤销、10 保留，事务未结束可继续写入并提交"
+    },
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      28,
+      29,
+      30
+     ],
+     "proves": "ROLLBACK WORK TO SAVEPOINT w1 与省略 SAVEPOINT 关键字的 ROLLBACK TO w1 均被接受"
+    },
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      36,
+      37,
+      38,
+      39
+     ],
+     "proves": "回滚到更早的 a1 后，晚于它的 a2 被删除，再 ROLLBACK TO SAVEPOINT a2 报 1305"
+    },
+    {
+     "run": "work/evidence/F2/tx-locks-supp.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "SPA/SpA 大小写不同仍回滚成功，行数从 3 变 2"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-ROLLBACK-TO-SAVEPOINT#B1",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/savepoint.json",
+      "seq": 11
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ROLLBACK TO SAVEPOINT s1"
+    ]
+   }
+  },
+  {
+   "form": "ROLLBACK TO SAVEPOINT <不存在或已释放的名称>",
+   "subject": "保存点状态：不存在、已 RELEASE、已被更早回滚删除、已被 COMMIT/ROLLBACK 清除",
+   "preconditions": [
+    "c1 处于或已离开事务"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "SAVEPOINT s1",
+    "RELEASE SAVEPOINT s1"
+   ],
+   "action": "ROLLBACK TO SAVEPOINT s1",
+   "variations": [
+    {
+     "axis": "状态",
+     "replace": "从未创建的名称 nope",
+     "kind": "负例"
+    },
+    {
+     "axis": "状态",
+     "replace": "已被 RELEASE 的名称",
+     "kind": "负例"
+    },
+    {
+     "axis": "状态",
+     "replace": "COMMIT 之后回滚到事务内的保存点 w1",
+     "kind": "负例"
+    },
+    {
+     "axis": "状态",
+     "replace": "完整 ROLLBACK 之后回滚到 sp2",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "错误码是否为 1305",
+    "错误信息是否为 SAVEPOINT identifier does not exist",
+    "事务状态是否受影响"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      24,
+      25,
+      26
+     ],
+     "proves": "RELEASE 后的 s1 与从未存在的 nope 均报 1305"
+    },
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      41,
+      42,
+      43,
+      44,
+      45,
+      46
+     ],
+     "proves": "COMMIT 或完整 ROLLBACK 之后回滚到事务内保存点报 1305"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-ROLLBACK-TO-SAVEPOINT#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/savepoint.json",
+      "seq": 25
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/F1/savepoint.json",
+      "seq": 25
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ROLLBACK TO SAVEPOINT <不存在或已释放的名称>；动作：ROLLBACK TO SAVEPOINT s1"
+    ]
+   }
+  },
+  {
+   "form": "ROLLBACK TO SAVEPOINT spx（行锁保留）",
+   "subject": "c1 在保存点前后对同一行的更新，以及 c2 对该行的更新等待",
+   "preconditions": [
+    "c2 设置 innodb_lock_wait_timeout=2",
+    "d.t(a INT PRIMARY KEY)",
+    "记录行值变化"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "UPDATE t SET a=100 WHERE a=1",
+    "SAVEPOINT spx",
+    "UPDATE t SET a=101 WHERE a=1"
+   ],
+   "action": "ROLLBACK TO SAVEPOINT spx",
+   "variations": [
+    {
+     "axis": "锁类型",
+     "replace": "保存点前用 SELECT ... FOR UPDATE 取得行锁",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行状态",
+     "replace": "保存点后插入新行再回滚（新行锁随 undo 释放）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "并发",
+     "replace": "c2 改为只读 SELECT（一致性读不阻塞）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "回滚后行值是否恢复到保存点前",
+    "c2 对同一行的 UPDATE 是否仍被阻塞（1205）",
+    "c1 COMMIT 后 c2 是否可更新"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57
+     ],
+     "proves": "回滚到 spx 后行值恢复为 100，但 c2 对该行的 UPDATE 仍超时 1205，说明行锁未随回滚释放；c1 COMMIT 后 c2 更新成功"
+    }
+   ],
+   "unknown": [
+    "保存点后新插入行的锁是否随 undo 释放未单独验证",
+    "FOR UPDATE 与一致性读的对照未执行"
+   ],
+   "branch_id": "15.3-ROLLBACK-TO-SAVEPOINT#B3",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/savepoint.json",
+      "seq": 53
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ROLLBACK TO SAVEPOINT spx（行锁保留）"
+    ]
+   }
+  },
+  {
+   "form": "ROLLBACK TO SAVEPOINT 与存储函数/触发器层级",
+   "subject": "函数 f1 内保存点 inner_sp 与外层 outer_sp",
+   "preconditions": [
+    "c1 处于显式事务中"
+   ],
+   "setup": [
+    "CREATE FUNCTION f1() RETURNS INT DETERMINISTIC BEGIN SAVEPOINT inner_sp; RETURN 1; END",
+    "START TRANSACTION",
+    "SAVEPOINT outer_sp"
+   ],
+   "action": "ROLLBACK TO SAVEPOINT inner_sp",
+   "variations": [
+    {
+     "axis": "层级",
+     "replace": "ROLLBACK TO SAVEPOINT outer_sp（外层）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "程序类型",
+     "replace": "触发器内保存点 tsp",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "内层保存点在函数结束后是否报 1305",
+    "外层保存点是否仍可回滚"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      60,
+      61,
+      62,
+      63
+     ],
+     "proves": "函数结束后回滚到 inner_sp 报 1305，外层 outer_sp 仍可回滚"
+    },
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      65,
+      66,
+      67
+     ],
+     "proves": "触发器结束后回滚到 tsp 报 1305"
+    },
+    {
+     "run": "work/evidence/F2/tx-locks-supp.json",
+     "seq": [
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43
+     ],
+     "proves": "函数内同名 SAVEPOINT s1 回滚自身层级，外层 s1 之后仍可回滚且行数从 3 变 2"
+    },
+    {
+     "run": "work/evidence/F2/tx-locks-supp.json",
+     "seq": [
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+     ],
+     "proves": "函数内 ROLLBACK TO SAVEPOINT outer_sp（外层保存点）在 CALL 时报 1305"
+    },
+    {
+     "run": "work/evidence/F2/tx-locks-supp.json",
+     "seq": [
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56
+     ],
+     "proves": "触发器内 ROLLBACK TO SAVEPOINT tsp 成功且外层保存点仍可用"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-ROLLBACK-TO-SAVEPOINT#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/savepoint.json",
+      "seq": 62
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/F1/savepoint.json",
+      "seq": 62
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ROLLBACK TO SAVEPOINT 与存储函数/触发器层级；动作：ROLLBACK TO SAVEPOINT inner_sp"
+    ]
+   }
+  },
+  {
+   "form": "ROLLBACK TO SAVEPOINT 在自动提交下的表现",
+   "subject": "无显式事务时保存点是否可回滚",
+   "preconditions": [
+    "c1 autocommit=1 且无活动事务"
+   ],
+   "setup": [
+    "SAVEPOINT sp3"
+   ],
+   "action": "ROLLBACK TO SAVEPOINT sp3",
+   "variations": [
+    {
+     "axis": "事务状态",
+     "replace": "SET autocommit=0 后设置并回滚",
+     "kind": "单因素"
+    },
+    {
+     "axis": "事务状态",
+     "replace": "START TRANSACTION 后设置并回滚",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "是否报 1305",
+    "事务状态是否被改变"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      47,
+      48
+     ],
+     "proves": "autocommit=1 且无事务时 SAVEPOINT 虽被接受，但 ROLLBACK TO SAVEPOINT sp3 报 1305"
+    }
+   ],
+   "unknown": [
+    "autocommit=0 下保存点回滚未单独执行"
+   ],
+   "branch_id": "15.3-ROLLBACK-TO-SAVEPOINT#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/savepoint.json",
+      "seq": 48
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/F1/savepoint.json",
+      "seq": 48
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ROLLBACK TO SAVEPOINT 在自动提交下的表现；动作：ROLLBACK TO SAVEPOINT sp3"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "目标保存点状态",
+   "normal": [
+    "存在且为最新",
+    "存在但更早"
+   ],
+   "boundary": [
+    "已被更早回滚删除",
+    "函数/触发器层级内的保存点"
+   ],
+   "abnormal": [
+    "不存在（1305）",
+    "已 RELEASE（1305）",
+    "已被 COMMIT/完整 ROLLBACK 清除（1305）"
+   ],
+   "note": "错误码统一为 1305"
+  },
+  {
+   "axis": "写法",
+   "normal": [
+    "ROLLBACK TO SAVEPOINT 名",
+    "ROLLBACK WORK TO SAVEPOINT 名",
+    "ROLLBACK TO 名"
+   ],
+   "boundary": [
+    "反引号引用名称"
+   ],
+   "abnormal": [
+    "拼错关键字或名称未引用"
+   ],
+   "note": "WORK 与 SAVEPOINT 关键字均可省略"
+  },
+  {
+   "axis": "保存点相对位置",
+   "normal": [
+    "回滚到最新保存点",
+    "回滚到更早保存点（删除其后保存点）"
+   ],
+   "boundary": [
+    "回滚到事务第一条写入之前"
+   ],
+   "abnormal": [
+    "回滚到其他事务/会话的保存点（不存在）"
+   ],
+   "note": "回滚到更早点会删除其后的保存点"
+  },
+  {
+   "axis": "锁与并发",
+   "normal": [
+    "回滚后行值恢复",
+    "行锁保留导致 c2 更新 1205"
+   ],
+   "boundary": [
+    "c1 COMMIT 后 c2 更新成功",
+    "保存点后新插入行的锁随 undo 释放"
+   ],
+   "abnormal": [
+    "把回滚到保存点误认为释放全部锁"
+   ],
+   "note": "InnoDB 不释放保存点之后记录在内存中的行锁"
+  }
+ ],
+ "combinable": [
+  "可与 SAVEPOINT / RELEASE SAVEPOINT 组合",
+  "可与 InnoDB 行锁、FOR UPDATE、LOCK IN SHARE MODE 组合",
+  "可与存储函数和触发器的保存点层级组合",
+  "可与 autocommit=0 的隐式事务组合"
+ ],
+ "exclusive": [
+  "与不带 TO 的 ROLLBACK 不同：不终止事务",
+  "不能撤销非事务表写入与 DDL",
+  "回滚到保存点不释放全部行锁，不能当作解锁手段"
+ ],
+ "version_limits": [
+  "15.3.4 手册未标注该语句在 8.0.23 及之后有新增语法项；本条目按 8.0.22 实测",
+  "错误码 1305（42000）SAVEPOINT identifier does not exist 在 8.0.22 保持不变",
+  "InnoDB 支持 ROLLBACK 的可选 WORK 关键字",
+  "8.0.22 实测：保存点名称大小写不敏感；函数/触发器保存点层级独立，函数内引用外层保存点报 1305"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F1/savepoint.json",
+   "work/evidence/F2/tx-locks-supp.json"
+  ],
+  "notes": "覆盖部分回滚、写法变体、1305 的四种来源、行锁保留与并发等待、函数/触发器层级、自动提交下的失效；F2 补充：保存点名称大小写不敏感、函数/触发器独立保存点层级、函数引用外层保存点 1305（tx-locks-supp seq 27-56）"
+ },
+ "omissions": [
+  "未测：保存点后新插入行的锁是否随 undo 释放",
+  "未测：FOR UPDATE 与一致性读在回滚到保存点后的差异",
+  "未测：SERIALIZABLE/READ COMMITTED 下的锁保留差异",
+  "未测：非 InnoDB 引擎下回滚到保存点的行为"
+ ],
+ "next": [
+  "补保存点后插入新行再回滚时的锁行为",
+  "补不同隔离级别下回滚到保存点后的锁保留对照",
+  "补 XA 事务中保存点回滚的行为"
+ ],
+ "notes_for_integrator": "17.7.2.1 innodb-transaction-isolation-levels.html 若要作为锁保留分支的依据，需要补 source/subpages.tsv；F2 证据补充保存点大小写与函数/触发器层级（tx-locks-supp seq 27-56）",
+ "card": {
+  "form": "ROLLBACK [WORK] TO [SAVEPOINT] 标识符",
+  "aliases": "ROLLBACK TO",
+  "axes": "目标保存点状态=存在且最新|存在但更早|已删除|不存在；写法=带 WORK|省略 WORK|省略 SAVEPOINT 关键字|反引号引用；位置=回滚到最新|回滚到更早；并发=c2 更新同一行被阻塞|c1 提交后 c2 可更新",
+  "variants": "把 SAVEPOINT 后的写入增加一行再回滚，观察撤销范围与事务是否继续；把目标改为不存在或已 RELEASE 的名称，观察 1305；把保存点前后都改成对同一行的 UPDATE，观察回滚后 c2 是否仍被行锁阻塞",
+  "check": "回滚前后各行存留、事务是否仍在进行、错误码 1305、c2 的锁等待错误 1205 与提交后的成功更新",
+  "limits": "不终止事务；晚于目标保存点的保存点被删除；不释放内存中记录的行锁；保存点不存在报 1305；非事务表与 DDL 不可回滚；自动提交下单语句事务里的保存点不可回滚"
+ }
+}

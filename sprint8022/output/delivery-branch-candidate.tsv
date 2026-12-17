@@ -1,0 +1,120 @@
+id	name	category	branch_id	branch	form	action	status	citation	evidence	proves	unknown
+15.1-ATOMIC-DDL	ATOMIC DDL	DDL	15.1-ATOMIC-DDL#B8	8	服务器在 DDL 中途停止后的恢复	在 DDL 执行中途停止服务器，再启动观察 mysql.innodb_ddl_log 是否被重放清除	candidate	candidate			tools/probe.py 只提供一次性实例且不提供中途 kill/重启，因此崩溃恢复分支只能列为候选
+15.1-ALTER-INSTANCE	ALTER INSTANCE	DDL	15.1-ALTER-INSTANCE#B2	2	ALTER INSTANCE ROTATE BINLOG MASTER KEY	ALTER INSTANCE ROTATE BINLOG MASTER KEY	candidate	candidate			依赖 keyring 与 binlog 加密配置，未在隔离实例实测
+15.1-ALTER-LOGFILE-GROUP	ALTER LOGFILE GROUP	DDL	15.1-ALTER-LOGFILE-GROUP#B1	1	ALTER LOGFILE GROUP lg_3 ADD UNDOFILE 'undo_10.dat' INITIAL_SIZE=32M ENGINE=NDBCLUSTER	ALTER LOGFILE GROUP lg_3 ADD UNDOFILE 'undo_10.dat' INITIAL_SIZE=32M ENGINE=NDBCLUSTER	candidate	candidate			依赖 NDB Cluster，隔离实例无 NDB 引擎，按分工只做文档整理
+15.1-ALTER-LOGFILE-GROUP	ALTER LOGFILE GROUP	DDL	15.1-ALTER-LOGFILE-GROUP#B2	2	ALTER LOGFILE GROUP lg_3 ADD UNDOFILE 'undo_10.dat' INITIAL_SIZE=1048575 ENGINE=NDBCLUSTER	ALTER LOGFILE GROUP lg_3 ADD UNDOFILE 'u.dat' INITIAL_SIZE=1048575 ENGINE=NDBCLUSTER	candidate	candidate			未实测，依赖 NDB Cluster
+15.1-ALTER-LOGFILE-GROUP	ALTER LOGFILE GROUP	DDL	15.1-ALTER-LOGFILE-GROUP#B3	3	ALTER LOGFILE GROUP nosuch ADD UNDOFILE 'u.dat' ENGINE=NDBCLUSTER	ALTER LOGFILE GROUP nosuch ADD UNDOFILE 'u.dat' ENGINE=NDBCLUSTER	candidate	candidate			未实测；无 NDB 时错误码可能来自引擎不可用而非语义检查，需在真实 NDB 环境复核
+15.1-ALTER-SERVER	ALTER SERVER	DDL	15.1-ALTER-SERVER#B1	1	ALTER SERVER s OPTIONS (USER 'sally')	ALTER SERVER s OPTIONS (USER 'sally')	candidate	candidate			按分工，ALTER SERVER 依赖外部环境（FEDERATED 远端），本次只做文档整理；未在隔离实例执行
+15.1-ALTER-SERVER	ALTER SERVER	DDL	15.1-ALTER-SERVER#B2	2	ALTER SERVER nosuch OPTIONS (USER 'x')	ALTER SERVER nosuch OPTIONS (USER 'x')	candidate	candidate			未实测
+15.1-ALTER-SERVER	ALTER SERVER	DDL	15.1-ALTER-SERVER#B3	3	ALTER SERVER s OPTIONS (PORT 10000)	ALTER SERVER s OPTIONS (PORT 10000)	candidate	candidate			未实测
+15.1-ALTER-SERVER	ALTER SERVER	DDL	15.1-ALTER-SERVER#B4	4	事务内执行 ALTER SERVER	ALTER SERVER s OPTIONS (USER 'x')	candidate	candidate			未实测
+15.1-ALTER-TABLE	ALTER TABLE	DDL	15.1-ALTER-TABLE#B13	13	ALTER TABLE t DISCARD TABLESPACE / IMPORT TABLESPACE	ALTER TABLE t DISCARD TABLESPACE	candidate	candidate			文件级操作会删除表空间文件并使表不可读；分区表的 DISCARD/IMPORT 已在隔离实例内执行并记录（见 15.1-ALTER-TABLE-PARTITION），非分区表的 IMPORT 未测
+15.1-ALTER-TABLESPACE	ALTER TABLESPACE	DDL	15.1-ALTER-TABLESPACE#B2	2	ALTER UNDO TABLESPACE undo_1 SET INACTIVE	ALTER UNDO TABLESPACE undo_1 SET INACTIVE	candidate	candidate			依赖实例的 undo 表空间配置，未实测
+15.1-ALTER-TABLESPACE	ALTER TABLESPACE	DDL	15.1-ALTER-TABLESPACE#B4	4	ALTER TABLESPACE ts1 ADD DATAFILE 'ts1b.ibd' INITIAL_SIZE=32M ENGINE=NDBCLUSTER	ALTER TABLESPACE ts1 ADD DATAFILE 'ts1b.dat' INITIAL_SIZE=32M ENGINE=NDBCLUSTER	candidate	candidate			依赖 NDB Cluster，未实测
+15.1-ALTER-TABLESPACE	ALTER TABLESPACE	DDL	15.1-ALTER-TABLESPACE#B5	5	"ALTER TABLESPACE ts1 ENGINE_ATTRIBUTE='{""key"":""value""}'"	"ALTER TABLESPACE ts1 ENGINE_ATTRIBUTE='{""key"":""value""}'"	candidate	candidate			未实测
+15.1-CREATE-DATABASE	CREATE DATABASE	DDL	15.1-CREATE-DATABASE#B5	5	库名含特殊字符 / 大小写 / 保留字	CREATE DATABASE `weird-name`	candidate	candidate			未执行；lctn=2 环境下大小写冲突的结论不能推广到 lctn=0/1
+15.1-CREATE-FUNCTION-LOADABLE	CREATE FUNCTION (LOADABLE)	DDL	15.1-CREATE-FUNCTION-LOADABLE#B4	4	成功注册一个真实可加载函数	CREATE FUNCTION f_real RETURNS STRING SONAME '真实库名'	candidate	candidate			未执行：需要可信共享库，属于外部环境依赖；本轮按 BRIEF 只做文档整理与安全负例
+15.1-CREATE-LOGFILE-GROUP	CREATE LOGFILE GROUP	DDL	15.1-CREATE-LOGFILE-GROUP#B1	1	CREATE LOGFILE GROUP g ADD UNDOFILE 'f' [INITIAL_SIZE [=] n] [UNDO_BUFFER_SIZE [=] n] ENGINE = NDB	CREATE LOGFILE GROUP lg1 ADD UNDOFILE 'undo.dat' INITIAL_SIZE = 10M ENGINE = NDB	candidate	candidate			未执行：本环境无 NDB Cluster，属外部依赖
+15.1-CREATE-LOGFILE-GROUP	CREATE LOGFILE GROUP	DDL	15.1-CREATE-LOGFILE-GROUP#B5	5	命名空间冲突与重复组名	CREATE LOGFILE GROUP lg_dup ADD UNDOFILE 'undo.dat' ENGINE = NDB	candidate	candidate			未执行：需要 NDB 环境；本轮在非 NDB 实例上重复同名声明直接被引擎层拒绝，无法观察到命名冲突语义
+15.1-CREATE-TABLE	CREATE TABLE	DDL	15.1-CREATE-TABLE#B16	16	规模与外部依赖分支（列数上限、行大小、NDB、FEDERATED、DATA DIRECTORY 成功路径）	CREATE TABLE t_wide_4096(<4096 列>)	candidate	candidate			未执行：4096 列的建表语句超出本轮 probe 规模；NDB 与 FEDERATED 属外部环境；DATA DIRECTORY 需要 FILE 权限与受控目录
+15.1-DROP-DATABASE	DROP DATABASE	DDL	15.1-DROP-DATABASE#B5	5	DROP DATABASE 在服务器中途停止时的原子性	重启后检查库与表是否整体存在或整体消失，以及库目录是否残留	candidate	candidate			probe 不提供中途停止与重启，按 BRIEF 标为候选；手册说明目录删除不在原子操作内，失败时不回滚数据字典事务
+15.1-DROP-EVENT	DROP EVENT	DDL	15.1-DROP-EVENT#B3	3	DROP EVENT 在事件调度器开启时的行为	在事件执行期间 DROP EVENT e_long	candidate	candidate			需要开启调度器并等待触发，probe 未提供定时等待，按 BRIEF 标为候选
+15.1-DROP-FUNCTION-LOADABLE	DROP FUNCTION (LOADABLE)	DDL	15.1-DROP-FUNCTION-LOADABLE#B2	2	DROP FUNCTION <已通过 CREATE FUNCTION ... SONAME 注册的函数>	DROP FUNCTION myfunc	candidate	candidate			隔离实例没有可用的 UDF 共享库，无法执行 CREATE FUNCTION ... SONAME；按 BRIEF 标为候选
+15.1-DROP-FUNCTION-LOADABLE	DROP FUNCTION (LOADABLE)	DDL	15.1-DROP-FUNCTION-LOADABLE#B3	3	DROP FUNCTION <组件或插件自动安装的函数>	DROP FUNCTION <组件函数名>	candidate	candidate			未对组件自带函数执行 DROP FUNCTION（避免破坏实例组件）；手册说明此类函数只能随组件/插件卸载而删除
+15.1-DROP-LOGFILE-GROUP	DROP LOGFILE GROUP	DDL	15.1-DROP-LOGFILE-GROUP#B1	1	DROP LOGFILE GROUP lg_3 ENGINE=NDBCLUSTER	DROP LOGFILE GROUP lg_3 ENGINE=NDBCLUSTER	candidate	candidate			依赖 NDB Cluster Disk Data，隔离实例无 NDB 引擎，按分工只做文档整理
+15.1-DROP-LOGFILE-GROUP	DROP LOGFILE GROUP	DDL	15.1-DROP-LOGFILE-GROUP#B2	2	先 DROP TABLESPACE 再 DROP LOGFILE GROUP	DROP LOGFILE GROUP lg_3 ENGINE=NDBCLUSTER（应被拒绝），再 DROP TABLESPACE ts1 后重试	candidate	candidate			未实测
+15.1-DROP-LOGFILE-GROUP	DROP LOGFILE GROUP	DDL	15.1-DROP-LOGFILE-GROUP#B3	3	DROP LOGFILE GROUP 与 ALTER LOGFILE GROUP 的关系	ALTER LOGFILE GROUP lg_3 ADD UNDOFILE 'undo_2.dat' ENGINE=NDBCLUSTER 后再 DROP LOGFILE GROUP lg_3 ENGINE=NDBCLUSTER	candidate	candidate			未实测
+15.1-DROP-PROCEDURE	DROP PROCEDURE	DDL	15.1-DROP-PROCEDURE#B3	3	DROP PROCEDURE 与 automatic_sp_privileges	DROP PROCEDURE p1	candidate	candidate	work/evidence/C/drop-event-routines.json#45	仅记录了 @@automatic_sp_privileges=1，未验证权限回收	需要非 root 账号与权限体系，probe 只用 root 连接，权限分支标为候选
+15.1-DROP-FUNCTION-STORED	DROP FUNCTION (STORED)	DDL	15.1-DROP-FUNCTION-STORED#B3	3	DROP FUNCTION 与同名可加载函数	DROP FUNCTION name	candidate	candidate			隔离实例无 UDF 共享库，无法构造同名场景；仅记录未注册名的报错（run work/evidence/C/drop-event-routines.json seq 40）
+15.1-DROP-SERVER	DROP SERVER	DDL	15.1-DROP-SERVER#B1	1	DROP SERVER s	DROP SERVER s	candidate	candidate			按分工，SERVER 系列语句依赖外部环境，本次只做文档整理；未在隔离实例执行
+15.1-DROP-SERVER	DROP SERVER	DDL	15.1-DROP-SERVER#B2	2	事务内执行 DROP SERVER	DROP SERVER s	candidate	candidate			未实测
+15.1-DROP-SERVER	DROP SERVER	DDL	15.1-DROP-SERVER#B3	3	DROP SERVER 与 CREATE/ALTER SERVER 的生命周期	DROP SERVER s 后再次 CREATE SERVER 同名定义	candidate	candidate			未实测
+15.1-DROP-TABLE	DROP TABLE	DDL	15.1-DROP-TABLE#B8	8	DROP TABLE p（非表所有者）	DROP TABLE p	candidate	candidate			本 run 使用 root 连接，未做非特权账号的权限实测；'TEMPORARY 不检查权限' 与 '表权限残留' 仅据手册
+15.2-CALL	CALL	DML	15.2-CALL#B6	6	CALL p(...) 之后取 ROW_COUNT()	CALL pins(1)	candidate	candidate	work/evidence/E/rowcount-artifact.json#11,12;work/evidence/E/rowcount-artifact.json#7,8	在过程体内紧跟 INSERT 捕获 ROW_COUNT() 得到 1 | 普通 DELETE 之后下一步 SELECT ROW_COUNT() 得到 -1，说明 probe 每步后的 SHOW WARNINGS 会覆盖 ROW_COUNT()	调用者侧 ROW_COUNT() 无法用本工具测得（每步后自动 SHOW WARNINGS 会把它置为 -1），手册结论未在调用者侧验证
+15.2-IMPORT-TABLE	IMPORT TABLE	DML	15.2-IMPORT-TABLE#B4	4	IMPORT TABLE 的完整导入与导入后状态	IMPORT TABLE FROM '/tmp/mysql-files/t.sdi'	candidate	candidate			未测：需要文件系统级准备（.sdi/.MYD/.MYI 放入 schema 目录）并要求 secure_file_priv 指向可访问目录，probe 的隔离实例不提供该条件；也未验证 FILE/CREATE 权限不足时的错误码
+15.2-INSERT	INSERT	DML	15.2-INSERT#B9	9	批量插入的行大小与语句大小上限	INSERT INTO big(b) VALUES (<大字节串>)	candidate	candidate			未测：需要构造大负载语句，本轮未执行；也未核对 max_allowed_packet 的会话可设置性
+15.3-RELEASE-SAVEPOINT	RELEASE SAVEPOINT	事务与锁	15.3-RELEASE-SAVEPOINT#B6	6	存储函数/触发器保存点层级内的 RELEASE SAVEPOINT（候选）	CREATE FUNCTION f_rel() RETURNS INT DETERMINISTIC BEGIN SAVEPOINT inner; INSERT INTO t VALUES (210); RELEASE SAVEPOINT inner; RETURN 1; END	candidate	candidate			未直接执行：函数/触发器内的 RELEASE SAVEPOINT 行为；现有 F2 只证明保存点层级存在与 ROLLBACK TO 的行为
+15.3-LOCK-INSTANCE-FOR-BACKUP	LOCK INSTANCE FOR BACKUP	事务与锁	15.3-LOCK-INSTANCE-FOR-BACKUP#B5	5	权限与释放边界（候选）	LOCK INSTANCE FOR BACKUP	candidate	candidate	work/evidence/F1/lock-instance.json#32,33	未持有备份锁时连续两次 UNLOCK INSTANCE 均返回 errno 0，不报错	非 root 用户的权限分支未测：probe.py 无法以另一账号建立连接（connections 只接受 autocommit/local_infile/session）
+15.3-UNLOCK-INSTANCE	UNLOCK INSTANCE	事务与锁	15.3-UNLOCK-INSTANCE#B5	5	权限与异常边界（候选）	UNLOCK INSTANCE	candidate	candidate			权限分支未测：probe.py 的 connections 只能复用同一账号
+15.3-XA-RECOVER	XA RECOVER	事务与锁	15.3-XA-RECOVER#B5	5	XA RECOVER 的权限与替代观察方式（候选）	XA RECOVER	candidate	candidate			权限分支未测：probe.py 的 connections 只能复用同一账号；手册明确副本上应以 XA RECOVER 为准而非事务表，但未实测
+15.3-XA-COMMIT	XA COMMIT	事务与锁	15.3-XA-COMMIT#B5	5	XA COMMIT 与非事务表 / 保存点	XA COMMIT 'xm' ONE PHASE	candidate	candidate	work/evidence/F1/xa-basic.json#72,73,74,75;work/evidence/F1/xa-basic.json#76,77,78,79,80,81,82,83	MEMORY 写入在 XA ROLLBACK 后仍保留并产生告警 1196（可推出提交路径同样保留该写入） | XA 事务内保存点回滚后单阶段提交只保留保存点之前的行	非事务表分支的 XA COMMIT 未直接执行（本轮走的是 XA ROLLBACK 路径）
+15.4-PURGE-BINARY-LOGS	PURGE BINARY LOGS	复制	15.4-PURGE-BINARY-LOGS#B3	3	binlog 启用环境的实际删除与副本保护	PURGE BINARY LOGS TO 'xxx' / BEFORE '...'	candidate	candidate			probe 实例未启用 binlog；实际删除/副本保护/LOCK INSTANCE FOR BACKUP 交互未测
+15.4-PURGE-BINARY-LOGS	PURGE BINARY LOGS	复制	15.4-PURGE-BINARY-LOGS#B4	4	PURGE BINARY LOGS 权限与索引文件损坏	PURGE BINARY LOGS（权限/损坏索引场景）	candidate	candidate			permissions/索引损坏分支未测
+15.4-RESET-MASTER	RESET MASTER	复制	15.4-RESET-MASTER#B3	3	RESET MASTER 与 PURGE BINARY LOGS 的区别	RESET MASTER vs PURGE BINARY LOGS	candidate	candidate			probe 无 binlog/副本，未验证实际差异
+15.4-RESET-MASTER	RESET MASTER	复制	15.4-RESET-MASTER#B4	4	RESET MASTER 权限/GTID/错误索引后果	RESET MASTER（权限/GTID/越界场景）	candidate	candidate			权限、GTID、越界后重启行为均未测
+15.4-RESET-MASTER	RESET MASTER	复制	15.4-RESET-MASTER#B5	5	RESET MASTER 在恢复环境/后续版本的角色	RESET MASTER	candidate	candidate			未在 8.0.22 测试 RESET BINARY LOGS AND GTIDS（预期 1064）
+15.4-SET-SQL-LOG-BIN	SET SQL_LOG_BIN	复制	15.4-SET-SQL-LOG-BIN#B5	5	sql_log_bin 权限	SET sql_log_bin=OFF（无权限账户）	candidate	candidate			probe 固定 root，权限不足场景未测
+15.4-SET-SQL-LOG-BIN	SET SQL_LOG_BIN	复制	15.4-SET-SQL-LOG-BIN#B6	6	sql_log_bin 对 binlog/GTID 的实际影响	SET sql_log_bin=OFF 后执行写入	candidate	candidate			probe 实例未启用 binlog/GTID，实际日志与复制效果未验证
+15.4-CHANGE-MASTER-TO	CHANGE MASTER TO	复制	15.4-CHANGE-MASTER-TO#B9	9	CHANGE MASTER TO 的文档副作用：错误日志与临时表警告	CHANGE MASTER TO MASTER_HOST='127.0.0.1'	candidate	candidate			本实例不支持读取错误日志且无复制拓扑，错误日志副作用与临时表警告均未实测
+15.4-CHANGE-REPLICATION-FILTER	CHANGE REPLICATION FILTER	复制	15.4-CHANGE-REPLICATION-FILTER#B6	6	Group Replication 环境下设置复制过滤器（文档）	CHANGE REPLICATION FILTER REPLICATE_DO_DB=(d1)	candidate	candidate			本实例未安装组复制插件，组复制环境下的过滤器限制未实测（按手册 15.4.2.2 记录）
+15.4-RESET-REPLICA	RESET REPLICA	复制	15.4-RESET-REPLICA#B5	5	RESET REPLICA 在 Group Replication 成员上的前置条件（文档）	RESET REPLICA	candidate	candidate			组复制成员 OFLINE 要求与缺 RELOAD 权限的错误码未实测
+15.4-START-REPLICA	START REPLICA	复制	15.4-START-REPLICA#B7	7	START REPLICA 对组复制通道的限制（文档）	START REPLICA FOR CHANNEL 'group_replication_recovery'	candidate	candidate			组复制插件安装后的通道限制未实测
+15.4-STOP-REPLICA	STOP REPLICA	复制	15.4-STOP-REPLICA#B4	4	STOP REPLICA 的等待/并发语义（文档）	STOP REPLICA	candidate	candidate			等待、KILL、gtid_next 前置均未实测（无复制拓扑，且按任务约定不执行复制语句）
+15.4-START-GROUP-REPLICATION	START GROUP_REPLICATION	复制	15.4-START-GROUP-REPLICATION#B2	2	START GROUP_REPLICATION USER='repl', PASSWORD='placeholder'	START GROUP_REPLICATION USER='repl', PASSWORD='placeholder'	candidate	candidate			USER=''、只给 USER、只给 DEFAULT_AUTH 与空格分隔的写法未执行；本轮只验证了裸语句、带全部凭据、只给 PASSWORD 与未知选项四种
+15.4-START-GROUP-REPLICATION	START GROUP_REPLICATION	复制	15.4-START-GROUP-REPLICATION#B3	3	依赖变量与前置条件	SELECT @@group_replication_components_stop_timeout	candidate	candidate			插件未安装，所有 group_replication_* 变量均不可读；需在安装插件的实例上补测
+15.4-START-GROUP-REPLICATION	START GROUP_REPLICATION	复制	15.4-START-GROUP-REPLICATION#B4	4	分布式恢复凭据的生命周期与优先级（文档）	START GROUP_REPLICATION USER='repl', PASSWORD='placeholder'	candidate	candidate			需要真实组复制拓扑；本轮未执行
+15.4-STOP-GROUP-REPLICATION	STOP GROUP_REPLICATION	复制	15.4-STOP-GROUP-REPLICATION#B2	2	STOP GROUP_REPLICATION 与 STOP REPLICA 的差别	STOP GROUP_REPLICATION	candidate	candidate			未执行：需要真实组；本实例上对组复制通道执行 STOP REPLICA 一律 3074（repl-reset-start-stop.json seq 47-50） | 异步通道事务非隐式提交与凭据清除未在真实组验证
+15.4-STOP-GROUP-REPLICATION	STOP GROUP_REPLICATION	复制	15.4-STOP-GROUP-REPLICATION#B3	3	等待与超时	STOP GROUP_REPLICATION	candidate	candidate			未执行：变量随插件提供，本实例读取报 1193（repl-start-stop-reset.json seq 63）
+15.6-CASE	CASE	复合语句	15.6-CASE#B4	4	CASE 分支内 SIGNAL 与处理器的交互（候选）	CREATE PROCEDURE c_sig(p INT) BEGIN DECLARE CONTINUE HANDLER FOR SQLSTATE '45000' SET @csig=1; CASE p WHEN 1 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='case'; ELSE SET @r='else'; END CASE; SET @after=1; END	candidate	candidate			未执行：CASE 分支内 SIGNAL 的处理器交互；仅据手册与过程内 SIGNAL 规则提出候选
+15.6-IF	IF	复合语句	15.6-IF#B4	4	IF 分支内 SIGNAL/RESIGNAL 与处理器的交互（候选）	CREATE PROCEDURE i_sig(p INT) BEGIN DECLARE CONTINUE HANDLER FOR SQLSTATE '45000' SET @isig=1; IF p=1 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='if'; ELSE SET @r='else'; END IF; SET @after=1; END	candidate	candidate			未执行：IF 分支内 SIGNAL 的处理器交互；仅据手册与过程内 SIGNAL 规则提出候选
+15.6-DECLARE-CONDITION	DECLARE CONDITION	复合语句	15.6-DECLARE-CONDITION#B6	6	DECLARE CONDITION 在不同存储程序宿主内（候选）	CREATE FUNCTION f_cond() RETURNS INT DETERMINISTIC BEGIN DECLARE e CONDITION FOR SQLSTATE '45000'; SIGNAL e; RETURN 1; END	candidate	candidate			未测试 DECLARE CONDITION 在函数、触发器、事件体内的创建与调用；手册把 DECLARE ... CONDITION 归入存储程序复合语句，应在所有宿主可用但需实测
+15.7-CREATE-ROLE	CREATE ROLE	管理	15.7-CREATE-ROLE#B6	6	权限与只读环境前提	CREATE ROLE 'perm'	candidate	candidate			probe 固定 root 连接，无法构造无权限或 read_only 场景
+15.7-DROP-ROLE	DROP ROLE	管理	15.7-DROP-ROLE#B7	7	DROP ROLE 权限与 read_only 环境	DROP ROLE 'permrole'	candidate	candidate			probe 固定 root，权限/只读分支未测
+15.7-DROP-USER	DROP USER	管理	15.7-DROP-USER#B6	6	DROP USER 与已打开会话/对象归属	DROP USER 'sess'@'localhost'	candidate	candidate	work/evidence/G1/accounts5.json#12,13,20	账户 od3 在有 SET_USER_ID 时删除后，其 DEFINER 存储例程 d.q 仍存在，随后可单独 DROP PROCEDURE d.q（佐证对象不自动删除；会话行为未测）	已打开会话在 DROP USER 后是否继续可用未测，probe 固定 root 连接
+15.7-DROP-USER	DROP USER	管理	15.7-DROP-USER#B7	7	DROP USER 权限与 read_only 环境	DROP USER 'permuser'	candidate	candidate			probe 固定 root，权限/只读分支未测
+15.7-GRANT	GRANT	管理	15.7-GRANT#B8	8	GRANT 权限与角色不可混用 / 权限前提	GRANT SELECT ON d.* TO 'u1'@'localhost'（与 GRANT 'r1' TO ... 分属两种形式）	candidate	candidate			未构造权限不足、read_only、权限+角色混用语句
+15.7-RENAME-USER	RENAME USER	管理	15.7-RENAME-USER#B5	5	RENAME USER 对象与对象归属	RENAME USER（对象保留原 DEFINER）	candidate	candidate			probe 无 SET_USER_ID 时改名被阻止；有权限时未验证对象 DEFINER 是否仍指向旧名
+15.7-RENAME-USER	RENAME USER	管理	15.7-RENAME-USER#B6	6	RENAME USER 权限与 read_only 环境	RENAME USER 'a'@'%' TO 'b'@'%'	candidate	candidate			probe 固定 root，权限/只读分支未测
+15.7-REVOKE	REVOKE	管理	15.7-REVOKE#B6	6	REVOKE 权限不足 / mandatory 角色 / 大小写敏感授权表	REVOKE ...（文档限制）	candidate	candidate			probe 固定 root 且 lower_case_table_names=2 但未构造混合大小写授权行；权限/read_only 未测
+15.7-SET-DEFAULT-ROLE	SET DEFAULT ROLE	管理	15.7-SET-DEFAULT-ROLE#B5	5	SET DEFAULT ROLE 权限与登录时激活	SET DEFAULT ROLE 'r1' TO 'u2'@'%'	candidate	candidate			未以目标用户重新连接验证默认角色自动激活
+15.7-SET-PASSWORD	SET PASSWORD	管理	15.7-SET-PASSWORD#B6	6	SET PASSWORD 权限与认证插件限制	SET PASSWORD FOR user（权限不足）	candidate	candidate			probe 固定 root 且使用内部认证插件，权限不足与外部插件账户未测
+15.7-SET-ROLE	SET ROLE	管理	15.7-SET-ROLE#B5	5	SET ROLE 与直接权限/mandatory_roles/登录激活	SET ROLE（权限影响观察）	candidate	candidate			probe 固定 root，root 直接拥有全部权限，无法观察角色带来的权限差异；mandatory_roles 与登录激活未测
+15.7-ALTER-RESOURCE-GROUP	ALTER RESOURCE GROUP	管理	15.7-ALTER-RESOURCE-GROUP#B3	3	受限对象与负例（需支持平台验证）	ALTER RESOURCE GROUP nosuch VCPU = 0	candidate	candidate	work/evidence/G2/g2-batch1.json#51,52,53,54	SET RESOURCE GROUP rg1 FOR 1, 1 通过解析（3658）；FOR 1, 尾逗号 1064；SET RESOURCE GROUP 缺组名 1064；DROP RESOURCE GROUP 小写关键字通过解析（3658）	全部未实测（macOS 平台 3658）
+15.7-CREATE-RESOURCE-GROUP	CREATE RESOURCE GROUP	管理	15.7-CREATE-RESOURCE-GROUP#B5	5	语义边界与负例（需支持平台验证）	CREATE RESOURCE GROUP rg_edge TYPE = USER VCPU = 0 THREAD_PRIORITY = 19	candidate	candidate			全部未实测：本条目实例为 macOS，资源组不可用（3658）
+15.7-DROP-RESOURCE-GROUP	DROP RESOURCE GROUP	管理	15.7-DROP-RESOURCE-GROUP#B2	2	组内有线程时的两种删除方式（需支持平台验证）	DROP RESOURCE GROUP rg1	candidate	candidate			全部未实测（macOS 平台 3658）
+15.7-SET-RESOURCE-GROUP	SET RESOURCE GROUP	管理	15.7-SET-RESOURCE-GROUP#B4	4	跨类型绑定与被禁用组（需支持平台验证）	SET RESOURCE GROUP rg_sys FOR <系统线程 THREAD_ID>	candidate	candidate			全部未实测（macOS 平台 3658）
+15.7-CHECK-TABLE	CHECK TABLE	管理	15.7-CHECK-TABLE#B8	8	FOR UPGRADE 的升级路径与损坏表	CHECK TABLE t FOR UPGRADE	candidate	candidate			本工具实例无法构造旧时间列表或损坏表（需要 5.6 之前的表文件或人为破坏数据文件），全部未实测
+15.7-CHECKSUM-TABLE	CHECKSUM TABLE	管理	15.7-CHECKSUM-TABLE#B6	6	权限与一致性用途	CHECKSUM TABLE t	candidate	candidate			probe 只能用 root，权限分支未测；碰撞构造未做
+15.7-OPTIMIZE-TABLE	OPTIMIZE TABLE	管理	15.7-OPTIMIZE-TABLE#B6	6	权限、binlog 与 NDB	OPTIMIZE TABLE t	candidate	candidate			probe 只能用 root、实例以 --skip-log-bin 启动且无 NDB，全部未实测
+15.7-REPAIR-TABLE	REPAIR TABLE	管理	15.7-REPAIR-TABLE#B5	5	损坏表、跨版本 .FRM 与旧时间列	REPAIR TABLE m	candidate	candidate			本工具实例无法构造损坏表、跨版本 .FRM 或旧时间列表（需要外部文件或 5.6 之前的表），全部未实测
+15.7-INSTALL-COMPONENT	INSTALL COMPONENT	管理	15.7-INSTALL-COMPONENT#B2	2	INSTALL COMPONENT 与组件依赖/键环	INSTALL COMPONENT（依赖/键环场景）	candidate	candidate			本实例 root 初始无已安装组件，未安装真实组件测试依赖/重复安装/键环
+15.7-INSTALL-COMPONENT	INSTALL COMPONENT	管理	15.7-INSTALL-COMPONENT#B4	4	INSTALL COMPONENT 权限/重启行为	INSTALL COMPONENT（权限/重启场景）	candidate	candidate			probe 固定 root 且不重启实例，权限与重启加载未测
+15.7-INSTALL-PLUGIN	INSTALL PLUGIN	管理	15.7-INSTALL-PLUGIN#B2	2	INSTALL PLUGIN 成功安装/多次安装	INSTALL PLUGIN（真实插件）	candidate	candidate			隔离实例未选择真实可加载插件；成功路径、重复安装、重启加载均未测
+15.7-INSTALL-PLUGIN	INSTALL PLUGIN	管理	15.7-INSTALL-PLUGIN#B3	3	INSTALL PLUGIN 与组件/表依赖	INSTALL PLUGIN（实例隔离）	candidate	candidate			未安装/卸载真实插件；表依赖行为未测
+15.7-INSTALL-PLUGIN	INSTALL PLUGIN	管理	15.7-INSTALL-PLUGIN#B4	4	INSTALL PLUGIN 权限与启动条件	INSTALL PLUGIN（权限/启动场景）	candidate	candidate			probe 固定 root 且不从 special 启动参数启动，权限与启动条件未测
+15.7-UNINSTALL-COMPONENT	UNINSTALL COMPONENT	管理	15.7-UNINSTALL-COMPONENT#B2	2	UNINSTALL COMPONENT 依赖/持久化变量	UNINSTALL COMPONENT（真实组件场景）	candidate	candidate			本批未安装真实组件，依赖/持久化/键环场景均未测
+15.7-UNINSTALL-COMPONENT	UNINSTALL COMPONENT	管理	15.7-UNINSTALL-COMPONENT#B3	3	UNINSTALL COMPONENT 权限与重启	UNINSTALL COMPONENT（权限/重启场景）	candidate	candidate			probe 固定 root 且不重启
+15.7-UNINSTALL-PLUGIN	UNINSTALL PLUGIN	管理	15.7-UNINSTALL-PLUGIN#B2	2	UNINSTALL PLUGIN 与表/索引依赖	UNINSTALL PLUGIN（真实插件+依赖对象场景）	candidate	candidate			未安装真实插件，依赖表/索引场景未测
+15.7-UNINSTALL-PLUGIN	UNINSTALL PLUGIN	管理	15.7-UNINSTALL-PLUGIN#B3	3	UNINSTALL PLUGIN 权限与重启行为	UNINSTALL PLUGIN（权限/重启场景）	candidate	candidate			probe 固定 root 且不重启
+15.7-CLONE	CLONE	管理	15.7-CLONE#B3	3	clone 插件安装与成功克隆	CLONE（成功路径）	candidate	candidate			按任务约束未在共享/现有环境执行真实克隆；隔离实例也未安装 clone 插件
+15.7-SET	SET	管理	15.7-SET#B6	6	SET 存储程序参数/局部变量	SET param/local（在存储过程中）	candidate	candidate			本批未创建存储过程验证；probe 中可创建但未纳入本批
+15.7-SET	SET	管理	15.7-SET#B7	7	SET 权限、敏感变量与 binlog	SET GLOBAL/PERSIST（权限场景）	candidate	candidate			probe 固定 root 且未启用 general log/binlog，权限/脱敏/binlog 未测
+15.7-SET-CHARACTER-SET	SET CHARACTER SET	管理	15.7-SET-CHARACTER-SET#B5	5	SET CHARACTER SET 禁止的客户端字符集与权限	SET CHARACTER SET ucs2	candidate	candidate			禁止的客户端字符集与权限分支未执行
+15.7-SET-NAMES	SET NAMES	管理	15.7-SET-NAMES#B5	5	SET NAMES 权限与禁止的客户端字符集	SET NAMES ucs2	candidate	candidate			禁止的客户端字符集与权限分支未测
+15.7-SHOW	SHOW	管理	15.7-SHOW#B7	7	SHOW 子主题专门条目	SHOW <topic> 具体行为	candidate	candidate			本条目只覆盖 SHOW 总览与过滤/别名；每个主题的可选子句、环境与边界在各自条目展开
+15.7-SHOW-BINARY-LOGS	SHOW BINARY LOGS	管理	15.7-SHOW-BINARY-LOGS#B3	3	log_bin=1 的实例上执行 SHOW BINARY LOGS	SHOW BINARY LOGS	candidate	candidate			未测原因：probe.py 的实例固定 --skip-log-bin，且 spec 没有传额外 mysqld 参数的键，无法在隔离实例上打开二进制日志
+15.7-SHOW-BINLOG-EVENTS	SHOW BINLOG EVENTS	管理	15.7-SHOW-BINLOG-EVENTS#B3	3	log_bin=1 的实例上 SHOW BINLOG EVENTS IN 'binlog.000001' FROM 4 LIMIT 10	SHOW BINLOG EVENTS IN 'binlog.000001' FROM 4 LIMIT 10	candidate	candidate			未测原因：probe.py 的实例固定 --skip-log-bin，spec 没有传额外 mysqld 参数的键，无法产生二进制日志事件
+15.7-SHOW-ENGINES	SHOW ENGINES	管理	15.7-SHOW-ENGINES#B3	3	SHOW ENGINES 与引擎可用性	SHOW ENGINES（关联 CREATE TABLE ENGINE=...）	candidate	candidate			未尝试用 Support=NO 的引擎建表验证对应错误；DISABLED 状态未构造
+15.7-SHOW-ERRORS	SHOW ERRORS	管理	15.7-SHOW-ERRORS#B5	5	SHOW ERRORS 对存储程序/预处理/客户端	SHOW ERRORS（存储程序内）	candidate	candidate			未在存储程序/预处理中验证诊断区语义
+15.7-SHOW-EVENTS	SHOW EVENTS	管理	15.7-SHOW-EVENTS#B3	3	SHOW EVENTS 无当前库/无权限	SHOW EVENTS（无默认库）	candidate	candidate			probe 初始 USE d，无默认库与无权限分支未测
+15.7-SHOW-EVENTS	SHOW EVENTS	管理	15.7-SHOW-EVENTS#B4	4	SHOW EVENTS 与事件调度状态	SHOW EVENTS（观察 Type/Status/One-time 与 Recurring）	candidate	candidate			仅创建了 RECURRING DISABLED 事件；ONE TIME/ENABLED/PRESERVE 未验证
+15.7-SHOW-FUNCTION-CODE	SHOW FUNCTION CODE	管理	15.7-SHOW-FUNCTION-CODE#B3	3	SHOW FUNCTION CODE 的权限分支（DEFINER 本人 / SHOW_ROUTINE / 全局 SELECT / 无权限）	SHOW FUNCTION CODE f1	candidate	candidate			已实测（G4）：在非调试 8.0.22 上所有权限形态都先报 1289，权限差异不可观察；调试构建下的权限判定与 Pos/Instruction 仍未测
+15.7-SHOW-PLUGINS	SHOW PLUGINS	管理	15.7-SHOW-PLUGINS#B4	4	权限分支与插件状态分支	SHOW PLUGINS	candidate	candidate			权限分支已由新增的verified分支覆盖；INACTIVE / DELETING / DELETED 状态仍未构造
+15.7-SHOW-PROCEDURE-CODE	SHOW PROCEDURE CODE	管理	15.7-SHOW-PROCEDURE-CODE#B3	3	权限分支与调试构建分支	SHOW PROCEDURE CODE p1	candidate	candidate			已实测（G5）：非调试构建上所有权限形态都先报 1289，权限差异不可观察；调试构建下仍未测
+15.7-BINLOG	BINLOG	管理	15.7-BINLOG#B5	5	BINLOG 'AAAA'（受限账号直接执行，非 DEFINER 过程）	BINLOG 'AAAA'	candidate	candidate			BINLOG 权限错误码与文案未实测 | 合法 format description / row 事件在 log_bin=OFF 下的行为未验证
+15.7-KILL	KILL	管理	15.7-KILL#B4	4	KILL 正在执行的语句/事务后果	KILL QUERY（目标执行长语句）	candidate	candidate			probe 顺序执行无法在另一连接运行长语句的同时 KILL；未验证真实并发中止/清理
+15.7-KILL	KILL	管理	15.7-KILL#B5	5	KILL 权限与可见线程	KILL other_thread（无 CONNECTION_ADMIN）	candidate	candidate			probe 固定 root，权限模型未测
+15.7-KILL	KILL	管理	15.7-KILL#B6	6	KILL 自身连接	KILL <当前连接 id>	candidate	candidate			未执行以免中断本批其余步骤
+15.7-LOAD-INDEX-INTO-CACHE	LOAD INDEX INTO CACHE	管理	15.7-LOAD-INDEX-INTO-CACHE#B6	6	CACHE INDEX 配合与权限	LOAD INDEX INTO CACHE（配合 CACHE INDEX）	candidate	candidate			本批未创建命名 key cache 做 CACHE INDEX 配合验证；权限分支未测
+15.7-RESET	RESET	管理	15.7-RESET#B4	4	RESET 权限与隐式提交/实际复制效果	RESET（真实复制/事务场景）	candidate	candidate			probe 无复制配置且固定 root，真实复制效果、权限与隐式提交未测
+15.7-RESET-PERSIST	RESET PERSIST	管理	15.7-RESET-PERSIST#B5	5	RESET PERSIST 权限与含点变量名	RESET PERSIST（权限/点变量场景）	candidate	candidate			probe 固定 root 且未创建名称含点的持久化变量
+15.7-RESTART	RESTART	管理	15.7-RESTART#B1	1	RESTART	RESTART	candidate	candidate			按任务约束未在共享/现有环境执行 RESTART；probe 实例未用监控进程启动，未验证其失败/成功路径
+15.7-RESTART	RESTART	管理	15.7-RESTART#B2	2	RESTART 与 PERSIST_ONLY 配合	RESTART	candidate	candidate			未实际重启验证持久化启动变量生效
+15.7-RESTART	RESTART	管理	15.7-RESTART#B3	3	RESTART 的监控进程配置与退出码	RESTART（带监控循环）	candidate	candidate			未配置监控循环验证退出码 16 与自动重启 | Com_restart 未测
+15.7-RESTART	RESTART	管理	15.7-RESTART#B4	4	RESTART 权限与客户端影响	RESTART（权限/客户端场景）	candidate	candidate			probe 固定 root 且不开自动重连，权限/客户端分支未测
+15.7-SHUTDOWN	SHUTDOWN	管理	15.7-SHUTDOWN#B1	1	SHUTDOWN	SHUTDOWN	candidate	candidate			按任务约束未执行 SHUTDOWN（会关闭实例）；未验证 OK 包与关闭过程
+15.7-SHUTDOWN	SHUTDOWN	管理	15.7-SHUTDOWN#B2	2	SHUTDOWN 的权限与错误	SHUTDOWN（无权限）	candidate	candidate			probe 固定 root，权限错误路径未测
+15.7-SHUTDOWN	SHUTDOWN	管理	15.7-SHUTDOWN#B3	3	Com_shutdown 与重复/失败执行	SHOW SESSION STATUS LIKE 'Com_shutdown'（执行前后）	candidate	candidate			未执行 SHUTDOWN，计数器行为未测
+15.7-SHUTDOWN	SHUTDOWN	管理	15.7-SHUTDOWN#B4	4	SHUTDOWN 与其他停止方式	SHUTDOWN vs mysqladmin shutdown vs SIGTERM	candidate	candidate			本批未执行任何真实关闭操作
+15.8-DESCRIBE	DESCRIBE	工具	15.8-DESCRIBE#B5	5	DESCRIBE 权限/存储程序/新版本变量	DESCRIBE（权限/环境场景）	candidate	candidate			无权限分支未测
+15.8-USE	USE	工具	15.8-USE#B5	5	USE 的权限/换行/存储程序场景	USE db（权限/存储程序场景）	candidate	candidate			probe 固定 root，权限/换行/存储程序分支未测

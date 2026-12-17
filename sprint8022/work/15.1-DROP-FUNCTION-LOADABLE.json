@@ -1,0 +1,276 @@
+{
+ "id": "15.1-DROP-FUNCTION-LOADABLE",
+ "name": "DROP FUNCTION (LOADABLE)",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.1.26",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/drop-function.html",
+   "topic": "DROP FUNCTION 同时用于存储函数与可加载函数的分流说明"
+  },
+  {
+   "section": "15.7.4.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/drop-function-loadable.html",
+   "topic": "可加载函数的 DROP FUNCTION 语法、mysql.func、performance_schema.user_defined_functions 与限制"
+  }
+ ],
+ "syntax": "DROP FUNCTION [IF EXISTS] function_name（可加载函数形式，不带库名限定；实际解析时服务器先按存储函数查找，找不到再按可加载函数处理）。删除 mysql.func 中注册该函数的行，因此需要 mysql 系统库的 DELETE 权限；同时从 performance_schema.user_defined_functions 中移除；重启后服务器不再加载该函数。",
+ "optional_items": [
+  {
+   "item": "IF EXISTS",
+   "meaning": "函数未注册时不报错",
+   "range": "8.0.22 实测对未注册名产生 Note 1305",
+   "version": "8.0.22",
+   "source": "15.7.4.2"
+  },
+  {
+   "item": "function_name",
+   "meaning": "可加载函数名",
+   "range": "不能带库名限定；未注册时报 1305",
+   "version": "8.0.22",
+   "source": "15.7.4.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DROP FUNCTION nosuch_udf",
+   "subject": "未注册的可加载函数名",
+   "preconditions": [
+    "隔离实例",
+    "mysql.func 为空"
+   ],
+   "setup": [
+    "SELECT COUNT(*) FROM mysql.func"
+   ],
+   "action": "DROP FUNCTION nosuch_udf",
+   "variations": [
+    {
+     "axis": "保护",
+     "replace": "DROP FUNCTION IF EXISTS nosuch_udf",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称",
+     "replace": "带库名限定：DROP FUNCTION d.nosuch_udf",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "名称解析",
+     "replace": "与已存在的存储函数同名",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "错误码与消息（实测 1305 FUNCTION d.nosuch_udf does not exist，注意消息带库名，说明走的是存储函数解析路径）",
+    "IF EXISTS 时降级为 Note 1305",
+    "mysql.func 行数是否变化",
+    "performance_schema.user_defined_functions 是否变化"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/drop-event-routines.json",
+     "seq": [
+      40,
+      41,
+      42,
+      43,
+      44
+     ],
+     "proves": "未注册函数名执行 DROP FUNCTION 报 1305；加 IF EXISTS 成功并产生 Note 1305；mysql.func 为 0 行；performance_schema.user_defined_functions 有 5 行组件自带函数"
+    },
+    {
+     "run": "work/evidence/C2/ddl-object-gaps.json",
+     "seq": [
+      81,
+      82
+     ],
+     "proves": "seq 81 证明带库名限定的不存在函数名 DROP FUNCTION d.nosuch 报 1305 且消息为 'FUNCTION d.nosuch does not exist'；seq 82 证明 IF EXISTS 成功并产生 Note 1305"
+    }
+   ],
+   "unknown": [
+    "带库名限定时是否被当作存储函数解析未单独实测"
+   ],
+   "branch_id": "15.1-DROP-FUNCTION-LOADABLE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP FUNCTION <已通过 CREATE FUNCTION ... SONAME 注册的函数>",
+   "subject": "mysql.func 中的注册行",
+   "preconditions": [
+    "实例已安装对应 .so/.dll",
+    "执行者有 mysql 库 DELETE 权限"
+   ],
+   "setup": [
+    "CREATE FUNCTION myfunc RETURNS INTEGER SONAME 'udf_example.so'"
+   ],
+   "action": "DROP FUNCTION myfunc",
+   "variations": [
+    {
+     "axis": "保护",
+     "replace": "DROP FUNCTION IF EXISTS myfunc",
+     "kind": "单因素候选"
+    },
+    {
+     "axis": "依赖",
+     "replace": "函数被视图或存储程序引用时删除",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "重启",
+     "replace": "删除后重启服务器，确认不再加载",
+     "kind": "单因素候选"
+    }
+   ],
+   "observe": [
+    "mysql.func 中该行是否被删除",
+    "performance_schema.user_defined_functions 是否移除",
+    "调用该函数是否报 1305",
+    "重启后是否不再加载"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "隔离实例没有可用的 UDF 共享库，无法执行 CREATE FUNCTION ... SONAME；按 BRIEF 标为候选"
+   ],
+   "branch_id": "15.1-DROP-FUNCTION-LOADABLE#B2",
+   "citation": "candidate"
+  },
+  {
+   "form": "DROP FUNCTION <组件或插件自动安装的函数>",
+   "subject": "组件/插件自带的可加载函数",
+   "preconditions": [
+    "实例中存在组件自带函数（实测 performance_schema.user_defined_functions 有 5 行）"
+   ],
+   "setup": [
+    "SELECT * FROM performance_schema.user_defined_functions"
+   ],
+   "action": "DROP FUNCTION <组件函数名>",
+   "variations": [
+    {
+     "axis": "来源",
+     "replace": "对 mysql.func 中由 CREATE FUNCTION 注册的函数执行",
+     "kind": "单因素候选"
+    },
+    {
+     "axis": "保护",
+     "replace": "加 IF EXISTS",
+     "kind": "单因素候选"
+    }
+   ],
+   "observe": [
+    "是否被拒绝（手册：不能用于删除组件或插件自动安装的函数）",
+    "错误码",
+    "组件卸载时函数是否随之自动删除"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未对组件自带函数执行 DROP FUNCTION（避免破坏实例组件）；手册说明此类函数只能随组件/插件卸载而删除"
+   ],
+   "branch_id": "15.1-DROP-FUNCTION-LOADABLE#B3",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "函数来源",
+   "normal": [
+    "mysql.func 注册的 UDF"
+   ],
+   "boundary": [
+    "与存储函数同名"
+   ],
+   "abnormal": [
+    "组件/插件自动安装的函数",
+    "未注册的名字"
+   ],
+   "note": "名称解析先存储函数后可加载函数"
+  },
+  {
+   "axis": "保护",
+   "normal": [
+    "IF EXISTS",
+    "无"
+   ],
+   "boundary": [
+    "对已注册函数加 IF EXISTS"
+   ],
+   "abnormal": [
+    "未注册且无 IF EXISTS 1305"
+   ],
+   "note": "IF EXISTS 降级为 Note 1305"
+  },
+  {
+   "axis": "元数据",
+   "normal": [
+    "mysql.func 行被删除",
+    "performance_schema.user_defined_functions 移除"
+   ],
+   "boundary": [
+    "重启后不再加载"
+   ],
+   "abnormal": [
+    "升级共享库顺序错误导致服务器意外关闭"
+   ],
+   "note": "升级 .so 的顺序是先 DROP 再换库再 CREATE"
+  },
+  {
+   "axis": "权限",
+   "normal": [
+    "mysql 库 DELETE 权限"
+   ],
+   "boundary": [
+    "无权限"
+   ],
+   "abnormal": [
+    "权限不足报错"
+   ],
+   "note": "权限分支未实测"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE FUNCTION ... SONAME 组合观察生命周期",
+  "可与 mysql.func、performance_schema.user_defined_functions 对照",
+  "可与存储函数 DROP FUNCTION 的解析顺序对照"
+ ],
+ "exclusive": [
+  "不能删除组件或插件自动安装的函数",
+  "可加载函数名不能带库名限定",
+  "升级共享库必须先 DROP FUNCTION 再替换库文件"
+ ],
+ "version_limits": [
+  "8.0.22 中 DROP FUNCTION 未注册名报 1305，消息带库名（FUNCTION d.xxx does not exist），说明先按存储函数解析",
+  "DROP FUNCTION 需要 mysql 系统库的 DELETE 权限",
+  "由组件或插件安装的函数不能通过 DROP FUNCTION 删除，随组件卸载自动删除",
+  "8.0.22 中 DROP FUNCTION 对不存在名报 1305，消息带当前库限定的函数名；IF EXISTS 转为 Note 1305"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/C/drop-event-routines.json",
+   "work/evidence/C2/ddl-object-gaps.json"
+  ],
+  "notes": "仅实测未注册函数名的报错与 IF EXISTS 告警；真实 UDF 的注册/删除/重启加载未测（无共享库） C2 补充：不存在函数名 1305 与 IF EXISTS 的 Note 1305（带库名限定）。"
+ },
+ "omissions": [
+  "未展开：CREATE FUNCTION ... SONAME 后 DROP 的完整闭环",
+  "未展开：组件自带函数被 DROP 时的拒绝行为",
+  "未展开：权限不足时的报错"
+ ],
+ "next": [
+  "在带 UDF 共享库的隔离实例上验证 mysql.func 与 performance_schema 的变化"
+ ],
+ "notes_for_integrator": "15.1.26 页只是分流说明页，可加载函数的实质语法在 15.7.4.2；建议 source/subpages.tsv 补 drop-function-loadable.html C2 确认不存在函数名 1305/Note 1305。",
+ "card": {
+  "form": "DROP FUNCTION [IF EXISTS] f",
+  "aliases": "DROP FUNCTION",
+  "axes": "来源=mysql.func 注册|组件/插件自带|同名存储函数|未注册；保护=IF EXISTS|无；元数据=mysql.func|performance_schema.user_defined_functions|重启加载；权限=mysql 库 DELETE|无权限",
+  "variants": "比较未注册函数名加或不加 IF EXISTS 的 errno 与告警；比较不带库名与带库名的解析路径；对组件自带函数执行删除观察拒绝",
+  "check": "核对 mysql.func 行数、performance_schema.user_defined_functions、调用该函数的错误码与 SHOW WARNINGS",
+  "limits": "仅做文档分类与未注册名实测；不卸载实例已有组件；区分库级存储函数与全局可加载函数"
+ }
+}

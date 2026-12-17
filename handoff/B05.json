@@ -1,0 +1,195 @@
+{
+  "id": "B05",
+  "target": "8.0.22",
+  "status": "submitted",
+  "executor": "实施模型 · Codex（2026-12-13 会话，第一批 B01–B05）",
+  "revision": "86d58b17cfeae66353de0ef0ab5ad4bb72ffe1ae26a40d2e738788ee63b16a2c",
+  "revision_note": "sha256 over '<path> <sha256>' lines of files[]",
+  "summary": [
+    "建立来源基线：dev.mysql.com 在本环境 403，改用 Oracle 官方文档镜像（一手，5 个版本页面 SHA256 已记录并由主线程独立复核）与 Wayback 存档；上游源码按 tag/commit + 文件 SHA256 引用",
+    "预处理参数：登记 8.0.22 引入的“只准备一次 + 动态参数类型在准备时确定”（ORDER BY ? 不再按第 N 列排序、LIMIT/OFFSET 禁止浮点参数、无上下文参数按默认字符集字符串处理），以及 8.0.23 JSON 回归修复、8.0.24 CAST(? AS YEAR) 修复、8.0.31 默认参数类型修复；源码侧以 propagate_type（8.0.21=0/0，8.0.22=5/1）与 SELECT_LEX::resolve_limits（8.0.21=0，8.0.22=2）佐证",
+    "字符集别名：登记 8.0.22 中 utf8 为规范名、utf8mb3 为输入别名（mysys/charset.cc:515-518），8.0.24 输出改为 utf8mb3（replace_utf8_utf8mb3，8.0.22 不存在），8.0.29 别名方向翻转（charset.cc:519）；确认 utf8mb4_0900_* 在 8.0.22 无补丁级变更",
+    "不可见列：确认 8.0.23 引入、8.0.22 不存在（8.0.22 源码 0 命中 PT_column_visibility_attr / PT_alter_table_column_visibility；8.0.23 命中 7465/8930/4011/511），并明确 INVISIBLE 关键字在 8.0.22 已用于索引，判定必须用语义符号；明确不可见列不进入 8.0.22 正例基线",
+    "集合语法：登记 8.0.22 发行说明的括号化查询表达式（并保留“8.0.21 已有相同产生式”的源码差异）、8.0.31 的括号体嵌套放宽与标准 LIMIT 语义、8.0.31 引入的 INTERSECT/EXCEPT（8.0.22 grep -c INTERSECT = 0）",
+    "窗口参数：登记 8.0.22 对 NTILE/NTH_VALUE/LEAD/LAG 参数的限制与允许形式（源码 opt_lead_lag_info 由 NUM_literal/param_marker 改为 stable_integer/param_or_var），窗口帧语法 8.0.21 与 8.0.22 相同，EXCLUDE/GROUPS 在 8.0.22 解析后运行期拒绝（window.cc:1254-1262）",
+    "建立并验证错误号推导方法：用 8.0.45 源码推导并与历史快照中 9 个实测锚点（1074/1118/1265/1287/1406/3105/3763/3778/4079）逐项比对全部一致；据此得出 8.0.22 的 ER_DEPRECATED_UTF8_ALIAS=3719、ER_DEPRECATED_NATIONAL=3720、ER_INVALID_DEFAULT_UTF8MB4_COLLATION=3721、ER_WARN_DEPRECATED_UTF8MB3_COLLATION=3778，并修正了调研初稿（3718/3719/3777）的偏差，修正过程已保留",
+    "发现并登记历史不可迁移的直接证据：8.0.45 快照中的 4079 警告对应符号 ER_WARN_DEPRECATED_COLLATION 在 8.0.22 的 messages_to_clients.txt 中不存在",
+    "每条差异均给出版本、来源、结论、建议对照（未执行）、证据等级与状态；明确列出不得进入 8.0.22 正例基线的项"
+  ],
+  "inputs": [
+    {
+      "path": "plan/README.md",
+      "sha256": "7c586818f86bd6c596342c202bd1b80e059590bb0f2f5576877fa9c876c7f9be",
+      "role": "任务总纲（本卡 guide）"
+    },
+    {
+      "path": "plan/review.md",
+      "sha256": "f0614fd8f09925e61676504552ffe55dc20d69783b6669c08c1279042abe2c89",
+      "role": "交付与验收规范"
+    },
+    {
+      "path": "plan/start.md",
+      "sha256": "204aa53807faf3c59ce8986e4a3531f379dde6e31a2f25d1d836767a3296e6b0",
+      "role": "第一批派工说明"
+    },
+    {
+      "path": "docs/roadmap.md",
+      "sha256": "01b014afc339076ccb4f7c98b8de6faa6579aac3de0c06ae8fe140bd6a1d737c",
+      "role": "建设大纲（背景）"
+    },
+    {
+      "path": "plan/tasks.jsonl",
+      "sha256": "ce634398df6f973a90435c091abadcf5852ffb9376900cb473afcdb027723c09",
+      "role": "主题（package）ID 权威来源"
+    },
+    {
+      "path": "evidence/mysql-8.0.45/cases.jsonl",
+      "sha256": "6c901bb88c7f8dc42a181091c906f24cca82e401c97cf7ccf5438c998710a7f7",
+      "role": "只读：历史诊断观测，用于验证错误号推导方法"
+    },
+    {
+      "path": "contracts/target.md",
+      "sha256": "49d2c2a81d578e76291d7b5c4201c2e863c462bdfbd3cfca60629f4866db5592",
+      "role": "只读：8.0.22 GA 日期与发行说明存档引用（B01）"
+    },
+    {
+      "path": "inventory/function-contract.md",
+      "sha256": "a5af42415be3cf9b54f3cd1cb2c52dc57e7de901c188e2e3c213d05c7852cad0",
+      "role": "只读：不可见列待排除项条目（B04）"
+    }
+  ],
+  "inputs_note": "本卡 depends_on 为空；外部来源（发行说明镜像、存档、上游源码）见 references。",
+  "files": [
+    {
+      "path": "inventory/version-notes.md",
+      "sha256": "eac93b77f663bfce4c6d89623be239bcfd092fdd0c6490942dcd3413bd918046"
+    }
+  ],
+  "checks": [
+    {
+      "command": "python3 plan/dispatch.py show B05",
+      "expected": "owner=实施、unmet=[]、dispatch_status=ready、outputs=[inventory/version-notes.md]",
+      "actual": "{'id': 'B05', 'owner': '实施', 'dispatch_status': 'ready', 'unmet': [], 'depends_on': [], 'outputs': ['inventory/version-notes.md'], 'handoff': 'handoff/B05.json'}",
+      "exit_code": 0
+    },
+    {
+      "command": "shasum -a 256 ora_21.html ora_22.html ora_23.html ora_24.html ora_31.html（Oracle 镜像，主线程独立抓取）",
+      "expected": "与文档 §1.2 表中 SHA256 逐项一致",
+      "actual": "67f75abc3763c9fe19e708cfd7d66a26c0421f571bcdaf797a6e07f19f7caf08  ora_21.html\n19045f884a58232a962206a566710f26448249ed27a0af7d48292010a2591027  ora_22.html\n1de89e811e3799fca612e45230809aded219663bfc34c66788b437b6b2aa3176  ora_23.html\ne87460fd3d9bdd518591d47fefea8cc378f5dfa21da587774556aba0e6436114  ora_24.html\nb09a5e66f12c551e8d800f84cde93f5fad3718110f81c8fb5826b37254a01a90  ora_31.html",
+      "exit_code": 0
+    },
+    {
+      "command": "文档 §8 第 1 项：发行说明关键句检索",
+      "expected": "8.0.22/23/24/31 的全部关键句 HIT；8.0.21 仅标题 HIT",
+      "actual": "HIT ora_22.html Changes in MySQL 8.0.22 (2020-10-19)；HIT prepared only once；HIT parenthesized query expressions；HIT NTILE(NULL)；HIT passing an integer value N for the parameter no longer causes ordering；HIT floating point value into a LIMIT or OFFSET clause；HIT assumes the parameter is a character string；HIT ora_23.html MySQL now supports invisible columns；HIT regression in the handling of dynamic parameters to JSON functions；HIT ora_24.html report utf8mb3 rather than utf8；HIT casting a dynamic parameter to YEAR；HIT ora_31.html INTERSECT and EXCEPT table operators；HIT Bodies of parenthesized query expressions can now be nested；HIT assign a default data type to the parameters；HIT ora_21.html Changes in MySQL 8.0.21 (2020-07-13)",
+      "exit_code": 0
+    },
+    {
+      "command": "curl -sS $B/mysql-8.0.22/sql/sql_yacc.yy | grep -n 'PT_column_visibility_attr\\|PT_alter_table_column_visibility'",
+      "expected": "无输出（exit 1）：8.0.22 无不可见列",
+      "actual": "（无输出）exit=1",
+      "exit_code": 1,
+      "note": "exit_code=1 为预期"
+    },
+    {
+      "command": "curl -sS $B/mysql-8.0.23/sql/sql_yacc.yy | grep -n 'PT_column_visibility_attr\\|PT_alter_table_column_visibility'",
+      "expected": "7465 / 8930",
+      "actual": "7465:            $$ = NEW_PTN PT_column_visibility_attr($1);\n8930:            $$= NEW_PTN PT_alter_table_column_visibility($3.str, $5);",
+      "exit_code": 0
+    },
+    {
+      "command": "curl -sS $B/mysql-8.0.22/sql/sql_yacc.yy | grep -n INVISIBLE",
+      "expected": "1215 / 7505 / 14708（关键字已存在，用于索引）",
+      "actual": "1215:%token<lexer.keyword> INVISIBLE_SYM 911\n7505:        | INVISIBLE_SYM { $$= false; }\n14708:        | INVISIBLE_SYM",
+      "exit_code": 0
+    },
+    {
+      "command": "curl -sS $B/mysql-8.0.22/sql/sql_yacc.yy | grep -c INTERSECT",
+      "expected": "0（8.0.22 无 INTERSECT）",
+      "actual": "0",
+      "exit_code": 1,
+      "note": "grep -c 无命中时退出码为 1"
+    },
+    {
+      "command": "for v in 21 22; do curl -sS $B/mysql-8.0.$v/sql/sql_yacc.yy | grep -n 'opt_lead_lag_info:\\|stable_integer:\\|param_or_var:'; done",
+      "expected": "8.0.21 仅 10600；8.0.22 为 10746 / 10763 / 10768",
+      "actual": "8.0.21: 10600:opt_lead_lag_info:；8.0.22: 10746:opt_lead_lag_info: / 10763:stable_integer: / 10768:param_or_var:",
+      "exit_code": 0
+    },
+    {
+      "command": "curl -sS $B/mysql-8.0.22/sql/window.cc | grep -n 'we do not support EXCLUDE\\|we do not support GROUPS'",
+      "expected": "1254 / 1260",
+      "actual": "1254:    /* For now, we do not support EXCLUDE */\n1260:    /* For now, we do not support GROUPS */",
+      "exit_code": 0
+    },
+    {
+      "command": "文档 §8 第 7 项：propagate_type / resolve_limits 计数",
+      "expected": "8.0.21 → 0 0 0；8.0.22 → 5 1 2",
+      "actual": "8.0.21 item.h=0 item.cc=0 resolver=0；8.0.22 item.h=5 item.cc=1 resolver=2",
+      "exit_code": 0
+    },
+    {
+      "command": "文档 §8 第 8 项：字符集别名方向与输出名",
+      "expected": "8.0.22 charset.cc:516 utf8mb3→utf8；8.0.29 charset.cc:519 utf8→utf8mb3；sql_show.cc 8.0.22:2270 直接输出 csname，8.0.24:2305 使用 replace_utf8_utf8mb3；8.0.22 include/m_string.h 中该函数 0 处",
+      "actual": "8.0.22: 515 static const char *get_charset_name_alias / 516 if (!my_strcasecmp(&my_charset_latin1, name, \"utf8mb3\")) return \"utf8\"；8.0.29: 518 get_charset_name_alias / 519 if (!my_strcasecmp(&my_charset_latin1, name, \"utf8\")) return \"utf8mb3\"；sql_show 8.0.22:2270 packet->append(share->table_charset->csname)；8.0.24:2305 packet->append(replace_utf8_utf8mb3(share->table_charset->csname))；m_string_22.h 命中 0",
+      "exit_code": 0
+    },
+    {
+      "command": "文档 §8 第 9 项：错误号推导（8.0.22 与 8.0.45）",
+      "expected": "锚点 1062/1064/1146 成立；8.0.22：ER_DEPRECATED_UTF8_ALIAS=3719、ER_DEPRECATED_NATIONAL=3720、ER_INVALID_DEFAULT_UTF8MB4_COLLATION=3721、ER_WARN_DEPRECATED_UTF8MB3_COLLATION=3778、ER_WARN_DEPRECATED_COLLATION 不存在；8.0.45：ER_WARN_DEPRECATED_COLLATION=4079",
+      "actual": "ER_DUP_ENTRY 1062/1062；ER_PARSE_ERROR 1064/1064；ER_NO_SUCH_TABLE 1146/1146；ER_DEPRECATED_UTF8_ALIAS 3719/3719；ER_DEPRECATED_NATIONAL 3720/3720；ER_INVALID_DEFAULT_UTF8MB4_COLLATION 3721/3721；ER_WARN_DEPRECATED_UTF8MB3_COLLATION 3778/3778；ER_WARN_DEPRECATED_COLLATION None/4079",
+      "exit_code": 0
+    },
+    {
+      "command": "文档 §8 第 10 项：历史快照诊断统计（只读）",
+      "expected": "8.0.45 快照观测到 1287/4079/3778 等诊断，可用于验证推导方法",
+      "actual": "[((Warning,1287),63), ((Warning,4079),35), ((Warning,3778),28), ((Error,3105),8), ((Error,1406),4), ((Warning,1265),4), ((Error,3763),4), ((Error,1118),2), ((Error,1074),1)]；3778 样例消息 \"'utf8mb3_general_ci' is a collation of the deprecated character set UTF8MB3…\"；4079 样例消息 \"'dec8_swedish_ci' is a collation of the deprecated character set dec8…\"",
+      "exit_code": 0
+    },
+    {
+      "command": "shasum -a 256 inventory/version-notes.md",
+      "expected": "与 files[0].sha256 一致",
+      "actual": "eac93b77f663bfce4c6d89623be239bcfd092fdd0c6490942dcd3413bd918046  inventory/version-notes.md",
+      "exit_code": 0
+    }
+  ],
+  "references": [
+    "Oracle 官方文档镜像（一手）：https://docs.oracle.com/cd/E17952_01/mysql-8.0-relnotes-en/news-8-0-{21,22,23,24,31}.html",
+    "Wayback 存档：8.0.22（20201021222942，SHA256 fe49de3b…）、8.0.23（20210118124728，SHA256 3d1a04d1…）",
+    "上游源码 tag mysql-8.0.21/22/23/24/29/31（commit 见文档 §1.4；文件 SHA256 见文档 §1.4）",
+    "share/messages_to_clients.txt（8.0.22 SHA256 612b0a07…；8.0.45 SHA256 ead6a3ca…，仅用于方法验证）",
+    "evidence/mysql-8.0.45/cases.jsonl（只读，用于验证错误号推导方法与历史不可迁移证据）",
+    "dev.mysql.com 直连 403（Akamai Technical Difficulties），已记录为环境限制"
+  ],
+  "runs": [],
+  "runs_note": "本卡不计实测：未连接任何数据库，未执行任何 SQL；所有“建议对照”均为未执行的设计。",
+  "open_issues": [
+    "N1 未做任何数据库实测，全部条目为候选",
+    "N2 错误号为推导值（方法已用 8.0.45 的 9 个实测锚点验证），8.0.22 上的实际编号仍需实测复核",
+    "N3 dev.mysql.com 一手页面不可直连；Oracle 镜像与 Wayback 未做逐字节全文比对",
+    "N4 8.0.25 发行说明正文异常短，未对其与五类主题的关系下结论",
+    "N5 未系统检索 8.0.26/27/28/30/32+（仅抽查 8.0.28/8.0.29）",
+    "N6 8.0.22 中 3778 在各上下文是否触发未实测",
+    "N7 EXCLUDE/GROUPS 的报错时机与错误号未实测",
+    "N8 预处理参数类型传播的字段类型与 reprepare 计数未实测",
+    "N9 任务卡五类之外的补丁级差异未纳入",
+    "§5.1 括号化查询表达式的版本边界、§5.2 NTILE 下限、§5.3 NTH_VALUE NULL 语义三项差异待复核"
+  ],
+  "risks": [
+    "R1 把发行说明/源码记载误当 8.0.22 行为结论的风险（已统一标 candidate 与未实测）",
+    "R2 错误号推导方法虽经 8.0.45 锚点验证，但 8.0.22 编号仍可能因文件结构差异而偏差，必须实测",
+    "R3 历史 8.0.45 诊断（如 4079）被误迁移到 8.0.22 的风险（已在 §2.2 B6 与 §4 明确禁止）",
+    "R4 8.0.25 文档可能为删节版，据此下结论会引入错误",
+    "R5 行号与文件 SHA256 强绑定，改用源码压缩包或镜像时需重新校验"
+  ],
+  "suggested_tasks": [
+    "建议在 T-charset-alias / T-charset-pairs 的 C 卡中增加“8.0.22 上 3719/3720/3778 是否出现”的实测项（当前为推导值）",
+    "建议在 O-column-invisible-version 的 C/E 卡中把 8.0.22 负例的错误阶段与错误号列为必测项",
+    "建议补充任务：系统检索 8.0.26/27/28/30/32+ 中与本五类相关的差异（本卡未覆盖）",
+    "建议补充任务：为错误号建立“推导值 → 实测值”对账表，避免推导编号进入结论",
+    "建议规划方确认 8.0.25 发行说明异常短是否需要在可访问 dev.mysql.com 的环境重新核对"
+  ],
+  "rollback": "删除 inventory/version-notes.md 与 handoff/B05.json；本卡未修改任何既有文件或 plan/，未执行数据库操作。项目外临时目录 /tmp/b05_verify/、/tmp/b05/ 可随时删除。",
+  "elapsed_minutes": 45,
+  "elapsed_note": "本批五张卡并行推进；elapsed_minutes 为该卡的工作量估算（含并行子智能体调研时间），卡之间存在重叠，因此各卡之和大于本批墙钟时间。本批墙钟约 36 分钟（2026-12-13 18:54–19:30，Asia/Shanghai）。 主线程独立复核了 5 个发行说明页面、2 个 Wayback 快照、关键源码行号与错误号推导方法。"
+}

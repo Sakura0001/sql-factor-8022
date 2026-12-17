@@ -1,0 +1,799 @@
+{
+ "id": "15.2-WITH",
+ "name": "WITH",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.2.20",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/with.html",
+   "topic": "CTE 语法、列名推断、允许出现的位置、同层唯一 WITH、名称解析与外部引用"
+  },
+  {
+   "section": "15.2.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/select.html",
+   "topic": "SELECT 可起始于 WITH 子句"
+  },
+  {
+   "section": "15.2.14",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/set-operations.html",
+   "topic": "WITH 位于 query_expression 之前"
+  },
+  {
+   "section": "15.2.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/parenthesized-query-expressions.html",
+   "topic": "括号化查询表达式中 WITH 的宿主位置"
+  }
+ ],
+ "syntax": "with_clause: WITH [RECURSIVE] cte_name [(col_name [, col_name] ...)] AS (subquery) [, cte_name [(...)] AS (subquery)] ...；CTE 可位于 SELECT/UPDATE/DELETE 开头，或位于 INSERT/REPLACE/CREATE TABLE/CREATE VIEW/DECLARE CURSOR/EXPLAIN 中紧接其 SELECT 之前；也可位于子查询（含派生表）开头。同一层只能有一个 WITH 子句；同一 WITH 中 CTE 名必须唯一；CTE 只能引用更早定义的 CTE；列名由显式列表或 CTE 子查询首个 SELECT 的 select list 决定。",
+ "optional_items": [
+  {
+   "item": "RECURSIVE",
+   "meaning": "允许 WITH 中出现自引用 CTE；无非递归 CTE 时也可写",
+   "range": "省略|RECURSIVE",
+   "version": "8.0.22",
+   "source": "15.2.20"
+  },
+  {
+   "item": "CTE 列名列表",
+   "meaning": "显式指定 CTE 输出列名；个数必须等于子查询列数",
+   "range": "省略|(col1, col2, ...)",
+   "version": "8.0.22",
+   "source": "15.2.20"
+  },
+  {
+   "item": "多个 CTE",
+   "meaning": "同一 WITH 中用逗号分隔多个定义；按书写顺序可见",
+   "range": "1 个及以上；可链式引用",
+   "version": "8.0.22",
+   "source": "15.2.20"
+  },
+  {
+   "item": "CTE 子查询形态",
+   "meaning": "AS (...) 内可是 SELECT/UNION 等 query_expression",
+   "range": "SELECT|UNION|子查询内 WITH",
+   "version": "8.0.22",
+   "source": "15.2.20"
+  },
+  {
+   "item": "宿主语句",
+   "meaning": "CTE 生存期限于单条语句",
+   "range": "SELECT|UPDATE|DELETE|INSERT ... WITH ... SELECT|REPLACE ... WITH ... SELECT|CREATE TABLE ... SELECT|CREATE VIEW ... SELECT|EXPLAIN ... SELECT|子查询/派生表|（实测）TABLE",
+   "version": "8.0.22",
+   "source": "15.2.20"
+  },
+  {
+   "item": "名称遮蔽",
+   "meaning": "派生表遮蔽 CTE；CTE 遮蔽基表、TEMPORARY 表与视图",
+   "range": "先查当前查询块，再逐层向外",
+   "version": "8.0.22",
+   "source": "15.2.20"
+  },
+  {
+   "item": "CTE 中的外层引用",
+   "meaning": "自 8.0.14 起 CTE 子查询可含外层引用",
+   "range": "8.0.22 允许；8.0.14 之前禁止",
+   "version": "8.0.22",
+   "source": "15.2.20/8.0.14 发行说明"
+  }
+ ],
+ "branches": [
+  {
+   "form": "WITH cte AS (subquery) SELECT/UPDATE/DELETE ...",
+   "subject": "单 CTE、列名推断与显式列名列表",
+   "preconditions": [
+    "CTE 列数必须与显式列名个数一致",
+    "记录输出列名"
+   ],
+   "setup": [
+    "CREATE TABLE base(a INT)",
+    "INSERT INTO base VALUES (99)"
+   ],
+   "action": "WITH cte AS (SELECT 1 AS a) SELECT * FROM cte",
+   "variations": [
+    {
+     "axis": "显式列名",
+     "replace": "WITH cte(a,b) AS (SELECT 1,2) SELECT a,b FROM cte",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列名个数不符",
+     "replace": "WITH cte(a) AS (SELECT 1,2) SELECT * FROM cte",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "无名 CTE 列",
+     "replace": "WITH cte AS (SELECT 1) SELECT * FROM cte",
+     "kind": "边界"
+    },
+    {
+     "axis": "标量子查询中的 CTE",
+     "replace": "WITH cte AS (SELECT 7 AS a) SELECT (SELECT a FROM cte)",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "列名是否来自显式列表或首个 SELECT",
+    "列名个数不符是否 1353",
+    "CTE 是否可用于子查询"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/missing-four.json",
+     "seq": [
+      67,
+      68,
+      69,
+      77
+     ],
+     "proves": "seq67：WITH cte AS (SELECT 1 AS a) 输出列 a；seq68：显式列名 cte(a,b) 输出 a、b；seq69：cte(a) 对应两列报 1353；seq77：CTE 可在标量子查询中引用并返回值 7。"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-with.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "R1 显式断言：CTE 输出列 a=1；显式列名 (a,b) 输出 1,2；列名数与查询列数不符报 1353；标量子查询可引用 CTE"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-WITH#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/D2/missing-four.json",
+      "seq": 67
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-with.json",
+      "seq": 12
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-with.json",
+      "seq": 12
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "WITH cte AS (subquery) SELECT/UPDATE/DELETE ...；动作：WITH cte AS (SELECT 1 AS a) SELECT * FROM cte"
+    ]
+   }
+  },
+  {
+   "form": "WITH a AS (...), b AS (...)",
+   "subject": "多 CTE 的链式可见性、前向引用、重名与同层双 WITH",
+   "preconditions": [
+    "CTE 只能引用更早定义的 CTE",
+    "名称在同一 WITH 中唯一"
+   ],
+   "setup": [
+    "SELECT 1"
+   ],
+   "action": "WITH a AS (SELECT 1 AS x), b AS (SELECT x+1 AS y FROM a) SELECT * FROM b",
+   "variations": [
+    {
+     "axis": "前向引用",
+     "replace": "WITH b AS (SELECT * FROM a), a AS (SELECT 1 AS x) SELECT * FROM b",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "重复名称",
+     "replace": "WITH a AS (SELECT 1), a AS (SELECT 2) SELECT * FROM a",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "同层双 WITH",
+     "replace": "WITH a AS (SELECT 1) WITH b AS (SELECT 2) SELECT * FROM b",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "多 CTE 并列",
+     "replace": "WITH a AS (SELECT 1), b AS (SELECT 2) SELECT * FROM a JOIN b",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "链式定义是否可用",
+    "前向引用错误码 1146",
+    "重复名称错误码 1066",
+    "同层双 WITH 错误码 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/missing-four.json",
+     "seq": [
+      70,
+      71,
+      72,
+      73
+     ],
+     "proves": "seq70：b 引用先定义的 a 得 2；seq71：b 先引用后定义的 a 报 1146 Table 'd.a' doesn't exist；seq72：同名 a 两次报 1066；seq73：同层 WITH a ... WITH b ... 报 1064。"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-with.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "R1 显式断言：b 引用先定义的 a 得 2；前向引用报 1146；同名 a 重复报 1066；同层双 WITH 报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-WITH#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/D2/missing-four.json",
+      "seq": 70
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-with.json",
+      "seq": 16
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-with.json",
+      "seq": 16
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "WITH a AS (...), b AS (...)；动作：WITH a AS (SELECT 1 AS x), b AS (SELECT x+1 AS y FROM a) SELECT * FROM b"
+    ]
+   }
+  },
+  {
+   "form": "WITH cte AS (...) SELECT ... 多次引用与子查询位置",
+   "subject": "同一 CTE 在 JOIN、派生表、WHERE 标量子查询中的引用",
+   "preconditions": [
+    "CTE 可在同一语句中引用多次"
+   ],
+   "setup": [
+    "CREATE TABLE t1(x INT)",
+    "INSERT INTO t1 VALUES (4),(5)"
+   ],
+   "action": "WITH cte AS (SELECT 1 AS a) SELECT * FROM cte JOIN cte AS c2 ON cte.a=c2.a",
+   "variations": [
+    {
+     "axis": "派生表内 WITH",
+     "replace": "SELECT * FROM (WITH c AS (SELECT 2 AS b) SELECT b FROM c) dt",
+     "kind": "单因素"
+    },
+    {
+     "axis": "WHERE 标量子查询内 WITH",
+     "replace": "SELECT x FROM t1 WHERE x = (WITH c AS (SELECT 4 AS v) SELECT v FROM c) ORDER BY x",
+     "kind": "单因素"
+    },
+    {
+     "axis": "CTE 子查询外层引用",
+     "replace": "SELECT x FROM t1 WHERE (WITH c AS (SELECT t1.x AS v) SELECT v FROM c) = 4 ORDER BY x",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "同一 CTE 多次引用列名是否有歧义（两列同名 a）",
+    "派生表与标量子查询中 WITH 是否可用",
+    "8.0.14 起 CTE 子查询是否可引用外层列"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/missing-four.json",
+     "seq": [
+      74,
+      75,
+      86,
+      87
+     ],
+     "proves": "seq74：CTE 与自身 JOIN 返回两列同名 a，值 1,1；seq75：派生表内 WITH 输出 b=2；seq86：WHERE 标量子查询开启 WITH 返回 x=4；seq87：CTE 子查询引用外层 t1.x 并比较 4，返回 x=4（8.0.14 起允许）。"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-with.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "R1 显式断言：CTE 与自身 JOIN 返回 (1,1)；派生表内 WITH 得 2；WHERE 标量子查询和关联 CTE 均得 4"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-WITH#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/D2/missing-four.json",
+      "seq": 74
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-with.json",
+      "seq": 20
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-with.json",
+      "seq": 20
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "WITH cte AS (...) SELECT ... 多次引用与子查询位置；动作：WITH cte AS (SELECT 1 AS a) SELECT * FROM cte JOIN cte AS c2 ON cte.a=c2.a"
+    ]
+   }
+  },
+  {
+   "form": "CTE 名称解析与作用域",
+   "subject": "CTE 遮蔽基表/视图，派生表遮蔽 CTE，语句结束即失效",
+   "preconditions": [
+    "构造同名对象验证优先级"
+   ],
+   "setup": [
+    "CREATE TABLE cte(a INT)",
+    "INSERT INTO cte VALUES (99)",
+    "CREATE VIEW vc AS SELECT 1 AS a"
+   ],
+   "action": "WITH cte AS (SELECT 5 AS a) SELECT * FROM cte",
+   "variations": [
+    {
+     "axis": "CTE 遮蔽基表",
+     "replace": "WITH cte AS (SELECT 5 AS a) SELECT * FROM cte",
+     "kind": "单因素"
+    },
+    {
+     "axis": "派生表遮蔽 CTE",
+     "replace": "WITH c AS (SELECT 1 AS a) SELECT * FROM (SELECT 8 AS a) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "CTE 遮蔽视图",
+     "replace": "WITH vc AS (SELECT 2 AS a) SELECT * FROM vc",
+     "kind": "边界"
+    },
+    {
+     "axis": "语句外引用 CTE",
+     "replace": "WITH c AS (SELECT 50 AS a) SELECT * FROM c 后另起 SELECT * FROM c",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "同名 CTE 是否覆盖基表值",
+    "派生表别名是否覆盖 CTE",
+    "CTE 是否覆盖视图",
+    "CTE 名称是否在下一语句失效"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/missing-four.json",
+     "seq": [
+      76
+     ],
+     "proves": "seq76：基表 cte 中存 99，WITH cte AS (SELECT 5 AS a) SELECT * FROM cte 返回 5，证明 CTE 遮蔽基表。"
+    },
+    {
+     "run": "work/evidence/D2/followups-cte-values-union.json",
+     "seq": [
+      19,
+      20,
+      22
+     ],
+     "proves": "seq19：前一条 WITH c 定义结束后另起 SELECT * FROM c 报 1146；seq20：WITH c AS (SELECT 1) 中同名派生表 AS c 返回 8；seq22：同名 CTE vc 覆盖视图 vc 返回 2。"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-with.json",
+     "seq": [
+      8,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "R1 显式断言：CTE 遮蔽基表 cte 返回 5；定义结束后引用报 1146；同名派生表别名返回 8；同名视图被 CTE 覆盖返回 2"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-WITH#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/D2/missing-four.json",
+      "seq": 76
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-with.json",
+      "seq": 24
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-with.json",
+      "seq": 24
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CTE 名称解析与作用域；动作：WITH cte AS (SELECT 5 AS a) SELECT * FROM cte"
+    ]
+   }
+  },
+  {
+   "form": "WITH 在 DML 与其它语句中的合法位置",
+   "subject": "WITH 与 UPDATE/DELETE/INSERT/REPLACE/CREATE VIEW/CREATE TABLE/TABLE 的组合",
+   "preconditions": [
+    "WITH 必须在语句开头，或紧接在 INSERT/REPLACE/CREATE 的 SELECT 之前",
+    "UPDATE ... WITH 与 WITH ... INSERT 非法"
+   ],
+   "setup": [
+    "CREATE TABLE t4(k INT PRIMARY KEY, v VARCHAR(10))",
+    "INSERT INTO t4 VALUES (1,'a'),(2,'b'),(3,'c')"
+   ],
+   "action": "WITH c AS (SELECT 2 AS k) UPDATE t4 SET v='z' WHERE k IN (SELECT k FROM c)",
+   "variations": [
+    {
+     "axis": "DELETE",
+     "replace": "WITH c AS (SELECT 2 AS k) DELETE FROM t4 WHERE k IN (SELECT k FROM c)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "INSERT ... WITH ... SELECT",
+     "replace": "INSERT INTO t4 WITH c AS (SELECT 3 AS a) SELECT a, 30 FROM c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "REPLACE ... WITH ... SELECT",
+     "replace": "REPLACE INTO t4 WITH c AS (SELECT 2 AS a) SELECT a, 22 FROM c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "UPDATE ... WITH（错位）",
+     "replace": "UPDATE t4 WITH c AS (SELECT 1 AS a) SET v=99 WHERE k IN (SELECT a FROM c)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "WITH ... INSERT（错位）",
+     "replace": "WITH c AS (SELECT 1 AS a) INSERT INTO t4(k,v) SELECT a+10,'ins' FROM c",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "CREATE VIEW",
+     "replace": "CREATE VIEW v_cte AS WITH c AS (SELECT 1 AS a) SELECT * FROM c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "CREATE TABLE ... SELECT",
+     "replace": "CREATE TABLE ct_cte AS WITH c AS (SELECT 1 AS a) SELECT * FROM c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "WITH ... TABLE",
+     "replace": "WITH c AS (SELECT 1 AS a) TABLE c",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "WITH 开头的 UPDATE/DELETE 是否可用",
+    "INSERT/REPLACE 中 WITH 必须位于 SELECT 之前",
+    "WITH ... TABLE 是否被 8.0.22 接受",
+    "CREATE VIEW/TABLE 是否保留 CTE 结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/missing-four.json",
+     "seq": [
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      91,
+      92
+     ],
+     "proves": "seq80/81：WITH ... UPDATE 修改 k=2 行；seq82/83：WITH ... DELETE 删除 k=2 行；seq84/85：CREATE VIEW 内 WITH 可查询；seq91/92：CREATE TABLE ... AS WITH ... SELECT 建表并查询。"
+    },
+    {
+     "run": "work/evidence/D2/followups-cte-values-union.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "seq9/10：INSERT INTO t WITH c AS (...) SELECT 插入 k=3 成功；seq11/12：REPLACE INTO t WITH c AS (...) SELECT 将 k=2 替换为 22；seq13/14：INSERT ... (列) WITH ... SELECT 插入 k=4 成功；seq15：UPDATE t WITH c ... 报 1064；seq16：WITH c ... UPDATE t 成功。"
+    },
+    {
+     "run": "work/evidence/D2/core-select-join-table.json",
+     "seq": [
+      101
+     ],
+     "proves": "seq101：WITH c AS (SELECT 1 AS a) TABLE c 被 8.0.22 接受并返回 1（手册未列该位置）。"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-with.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+     ],
+     "proves": "R1 显式断言：WITH 可前缀 UPDATE/DELETE/INSERT，也可在视图与 CREATE TABLE AS 中使用；UPDATE t WITH ... 报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-WITH#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/D2/missing-four.json",
+      "seq": 80
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-with.json",
+      "seq": 28
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-with.json",
+      "seq": 28
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "WITH 在 DML 与其它语句中的合法位置；动作：WITH c AS (SELECT 2 AS k) UPDATE t4 SET v='z' WHERE k IN (SELECT k FROM c)"
+    ]
+   }
+  },
+  {
+   "form": "WITH c AS (SELECT 2 AS a UNION ALL SELECT 1) SELECT * FROM c ORDER BY a LIMIT 2",
+   "subject": "WITH 与集合运算/排序/限额组合",
+   "preconditions": [
+    "无外部表依赖"
+   ],
+   "setup": [
+    "CREATE DATABASE d USE d 由 run 会话提供"
+   ],
+   "action": "WITH c AS (SELECT 2 AS a UNION ALL SELECT 1) SELECT * FROM c ORDER BY a LIMIT 2",
+   "variations": [
+    {
+     "axis": "去掉 ORDER BY",
+     "replace": "直接 LIMIT 2（顺序不定）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "改用 UNION",
+     "replace": "把 CTE 内 ALL 改为 UNION",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "行数",
+    "排序后结果 [[1],[2]]",
+    "CTE 内 UNION ALL 是否保留重复"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-with.json",
+     "seq": [
+      40
+     ],
+     "proves": "R1 显式断言：CTE 内 UNION ALL 保留两行，外层 ORDER BY a LIMIT 2 返回 1,2"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-WITH#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-with.json",
+      "seq": 40
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-with.json",
+      "seq": 40
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "WITH c AS (SELECT 2 AS a UNION ALL SELECT 1) SELECT * FROM c ORDER BY a LIMIT 2"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "引用",
+   "normal": [
+    "单次引用",
+    "同一 CTE 多次引用",
+    "链式引用较早 CTE"
+   ],
+   "boundary": [
+    "CTE 子查询引用外层列（8.0.14+）"
+   ],
+   "abnormal": [
+    "前向引用",
+    "互相递归",
+    "重复 CTE 名",
+    "同层两个 WITH"
+   ],
+   "note": "CTE 只能引用更早定义；同一 WITH 中名称唯一"
+  },
+  {
+   "axis": "命名",
+   "normal": [
+    "从首个 SELECT 推导列名",
+    "显式列名列表"
+   ],
+   "boundary": [
+    "重复列名（同 SELECT）"
+   ],
+   "abnormal": [
+    "列名个数与 select list 不符（1353）"
+   ],
+   "note": "显式列名优先；个数必须一致"
+  },
+  {
+   "axis": "位置",
+   "normal": [
+    "SELECT/UPDATE/DELETE 开头",
+    "子查询/派生表开头"
+   ],
+   "boundary": [
+    "INSERT/REPLACE/CREATE TABLE/CREATE VIEW 的 SELECT 前",
+    "EXPLAIN ... SELECT",
+    "TABLE（8.0.22 实测接受）"
+   ],
+   "abnormal": [
+    "UPDATE ... WITH",
+    "WITH ... INSERT",
+    "语句外引用 CTE"
+   ],
+   "note": "同一层只能一个 WITH"
+  },
+  {
+   "axis": "层级与作用域",
+   "normal": [
+    "单层 WITH",
+    "不同层各有一个 WITH"
+   ],
+   "boundary": [
+    "派生表遮蔽 CTE"
+   ],
+   "abnormal": [
+    "同一层 WITH WITH"
+   ],
+   "note": "CTE 遮蔽基表/临时表/视图，派生表遮蔽 CTE"
+  },
+  {
+   "axis": "宿主语句",
+   "normal": [
+    "SELECT",
+    "UPDATE",
+    "DELETE"
+   ],
+   "boundary": [
+    "INSERT/REPLACE ... WITH ... SELECT",
+    "CREATE TABLE/VIEW ... SELECT"
+   ],
+   "abnormal": [
+    "不允许的位置"
+   ],
+   "note": "CTE 生存期仅限当前语句"
+  }
+ ],
+ "combinable": [
+  "可定义多个逗号分隔 CTE 并链式引用",
+  "可位于子查询与派生表开头，也可在子查询内再开 WITH",
+  "可用于 INSERT/REPLACE/CREATE TABLE/CREATE VIEW/EXPLAIN 的 SELECT 前",
+  "可被 UPDATE/DELETE/SELECT 直接使用，并与 UNION、表连接、聚合组合",
+  "可引用外包查询列（8.0.14+）"
+ ],
+ "exclusive": [
+  "同一层不能写两个 WITH；同一 WITH 中 CTE 名必须唯一",
+  "CTE 不能引用后定义的 CTE，也不支持互相递归",
+  "显式列名个数必须等于子查询列数（1353）",
+  "UPDATE ... WITH ... 与 WITH ... INSERT ... 均 1064；正确形式为 WITH ... UPDATE 或 INSERT ... WITH ... SELECT",
+  "CTE 不能跨语句保留（下一条语句 1146）"
+ ],
+ "version_limits": [
+  "公共表表达式自 MySQL 8.0.1 起可用",
+  "CTE 子查询中的外层引用限制自 8.0.14 解除（8.0.22 实测可用）",
+  "WITH 位于 SELECT/UPDATE/DELETE 开头，或 INSERT/REPLACE/CREATE TABLE/CREATE VIEW/EXPLAIN 的 SELECT 前",
+  "同一层仅允许一个 WITH；递归 CTE 必须写 WITH RECURSIVE",
+  "8.0.22 实测 WITH ... TABLE c 可用（滚动手册未列该宿主语句）；TABLE 自 8.0.19 起",
+  "子查询中 WITH 的可用性随 8.0.1 引入；8.0.22 不涉及 8.0.23+ 的 CTE 新语法"
+ ],
+ "exclusions": [
+  {
+   "feature": "CTE 查询体中使用 INTERSECT / EXCEPT 集合运算",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/set-operations.html",
+   "note": "8.0.22 仅有 UNION；INTERSECT/EXCEPT 整体不可用，8.0.31 起才支持"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/D2/missing-four.json",
+   "work/evidence/D2/followups-cte-values-union.json",
+   "work/evidence/D2/core-select-join-table.json",
+   "work/evidence/R1/E-dml/r1-with.json"
+  ],
+  "notes": "D2 新证据覆盖：单/多 CTE 与列名推断/1353、链式与前向/重名/双 WITH、同一 CTE 多次引用、子查询与派生表内 WITH、CTE 外层引用、CTE 遮蔽基表/视图与派生表遮蔽 CTE、语句作用域、WITH+UPDATE/DELETE/CREATE VIEW/CREATE TABLE/INSERT/REPLACE/TABLE 与错位写法 1064。"
+ },
+ "omissions": [
+  "未覆盖：CTE 物化与合并的 EXPLAIN 对比（本批已有 EXPLAIN 派生表/递归 CTE 观察，但非递归 CTE 的合并边界未系统化）",
+  "未覆盖：CTE 在触发器、存储函数、事件中的可用性",
+  "未覆盖：CTE 中引用临时表/视图的遮蔽组合全部矩阵",
+  "未覆盖：CTE 名称大小写与排序规则敏感性"
+ ],
+ "next": [
+  "补非递归 CTE 与派生表的 EXPLAIN 物化/合并对照",
+  "补 CTE 在存储程序与触发器中的可用性",
+  "补 CTE 与临时表/视图同名时的解析优先级组合",
+  "补多个 CTE 与递归 CTE 混用时的列名/类型继承"
+ ],
+ "notes_for_integrator": "WITH 条目按 8.0.22 实测：CTE 可放在子查询与派生表开头，支持 INSERT/REPLACE ... WITH ... SELECT，但不支持 UPDATE ... WITH（应写成 WITH ... UPDATE）；WITH ... TABLE c 在 8.0.22 被接受。滚动手册的 WITH 语法外还含 8.0.31 集合运算，勿混入。新增证据在 work/evidence/D2/。",
+ "card": {
+  "form": "WITH [RECURSIVE] cte[(cols)] AS (subquery) [, cte2[(cols)] AS (subquery)] ... SELECT|UPDATE|DELETE",
+  "aliases": "CTE|COMMON TABLE EXPRESSION",
+  "axes": "引用=单次|多次|链式|前向；命名=推导|显式列名|同名遮蔽；位置=查询前|更新前|删除前|INSERT内SELECT前|CREATE VIEW前|子查询/派生表；层级=同层单WITH|不同层多WITH",
+  "variants": "先定义 a 再让 b 引用并交换定义次序对照 1146；用逗号多 CTE 与同层双 WITH 对照 1064；把 WITH c 放在 UPDATE 前与 UPDATE 后对照可用性；构造同名基表/视图/派生表观察遮蔽顺序",
+  "check": "核对输出列名、CTE 作用域、可见性与遮蔽优先级、错误码 1064/1066/1146/1353，以及写语句影响行数",
+  "limits": "CTE 自 8.0.1；外层引用自 8.0.14；同层仅一个 WITH 且名称唯一；只能引用更早 CTE；CTE 仅生存于当前语句"
+ }
+}

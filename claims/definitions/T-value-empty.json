@@ -1,0 +1,124 @@
+{
+  "package": "T-value-empty",
+  "claims": [
+    {
+      "claim_id": "clm.T-value-empty.identity",
+      "statement": "在可空的 VARBINARY(8) 列中，SQL NULL、零长度字节串与单字节 0x00 可以通过 IS NULL、OCTET_LENGTH、HEX 与空串等值比较相互区分；回读结果中 SQL NULL 以 null 类型返回，不被映射为空串。",
+      "conditions": {
+        "column_type": "VARBINARY(8) NULL",
+        "sql_mode": "实例默认",
+        "table": "InnoDB DYNAMIC 单列",
+        "inputs": "NULL、''、X''、X'00'、'0'、0（逐例单值写入）"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "预期由输入字节独立推出：NULL→IS NULL=1 且长度/HEX/等值均为 NULL；空串→长度 0、HEX 空串、与空串等值；X'00'→长度 1、HEX 00、与空串不等值（计划 step.basis 记为手册 string-literals / binary-varbinary）。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-value-empty.single-value"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT b IS NULL, OCTET_LENGTH(b), HEX(b), b = '' FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "6 个单值用例：s02 写入 errno=0；s03 的 rows 判据分别为 NULL→(1,null,null,null)、''与 X''→(0,0,'',1)、X'00'→(0,1,00,0)、'0' 与 0→(0,1,30,0)。"
+        }
+      ],
+      "notes": [
+        "覆盖 NULL、''、X''、X'00'、'0'、0 六种输入语法"
+      ]
+    },
+    {
+      "claim_id": "clm.T-value-empty.integer-zero",
+      "statement": "整数 0 写入 VARBINARY(8) 后按文本保存：OCTET_LENGTH 为 1、HEX 为 30、与空串不等值。",
+      "conditions": {
+        "input_syntax": "0",
+        "column_type": "VARBINARY(8) NULL",
+        "table": "InnoDB DYNAMIC 单列",
+        "sql_mode": "实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "数值写入二进制列按隐式转换存为文本 '0'（计划 step.basis 候选依据：手册 string-literals / binary-varbinary）；s03 的 rows 判据断言 (0, 1, 30, 0)。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-value-empty.single-value",
+            "factors": {
+              "fac.T-value-empty.input-syntax": "lvl.T-value-empty.input-syntax.integer-zero"
+            }
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES (0)",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT b IS NULL, OCTET_LENGTH(b), HEX(b), b = '' FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "1 个用例：s02 写入整数 0；s03 的 rows 判据为 (IS NULL=0, OCTET_LENGTH=1, HEX=30, b='' 为 0)。"
+        }
+      ]
+    },
+    {
+      "claim_id": "clm.T-value-empty.all-samples",
+      "statement": "六个样本同表保存时，逐行身份与顺序稳定：id=1 为 NULL，id=2/3 为零长度，id=4 为 0x00，id=5/6 为文本 '0'。",
+      "conditions": {
+        "table": "InnoDB DYNAMIC，id 主键 + VARBINARY(8) NULL",
+        "inputs": "(1, NULL)、(2, '')、(3, X'')、(4, X'00')、(5, '0')、(6, 0)",
+        "sql_mode": "实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "逐行预期由各输入语法独立推出（计划 step.basis 记为手册 string-literals / binary-varbinary）；s03 的 rows 判据按 ORDER BY id 断言六行的 (id, IS NULL, OCTET_LENGTH, HEX, b='')。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-value-empty.all-samples"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES (1, NULL), (2, ''), (3, X''), (4, X'00'), (5, '0'), (6, 0)",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT id, b IS NULL, OCTET_LENGTH(b), HEX(b), b = '' FROM t ORDER BY id",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "1 个用例：s02 一次写入六行；s03 的 rows 判据为 id=1→(1,1,null,null,null)、id=2/3→(0,0,'',1)、id=4→(0,1,00,0)、id=5/6→(0,1,30,0)。"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1118 @@
+{
+ "label": "C-ALTER-TABLE：ALGORITHM 与 LOCK 组合、INSTANT 在 8.0.22 的可用范围、COPY/INPLACE 拒绝错误码",
+ "run_id": "probe-20261215T100448Z-b3a220",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-9034euci/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.37
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "base",
+   "sql": "CREATE TABLE t(id INT PRIMARY KEY, a INT, b VARCHAR(10)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.08
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "fill",
+   "sql": "INSERT INTO t VALUES (1,10,'x'),(2,20,'y')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.45
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "instant-add-last",
+   "sql": "ALTER TABLE t ADD COLUMN c INT, ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.82
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "instant-add-first",
+   "sql": "ALTER TABLE t ADD COLUMN c0 INT FIRST, ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1845,
+   "message": "ALGORITHM=INSTANT is not supported for this operation. Try ALGORITHM=COPY/INPLACE.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1845,
+     "ALGORITHM=INSTANT is not supported for this operation. Try ALGORITHM=COPY/INPLACE."
+    ]
+   ],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "instant-add-after",
+   "sql": "ALTER TABLE t ADD COLUMN c1 INT AFTER a, ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1845,
+   "message": "ALGORITHM=INSTANT is not supported for this operation. Try ALGORITHM=COPY/INPLACE.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1845,
+     "ALGORITHM=INSTANT is not supported for this operation. Try ALGORITHM=COPY/INPLACE."
+    ]
+   ],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "instant-drop",
+   "sql": "ALTER TABLE t DROP COLUMN c, ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1845,
+   "message": "ALGORITHM=INSTANT is not supported for this operation. Try ALGORITHM=COPY/INPLACE.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1845,
+     "ALGORITHM=INSTANT is not supported for this operation. Try ALGORITHM=COPY/INPLACE."
+    ]
+   ],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "instant-rename",
+   "sql": "ALTER TABLE t RENAME COLUMN a TO a2, ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1845,
+   "message": "ALGORITHM=INSTANT is not supported for this operation. Try ALGORITHM=COPY/INPLACE.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1845,
+     "ALGORITHM=INSTANT is not supported for this operation. Try ALGORITHM=COPY/INPLACE."
+    ]
+   ],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "instant-lock-none",
+   "sql": "ALTER TABLE t ADD COLUMN c2 INT, ALGORITHM=INSTANT, LOCK=NONE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1221,
+   "message": "Incorrect usage of ALGORITHM=INSTANT and LOCK=NONE/SHARED/EXCLUSIVE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1221,
+     "Incorrect usage of ALGORITHM=INSTANT and LOCK=NONE/SHARED/EXCLUSIVE"
+    ]
+   ],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "instant-lock-shared",
+   "sql": "ALTER TABLE t ADD COLUMN c3 INT, ALGORITHM=INSTANT, LOCK=SHARED",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1221,
+   "message": "Incorrect usage of ALGORITHM=INSTANT and LOCK=NONE/SHARED/EXCLUSIVE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1221,
+     "Incorrect usage of ALGORITHM=INSTANT and LOCK=NONE/SHARED/EXCLUSIVE"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "instant-lock-exclusive",
+   "sql": "ALTER TABLE t ADD COLUMN c4 INT, ALGORITHM=INSTANT, LOCK=EXCLUSIVE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1221,
+   "message": "Incorrect usage of ALGORITHM=INSTANT and LOCK=NONE/SHARED/EXCLUSIVE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1221,
+     "Incorrect usage of ALGORITHM=INSTANT and LOCK=NONE/SHARED/EXCLUSIVE"
+    ]
+   ],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "instant-lock-default",
+   "sql": "ALTER TABLE t ADD COLUMN c5 INT, ALGORITHM=INSTANT, LOCK=DEFAULT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.26
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "instant-multi-add",
+   "sql": "ALTER TABLE t ADD COLUMN m1 INT, ADD COLUMN m2 INT, ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.3
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "instant-plus-index",
+   "sql": "ALTER TABLE t ADD COLUMN c6 INT, ADD INDEX idx_a(a2), ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1072,
+   "message": "Key column 'a2' doesn't exist in table",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1072,
+     "Key column 'a2' doesn't exist in table"
+    ]
+   ],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "instant-default",
+   "sql": "ALTER TABLE t ALTER COLUMN b SET DEFAULT 'z', ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.37
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "instant-drop-default",
+   "sql": "ALTER TABLE t ALTER COLUMN b DROP DEFAULT, ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.78
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "instant-virtual-add",
+   "sql": "ALTER TABLE t ADD COLUMN v1 INT GENERATED ALWAYS AS (a2+1) VIRTUAL, ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1054,
+   "message": "Unknown column 'a2' in 'generated column function'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1054,
+     "Unknown column 'a2' in 'generated column function'"
+    ]
+   ],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "instant-virtual-drop",
+   "sql": "ALTER TABLE t DROP COLUMN v1, ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1091,
+   "message": "Can't DROP 'v1'; check that column/key exists",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1091,
+     "Can't DROP 'v1'; check that column/key exists"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "instant-stored-add",
+   "sql": "ALTER TABLE t ADD COLUMN s1 INT GENERATED ALWAYS AS (a2+1) STORED, ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1054,
+   "message": "Unknown column 'a2' in 'generated column function'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1054,
+     "Unknown column 'a2' in 'generated column function'"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "instant-index-type",
+   "sql": "ALTER TABLE t ADD INDEX idx_b USING BTREE (b), ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1845,
+   "message": "ALGORITHM=INSTANT is not supported for this operation. Try ALGORITHM=COPY/INPLACE.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1845,
+     "ALGORITHM=INSTANT is not supported for this operation. Try ALGORITHM=COPY/INPLACE."
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "instant-index-visible",
+   "sql": "ALTER TABLE t ALTER INDEX idx_b INVISIBLE, ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1176,
+   "message": "Key 'idx_b' doesn't exist in table 't'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1176,
+     "Key 'idx_b' doesn't exist in table 't'"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "instant-enum",
+   "sql": "CREATE TABLE e1(c ENUM('a','b','c'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.18
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "instant-enum-mod",
+   "sql": "ALTER TABLE e1 MODIFY COLUMN c ENUM('a','b','c','d'), ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.92
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "instant-enum-mid",
+   "sql": "ALTER TABLE e1 MODIFY COLUMN c ENUM('a','x','b','c','d'), ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1846,
+   "message": "ALGORITHM=INSTANT is not supported. Reason: Cannot change column type INPLACE. Try ALGORITHM=COPY/INPLACE.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1846,
+     "ALGORITHM=INSTANT is not supported. Reason: Cannot change column type INPLACE. Try ALGORITHM=COPY/INPLACE."
+    ]
+   ],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "instant-compressed",
+   "sql": "CREATE TABLE rc(a INT) ENGINE=InnoDB ROW_FORMAT=COMPRESSED",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.31
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "instant-compressed-add",
+   "sql": "ALTER TABLE rc ADD COLUMN b INT, ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1845,
+   "message": "ALGORITHM=INSTANT is not supported for this operation. Try ALGORITHM=COPY/INPLACE.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1845,
+     "ALGORITHM=INSTANT is not supported for this operation. Try ALGORITHM=COPY/INPLACE."
+    ]
+   ],
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "instant-tmp",
+   "sql": "CREATE TEMPORARY TABLE tt(a INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "instant-tmp-add",
+   "sql": "ALTER TABLE tt ADD COLUMN b INT, ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1845,
+   "message": "ALGORITHM=INSTANT is not supported for this operation. Try ALGORITHM=COPY.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1845,
+     "ALGORITHM=INSTANT is not supported for this operation. Try ALGORITHM=COPY."
+    ]
+   ],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "tmp-copy-add",
+   "sql": "ALTER TABLE tt ADD COLUMN b INT, ALGORITHM=COPY",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "inplace-add",
+   "sql": "ALTER TABLE t ADD COLUMN i1 INT, ALGORITHM=INPLACE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.8
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "inplace-lock-none",
+   "sql": "ALTER TABLE t ADD COLUMN i2 INT, ALGORITHM=INPLACE, LOCK=NONE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.84
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "inplace-lock-shared",
+   "sql": "ALTER TABLE t ADD COLUMN i3 INT, ALGORITHM=INPLACE, LOCK=SHARED",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.61
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "inplace-lock-exclusive",
+   "sql": "ALTER TABLE t ADD COLUMN i4 INT, ALGORITHM=INPLACE, LOCK=EXCLUSIVE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.64
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "copy-add",
+   "sql": "ALTER TABLE t ADD COLUMN p1 INT, ALGORITHM=COPY",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 4.01
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "copy-lock-none",
+   "sql": "ALTER TABLE t ADD COLUMN p2 INT, ALGORITHM=COPY, LOCK=NONE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1846,
+   "message": "LOCK=NONE is not supported. Reason: COPY algorithm requires a lock. Try LOCK=SHARED.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1846,
+     "LOCK=NONE is not supported. Reason: COPY algorithm requires a lock. Try LOCK=SHARED."
+    ]
+   ],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "copy-lock-shared",
+   "sql": "ALTER TABLE t ADD COLUMN p3 INT, ALGORITHM=COPY, LOCK=SHARED",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.89
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "copy-lock-exclusive",
+   "sql": "ALTER TABLE t ADD COLUMN p4 INT, ALGORITHM=COPY, LOCK=EXCLUSIVE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.72
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "default-algo",
+   "sql": "ALTER TABLE t ADD COLUMN d1 INT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.9
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "default-algo-lock-none",
+   "sql": "ALTER TABLE t ADD COLUMN d2 INT, LOCK=NONE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.54
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "inplace-type-change",
+   "sql": "ALTER TABLE t CHANGE COLUMN a2 a2 BIGINT, ALGORITHM=INPLACE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1054,
+   "message": "Unknown column 'a2' in 't'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1054,
+     "Unknown column 'a2' in 't'"
+    ]
+   ],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "copy-type-change",
+   "sql": "ALTER TABLE t CHANGE COLUMN a2 a2 BIGINT, ALGORITHM=COPY",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1054,
+   "message": "Unknown column 'a2' in 't'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1054,
+     "Unknown column 'a2' in 't'"
+    ]
+   ],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "inplace-varchar-255-256",
+   "sql": "ALTER TABLE t CHANGE COLUMN b b VARCHAR(256), ALGORITHM=INPLACE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1846,
+   "message": "ALGORITHM=INPLACE is not supported. Reason: Cannot change column type INPLACE. Try ALGORITHM=COPY.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1846,
+     "ALGORITHM=INPLACE is not supported. Reason: Cannot change column type INPLACE. Try ALGORITHM=COPY."
+    ]
+   ],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "inplace-varchar-256-300",
+   "sql": "ALTER TABLE t CHANGE COLUMN b b VARCHAR(300), ALGORITHM=INPLACE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1846,
+   "message": "ALGORITHM=INPLACE is not supported. Reason: Cannot change column type INPLACE. Try ALGORITHM=COPY.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1846,
+     "ALGORITHM=INPLACE is not supported. Reason: Cannot change column type INPLACE. Try ALGORITHM=COPY."
+    ]
+   ],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "inplace-varchar-shrink",
+   "sql": "ALTER TABLE t CHANGE COLUMN b b VARCHAR(5), ALGORITHM=INPLACE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1846,
+   "message": "ALGORITHM=INPLACE is not supported. Reason: Cannot change column type INPLACE. Try ALGORITHM=COPY.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1846,
+     "ALGORITHM=INPLACE is not supported. Reason: Cannot change column type INPLACE. Try ALGORITHM=COPY."
+    ]
+   ],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "inplace-reorder",
+   "sql": "ALTER TABLE t MODIFY COLUMN a2 INT FIRST, ALGORITHM=INPLACE, LOCK=NONE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1054,
+   "message": "Unknown column 'a2' in 't'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1054,
+     "Unknown column 'a2' in 't'"
+    ]
+   ],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "instant-reorder",
+   "sql": "ALTER TABLE t MODIFY COLUMN a2 INT FIRST, ALGORITHM=INSTANT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1054,
+   "message": "Unknown column 'a2' in 't'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1054,
+     "Unknown column 'a2' in 't'"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "bad-algo",
+   "sql": "ALTER TABLE t ADD COLUMN z1 INT, ALGORITHM=FAST",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1800,
+   "message": "Unknown ALGORITHM 'FAST'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1800,
+     "Unknown ALGORITHM 'FAST'"
+    ]
+   ],
+   "duration_ms": 0.05
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "bad-lock",
+   "sql": "ALTER TABLE t ADD COLUMN z2 INT, LOCK=READ",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'READ' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'READ' at line 1"
+    ]
+   ],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "show-after",
+   "sql": "SHOW CREATE TABLE t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "t",
+     "CREATE TABLE `t` (\n  `id` int NOT NULL,\n  `a` int DEFAULT NULL,\n  `b` varchar(10),\n  `c` int DEFAULT NULL,\n  `c5` int DEFAULT NULL,\n  `m1` int DEFAULT NULL,\n  `m2` int DEFAULT NULL,\n  `i1` int DEFAULT NULL,\n  `i2` int DEFAULT NULL,\n  `i3` int DEFAULT NULL,\n  `i4` int DEFAULT NULL,\n  `p1` int DEFAULT NULL,\n  `p3` int DEFAULT NULL,\n  `p4` int DEFAULT NULL,\n  `d1` int DEFAULT NULL,\n  `d2` int DEFAULT NULL,\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "innodb-tables",
+   "sql": "SELECT NAME, INSTANT_COLS, TOTAL_ROW_VERSIONS FROM information_schema.INNODB_TABLES WHERE NAME LIKE 'd/%'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1054,
+   "message": "Unknown column 'TOTAL_ROW_VERSIONS' in 'field list'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1054,
+     "Unknown column 'TOTAL_ROW_VERSIONS' in 'field list'"
+    ]
+   ],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "innodb-cols",
+   "sql": "SELECT TABLE_ID, NAME, HAS_DEFAULT, DEFAULT_VALUE FROM information_schema.INNODB_COLUMNS WHERE TABLE_ID IN (SELECT TABLE_ID FROM information_schema.INNODB_TABLES WHERE NAME='d/t') ORDER BY NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 16,
+   "rows": [
+    [
+     1071,
+     "a",
+     0,
+     null
+    ],
+    [
+     1071,
+     "b",
+     0,
+     null
+    ],
+    [
+     1071,
+     "c",
+     0,
+     null
+    ],
+    [
+     1071,
+     "c5",
+     0,
+     null
+    ],
+    [
+     1071,
+     "d1",
+     1,
+     null
+    ],
+    [
+     1071,
+     "d2",
+     1,
+     null
+    ],
+    [
+     1071,
+     "i1",
+     0,
+     null
+    ],
+    [
+     1071,
+     "i2",
+     0,
+     null
+    ],
+    [
+     1071,
+     "i3",
+     0,
+     null
+    ],
+    [
+     1071,
+     "i4",
+     0,
+     null
+    ],
+    [
+     1071,
+     "id",
+     0,
+     null
+    ],
+    [
+     1071,
+     "m1",
+     0,
+     null
+    ],
+    [
+     1071,
+     "m2",
+     0,
+     null
+    ],
+    [
+     1071,
+     "p1",
+     0,
+     null
+    ],
+    [
+     1071,
+     "p3",
+     0,
+     null
+    ],
+    [
+     1071,
+     "p4",
+     0,
+     null
+    ]
+   ],
+   "columns": [
+    "TABLE_ID",
+    "NAME",
+    "HAS_DEFAULT",
+    "DEFAULT_VALUE"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.34
+  },
+  {
+   "seq": 53,
+   "conn": "c1",
+   "label": "rows-after",
+   "sql": "SELECT * FROM t ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     10,
+     "x",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     2,
+     20,
+     "y",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "columns": [
+    "id",
+    "a",
+    "b",
+    "c",
+    "c5",
+    "m1",
+    "m2",
+    "i1",
+    "i2",
+    "i3",
+    "i4",
+    "p1",
+    "p3",
+    "p4",
+    "d1",
+    "d2"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.18
+  }
+ ]
+}

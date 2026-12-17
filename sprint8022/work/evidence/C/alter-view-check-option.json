@@ -1,0 +1,492 @@
+{
+ "label": "C-ALTER-VIEW 补测：可更新视图上的 WITH CHECK OPTION（CASCADED/LOCAL）与违反时的错误码",
+ "run_id": "probe-20261215T100814Z-7c2982",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-8kr46kwc/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.86
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE t(id INT PRIMARY KEY, a INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.23
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "session",
+   "sql": "INSERT INTO t VALUES (1,10),(2,20)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.82
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "create",
+   "sql": "CREATE VIEW v1 AS SELECT id, a FROM t WHERE a > 5",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.6
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "is-0",
+   "sql": "SELECT CHECK_OPTION, IS_UPDATABLE FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='v1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "NONE",
+     "YES"
+    ]
+   ],
+   "columns": [
+    "CHECK_OPTION",
+    "IS_UPDATABLE"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.79
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "cascaded",
+   "sql": "ALTER ALGORITHM=MERGE VIEW v1 AS SELECT id, a FROM t WHERE a > 5 WITH CASCADED CHECK OPTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.51
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "is-1",
+   "sql": "SELECT CHECK_OPTION, IS_UPDATABLE, VIEW_DEFINITION FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='v1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CASCADED",
+     "YES",
+     "select `d`.`t`.`id` AS `id`,`d`.`t`.`a` AS `a` from `d`.`t` where (`d`.`t`.`a` > 5)"
+    ]
+   ],
+   "columns": [
+    "CHECK_OPTION",
+    "IS_UPDATABLE",
+    "VIEW_DEFINITION"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "ok-insert",
+   "sql": "INSERT INTO v1 VALUES (3,30)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "violation",
+   "sql": "INSERT INTO v1 VALUES (4,1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1369,
+   "message": "CHECK OPTION failed 'd.v1'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1369,
+     "CHECK OPTION failed 'd.v1'"
+    ]
+   ],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "rows",
+   "sql": "SELECT * FROM t ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ]
+   ],
+   "columns": [
+    "id",
+    "a"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "local",
+   "sql": "ALTER VIEW v1 AS SELECT id, a FROM t WHERE a > 5 WITH LOCAL CHECK OPTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.37
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "is-2",
+   "sql": "SELECT CHECK_OPTION FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='v1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "LOCAL"
+    ]
+   ],
+   "columns": [
+    "CHECK_OPTION"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "local-violation",
+   "sql": "INSERT INTO v1 VALUES (5,1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1369,
+   "message": "CHECK OPTION failed 'd.v1'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1369,
+     "CHECK OPTION failed 'd.v1'"
+    ]
+   ],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "none",
+   "sql": "ALTER VIEW v1 AS SELECT id, a FROM t WHERE a > 5",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "is-3",
+   "sql": "SELECT CHECK_OPTION, IS_UPDATABLE FROM information_schema.VIEWS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='v1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "NONE",
+     "YES"
+    ]
+   ],
+   "columns": [
+    "CHECK_OPTION",
+    "IS_UPDATABLE"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "no-check-insert",
+   "sql": "INSERT INTO v1 VALUES (6,1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "rows-2",
+   "sql": "SELECT * FROM t ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     6,
+     1
+    ]
+   ],
+   "columns": [
+    "id",
+    "a"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "nested",
+   "sql": "CREATE VIEW v2 AS SELECT * FROM v1 WHERE a > 15",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "nested-cascaded",
+   "sql": "ALTER VIEW v2 AS SELECT * FROM v1 WHERE a > 15 WITH CASCADED CHECK OPTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "nested-violation",
+   "sql": "INSERT INTO v2 VALUES (7,1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1369,
+   "message": "CHECK OPTION failed 'd.v2'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1369,
+     "CHECK OPTION failed 'd.v2'"
+    ]
+   ],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "nested-local",
+   "sql": "ALTER VIEW v2 AS SELECT * FROM v1 WHERE a > 15 WITH LOCAL CHECK OPTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "nested-local-violation",
+   "sql": "INSERT INTO v2 VALUES (8,1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1369,
+   "message": "CHECK OPTION failed 'd.v2'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1369,
+     "CHECK OPTION failed 'd.v2'"
+    ]
+   ],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "rows-3",
+   "sql": "SELECT * FROM t ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     6,
+     1
+    ]
+   ],
+   "columns": [
+    "id",
+    "a"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  }
+ ]
+}

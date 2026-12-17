@@ -1,0 +1,722 @@
+{
+ "id": "15.1-ATOMIC-DDL",
+ "name": "ATOMIC DDL",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.1.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/atomic-ddl.html",
+   "topic": "原子 DDL 的支持范围、行为变化、引擎支持与 DDL 日志"
+  }
+ ],
+ "syntax": "本条不是单条语句，而是 8.0 数据字典带来的 DDL 原子性特性：一条 DDL 把数据字典更新、存储引擎操作、binlog 写入合成一个原子操作，要么整体提交要么整体回滚，即使执行中途服务器停止。支持对象：表类 DDL（CREATE/ALTER/DROP 的 database、tablespace、table、index，以及 TRUNCATE TABLE，要求引擎支持，目前只有 InnoDB）；非表类 DDL（存储程序、触发器、视图、可加载函数的 CREATE/DROP 及可用的 ALTER；用户/角色的 CREATE/ALTER/DROP/RENAME 以及 GRANT/REVOKE）。不支持：非 InnoDB 引擎的表类 DDL、INSTALL/UNINSTALL PLUGIN、INSTALL/UNINSTALL COMPONENT、CREATE/ALTER/DROP SERVER。原子 DDL 不是事务型 DDL：任何 DDL 都隐式结束当前会话事务。",
+ "optional_items": [
+  {
+   "item": "表类 DDL",
+   "meaning": "CREATE/ALTER/DROP database|tablespace|table|index 与 TRUNCATE TABLE",
+   "range": "仅当引擎支持原子 DDL（目前只有 InnoDB）时整体原子",
+   "version": "8.0.22",
+   "source": "15.1.1"
+  },
+  {
+   "item": "非表类 DDL",
+   "meaning": "存储程序/触发器/视图/可加载函数的 CREATE/DROP/ALTER；账号管理语句",
+   "range": "不依赖存储引擎",
+   "version": "8.0.22",
+   "source": "15.1.1"
+  },
+  {
+   "item": "mysql.innodb_ddl_log",
+   "meaning": "InnoDB 写入的隐藏数据字典表，支撑 DDL 的 redo 与回滚",
+   "range": "非 debug 版本不能直接访问；只在服务器于 DDL 中途停止时残留，恢复时重放并清除",
+   "version": "8.0.22",
+   "source": "15.1.1"
+  },
+  {
+   "item": "innodb_print_ddl_logs",
+   "meaning": "把 DDL 日志打印到 stderr 以便观察",
+   "range": "全局开关，SET GLOBAL 后生效，需要看错误日志",
+   "version": "8.0.22",
+   "source": "15.1.1"
+  },
+  {
+   "item": "DDL 阶段",
+   "meaning": "Prepare → Perform → Commit → Post-DDL",
+   "range": "ALTER TABLE 可能多次执行 Prepare/Perform；Post-DDL 阶段做文件改名/删除等不可回滚操作",
+   "version": "8.0.22",
+   "source": "15.1.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DROP TABLE t1, t3（t3 不存在）",
+   "subject": "同一库下的多张表 d.t1、d.t3",
+   "preconditions": [
+    "隔离实例",
+    "d.t1 为 InnoDB",
+    "d.t3 不存在"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t1(c1 INT) ENGINE=InnoDB",
+    "CREATE TABLE t2(c1 INT) ENGINE=InnoDB"
+   ],
+   "action": "DROP TABLE t1, t3",
+   "variations": [
+    {
+     "axis": "存在性",
+     "replace": "DROP TABLE t1, t2（两表都存在）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "IF EXISTS",
+     "replace": "DROP TABLE IF EXISTS t1, t3",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "把 t1 建成 ENGINE=MEMORY 后再 DROP TABLE t1, t3",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误码与消息（实测 1051 Unknown table 'd.t3'）",
+    "SHOW TABLES 是否仍含 t1",
+    "information_schema.TABLES 中 t1 是否仍在"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/atomic-ddl-multi-object.json",
+     "seq": [
+      3,
+      4,
+      6,
+      7,
+      8
+     ],
+     "proves": "DROP TABLE t1,t3 报 1051 后 t1、t2 仍在，SHOW TABLES 与 information_schema.TABLES 一致，未发生部分删除"
+    },
+    {
+     "run": "work/evidence/C2/drop-table-lifecycle.json",
+     "seq": [
+      30,
+      31
+     ],
+     "proves": "seq 30-31 证明 DROP TABLE 列表含缺失表时整句报 1051 且已存在的 ma 仍保留（多表原子失败）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ATOMIC-DDL#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/atomic-ddl-multi-object.json",
+      "seq": 6
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/C/atomic-ddl-multi-object.json",
+      "seq": 6
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "DROP TABLE t1, t3（t3 不存在）"
+    ]
+   }
+  },
+  {
+   "form": "DROP TABLE IF EXISTS t1, t3（两表都不存在）",
+   "subject": "d.t1、d.t3（均不存在）",
+   "preconditions": [
+    "隔离实例",
+    "记录执行前 SHOW WARNINGS 状态"
+   ],
+   "setup": [
+    "DROP TABLE t1（先删掉，使 t1 也不存在）"
+   ],
+   "action": "DROP TABLE IF EXISTS t1, t3",
+   "variations": [
+    {
+     "axis": "IF EXISTS",
+     "replace": "去掉 IF EXISTS，观察是否报 1051",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象数量",
+     "replace": "DROP TABLE IF EXISTS t3（单对象）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "语句是否成功",
+    "SHOW WARNINGS 是否为 Note 级 1051（实测两条 Note）",
+    "SHOW TABLES 中是否只剩真实存在的表"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/atomic-ddl-multi-object.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "带 IF EXISTS 的多对象 DROP 成功，且对两个不存在的表各产生一条 Note 1051，表中 m1、t2 保留"
+    },
+    {
+     "run": "work/evidence/C2/drop-table-lifecycle.json",
+     "seq": [
+      32,
+      33,
+      34,
+      75,
+      77
+     ],
+     "proves": "seq 32-34 证明 DROP TABLE IF EXISTS 删除存在的表并对缺失表产生 Note 1051；seq 75/77 证明单独的 IF EXISTS 缺失也成功并产生 Note"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ATOMIC-DDL#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP VIEW v1, v2（v2 不存在）",
+   "subject": "d.v1、d.v2",
+   "preconditions": [
+    "隔离实例",
+    "v1 存在，v2 不存在"
+   ],
+   "setup": [
+    "CREATE VIEW v1 AS SELECT 1 AS x"
+   ],
+   "action": "DROP VIEW v1, v2",
+   "variations": [
+    {
+     "axis": "IF EXISTS",
+     "replace": "DROP VIEW IF EXISTS v1, v2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象类型",
+     "replace": "把 v1 换成同名的基表再执行 DROP VIEW",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "错误码（实测 1051 Unknown table 'd.v2'）",
+    "information_schema.TABLES 中 v1 是否仍为 VIEW",
+    "带 IF EXISTS 时是否降级为 Note"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/atomic-ddl-multi-object.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "DROP VIEW v1,v2 报 1051 后 v1 仍存在；加 IF EXISTS 后成功并对 v2 产生 Note 1051"
+    }
+   ],
+   "unknown": [
+    "DROP VIEW 作用于同名的基表时的具体错误码未测"
+   ],
+   "branch_id": "15.1-ATOMIC-DDL#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/atomic-ddl-multi-object.json",
+      "seq": 16
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/C/atomic-ddl-multi-object.json",
+      "seq": 16
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "DROP VIEW v1, v2（v2 不存在）"
+    ]
+   }
+  },
+  {
+   "form": "DROP TABLE m1, m3（m1 为 MEMORY 引擎）",
+   "subject": "非 InnoDB 引擎表参与的删除",
+   "preconditions": [
+    "隔离实例",
+    "m1 为 MEMORY，m3 不存在"
+   ],
+   "setup": [
+    "CREATE TABLE m1(c1 INT) ENGINE=MEMORY"
+   ],
+   "action": "DROP TABLE m1, m3",
+   "variations": [
+    {
+     "axis": "引擎",
+     "replace": "m1 改为 InnoDB",
+     "kind": "单因素"
+    },
+    {
+     "axis": "失败对象",
+     "replace": "把不存在对象换成第二张 InnoDB 表",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误码",
+    "m1 是否仍存在（手册：只要有不存在对象就整体失败，与引擎无关）",
+    "非 InnoDB 表在成功路径上是否被单独记录到 binlog（未测）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/atomic-ddl-multi-object.json",
+     "seq": [
+      5,
+      9,
+      10
+     ],
+     "proves": "MEMORY 表 m1 与不存在的 m3 一起 DROP 时报 1051，m1 仍保留，印证“失败即无变更，与引擎无关”"
+    }
+   ],
+   "unknown": [
+    "非 InnoDB 表在多对象 DROP 中的删除顺序与 binlog 逐表写入行为未测（需要 binlog 与混合引擎的成功路径）"
+   ],
+   "branch_id": "15.1-ATOMIC-DDL#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/atomic-ddl-multi-object.json",
+      "seq": 9
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/C/atomic-ddl-multi-object.json",
+      "seq": 9
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "DROP TABLE m1, m3（m1 为 MEMORY 引擎）"
+    ]
+   }
+  },
+  {
+   "form": "START TRANSACTION → INSERT → ALTER TABLE → ROLLBACK",
+   "subject": "用户事务与 DDL 的关系",
+   "preconditions": [
+    "InnoDB 表",
+    "autocommit=1"
+   ],
+   "setup": [
+    "CREATE TABLE t2(c1 INT) ENGINE=InnoDB",
+    "START TRANSACTION",
+    "INSERT INTO t2 VALUES (1)"
+   ],
+   "action": "ALTER TABLE t2 ADD COLUMN c2 INT",
+   "variations": [
+    {
+     "axis": "DDL 类型",
+     "replace": "把 ALTER TABLE 换成 CREATE TABLE / TRUNCATE TABLE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "事务控制",
+     "replace": "把 ROLLBACK 换成 COMMIT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ROLLBACK 之后 t2 的行数（实测 1，说明 DDL 隐式提交）",
+    "新列是否保留"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/atomic-ddl-multi-object.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "显式事务中执行 ALTER TABLE 后 ROLLBACK，t2 仍保留 1 行，证明 DDL 隐式提交、不能在事务内回滚"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ATOMIC-DDL#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "RENAME TABLE ra TO rb, t2 TO t3（rb 已存在）",
+   "subject": "多表重命名的原子性",
+   "preconditions": [
+    "ra、rb 已存在",
+    "全部 InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE ra(c INT)",
+    "CREATE TABLE rb(c INT)"
+   ],
+   "action": "RENAME TABLE ra TO rb, t2 TO t3",
+   "variations": [
+    {
+     "axis": "冲突",
+     "replace": "目标名都不冲突：RENAME TABLE ra TO ra2, rb TO rb2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "跨库",
+     "replace": "RENAME TABLE d.ra TO d2.ra（跨库）",
+     "kind": "单因素候选"
+    }
+   ],
+   "observe": [
+    "错误码（实测 1050 Table 'rb' already exists）",
+    "失败后 ra、rb、t2 是否原名保留（实测原名保留）",
+    "成功路径是否两表同时改名"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/atomic-ddl-multi-object.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "多对象 RENAME 因目标名冲突报 1050 后全部表保持原名；无冲突时 ra、rb 同时改名为 ra2、rb2"
+    }
+   ],
+   "unknown": [
+    "跨库重命名与跨文件系统限制未测"
+   ],
+   "branch_id": "15.1-ATOMIC-DDL#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/atomic-ddl-multi-object.json",
+      "seq": 27
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/C/atomic-ddl-multi-object.json",
+      "seq": 27
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "RENAME TABLE ra TO rb, t2 TO t3（rb 已存在）"
+    ]
+   }
+  },
+  {
+   "form": "CREATE USER 'ua'@'%', 'ub'@'%'（ua 已存在）",
+   "subject": "账号管理语句的部分执行",
+   "preconditions": [
+    "具备 CREATE USER 权限的隔离实例"
+   ],
+   "setup": [
+    "CREATE USER 'ua'@'%'"
+   ],
+   "action": "CREATE USER 'ua'@'%', 'ub'@'%'",
+   "variations": [
+    {
+     "axis": "IF NOT EXISTS",
+     "replace": "CREATE USER IF NOT EXISTS 'ua'@'%', 'ub'@'%'",
+     "kind": "单因素候选"
+    },
+    {
+     "axis": "对象数量",
+     "replace": "只写一个已存在的用户",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误码（实测 1396）",
+    "mysql.user 中是否只存在 ua（实测只有 ua，无 ub）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/atomic-ddl-multi-object.json",
+     "seq": [
+      31,
+      32,
+      33
+     ],
+     "proves": "多用户 CREATE USER 因重复用户报 1396，mysql.user 中只有 ua，说明未发生部分创建"
+    }
+   ],
+   "unknown": [
+    "IF NOT EXISTS 分支未测"
+   ],
+   "branch_id": "15.1-ATOMIC-DDL#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/atomic-ddl-multi-object.json",
+      "seq": 32
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/C/atomic-ddl-multi-object.json",
+      "seq": 32
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CREATE USER 'ua'@'%', 'ub'@'%'（ua 已存在）"
+    ]
+   }
+  },
+  {
+   "form": "服务器在 DDL 中途停止后的恢复",
+   "subject": "数据字典事务与 DDL 日志的崩溃恢复",
+   "preconditions": [
+    "需要能停止/重启实例",
+    "需要开启 innodb_print_ddl_logs 并读错误日志"
+   ],
+   "setup": [
+    "SET GLOBAL innodb_print_ddl_logs=1",
+    "构造大表并发起 ALTER TABLE"
+   ],
+   "action": "在 DDL 执行中途停止服务器，再启动观察 mysql.innodb_ddl_log 是否被重放清除",
+   "variations": [
+    {
+     "axis": "DDL 类型",
+     "replace": "DROP TABLE / TRUNCATE TABLE / RENAME TABLE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "提交点",
+     "replace": "分别停在 Commit 阶段之前与之后",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "重启后对象是否存在（整体提交或整体回滚）",
+    "错误日志中的 DDL log insert/delete/post ddl 记录",
+    "是否残留孤儿 .ibd 文件"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "tools/probe.py 只提供一次性实例且不提供中途 kill/重启，因此崩溃恢复分支只能列为候选"
+   ],
+   "branch_id": "15.1-ATOMIC-DDL#B8",
+   "citation": "candidate"
+  },
+  {
+   "form": "DROP TEMPORARY TABLE 与显式事务",
+   "subject": "不适用原子 DDL/隐式提交豁免的对象",
+   "preconditions": [
+    "临时表 tt 与普通表 t3",
+    "显式事务中已插入 t3"
+   ],
+   "setup": [
+    "CREATE TEMPORARY TABLE tt(a INT)",
+    "CREATE TABLE t3(a INT)",
+    "START TRANSACTION",
+    "INSERT INTO t3 VALUES (1)"
+   ],
+   "action": "DROP TEMPORARY TABLE tt",
+   "variations": [
+    {
+     "axis": "对象",
+     "replace": "DROP TEMPORARY TABLE tt 后再 ROLLBACK",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "普通 DROP TABLE t2 后再 ROLLBACK",
+     "kind": "对照"
+    }
+   ],
+   "observe": [
+    "DROP TEMPORARY TABLE 不隐式提交：ROLLBACK 后 t3 插入被回滚且产生 Warning 1752；普通 DROP TABLE 会先隐式提交（C2 drop-table-lifecycle seq 8-10）",
+    "临时表 DDL 不属于表类原子 DDL 保护范围，仅会话内对象"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/drop-table-lifecycle.json",
+     "seq": [
+      12,
+      13,
+      14,
+      16,
+      17,
+      18
+     ],
+     "proves": "seq 14-18 证明事务内 DROP TEMPORARY TABLE 后 ROLLBACK 仍回滚 t3 的插入（COUNT=0）并产生 Warning 1752，说明临时表删除不隐式提交；对照 seq 8-10 普通 DROP TABLE 隐式提交"
+    }
+   ],
+   "unknown": [
+    "临时表在服务崩溃/会话断开的自动清理是否使用数据字典原子性未测"
+   ],
+   "branch_id": "15.1-ATOMIC-DDL#B9",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "对象数量",
+   "normal": [
+    "单对象",
+    "两对象均存在"
+   ],
+   "boundary": [
+    "两对象其中一个不存在",
+    "同名对象"
+   ],
+   "abnormal": [
+    "对象名写错库",
+    "对象不存在且未加 IF EXISTS"
+   ],
+   "note": "多对象语句是原子性差异最明显的场景"
+  },
+  {
+   "axis": "引擎",
+   "normal": [
+    "InnoDB"
+   ],
+   "boundary": [
+    "InnoDB 与 MEMORY 混合"
+   ],
+   "abnormal": [
+    "全部为不支持原子 DDL 的引擎"
+   ],
+   "note": "只有 InnoDB 支持原子 DDL；含不存在对象时无论引擎都整体失败"
+  },
+  {
+   "axis": "失败原因",
+   "normal": [
+    "全部成功"
+   ],
+   "boundary": [
+    "目标名已存在（1050）",
+    "对象不存在（1051）"
+   ],
+   "abnormal": [
+    "权限不足",
+    "被依赖对象阻止"
+   ],
+   "note": "错误码是区分原子回滚与部分执行的主要观察点"
+  },
+  {
+   "axis": "IF EXISTS / IF NOT EXISTS",
+   "normal": [
+    "带 IF EXISTS",
+    "不带"
+   ],
+   "boundary": [
+    "多对象混合存在与不存在"
+   ],
+   "abnormal": [
+    "全部对象都不存在"
+   ],
+   "note": "决定是报错还是降级为 Note"
+  },
+  {
+   "axis": "用户事务",
+   "normal": [
+    "autocommit=1 直接执行"
+   ],
+   "boundary": [
+    "显式事务内执行后 ROLLBACK"
+   ],
+   "abnormal": [
+    "事务内执行后尝试回滚 DDL"
+   ],
+   "note": "DDL 隐式提交，不能回滚"
+  }
+ ],
+ "combinable": [
+  "可与 DROP TABLE / DROP VIEW / RENAME TABLE / TRUNCATE TABLE 的多对象形式组合观察",
+  "可与 binlog、复制、崩溃恢复场景组合",
+  "可与 innodb_print_ddl_logs 组合观察 DDL 日志"
+ ],
+ "exclusive": [
+  "原子 DDL 不等于事务型 DDL：不能把 DDL 包在 START TRANSACTION ... ROLLBACK 里回滚",
+  "DROP DATABASE 的目录删除在原子操作之外，文件系统失败时事务不回滚",
+  "非 InnoDB 表的删除在原子事务之外执行，差异最多一张表"
+ ],
+ "version_limits": [
+  "8.0.22 中只有 InnoDB 支持原子 DDL；其它引擎的表类 DDL 不具备原子性",
+  "DROP DATABASE 的数据字典部分是原子的，但数据库目录从文件系统删除发生在最后且不在原子操作内",
+  "mysql.innodb_ddl_log 的 redo 无论 innodb_flush_log_at_trx_commit 取值都立即刷盘",
+  "8.0.21 起在支持原子 DDL 的引擎上，CREATE TABLE ... SELECT 在行复制下作为一个事务记入 binlog（早于 8.0.22，适用）",
+  "8.0.21 起在同时支持原子 DDL 与外键的引擎上，行复制时 CREATE TABLE ... SELECT 不允许带外键约束",
+  "部分完成的 DROP TABLE/DROP VIEW/账号管理语句从 5.7 复制到 8.0 会失败，建议用 IF EXISTS / IF NOT EXISTS"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/C/atomic-ddl-multi-object.json",
+   "work/evidence/C2/drop-table-lifecycle.json"
+  ],
+  "notes": "已实测多对象 DROP TABLE/DROP VIEW/RENAME TABLE/CREATE USER 的失败整体回滚、IF EXISTS 降级为 Note、DDL 隐式提交；未测崩溃恢复、binlog 内容、innodb_print_ddl_logs 输出 C2 补充：DROP TABLE 含缺失表的整句回滚与 IF EXISTS 降级为 Note 的实测，以及 DROP TEMPORARY TABLE 不隐式提交的对照。"
+ },
+ "omissions": [
+  "未展开：崩溃恢复与 DDL 日志重放分支",
+  "未展开：非 InnoDB 引擎在成功路径上的逐表 binlog 行为",
+  "未展开：账号管理语句的 IF NOT EXISTS 分支",
+  "未测崩溃恢复与 binlog 内容（仍为文档/候选）",
+  "未测 innodb_print_ddl_logs 输出"
+ ],
+ "next": [
+  "在可重启实例上验证 DDL 中途停止后的恢复",
+  "补充 binlog 中多对象 DDL 的事务形态",
+  "补充临时表/会话断开场景的自动清理边界"
+ ],
+ "notes_for_integrator": "- C2 为原子 DDL 条目补了 DROP TABLE 多表失败/IF EXISTS 与 DROP TEMPORARY 无隐式提交证据。",
+ "card": {
+  "form": "多对象 DDL 的成功与拒绝",
+  "aliases": "原子 DDL",
+  "axes": "对象=单对象|多对象；引擎=InnoDB|非InnoDB|混合；失败=不存在|名称冲突|权限；保护=IF EXISTS|IF NOT EXISTS|无；事务=autocommit|显式事务内",
+  "variants": "在同一批次中放入一个不存在的目标观察是否整体回滚；对照带和不带 IF EXISTS 的语句与警告级别；在显式事务内执行 DDL 后 ROLLBACK 观察行是否保留",
+  "check": "读元数据逐项核对是否发生部分变更，并记录错误码、SHOW WARNINGS 级别与 SHOW TABLES 结果",
+  "limits": "区分 DDL 原子性和用户事务可回滚性；只有 InnoDB 支持原子 DDL；DROP DATABASE 的目录删除不在原子操作内"
+ }
+}

@@ -1,0 +1,562 @@
+{
+ "id": "15.3-SAVEPOINT",
+ "name": "SAVEPOINT",
+ "category": "事务与锁",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.3.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/savepoint.html",
+   "topic": "SAVEPOINT identifier 语法、同名覆盖、存储函数与触发器产生新保存点层级、COMMIT/ROLLBACK 删除全部保存点"
+  },
+  {
+   "section": "15.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/commit.html",
+   "topic": "事务边界与保存点的关系"
+  },
+  {
+   "section": "15.3.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/implicit-commit.html",
+   "topic": "隐式提交同样会结束事务并删除保存点"
+  }
+ ],
+ "syntax": "SAVEPOINT identifier；identifier 为保存点名称，同名保存点会被删除并重新设置；COMMIT 或不带保存点的 ROLLBACK 会删除当前事务的全部保存点；调用存储函数或激活触发器会创建新的保存点层级，函数/触发器结束时其创建的保存点被释放并恢复上一层级",
+ "optional_items": [
+  {
+   "item": "identifier",
+   "meaning": "保存点名称，区分大小写规则同普通标识符；含空格或特殊字符需用反引号引用",
+   "range": "未加引号时不能含 - 等非法字符（实测 1064）",
+   "version": "8.0.22",
+   "source": "15.3.4"
+  },
+  {
+   "item": "同名重复设置",
+   "meaning": "若当前事务已有同名保存点，旧保存点被删除并设置新保存点",
+   "range": "回滚到该名称时回到较新的那一个",
+   "version": "8.0.22",
+   "source": "15.3.4"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SAVEPOINT s1",
+   "subject": "c1 当前事务中的保存点 s1，表 d.t 的行 10/11",
+   "preconditions": [
+    "c1 处于显式事务中",
+    "d.t 为 InnoDB"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "INSERT INTO t VALUES (10)"
+   ],
+   "action": "SAVEPOINT s1",
+   "variations": [
+    {
+     "axis": "位置",
+     "replace": "把 SAVEPOINT 放在两次写入之间（10 之后、11 之前）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "把 SAVEPOINT 放在事务第一条写入之前",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称",
+     "replace": "改用另一名称 s2",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ROLLBACK TO SAVEPOINT s1 后哪些行保留、哪些被撤销",
+    "事务是否仍然继续（能否继续写入并 COMMIT）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "在 10 与 11 之间设置 s1 后回滚到 s1：11 被撤销、10 保留，且事务未结束可继续写入并提交"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-SAVEPOINT#B1",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/savepoint.json",
+      "seq": 9
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "SAVEPOINT s1"
+    ]
+   }
+  },
+  {
+   "form": "SAVEPOINT s1（同名覆盖）",
+   "subject": "c1 事务内两次设置同名保存点 s1",
+   "preconditions": [
+    "c1 处于显式事务中"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "INSERT INTO t VALUES (20)",
+    "SAVEPOINT s1",
+    "INSERT INTO t VALUES (21)"
+   ],
+   "action": "SAVEPOINT s1",
+   "variations": [
+    {
+     "axis": "名称",
+     "replace": "第二次改用新名称 s2（不覆盖）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "两次 SAVEPOINT 之间不插入写入",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ROLLBACK TO SAVEPOINT s1 后 20/21/22 各自的存留",
+    "旧保存点是否已不可用（无法直接观测，只能通过回滚位置判断）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "同名 SAVEPOINT 覆盖后回滚到 s1，保留 20/21 而撤销 22，说明回滚到的是较新的 s1"
+    }
+   ],
+   "unknown": [
+    "旧保存点被删除后是否还能以任何方式访问，文档未提供接口，未测"
+   ],
+   "branch_id": "15.3-SAVEPOINT#B2",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/savepoint.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/F1/savepoint.json",
+      "seq": 20
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "SAVEPOINT s1（同名覆盖）"
+    ]
+   }
+  },
+  {
+   "form": "SAVEPOINT `s 1` / SAVEPOINT s-1（标识符边界）",
+   "subject": "保存点名称的书写形式",
+   "preconditions": [
+    "c1 处于显式事务中"
+   ],
+   "setup": [
+    "START TRANSACTION"
+   ],
+   "action": "SAVEPOINT `s 1`",
+   "variations": [
+    {
+     "axis": "名称",
+     "replace": "SAVEPOINT s-1（未加引号，含减号）",
+     "kind": "负例"
+    },
+    {
+     "axis": "名称",
+     "replace": "SAVEPOINT s_1（下划线）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称",
+     "replace": "SAVEPOINT S1（大写）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称大小写",
+     "replace": "SAVEPOINT SpA 后用 ROLLBACK TO SAVEPOINT spa（大小写不敏感）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "是否报 1064 及错误位置",
+    "加反引号的名称能否被 ROLLBACK TO SAVEPOINT 正确引用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      32,
+      33,
+      34
+     ],
+     "proves": "SAVEPOINT s-1 报 1064；SAVEPOINT `s 1` 被接受且可被 ROLLBACK TO SAVEPOINT `s 1` 引用"
+    },
+    {
+     "run": "work/evidence/F2/tx-locks-supp.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "会话内 SAVEPOINT SpA 后写入一行，再 ROLLBACK TO SAVEPOINT spa（小写）成功，SELECT COUNT 只保留保存点前已提交的 1 行 + SpA 前插入的 1 行 = 2；证明 8.0.22 保存点名称大小写不敏感"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-SAVEPOINT#B3",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/savepoint.json",
+      "seq": 33
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "SAVEPOINT `s 1` / SAVEPOINT s-1（标识符边界）"
+    ]
+   }
+  },
+  {
+   "form": "SAVEPOINT sp3（无显式事务，autocommit=1）",
+   "subject": "自动提交模式下保存点的生命周期",
+   "preconditions": [
+    "c1 autocommit=1 且无活动事务"
+   ],
+   "setup": [],
+   "action": "SAVEPOINT sp3",
+   "variations": [
+    {
+     "axis": "事务状态",
+     "replace": "先 START TRANSACTION 再 SAVEPOINT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "事务状态",
+     "replace": "SET autocommit=0 后 SAVEPOINT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SAVEPOINT 是否报错",
+    "紧接着 ROLLBACK TO SAVEPOINT sp3 是否报 1305"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      47,
+      48
+     ],
+     "proves": "autocommit=1 且无事务时 SAVEPOINT 被接受，但随后 ROLLBACK TO SAVEPOINT sp3 报 1305，说明保存点随单语句事务结束而消失"
+    }
+   ],
+   "unknown": [
+    "autocommit=0 下 SAVEPOINT 的存活性未单独执行（应与显式事务一致，属候选）"
+   ],
+   "branch_id": "15.3-SAVEPOINT#B4",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/savepoint.json",
+      "seq": 47
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "SAVEPOINT sp3（无显式事务，autocommit=1）"
+    ]
+   }
+  },
+  {
+   "form": "存储函数/触发器内的 SAVEPOINT（层级）",
+   "subject": "函数 f1 与触发器 trg 内创建的保存点 inner_sp / tsp",
+   "preconditions": [
+    "c1 处于显式事务中且已设置外层保存点 outer_sp"
+   ],
+   "setup": [
+    "CREATE FUNCTION f1() RETURNS INT DETERMINISTIC BEGIN SAVEPOINT inner_sp; RETURN 1; END",
+    "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN SAVEPOINT tsp; END"
+   ],
+   "action": "SELECT f1()（函数 f1 内 SAVEPOINT inner_sp，对照触发器 trg 内的 SAVEPOINT tsp）",
+   "variations": [
+    {
+     "axis": "程序类型",
+     "replace": "改为触发器内的 SAVEPOINT tsp",
+     "kind": "单因素"
+    },
+    {
+     "axis": "层级",
+     "replace": "在函数内再设置与外层同名的保存点",
+     "kind": "边界"
+    },
+    {
+     "axis": "保存点层级",
+     "replace": "函数内 SAVEPOINT s1 与外层 SAVEPOINT s1 同名，函数内回滚自己层级，外层 s1 之后仍可回滚",
+     "kind": "单因素"
+    },
+    {
+     "axis": "保存点层级",
+     "replace": "函数内 ROLLBACK TO SAVEPOINT outer_sp（外层块创建）",
+     "kind": "边界"
+    },
+    {
+     "axis": "保存点层级",
+     "replace": "触发器内 SAVEPOINT tsp 与 ROLLBACK TO SAVEPOINT tsp，触发器结束后外层保存点仍可用",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "函数/触发器结束后 ROLLBACK TO 其内部保存点是否报 1305",
+    "外层保存点 outer_sp 是否仍可用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64
+     ],
+     "proves": "函数内保存点 inner_sp 在函数结束后不可回滚（1305），外层 outer_sp 仍可用"
+    },
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      65,
+      66,
+      67
+     ],
+     "proves": "触发器内保存点 tsp 在触发器结束后同样报 1305"
+    },
+    {
+     "run": "work/evidence/F2/tx-locks-supp.json",
+     "seq": [
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43
+     ],
+     "proves": "函数 f_sp 内 SAVEPOINT s1、插入 200 后回滚到自己的 s1：函数返回 1，外层事务行数 3；随后外层 ROLLBACK TO s1 删除外层 103 行后行数 2，证明函数保存点层级与外层独立且外层保存点仍可用"
+    },
+    {
+     "run": "work/evidence/F2/tx-locks-supp.json",
+     "seq": [
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+     ],
+     "proves": "函数 f_sp2 引用外层 SAVEPOINT outer_sp 执行 ROLLBACK TO SAVEPOINT 在 CALL 时报 1305 SAVEPOINT outer_sp does not exist，证明新保存点层级看不到外层保存点"
+    },
+    {
+     "run": "work/evidence/F2/tx-locks-supp.json",
+     "seq": [
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56
+     ],
+     "proves": "触发器 trg_sp 内 SAVEPOINT tsp 后插入 t2 并回滚到 tsp：t2 计数为 0，且外层 SAVEPOINT outer_sp2 仍可在之后回滚，证明触发器也创建独立保存点层级"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-SAVEPOINT#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/savepoint.json",
+      "seq": 61
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/F1/savepoint.json",
+      "seq": 61
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "存储函数/触发器内的 SAVEPOINT（层级）；动作：SELECT f1()（函数 f1 内 SAVEPOINT inner_sp，对照触发器 trg 内的 SAVEPOINT tsp）"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "名称",
+   "normal": [
+    "新名称 s1",
+    "s_1",
+    "大写 S1"
+   ],
+   "boundary": [
+    "反引号引用 `s 1`",
+    "与已有保存点同名"
+   ],
+   "abnormal": [
+    "未加引号的 s-1（1064）",
+    "空名称"
+   ],
+   "note": "名称需为合法标识符，特殊字符必须引用"
+  },
+  {
+   "axis": "位置",
+   "normal": [
+    "两次写入之间",
+    "事务开头",
+    "事务末尾"
+   ],
+   "boundary": [
+    "同名保存点重复设置"
+   ],
+   "abnormal": [
+    "在自动提交的单语句事务中设置"
+   ],
+   "note": "位置决定 ROLLBACK TO 撤销的范围"
+  },
+  {
+   "axis": "事务状态",
+   "normal": [
+    "显式事务内",
+    "autocommit=0 的隐式事务"
+   ],
+   "boundary": [
+    "存储函数/触发器内（新层级）"
+   ],
+   "abnormal": [
+    "无活动事务且 autocommit=1（保存点立即失效）"
+   ],
+   "note": "COMMIT/完整 ROLLBACK 会删除全部保存点"
+  },
+  {
+   "axis": "保存点层级",
+   "normal": [
+    "事务顶层"
+   ],
+   "boundary": [
+    "函数内层",
+    "触发器内层"
+   ],
+   "abnormal": [
+    "函数结束后回滚到内层保存点（1305）"
+   ],
+   "note": "内层保存点在函数/触发器结束时被释放并恢复外层"
+  }
+ ],
+ "combinable": [
+  "可与 ROLLBACK TO SAVEPOINT、RELEASE SAVEPOINT 组合",
+  "可与 InnoDB 行锁组合（回滚到保存点不释放已记录的内存行锁）",
+  "可与存储函数、触发器组合形成保存点层级",
+  "可与 autocommit=0 的隐式事务组合"
+ ],
+ "exclusive": [
+  "保存点只对 InnoDB 等事务引擎有意义，非事务表写入无法通过保存点撤销",
+  "保存点不能在会话间共享",
+  "与 XA 事务的关系需按 XA 条目单独确认"
+ ],
+ "version_limits": [
+  "15.3.4 手册未标注 SAVEPOINT 在 8.0.23 及之后有新增语法项；本条目按 8.0.22 实测",
+  "InnoDB 支持 SAVEPOINT、ROLLBACK TO SAVEPOINT、RELEASE SAVEPOINT 以及 ROLLBACK 的可选 WORK 关键字",
+  "COMMIT 或不带保存点的 ROLLBACK 会删除当前事务的全部保存点；存储函数/触发器会创建新的保存点层级",
+  "8.0.22 实测：保存点名称大小写不敏感（SAVEPOINT SpA 可用 spa 回滚）",
+  "8.0.22 实测：存储函数/触发器激活时新建保存点层级，函数内可同名 SAVEPOINT 并回滚自身层级；函数内引用外层保存点报 1305"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F1/savepoint.json",
+   "work/evidence/F2/tx-locks-supp.json"
+  ],
+  "notes": "覆盖最小形式、同名覆盖、标识符边界、自动提交下失效、函数与触发器层级；未覆盖保存点名称大小写敏感性与函数内同名保存点；F2 补充：保存点名称大小写不敏感、函数内同名保存点独立、函数不能回滚外层保存点（1305）、触发器保存点层级独立（tx-locks-supp seq 27-56）"
+ },
+ "omissions": [
+  "未测：保存点数量上限（未在手册中找到明确上限）",
+  "未测：非 InnoDB 引擎下的保存点行为"
+ ],
+ "next": [
+  "补 SAVEPOINT 与 XA 事务的组合行为",
+  "补保存点名称在触发器/函数内 RELEASE SAVEPOINT 的可观察行为"
+ ],
+ "notes_for_integrator": "15.3.2 cannot-roll-back.html 与 17.7.2.3 innodb-consistent-read.html 若要被本领域引用，需要补 source/subpages.tsv；另见 RELEASE SAVEPOINT 条目：8.0.22 实测释放较早保存点会连带使更晚保存点失效；F2 已补保存点大小写与函数/触发器保存点层级证据（tx-locks-supp seq 27-56）；仍建议复测 RELEASE SAVEPOINT 在函数层级内的行为",
+ "card": {
+  "form": "SAVEPOINT 标识符",
+  "aliases": "-",
+  "axes": "名称=新名称|同名覆盖|反引号引用|未加引号含减号；位置=事务开头|两次写入之间|事务末尾；事务状态=显式事务|自动提交无事务|存储函数内|触发器内；层级=事务顶层|函数内层|触发器内层",
+  "variants": "把 SAVEPOINT 移到两次写入之间再 ROLLBACK TO，观察保留与撤销的行；把同一名称设置两次再回滚，观察回到较新的保存点；把名称改为 s-1 与 `s 1`，观察 1064 与引用是否成功",
+  "check": "ROLLBACK TO SAVEPOINT 后各行存留、事务是否仍在进行、错误码 1305/1064、函数或触发器结束后内层保存点是否可用",
+  "limits": "同名保存点会被删除并重新设置；COMMIT 或完整 ROLLBACK 删除全部保存点；存储函数与触发器创建新层级并在结束时释放；无显式事务时保存点随单语句事务结束而失效；非事务表写入无法通过保存点撤销"
+ }
+}

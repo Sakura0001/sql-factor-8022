@@ -1,0 +1,495 @@
+{
+ "id": "15.7-SHOW-PROCESSLIST",
+ "name": "SHOW PROCESSLIST",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.7.7.29",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-processlist.html",
+   "topic": "SHOW [FULL] PROCESSLIST；8 个输出列；不带 FULL 时 Info 只显示前 100 个字符；PROCESS 权限决定可见范围；INFORMATION SCHEMA 实现已弃用；自 8.0.22 起有基于 performance_schema.processlist 的替代实现；KILL 可终止线程；为 CONNECTION_ADMIN 保留一个额外连接"
+  },
+  {
+   "section": "29.12.21.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/performance-schema-processlist-table.html",
+   "topic": "performance_schema.processlist 表；performance_schema_show_processlist 变量开启后作为 SHOW PROCESSLIST 的替代实现"
+  }
+ ],
+ "syntax": "SHOW [FULL] PROCESSLIST。没有任何其它子句（不接受 WHERE / LIKE / LIMIT / ORDER BY）。输出八列：Id（连接标识，与 KILL 用的线程 id 相同）、User、Host、db、Command、Time（秒）、State、Info。不带 FULL 时 Info 只显示语句的前 100 个字符；带 FULL 显示完整语句。有 PROCESS 权限可看到所有线程，否则非匿名用户只能看到自己的线程、匿名用户看不到线程信息。",
+ "optional_items": [
+  {
+   "item": "FULL",
+   "meaning": "Info 列显示完整语句而不是前 100 个字符",
+   "range": "实测 169 字符的语句在不带 FULL 时截断为 100 字符，带 FULL 时为 169 字符",
+   "version": "8.0.22",
+   "source": "15.7.7.29"
+  },
+  {
+   "item": "（无其它子句）",
+   "meaning": "不接受 WHERE / LIKE / LIMIT / ORDER BY",
+   "range": "实测三种附加子句都报 1064",
+   "version": "8.0.22",
+   "source": "15.7.7.29"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW PROCESSLIST / SHOW FULL PROCESSLIST（默认实现）",
+   "subject": "本连接、event_scheduler 守护线程与空闲连接",
+   "preconditions": [
+    "隔离实例",
+    "event_scheduler=ON",
+    "存在第二个空闲连接 c2"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t (id INT PRIMARY KEY, v INT) ENGINE=InnoDB"
+   ],
+   "action": "SHOW PROCESSLIST",
+   "variations": [
+    {
+     "axis": "显示",
+     "replace": "SHOW FULL PROCESSLIST",
+     "kind": "单因素"
+    },
+    {
+     "axis": "连接",
+     "replace": "c2 执行 SELECT 后由 c1 观察",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT * FROM information_schema.PROCESSLIST",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT * FROM performance_schema.processlist",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT ... FROM performance_schema.threads",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "8.0.22 的输出列集合（实测 8 列 Id, User, Host, db, Command, Time, State, Info）",
+    "event_scheduler 线程的呈现（Id=5、User=event_scheduler、Command=Daemon、State='Waiting on empty queue'）",
+    "本连接自身的行（Command=Query、State='init'、Info 为 SHOW 语句文本）",
+    "空闲连接的 Command=Sleep、Info 为 NULL",
+    "三种对照面的行集合是否一致（实测 pfs.processlist 与 SHOW 的 State/User 取值存在差异，见实现分支）",
+    "performance_schema.threads 中 BACKGROUND 线程不在 SHOW PROCESSLIST 中"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-processlist.json",
+     "seq": [
+      4,
+      6,
+      7,
+      8,
+      9,
+      10,
+      22,
+      23,
+      24,
+      30,
+      31,
+      32
+     ],
+     "proves": "SHOW PROCESSLIST 与 SHOW FULL PROCESSLIST 都是 8 列；默认实现下本连接行 State='init'、Info 为 SHOW 语句本身；event_scheduler 行 Id=5/Command=Daemon/State='Waiting on empty queue'；c2 空闲时 Command=Sleep、Info 为 NULL；information_schema.PROCESSLIST 与 performance_schema.processlist 行集合相同但本连接 State 为 'executing'；performance_schema.threads 共 41 行，其中多数是 BACKGROUND 线程（PROCESSLIST_ID 为 NULL）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-PROCESSLIST#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "长语句的 Info 截断：SHOW PROCESSLIST 与 SHOW FULL PROCESSLIST 对照",
+   "subject": "由事件调度器启动的连接上执行 169 字符的 SELECT SLEEP(4) AS padding_aaa...",
+   "preconditions": [
+    "event_scheduler=ON",
+    "用 CREATE EVENT 在 1 秒后启动一个长语句，再用 SELECT SLEEP(1.6) 推进时间"
+   ],
+   "setup": [
+    "CREATE EVENT ev_long ON SCHEDULE AT CURRENT_TIMESTAMP + INTERVAL 1 SECOND DO SELECT SLEEP(4) AS padding_<150 个 a>",
+    "SELECT SLEEP(1.6)"
+   ],
+   "action": "SHOW PROCESSLIST",
+   "variations": [
+    {
+     "axis": "显示",
+     "replace": "SHOW FULL PROCESSLIST（完整 169 字符）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT LENGTH(INFO) FROM information_schema.PROCESSLIST（169，不截断）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT LENGTH(INFO) FROM performance_schema.processlist（169，不截断）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT LENGTH(PROCESSLIST_INFO) FROM performance_schema.threads（169）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "实现",
+     "replace": "performance_schema_show_processlist=ON 时是否仍截断",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "不带 FULL 时 Info 是否恰好 100 个字符（实测 100）",
+    "带 FULL 时是否为完整 169 字符",
+    "information_schema.PROCESSLIST 与 performance_schema.processlist/threads 是否不截断",
+    "截断是否发生在 pfs 实现开启时同样生效"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-processlist.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "事件连接（Id=10）上的 169 字符语句在 SHOW PROCESSLIST 中 Info 长度为 100、在 SHOW FULL PROCESSLIST 中为 169；information_schema.PROCESSLIST 的 INFO 长度 169、performance_schema.processlist 的 INFO 长度 169、performance_schema.threads 的 PROCESSLIST_INFO 长度 169（都不截断）；事件结束后 SHOW PROCESSLIST 仍能看到该连接直到它退出"
+    },
+    {
+     "run": "work/evidence/R5/show-processlist-extra.json",
+     "seq": [
+      17,
+      18,
+      19,
+      21,
+      22
+     ],
+     "proves": "在 performance_schema_show_processlist=ON 下，139 字符的事件语句在 SHOW PROCESSLIST 中同样被截断（Info 长度为 100），SHOW FULL PROCESSLIST 为完整文本，performance_schema.processlist 的 INFO 长度为 139"
+    }
+   ],
+   "unknown": [
+    "截断长度是否严格按字符（多字节字符）计算未验证，本轮用的是 ASCII 文本"
+   ],
+   "branch_id": "15.7-SHOW-PROCESSLIST#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "performance_schema_show_processlist 开关：默认实现与 Performance Schema 实现的差异",
+   "subject": "同一时刻、同一批线程在两种实现下的输出",
+   "preconditions": [
+    "变量是 GLOBAL 级（读 @@session 报 1238）"
+   ],
+   "setup": [
+    "SET GLOBAL performance_schema_show_processlist = ON",
+    "CREATE EVENT ev2 ... DO SELECT SLEEP(3) AS pad_bbb...",
+    "SELECT SLEEP(1.6)"
+   ],
+   "action": "SHOW PROCESSLIST",
+   "variations": [
+    {
+     "axis": "实现",
+     "replace": "SET GLOBAL performance_schema_show_processlist = OFF（默认实现）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "变量",
+     "replace": "SELECT @@session.performance_schema_show_processlist（应报 1238）",
+     "kind": "边界"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT * FROM performance_schema.processlist（pfs 表本身）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT * FROM information_schema.PROCESSLIST",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "变量的作用域与默认值（实测 GLOBAL、默认 OFF）",
+    "两种实现下本连接行的 State（pfs 实现为 'executing'，默认实现为 'init'）",
+    "event_scheduler 线程的 Command（pfs 实现下在事件活动时为 'Connect'，默认实现为 'Daemon'）",
+    "事件连接（Id=10）的 User（pfs 实现为 'event_scheduler'，默认实现为 'root'）",
+    "列集合是否变化（实测两种实现都是 8 列）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-processlist-extra.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      13,
+      14,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22
+     ],
+     "proves": "变量默认 OFF；SET GLOBAL 后生效，读 @@session 报 1238 Variable is a GLOBAL variable；开启后本连接 State='executing'（默认实现为 'init'）；事件活动期间 pfs 实现下 Id=5 的 Command='Connect'、Id=10 的 User='event_scheduler'，而默认实现下分别是 'Daemon' 与 'root'；两种实现都是 8 列，Info 截断行为一致"
+    }
+   ],
+   "unknown": [
+    "两种实现在高并发下的性能差异与互斥锁行为未测（手册称 pfs 实现不需要 mutex）"
+   ],
+   "branch_id": "15.7-SHOW-PROCESSLIST#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "非法子句与 KILL 配合",
+   "subject": "语句语法边界与 Id 列的用途",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "（无）"
+   ],
+   "action": "SHOW PROCESSLIST WHERE Id=1",
+   "variations": [
+    {
+     "axis": "语法",
+     "replace": "SHOW FULL PROCESSLIST LIKE 'x'",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "SHOW PROCESSLIST LIMIT 1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "线程",
+     "replace": "KILL 1（后台线程 id，不在进程列表中）",
+     "kind": "边界"
+    },
+    {
+     "axis": "线程",
+     "replace": "KILL <进程列表中的 Id>（终止连接）",
+     "kind": "候选"
+    }
+   ],
+   "observe": [
+    "WHERE / LIKE / LIMIT 是否都报 1064",
+    "KILL 一个不在进程列表中的 id 的错误码（实测 1094 Unknown thread id）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-processlist.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "SHOW PROCESSLIST WHERE Id=1、SHOW FULL PROCESSLIST LIKE 'x'、SHOW PROCESSLIST LIMIT 1 都报 1064；KILL 1 报 1094 Unknown thread id: 1，之后进程列表不变"
+    }
+   ],
+   "unknown": [
+    "KILL 进程列表中真实连接 id 的分支未在本条目执行（KILL 属于另一条目）"
+   ],
+   "branch_id": "15.7-SHOW-PROCESSLIST#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "权限分支：无 PROCESS 权限的账户",
+   "subject": "非 root 账户",
+   "preconditions": [
+    "需要可切换账号的探针"
+   ],
+   "setup": [
+    "（本轮未执行）"
+   ],
+   "action": "SHOW PROCESSLIST",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "无 PROCESS 权限的非匿名账户（只能看自己的线程）",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "匿名账户（看不到任何线程信息）",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "有 PROCESS 权限的账户（看全部线程）",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "只有过程 EXECUTE、无 PROCESS 的 DEFINER 过程执行 SHOW PROCESSLIST（此时另有 c2 睡眠连接与 event_scheduler）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "GRANT PROCESS ON *.* 的 DEFINER 过程执行同一语句",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "是过滤行还是报错",
+    "他人的 Info 是否被隐藏",
+    "匿名账户是否完全无行",
+    "无 PROCESS：u_pl 的 SHOW PROCESSLIST 只返回 1 行——自己执行该语句的线程（Id=10，User 显示为 u_pl），他人的 c2 睡眠连接与 event_scheduler 线程都不可见",
+    "有 PROCESS：u_pl_proc 看到与 root 相同的 3 行（event_scheduler、c2 Sleep、自身 Query）",
+    "无 PROCESS 时其他用户线程不是报错而是被过滤；自己的线程一定可见（手册描述一致）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch5.json",
+     "seq": [
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119,
+      120,
+      121
+     ],
+     "proves": "无 PROCESS 的 DEFINER 视角只看到自己 1 行（线程 id 10）；有 PROCESS 的视角看到全部 3 行（含 event_scheduler 与 c2）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-PROCESSLIST#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "显示",
+   "normal": [
+    "默认（前 100 字符）",
+    "FULL（完整）"
+   ],
+   "boundary": [
+    "Info 恰为 100 字符的语句"
+   ],
+   "abnormal": [
+    "Info 为 NULL 的空闲连接"
+   ],
+   "note": "截断实测为 100 字符"
+  },
+  {
+   "axis": "实现",
+   "normal": [
+    "默认实现（变量 OFF）",
+    "Performance Schema 实现（变量 ON）"
+   ],
+   "boundary": [
+    "事件活动期间的守护线程行"
+   ],
+   "abnormal": [
+    "读 @@session 变量（1238）"
+   ],
+   "note": "两种实现列集合相同但 State/Command/User 取值不同"
+  },
+  {
+   "axis": "线程来源",
+   "normal": [
+    "本连接",
+    "空闲连接",
+    "event_scheduler 守护线程",
+    "事件连接"
+   ],
+   "boundary": [
+    "后台线程（不在列表中）"
+   ],
+   "abnormal": [
+    "已断开的连接 id"
+   ],
+   "note": "performance_schema.threads 中的 BACKGROUND 线程不出现在进程列表"
+  },
+  {
+   "axis": "观察面",
+   "normal": [
+    "SHOW PROCESSLIST",
+    "information_schema.PROCESSLIST",
+    "performance_schema.processlist",
+    "performance_schema.threads"
+   ],
+   "boundary": [
+    "I_S 实现已弃用"
+   ],
+   "abnormal": [
+    "WHERE / LIKE / LIMIT 子句（1064）"
+   ],
+   "note": "只有 SHOW 的 Info 会截断"
+  }
+ ],
+ "combinable": [
+  "可与 KILL 组合（Id 即线程 id）",
+  "可与 performance_schema.threads / processlist、information_schema.PROCESSLIST 对照",
+  "可与 SHOW STATUS LIKE 'Threads%' 对照连接数"
+ ],
+ "exclusive": [
+  "不带 FULL 时 Info 只给前 100 字符（I_S 与 P_S 的同名信息不截断）",
+  "没有 PROCESS 权限时看不到他人线程"
+ ],
+ "version_limits": [
+  "8.0.22 实测 SHOW PROCESSLIST 为 8 列（Id, User, Host, db, Command, Time, State, Info），与滚动手册一致，未见 8.0.23+ 新增列",
+  "performance_schema.processlist 表与 performance_schema_show_processlist 变量在 8.0.22 已存在（手册标注 “As of MySQL 8.0.22”），实测可用且默认为 OFF",
+  "手册标注 information_schema.PROCESSLIST 实现已弃用",
+  "8.0.22 实测：无 PROCESS 时 SHOW PROCESSLIST 只显示调用者自己的线程（1 行，User 为有效用户），他人连接与 event_scheduler 被过滤；有 PROCESS 时看到全部线程"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R5/show-processlist.json",
+   "work/evidence/R5/show-processlist-extra.json",
+   "work/evidence/G2/g2-batch5.json"
+  ],
+  "notes": "已实测：8 列列集合、守护线程与空闲连接的行、Info 的 100 字符截断与 FULL 的完整文本、三种对照面的差异、performance_schema_show_processlist 的作用域与两种实现的 State/Command/User 差异、WHERE/LIKE/LIMIT 的 1064、KILL 未知 id 的 1094。未实测：权限分支、多字节字符的截断长度、并发性能。手册与实测未发现分歧。 G5 新增：PROCESS 权限分支（无 PROCESS 只见自己 1 行；有 PROCESS 见全部 3 行）。"
+ },
+ "omissions": [
+  "已实测（G5）：无 PROCESS 只见自己的线程，有 PROCESS 见全部；匿名账户仍未测",
+  "多字节字符与超长语句的截断规则",
+  "两种实现在并发下的性能与锁行为",
+  "KILL 真实连接 id 后进程列表的变化"
+ ],
+ "next": [
+  "若有可切换账号的探针，补 PROCESS 权限分支",
+  "用 utf8mb4 多字节语句验证截断是按字符还是字节"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv 中的 29.12.21.7 performance-schema-processlist-table.html（8.0.22 新增的替代实现依据）。卡片原 axes 的“连接=空闲|活跃”方向正确，建议补“实现=默认|Performance Schema”与“观察面”两个维度。 G5 补充：进程列表权限分支实测为行过滤（无 PROCESS 只见自己），非报错。",
+ "card": {
+  "form": "SHOW [FULL] PROCESSLIST",
+  "aliases": "-",
+  "axes": "显示=默认截断100字符|FULL完整；实现=默认实现|performance_schema_show_processlist开启；线程=本连接|空闲连接|事件守护线程|事件连接；观察面=SHOW|information_schema.PROCESSLIST|performance_schema.processlist|threads",
+  "variants": "对同一条长语句分别用默认与 FULL 比较 Info 长度；切换 performance_schema_show_processlist 比较 State/Command/User；在事件运行期间与结束后各查一次；附加 WHERE 或 LIKE 观察语法错误",
+  "check": "记录 8 个输出列名、行数、Info 长度与是否截断、State/Command/User 取值、错误码（1064/1094）",
+  "limits": "无 WHERE/LIKE/LIMIT 子句；不带 FULL 时 Info 只给前 100 字符；需 PROCESS 权限才能看他人线程；8.0.22 起有 performance_schema 替代实现，默认关闭"
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "label": "R2 DML rest: 15.2-INSERT-IGNORE#B1 duplicate row ignored, #B3 partition mismatch ignored",
+ "session": ["CREATE DATABASE d", "USE d"],
+ "steps": [
+  {"label": "create-u", "sql": "CREATE TABLE u(id INT PRIMARY KEY, v INT, UNIQUE KEY uk(v)) ENGINE=InnoDB"},
+  {"label": "seed-u", "sql": "INSERT INTO u VALUES (1,10),(2,20)"},
+  {"label": "b1-target-ignore-dup", "sql": "INSERT IGNORE INTO u VALUES (1,99)", "expect_errno": 0},
+  {"label": "b1-readback-u", "sql": "SELECT id, v FROM u ORDER BY id", "expect_rows": [[1, 10], [2, 20]]},
+  {"label": "b1-ignore-mixed", "sql": "INSERT IGNORE INTO u VALUES (1,99),(3,30)", "expect_errno": 0},
+  {"label": "b1-readback-mixed", "sql": "SELECT id, v FROM u ORDER BY id", "expect_rows": [[1, 10], [2, 20], [3, 30]]},
+  {"label": "b1-control-plain-dup", "sql": "INSERT INTO u VALUES (1,88)", "expect_errno": 1062},
+  {"label": "b3-create-pt", "sql": "CREATE TABLE pt(id INT, v INT) ENGINE=InnoDB PARTITION BY RANGE(id) (PARTITION p0 VALUES LESS THAN (3), PARTITION p1 VALUES LESS THAN (6))"},
+  {"label": "b3-target-ignore-partition-mismatch", "sql": "INSERT IGNORE INTO pt PARTITION (p0) VALUES (5,5)", "expect_errno": 0},
+  {"label": "b3-readback-pt-empty", "sql": "SELECT id, v FROM pt ORDER BY id", "expect_rows": []},
+  {"label": "b3-ignore-mixed", "sql": "INSERT IGNORE INTO pt PARTITION (p0) VALUES (5,5),(1,1)", "expect_errno": 0},
+  {"label": "b3-readback-pt", "sql": "SELECT id, v FROM pt ORDER BY id", "expect_rows": [[1, 1]]},
+  {"label": "b3-control-plain-mismatch", "sql": "INSERT INTO pt PARTITION (p0) VALUES (5,5)", "expect_errno": 1748}
+ ]
+}

@@ -1,0 +1,565 @@
+{
+ "id": "15.1-CREATE-SERVER",
+ "name": "CREATE SERVER",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.1.18",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-server.html",
+   "topic": "语法骨架、七个 OPTIONS 属性、需要 SUPER 权限、在 mysql.servers 插入一行、服务器名全局且不区分大小写、上限 64 字符且超长静默截断、选项字符值上限 64 字符且静默截断、数值字面量范围 0..9999 默认 0、OWNER 当前不生效、隐式提交、不写二进制日志"
+  },
+  {
+   "section": "15.1.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/atomic-ddl.html",
+   "topic": "CREATE/ALTER/DROP SERVER 明确不在原子 DDL 支持范围内"
+  },
+  {
+   "section": "11.2.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/identifier-length.html",
+   "topic": "Server 标识符上限 64 字符（该页不在 source/subpages.tsv，需补）"
+  }
+ ],
+ "syntax": "CREATE SERVER server_name FOREIGN DATA WRAPPER wrapper_name OPTIONS (option [, option] ...)；option: {HOST 'str' | DATABASE 'str' | USER 'str' | PASSWORD 'str' | SOCKET 'str' | OWNER 'str' | PORT n}；wrapper_name 是标识符（可用单引号括起）；OPTIONS 必需",
+ "optional_items": [
+  {
+   "item": "HOST character-literal",
+   "meaning": "远程主机名或地址，写入 mysql.servers.Host",
+   "range": "最长 64 字符，超长静默截断；默认空串",
+   "version": "8.0.22",
+   "source": "15.1.18"
+  },
+  {
+   "item": "DATABASE character-literal",
+   "meaning": "远程库名，写入 mysql.servers.Db",
+   "range": "最长 64 字符；默认空串",
+   "version": "8.0.22",
+   "source": "15.1.18"
+  },
+  {
+   "item": "USER character-literal",
+   "meaning": "远程用户名，写入 mysql.servers.Username",
+   "range": "最长 64 字符；默认空串",
+   "version": "8.0.22",
+   "source": "15.1.18"
+  },
+  {
+   "item": "PASSWORD character-literal",
+   "meaning": "远程口令，写入 mysql.servers.Password（明文存储）",
+   "range": "最长 64 字符；默认空串",
+   "version": "8.0.22",
+   "source": "15.1.18"
+  },
+  {
+   "item": "SOCKET character-literal",
+   "meaning": "套接字路径，写入 mysql.servers.Socket",
+   "range": "最长 64 字符；默认空串",
+   "version": "8.0.22",
+   "source": "15.1.18"
+  },
+  {
+   "item": "OWNER character-literal",
+   "meaning": "写入 mysql.servers.Owner；手册说明当前不生效、不影响连接归属",
+   "range": "最长 64 字符",
+   "version": "8.0.22（无实际效果）",
+   "source": "15.1.18"
+  },
+  {
+   "item": "PORT numeric-literal",
+   "meaning": "远程端口，写入 mysql.servers.Port",
+   "range": "手册称 0..9999，默认 0",
+   "version": "8.0.22",
+   "source": "15.1.18"
+  },
+  {
+   "item": "FOREIGN DATA WRAPPER wrapper_name",
+   "meaning": "包装器名，是标识符；手册示例用 mysql",
+   "range": "必填",
+   "version": "8.0.22",
+   "source": "15.1.18"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE SERVER s FOREIGN DATA WRAPPER mysql OPTIONS (HOST '...', DATABASE '...', USER '...')",
+   "subject": "mysql.servers 中的 s_min 行",
+   "preconditions": [
+    "需要 SUPER 权限（本轮为 root@localhost）",
+    "仅写元数据，不建立任何外部连接",
+    "选项值一律使用占位符，不使用真实凭据"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "SELECT COUNT(*) FROM mysql.servers"
+   ],
+   "action": "CREATE SERVER s_min FOREIGN DATA WRAPPER mysql OPTIONS (HOST '127.0.0.1', DATABASE 'd', USER 'placeholder_user')",
+   "variations": [
+    {
+     "axis": "属性",
+     "replace": "加 PORT 3306",
+     "kind": "单因素"
+    },
+    {
+     "axis": "属性",
+     "replace": "用 SOCKET 代替 HOST",
+     "kind": "单因素"
+    },
+    {
+     "axis": "属性",
+     "replace": "加 OWNER 'placeholder_owner'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "属性",
+     "replace": "加 PASSWORD 'PLACEHOLDER_NOT_A_REAL_SECRET'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "属性",
+     "replace": "省略 HOST 只给 DATABASE 与 USER",
+     "kind": "单因素"
+    },
+    {
+     "axis": "包装器",
+     "replace": "FOREIGN DATA WRAPPER 'mysql'（加引号）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "mysql.servers 的 Server_name / Host / Db / Username / Password / Port / Socket / Owner",
+    "未给出的属性是否为空串或 0",
+    "语句是否触发任何外部连接（本轮无）"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-server.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      29,
+      30,
+      31
+     ],
+     "proves": "各属性组合都只在 mysql.servers 写入对应列，未给出的属性为空串或 0；PORT 3306 落 Port 列；SOCKET 落 Socket 列且 Host 为空；OWNER 落 Owner 列；口令以明文落 Password 列"
+    }
+   ],
+   "unknown": [
+    "按任务分配本条目应先做文档整理；本轮只做了隔离实例内的元数据写入，未建立任何连接，FEDERATED 使用仍为候选",
+    "手册称 OWNER 当前不生效，实例上只能观察到它被写入 Owner 列，无法验证“不影响连接归属”"
+   ],
+   "branch_id": "15.1-CREATE-SERVER#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "名字与选项长度：超长静默截断",
+   "subject": "65 字符服务器名与 65 字符 USER 选项",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE SERVER aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa FOREIGN DATA WRAPPER mysql OPTIONS (HOST '127.0.0.1', DATABASE 'd', USER 'placeholder_user')",
+   "variations": [
+    {
+     "axis": "名字长度",
+     "replace": "64 字符服务器名",
+     "kind": "边界"
+    },
+    {
+     "axis": "选项长度",
+     "replace": "USER 选项给 65 个字符",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "mysql.servers.Server_name 的实际长度",
+    "mysql.servers.Username 的实际长度",
+    "是否报错或静默截断"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-server.json",
+     "seq": [
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "65 字符服务器名与 65 字符 USER 选项都被静默截断为 64 字符，未报错"
+    }
+   ],
+   "unknown": [
+    "截断后与已有 64 字符同名服务器是否冲突未测"
+   ],
+   "branch_id": "15.1-CREATE-SERVER#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "重名、大小写与语法负例",
+   "subject": "s_min 重名、S_MIN、缺 OPTIONS、缺包装器、未知选项、PORT 取值",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE SERVER s_min FOREIGN DATA WRAPPER mysql OPTIONS (HOST '127.0.0.1', DATABASE 'd', USER 'placeholder_user')",
+   "variations": [
+    {
+     "axis": "存在性",
+     "replace": "大小写不同的同名 S_MIN",
+     "kind": "负例（1476）"
+    },
+    {
+     "axis": "语法",
+     "replace": "省略 OPTIONS",
+     "kind": "负例（1064）"
+    },
+    {
+     "axis": "语法",
+     "replace": "省略 FOREIGN DATA WRAPPER",
+     "kind": "负例（1064）"
+    },
+    {
+     "axis": "选项",
+     "replace": "未知选项 NOSUCH 'x'",
+     "kind": "负例（1064）"
+    },
+    {
+     "axis": "端口",
+     "replace": "PORT -1 与 PORT '3306'（字符串）",
+     "kind": "负例（1064）"
+    },
+    {
+     "axis": "端口",
+     "replace": "PORT 10000（超出手册所述 0..9999）",
+     "kind": "边界"
+    },
+    {
+     "axis": "包装器",
+     "replace": "FOREIGN DATA WRAPPER foo（非 mysql）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "重名与大小写的 errno",
+    "缺子句与未知选项的 errno",
+    "PORT 超范围是否被接受",
+    "非 mysql 包装器是否被接受"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-server.json",
+     "seq": [
+      16,
+      17,
+      25,
+      26,
+      28,
+      22,
+      23,
+      24,
+      27
+     ],
+     "proves": "重名与大小写不同的同名都报 1476；缺 OPTIONS、缺包装器、未知选项、PORT 负数与字符串均报 1064；PORT 10000 被接受并写入 10000；非 mysql 包装器也被接受"
+    }
+   ],
+   "unknown": [
+    "手册称数值字面量必须在 0..9999，8.0.22 实测 PORT 10000 被接受并原样写入；该分歧需主模型复核",
+    "非 mysql 包装器被接受后的实际用途未验证"
+   ],
+   "branch_id": "15.1-CREATE-SERVER#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP SERVER 与后续 FEDERATED 使用",
+   "subject": "s_min 的删除与 FEDERATED 表",
+   "preconditions": [
+    "同 B1",
+    "本实例 FEDERATED 引擎 SUPPORT=NO"
+   ],
+   "setup": [
+    "同 B1",
+    "SELECT ENGINE, SUPPORT FROM information_schema.ENGINES WHERE ENGINE='FEDERATED'"
+   ],
+   "action": "DROP SERVER s_min",
+   "variations": [
+    {
+     "axis": "存在性",
+     "replace": "删除不存在的服务器",
+     "kind": "负例（1477）"
+    },
+    {
+     "axis": "使用",
+     "replace": "CREATE TABLE t (s1 INT) ENGINE=FEDERATED CONNECTION='s_min'",
+     "kind": "候选（引擎不可用）"
+    }
+   ],
+   "observe": [
+    "删除后 mysql.servers 行数",
+    "删除不存在服务器的 errno",
+    "FEDERATED 引擎是否可用"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-server.json",
+     "seq": [
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "proves": "DROP SERVER 后该行消失；删除不存在的服务器报 1477；本实例 FEDERATED 引擎 SUPPORT=NO"
+    }
+   ],
+   "unknown": [
+    "FEDERATED 表创建与跨实例连接未测（引擎不可用且属外部环境）",
+    "CREATE SERVER 的隐式提交与不写二进制日志未验证（本实例 log_bin=0）"
+   ],
+   "branch_id": "15.1-CREATE-SERVER#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "CREATE SERVER s FOREIGN DATA WRAPPER mysql OPTIONS (...)：默认值、重复选项、引号名字与隐式提交",
+   "subject": "s_def / s_q / s_dup / s_empty / s_tx",
+   "preconditions": [
+    "使用占位符值，不建立任何外部连接",
+    "记录 @@log_bin"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE SERVER s_def FOREIGN DATA WRAPPER mysql OPTIONS (USER 'u')",
+   "variations": [
+    {
+     "axis": "名字/包装器",
+     "replace": "CREATE SERVER 's_q' FOREIGN DATA WRAPPER 'mysql' OPTIONS (HOST '')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "选项重复",
+     "replace": "OPTIONS (HOST 'a', HOST 'b')",
+     "kind": "边界（未报错）"
+    },
+    {
+     "axis": "空值与默认值",
+     "replace": "OPTIONS (HOST '', DATABASE '', USER '', PASSWORD '', SOCKET '', OWNER 'x', PORT 0)",
+     "kind": "边界"
+    },
+    {
+     "axis": "事务",
+     "replace": "START TRANSACTION 中先 INSERT 再 CREATE SERVER 后 ROLLBACK",
+     "kind": "隐式提交"
+    }
+   ],
+   "observe": [
+    "mysql.servers 的 Host/Db/Username/Password/Port/Socket 列",
+    "重复选项最终保存值",
+    "带引号名字是否被接受",
+    "ROLLBACK 后此前 INSERT 的行数"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/admin-objects.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "只给 USER 时 mysql.servers 其余字符列为空串、Port=0；带引号的服务器名和包装器被接受；重复 HOST 选项未报错且最终保存 b（后值覆盖前值）；空串选项与 PORT 0 被接受；事务中 INSERT 后执行 CREATE SERVER 再 ROLLBACK，tx_s 行仍为 1，说明隐含提交"
+    }
+   ],
+   "unknown": [
+    "二进制日志不记录 CREATE SERVER 未在 log_bin=1 验证",
+    "跨实例 FEDERATED 连接仍未测",
+    "OWNER 未存入 mysql.servers 可查列（手册亦说不生效）"
+   ],
+   "branch_id": "15.1-CREATE-SERVER#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "属性组合",
+   "normal": [
+    "HOST+DATABASE+USER",
+    "加 PORT",
+    "SOCKET 代替 HOST",
+    "加 OWNER",
+    "加 PASSWORD"
+   ],
+   "boundary": [
+    "省略 HOST",
+    "省略全部可选属性"
+   ],
+   "abnormal": [
+    "未知选项（1064）"
+   ],
+   "note": "选项省略时为空串/Port=0；B2 实测重复选项不报错且后值覆盖前值"
+  },
+  {
+   "axis": "名字与长度",
+   "normal": [
+    "短名"
+   ],
+   "boundary": [
+    "64 字符",
+    "65 字符（静默截断）"
+   ],
+   "abnormal": [
+    "重名（1476）",
+    "大小写不同的同名（1476）"
+   ],
+   "note": "名字全局、不区分大小写"
+  },
+  {
+   "axis": "端口",
+   "normal": [
+    "省略（0）",
+    "3306"
+   ],
+   "boundary": [
+    "10000（实测被接受）"
+   ],
+   "abnormal": [
+    "负数（1064）",
+    "字符串（1064）"
+   ],
+   "note": "手册称范围 0..9999"
+  },
+  {
+   "axis": "包装器",
+   "normal": [
+    "mysql",
+    "'mysql'（带引号）"
+   ],
+   "boundary": [
+    "其他标识符"
+   ],
+   "abnormal": [
+    "缺 FOREIGN DATA WRAPPER（1064）"
+   ],
+   "note": "服务器不做包装器名校验"
+  },
+  {
+   "axis": "生命周期",
+   "normal": [
+    "创建",
+    "DROP SERVER"
+   ],
+   "boundary": [
+    "删除不存在的服务器（1477）"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "不属于原子 DDL；隐式提交；不写二进制日志"
+  },
+  {
+   "axis": "凭据",
+   "normal": [
+    "不含口令"
+   ],
+   "boundary": [
+    "占位符口令"
+   ],
+   "abnormal": [
+    "明文落 mysql.servers.Password"
+   ],
+   "note": "示例一律使用占位符，不写入真实凭据"
+  },
+  {
+   "axis": "启动事务",
+   "normal": [
+    "无活动事务"
+   ],
+   "boundary": [
+    "活动事务中 CREATE SERVER（隐式提交）"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "B2 实测事务中的 INSERT 被隐式提交"
+  }
+ ],
+ "combinable": [
+  "可与 DROP SERVER、ALTER SERVER、mysql.servers 查询组合",
+  "可与 CREATE TABLE ... ENGINE=FEDERATED CONNECTION='s' 组合（本实例引擎不可用，未测）"
+ ],
+ "exclusive": [
+  "OPTIONS 必需",
+  "FOREIGN DATA WRAPPER 必需",
+  "服务器定义全局，不能限定到某个库",
+  "不属于原子 DDL 支持范围"
+ ],
+ "version_limits": [
+  "手册未标注 8.0.23+ 专属语法项",
+  "服务器名与选项字符值上限 64 字符且超长静默截断",
+  "手册称 PORT 数值范围 0..9999",
+  "OWNER 当前不生效",
+  "CREATE SERVER 引起隐式提交且不写二进制日志",
+  "CREATE/ALTER/DROP SERVER 不在原子 DDL 范围内"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/B/create-server.json",
+   "work/evidence/B2/admin-objects.json"
+  ],
+  "notes": "按任务分配，本条目应先做文档整理；本轮仅在隔离实例内用占位符值验证了 mysql.servers 元数据写入、长度截断、重名与语法负例，未建立任何外部连接，未创建 FEDERATED 表。分支状态一律记为 observed。手册与实测分歧：PORT 10000 被接受（手册称 0..9999） B2 新增：选项默认值、重复选项后值覆盖、带引号名字/包装器、PORT 0 与空串、活动事务隐式提交。"
+ },
+ "omissions": [
+  "FEDERATED 表与跨实例连接未测",
+  "ALTER SERVER 未测",
+  "截断后与同名服务器的冲突未测",
+  "log_bin=1 下 CREATE SERVER 不写二进制日志未验证",
+  "FEDERATED 外部连接未测",
+  "OWNER 的实际存储列需按 8.0.22 mysql.servers 表结构复核"
+ ],
+ "next": [
+  "补 log_bin=1 时二进制日志行为",
+  "在具备可连接外部实例时补 FEDERATED 表",
+  "补 64 字符名字/选项被截断后再创建同名服务的冲突"
+ ],
+ "notes_for_integrator": "本条目按分配应先做文档整理，实际只在隔离实例内执行了元数据层面的语句（占位符值、无外部连接），请复核是否接受该证据；11.2.1 identifier-length.html 不在 source/subpages.tsv，需要补；手册与实测在 PORT 范围上存在分歧 B2 补充：省略选项为默认空串/0；重复 OPTIONS 键不报错且后值覆盖前值；带引号 server_name/wrapper 可用；CREATE SERVER 会隐式提交活动事务。",
+ "card": {
+  "form": "CREATE SERVER s FOREIGN DATA WRAPPER mysql OPTIONS (HOST 'h' [, DATABASE 'db'] [, USER 'u'] [, PASSWORD 'p'] [, SOCKET 'sock'] [, OWNER 'o'] [, PORT n])",
+  "aliases": "-",
+  "axes": "地址=HOST|SOCKET|省略；端口=省略|显式|超范围|负数|字符串；属性=DATABASE|USER|PASSWORD|OWNER|未知选项；名字=新名|重名|大小写不同|65 字符；包装器=mysql|带引号|其他；生命周期=创建|DROP|删除不存在；选项默认值=省略取空串/0|显式空串；重复选项=无|同键重复；事务=无|活动事务隐式提交；名字引用=裸名|引号",
+  "variants": "用占位符比较 HOST 与 SOCKET 配置；同一名字分别用原样与大小写不同再次声明；把 PORT 换成省略、3306、10000、负数与字符串对照；把服务器名与 USER 选项取 65 字符对照静默截断；只给 USER 与显式空串/PORT 0 对照 mysql.servers 列；重复 HOST 键对照最终保存值；活动事务中 CREATE SERVER 后 ROLLBACK 对照行数",
+  "check": "核对 mysql.servers 的 Server_name/Host/Db/Username/Password/Port/Socket/Owner、名字与选项的实际长度、重名与语法错误码、删除后行数变化；新增核对 mysql.servers 默认列值、重复选项后值覆盖、带引号名字/包装器、活动事务隐式提交",
+  "limits": "仅隔离元数据、不外连、不记录真实口令；需要 SUPER 权限；不属于原子 DDL；名字与选项超 64 字符静默截断；手册称 PORT 为 0..9999 但实测 10000 被接受，需复核；省略选项存为空串/Port=0；重复选项不报错且后值覆盖前值；CREATE SERVER 会隐式提交活动事务"
+ }
+}

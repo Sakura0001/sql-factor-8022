@@ -1,0 +1,886 @@
+{
+ "id": "15.2-CORRELATED-SUBQUERY",
+ "name": "CORRELATED SUBQUERY",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.2.15.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/correlated-subqueries.html",
+   "topic": "相关子查询的定义、= ANY / EXISTS 写法、由内向外的求值作用域、8.0.24 起相关标量子查询转派生表"
+  },
+  {
+   "section": "15.2.15.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/subquery-errors.html",
+   "topic": "1241 列数与 1242 行数错误"
+  },
+  {
+   "section": "15.2.15.12",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/subqueries.html",
+   "topic": "子查询的使用限制（只接受字面量的位置等）"
+  },
+  {
+   "section": "10.2.2.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/derived-table-optimization.html",
+   "topic": "派生表/子查询的合并与物化"
+  }
+ ],
+ "syntax": "相关子查询没有独立语法：它是子查询 (subquery) 的一种形态，特点是子查询体内引用了只出现在外层 FROM 中的表（或外层查询块）的列。书写位置与普通子查询相同：select 列表、WHERE、HAVING、ORDER BY、GROUP BY、JOIN ON、赋值表达式、UPDATE SET / DELETE WHERE 的条件、INSERT ... SELECT 的来源等。引用形式为 outer_table.column 或外层别名.列；解析顺序是由内向外（内层 FROM 中的同名别名优先于外层）。外层每产出一行，内层按外层当前行的值重新求值。",
+ "optional_items": [
+  {
+   "item": "外层引用",
+   "meaning": "子查询中被引用的外层对象",
+   "range": "外层表名.列 / 外层别名.列 / 外层视图列 / 外层派生表列",
+   "version": "8.0.22",
+   "source": "15.2.15.7"
+  },
+  {
+   "item": "关联谓词",
+   "meaning": "把外层列与内层列连起来的条件",
+   "range": "= / <=> / > / < / IN / = ANY / EXISTS / NOT EXISTS / 复合 AND-OR",
+   "version": "8.0.22",
+   "source": "15.2.15.7"
+  },
+  {
+   "item": "位置",
+   "meaning": "相关子查询可出现的位置",
+   "range": "select 列表 / WHERE / HAVING / ORDER BY / GROUP BY / JOIN ON / UPDATE SET / DELETE WHERE / INSERT ... SELECT",
+   "version": "8.0.22",
+   "source": "15.2.15.7"
+  },
+  {
+   "item": "内层子句",
+   "meaning": "控制每行返回的结果",
+   "range": "ORDER BY ... LIMIT n、聚合、GROUP BY、DISTINCT、UNION",
+   "version": "8.0.22",
+   "source": "15.2.15.7"
+  },
+  {
+   "item": "引用层级",
+   "meaning": "外层引用跨越的查询块层数",
+   "range": "1 层 / 2 层 / 3 层及以上",
+   "version": "8.0.22",
+   "source": "15.2.15.7"
+  },
+  {
+   "item": "优化开关",
+   "meaning": "相关标量子查询转派生表",
+   "range": "optimizer_switch.subquery_to_derived（手册称 8.0.24 起生效）",
+   "version": "见 version_limits",
+   "source": "15.2.15.7"
+  }
+ ],
+ "branches": [
+  {
+   "form": "WHERE col = ANY (SELECT ... WHERE inner.k = outer.k)",
+   "subject": "外层 t1 的行与内层 t2 的相关比较",
+   "preconditions": [
+    "t1、t2 均有可关联列",
+    "记录 sql_mode 与 optimizer_switch"
+   ],
+   "setup": [
+    "CREATE TABLE t1(column1 INT, column2 INT, d INT) ENGINE=InnoDB",
+    "INSERT INTO t1 VALUES (5,6,1),(7,6,2),(9,7,3)",
+    "CREATE TABLE t2(column1 INT, column2 INT, c INT) ENGINE=InnoDB",
+    "INSERT INTO t2 VALUES (5,7,1),(5,6,2),(7,7,3)"
+   ],
+   "action": "SELECT * FROM t1 WHERE column1 = ANY (SELECT column1 FROM t2 WHERE t2.column2 = t1.column2)",
+   "variations": [
+    {
+     "axis": "关联谓词",
+     "replace": "去掉 t2.column2 = t1.column2 变成非相关子查询",
+     "kind": "单因素"
+    },
+    {
+     "axis": "关联谓词",
+     "replace": "改写为 EXISTS (SELECT 1 FROM t2 WHERE t2.column2 = t1.column2)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "关联谓词",
+     "replace": "改写为 NOT EXISTS (...)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "外层引用",
+     "replace": "引用不存在的列 t1.nope",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "相关条件是否真正按外层行过滤（对比非相关写法）",
+    "EXISTS 与 NOT EXISTS 的行数",
+    "未知外层列是否报 1054 而不是被当作常量"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S3/select-derived-lateral.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      17
+     ],
+     "proves": "相关写法只返回 column1=5 的行（t2 中 column2=6 的那行），去掉相关条件后多返回 column1=7；EXISTS 返回 3 行、NOT EXISTS 返回 0 行（t1 的 column2 取值 6,6,7 都在 t2 中出现）；未知外层列 t1.nope 报 1054 Unknown column 't1.nope' in 'where clause'"
+    },
+    {
+     "run": "work/evidence/R1/B-derived/correlated.json",
+     "seq": [
+      7,
+      8
+     ],
+     "proves": "R1 自包含复测显式断言：EXISTS 返回 column1=5,7,9 三行，NOT EXISTS 返回空集；旧第11/12步 expected 行与实测相反，实测与分支文字一致，预期已更正。"
+    }
+   ],
+   "unknown": [],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 11,
+      "role": "target",
+      "expected": "expect_rows=[[5], [7]]",
+      "actual": "rows=[[5], [7], [9]]",
+      "disposition": "expected_rows_corrected",
+      "basis": "原始第11步 EXISTS 命中 t1 的 column2=6 与 7 两组共 3 行（5、7、9）；旧 expected 与分支文字及实测相反。MySQL 8.0 手册 15.2.15.7 说明 EXISTS 只要子查询返回行即为真，本例 t1 每行 column2 都能在 t2 找到（6 对应 t2 第2行，7 对应第1/3行），故三行都满足。新运行第7步显式 expect_rows=[[5],[7],[9]] 且 rows_ok=true。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/correlated.json",
+       "seq": [
+        7
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 12,
+      "role": "target",
+      "expected": "expect_rows=[[9]]",
+      "actual": "rows=[]",
+      "disposition": "expected_rows_corrected",
+      "basis": "同一关联条件取 NOT EXISTS，t1 三行的 column2 均能在 t2 找到，故无行返回；旧 expected 把 EXISTS/NOT EXISTS 的结果写反。新运行第8步显式 expect_rows=[] 且 rows_ok=true。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/correlated.json",
+       "seq": [
+        8
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.2-CORRELATED-SUBQUERY#B1",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 12
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-derived/correlated.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R1/B-derived/correlated.json",
+      "seq": 8
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "WHERE col = ANY (SELECT ... WHERE inner.k = outer.k)；动作：SELECT * FROM t1 WHERE column1 = ANY (SELECT column1 FROM t2 WHERE t2.column2 = t1.column2)"
+    ]
+   }
+  },
+  {
+   "form": "相关子查询出现在各子句与写语句中",
+   "subject": "相关子查询的宿主位置",
+   "preconditions": [
+    "每次只改一个位置",
+    "写语句后回读表内容"
+   ],
+   "setup": [
+    "沿用分支 1 的 t1/t2",
+    "写语句分支另用 t1(a,b) / t2(a,c)"
+   ],
+   "action": "SELECT column1, (SELECT MAX(column2) FROM t2 WHERE t2.column1 = t1.column1) AS mx FROM t1 ORDER BY column1",
+   "variations": [
+    {
+     "axis": "位置",
+     "replace": "放到 WHERE：SELECT ... WHERE t1.d > (SELECT COUNT(*) FROM t2 WHERE t2.column2 = t1.column2)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "放到 HAVING：GROUP BY column2 HAVING COUNT(*) > (SELECT COUNT(*) FROM t2 WHERE t2.column2 = t1.column2)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "放到 ORDER BY：ORDER BY (SELECT MAX(c) FROM t2 WHERE t2.a = t1.a) DESC",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "放到 JOIN ON：JOIN t2 ON t2.c > (SELECT MIN(c) FROM t2 x WHERE x.a = t1.a)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句",
+     "replace": "UPDATE t1 SET d = (SELECT COUNT(*) FROM t2 WHERE t2.column2 = t1.column2)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句",
+     "replace": "DELETE FROM t1 WHERE d > (SELECT COUNT(*) FROM t2 WHERE t2.column2 = 6)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "投影中的子查询是否对每行分别求值",
+    "HAVING 中的外层列是否解析为分组值",
+    "ORDER BY / JOIN ON 是否接受相关子查询",
+    "UPDATE / DELETE 后回读的实际行与值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S3/select-derived-lateral.json",
+     "seq": [
+      13,
+      15,
+      16,
+      18,
+      19,
+      20,
+      21,
+      22
+     ],
+     "proves": "投影中的相关子查询对 3 行分别给出 7、7、NULL；只含外层引用的 WHERE 子查询按外层 column2 得到 1、1、2；HAVING 中相关子查询返回 (6,2)；UPDATE 把 d 改为 1、1、2；随后 DELETE 条件 d>1 只删掉 column1=9 的行，剩余 column1=5、7（d 均为 1）；3 层嵌套的相关 EXISTS 返回 5、7"
+    },
+    {
+     "run": "work/evidence/S3/select-derived-lateral-supp.json",
+     "seq": [
+      16,
+      17,
+      21,
+      23,
+      24,
+      26
+     ],
+     "proves": "ORDER BY 与 JOIN ON 都接受相关子查询并给出按外层行变化的结果；每行 LIMIT 1 的相关子查询得到 101、200、NULL；空安全 <=> 关联得到 2、1、0；通过视图的外层引用可解析"
+    },
+    {
+     "run": "work/evidence/R1/B-derived/correlated.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "R1 自包含复测显式断言：投影计数得到 (1,6),(1,6),(2,7)；HAVING 返回 (6,2)；UPDATE 后 d 为 1、1、2；DELETE d>1 后仅剩 column1=5、7（d=1）。旧第15/16/19步 expected 与实测不符，旧第21步 expected 及旧 proves 声称只剩 column1=9 也与实测相反，均已更正。"
+    },
+    {
+     "run": "work/evidence/R1/B-derived/claim-assertions.json",
+     "seq": [
+      11,
+      20,
+      21,
+      23
+     ],
+     "proves": "R1 补充运行显式断言：UPDATE+DELETE 后三层相关 EXISTS 返回 [[5],[7]]；JOIN ON 中的相关子查询返回 [[1,101],[1,200]]；外层别名 x 与视图 v1 的外层引用查询均返回空集（rows_ok=true）。"
+    }
+   ],
+   "unknown": [],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 15,
+      "role": "target",
+      "expected": "expect_rows=[[2, 6], [1, 7]]",
+      "actual": "rows=[[1, 6], [1, 6], [2, 7]]",
+      "disposition": "expected_rows_corrected",
+      "basis": "相关计数按外层每行的 column2 与 t2 匹配：column2=6 的两行各得 1，column2=7 的一行得 2；结果按 ORDER BY column2 排列。旧 expected 的数值与行数均不符，分支 proves 的“1、1、2”与实测一致。新运行第9步显式断言 rows_ok=true。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/correlated.json",
+       "seq": [
+        9
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 16,
+      "role": "target",
+      "expected": "expect_rows=[[7, 1]]",
+      "actual": "rows=[[6, 2]]",
+      "disposition": "expected_rows_corrected",
+      "basis": "GROUP BY column2 后：组 6 有 2 行且相关计数为 1，2>1 成立返回 (6,2)；组 7 只有 1 行而相关计数为 2，1>2 不成立。旧 expected [[7,1]] 把两组的计数写反。新运行第10步显式 expect_rows=[[6,2]] 且 rows_ok=true。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/correlated.json",
+       "seq": [
+        10
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 19,
+      "role": "target",
+      "expected": "expect_rows=[[5, 6, 2], [7, 6, 2], [9, 7, 1]]",
+      "actual": "rows=[[5, 6, 1], [7, 6, 1], [9, 7, 2]]",
+      "disposition": "expected_rows_corrected",
+      "basis": "UPDATE 后 d=COUNT(t2 WHERE t2.column2=t1.column2)：column2=6 的 t1 两行 d=1，column2=7 的行 d=2；旧 expected 把 d 写反，分支 proves 的“1、1、2”与实测一致。新运行第11-12步显式断言 UPDATE errno=0 且回读为 [[5,6,1],[7,6,1],[9,7,2]]。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/correlated.json",
+       "seq": [
+        11,
+        12
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 21,
+      "role": "target",
+      "expected": "expect_rows=[[9, 7, 1]]；旧 proves 称“随后 DELETE 删掉 d>1 的行只剩 column1=9”",
+      "actual": "rows=[[5, 6, 1], [7, 6, 1]]；DELETE 条件 d>(SELECT COUNT(*) FROM t2 WHERE t2.column2=6)=1，只删掉 d=2 的 column1=9 行，剩余 column1=5、7（d 均为 1）",
+      "disposition": "branch_claim_corrected",
+      "basis": "旧 expected 与旧 proves 都把 DELETE 的结果写成只剩 column1=9，与原始第21步 rows 相反。按第19步实测 UPDATE 后 d 为 1、1、2，DELETE d>1 只删 column1=9。新运行第12-14步显式断言 UPDATE 后状态、DELETE errno=0 和回读 [[5,6,1],[7,6,1]]；分支 proves 已同步更正。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/correlated.json",
+       "seq": [
+        12,
+        13,
+        14
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.2-CORRELATED-SUBQUERY#B2",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 21
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-derived/correlated.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R1/B-derived/correlated.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R1/B-derived/correlated.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R1/B-derived/correlated.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R1/B-derived/correlated.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R1/B-derived/correlated.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R1/B-derived/correlated.json",
+      "seq": 14
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "相关子查询出现在各子句与写语句中；动作：SELECT column1, (SELECT MAX(column2) FROM t2 WHERE t2.column1 = t1.column1) AS mx FROM t1 ORDER BY column1"
+    ]
+   }
+  },
+  {
+   "form": "外层引用的解析层级与别名遮蔽",
+   "subject": "被引用名字解析到哪一层",
+   "preconditions": [
+    "内层与外层使用同名别名",
+    "记录 EXPLAIN 的 Note 1276"
+   ],
+   "setup": [
+    "CREATE TABLE t3(column1 INT, column2 INT)",
+    "INSERT INTO t3 VALUES (1,1),(2,2)"
+   ],
+   "action": "SELECT column1 FROM t1 AS x WHERE x.column1 = (SELECT column1 FROM t2 AS x WHERE x.column1 = (SELECT column1 FROM t3 WHERE x.column2 = t3.column1))",
+   "variations": [
+    {
+     "axis": "引用层级",
+     "replace": "只保留一层外层引用",
+     "kind": "单因素"
+    },
+    {
+     "axis": "别名",
+     "replace": "把内层别名 x 改名为 y，观察 x.column2 解析到哪张表",
+     "kind": "单因素"
+    },
+    {
+     "axis": "受限位置",
+     "replace": "SELECT a FROM t1 LIMIT (SELECT 1)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "受限位置",
+     "replace": "把相关子查询放进 GROUP BY 且 select 列表含非分组列",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "x.column2 解析到内层 t2 而不是外层 t1",
+    "LIMIT 参数位置是否报 1064",
+    "GROUP BY 中的相关子查询与 ONLY_FULL_GROUP_BY 的冲突错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S3/select-derived-lateral.json",
+     "seq": [
+      14
+     ],
+     "proves": "手册示例的三层同名别名写法在 8.0.22 可执行（返回空集），不报解析错误"
+    },
+    {
+     "run": "work/evidence/S3/select-derived-lateral-supp.json",
+     "seq": [
+      7,
+      18,
+      19,
+      22
+     ],
+     "proves": "LIMIT (SELECT 1) 报 1064；GROUP BY 中带相关子查询且投影含非分组列时报 1055；相关标量子查询返回多行时报 1242"
+    },
+    {
+     "run": "work/evidence/R2/dml-rest/r2-correlated-subquery.json",
+     "seq": [
+      9
+     ],
+     "proves": "R2 新运行：三层同名别名相关子查询可执行并返回空集（显式 expect_errno=0、expect_rows=[]）"
+    }
+   ],
+   "unknown": [
+    "仅凭返回空集无法证明三层解析确实按“由内向外”绑定，需要构造能区分 t1/t2 的数据再测"
+   ],
+   "branch_id": "15.2-CORRELATED-SUBQUERY#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "三层同名别名外层引用的 SELECT 在 8.0.22 语法与解析通过（expect_errno=0），按当前数据返回空结果集 []"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 14
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml-rest/r2-correlated-subquery.json",
+      "seq": 9
+     }
+    ],
+    "basis": "R2 新运行 r2-correlated-subquery.json：按旧 S3 同构建模 t1/t2/t3 后，seq9 执行该三层同名别名查询，显式 expect_errno=0 且 expect_rows=[]，与记录一致；旧 S3 第14步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "相关标量子查询的优化开关 subquery_to_derived",
+   "subject": "optimizer_switch.subquery_to_derived",
+   "preconditions": [
+    "会话级开关",
+    "对比开关前后的 EXPLAIN 与结果"
+   ],
+   "setup": [
+    "CREATE TABLE t1(a INT, b INT)",
+    "INSERT INTO t1 VALUES (1,10),(2,20),(3,30)",
+    "CREATE TABLE t2(a INT, c INT)",
+    "INSERT INTO t2 VALUES (1,100),(1,101),(2,200)"
+   ],
+   "action": "EXPLAIN SELECT * FROM t1 WHERE (SELECT a FROM t2 WHERE t2.a=t1.a) > 0",
+   "variations": [
+    {
+     "axis": "优化开关",
+     "replace": "SET SESSION optimizer_switch='subquery_to_derived=on' 后重跑同一 EXPLAIN",
+     "kind": "单因素"
+    },
+    {
+     "axis": "内层子句",
+     "replace": "给子查询加 LIMIT 1，使标量子查询不再报 1242",
+     "kind": "单因素"
+    },
+    {
+     "axis": "优化开关",
+     "replace": "SET SESSION optimizer_switch='subquery_to_derived=off' 后重跑",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "开关默认值与可设置性",
+    "开关打开后 EXPLAIN 是否出现派生表/LEFT JOIN 改写",
+    "结果集是否变化"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/S3/select-derived-lateral.json",
+     "seq": [
+      23,
+      24,
+      25
+     ],
+     "proves": "8.0.22 实例的 @@optimizer_switch 已包含 subquery_to_derived=off，且 SET SESSION optimizer_switch='subquery_to_derived=on' 不报错"
+    },
+    {
+     "run": "work/evidence/S3/select-derived-lateral-supp.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "开关 off 与 on 两种状态下 EXPLAIN 完全一致（都是 PRIMARY t1 + DEPENDENT SUBQUERY t2，Extra=Using where），结果都是 1242；加 LIMIT 1 后返回 (1,10),(2,20)，开关关闭后 EXPLAIN 仍不变"
+    },
+    {
+     "run": "work/evidence/R1/B-derived/correlated.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "R1 自包含复测显式断言：SELECT @@optimizer_switch LIKE '%subquery_to_derived%' 返回 1、LIKE '%subquery_to_derived=off%' 返回 1；SET SESSION ...='on' 的 errno=0（errno_ok=true），随后 LIKE '%subquery_to_derived=on%' 返回 1。旧第24步 expected [[0]]、第25步 expected 1231 与实测不符，已更正。"
+    }
+   ],
+   "unknown": [
+    "手册称该改写自 8.0.24 起，但 8.0.22 实例的 optimizer_switch 已存在该开关；开关存在却无效果，无法判断是“8.0.22 有开关无实现”还是“实现被裁剪”"
+   ],
+   "citation": "observed",
+   "review": {
+    "citation": "observed",
+    "mismatches": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 24,
+      "role": "target",
+      "expected": "expect_rows=[[0]]",
+      "actual": "rows=[[1]]",
+      "disposition": "expected_rows_corrected",
+      "basis": "SELECT @@optimizer_switch LIKE '%subquery_to_derived%' 命中返回 1，说明 8.0.22 的 optimizer_switch 文本已含该开关；旧 expected [[0]] 错。新运行第15-16步显式断言开关存在且当前值为 off，rows_ok=true。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/correlated.json",
+       "seq": [
+        15,
+        16
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 25,
+      "role": "target",
+      "expected": "expect_errno=1231",
+      "actual": "errno=0（SET 成功；随后 LIKE '%subquery_to_derived=on%' 返回 1）",
+      "disposition": "expected_errno_corrected",
+      "basis": "SET SESSION optimizer_switch='subquery_to_derived=on' 在 8.0.22 可接受并成功，旧 expected 1231 不成立；分支 proves 已写“不报错”。新运行第17-18步显式断言 errno_ok=true 且开关值变为 on。是否产生手册所述 8.0.24 改写效果仍为 unknown，因此本分支保持 observed。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/correlated.json",
+       "seq": [
+        17,
+        18
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.2-CORRELATED-SUBQUERY#B4",
+   "claim_review": {
+    "verdict": "observed",
+    "target_steps": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 25
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-derived/correlated.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R1/B-derived/correlated.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R1/B-derived/correlated.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R1/B-derived/correlated.json",
+      "seq": 18
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "invalidated": "behavior requires verified status"
+   }
+  },
+  {
+   "form": "相关子查询在 HAVING、双层 EXISTS 与逐行标量计数中",
+   "subject": "相关子查询的层级解析与逐行求值",
+   "preconditions": [
+    "外层引用来自当前 SELECT 或更外层",
+    "记录每个外层行的结果"
+   ],
+   "setup": [
+    "CREATE TABLE s1(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO s1 VALUES (1,10),(2,20),(3,20)",
+    "CREATE TABLE s2(id INT, w INT)",
+    "INSERT INTO s2 VALUES (1,100),(2,200),(2,300)",
+    "CREATE TABLE p(k INT, q INT)",
+    "INSERT INTO p VALUES (1,10),(2,20)"
+   ],
+   "action": "SELECT id, (SELECT COUNT(*) FROM s2 WHERE s2.id=s1.id) AS c FROM s1 ORDER BY id",
+   "variations": [
+    {
+     "axis": "双层 EXISTS",
+     "replace": "SELECT id FROM s1 a WHERE EXISTS (SELECT 1 FROM s2 b WHERE b.id=a.id AND EXISTS (SELECT 1 FROM p c WHERE c.k=b.id)) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "HAVING 中相关子查询",
+     "replace": "SELECT id FROM s1 GROUP BY id HAVING COUNT(*) > (SELECT COUNT(*) FROM s2 WHERE s2.id=s1.id)-1 ORDER BY id",
+     "kind": "边界"
+    },
+    {
+     "axis": "相关 ANY 子查询",
+     "replace": "SELECT id FROM s1 WHERE EXISTS (SELECT 1 FROM s2 WHERE s2.id=s1.id AND s2.w = ANY (SELECT w FROM s2 WHERE id=s1.id)) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "相关标量逐行",
+     "replace": "SELECT id, (SELECT MAX(w) FROM s2 WHERE s2.id=s1.id) AS mx FROM s1 ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "自表相关",
+     "replace": "SELECT id FROM s1 WHERE id = (SELECT MAX(id) FROM s1 x WHERE x.v = s1.v) ORDER BY id",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "每外层行的计数/最大/存在结果",
+    "双层嵌套外层引用是否解析到最近层",
+    "HAVING 中是否可用相关子查询",
+    "外层同表相关是否可用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/subquery-window-derived.json",
+     "seq": [
+      83,
+      84,
+      85,
+      86,
+      87
+     ],
+     "proves": "seq83：双层 EXISTS 返回 id=1,2；seq84：HAVING 中相关子查询返回 id=1,3；seq85：相关 ANY 子查询返回 id=1,2；seq86：相关标量逐行计数返回 1→1、2→2、3→0；seq87：s1 自相关标量子查询返回 id=1,3。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-CORRELATED-SUBQUERY#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "外层引用位置",
+   "normal": [
+    "WHERE",
+    "select 列表",
+    "HAVING",
+    "ORDER BY",
+    "JOIN ON",
+    "UPDATE SET",
+    "DELETE WHERE"
+   ],
+   "boundary": [
+    "GROUP BY",
+    "多层嵌套（3 层）"
+   ],
+   "abnormal": [
+    "LIMIT 参数（1064）",
+    "未知外层列（1054）"
+   ],
+   "note": "位置决定是否可执行与语义"
+  },
+  {
+   "axis": "关联谓词",
+   "normal": [
+    "=",
+    "IN",
+    "= ANY",
+    "EXISTS"
+   ],
+   "boundary": [
+    "<=>",
+    "NOT EXISTS",
+    "复合 AND/OR"
+   ],
+   "abnormal": [
+    "只含内层引用的谓词（不相关）"
+   ],
+   "note": "决定相关条件是否真正过滤"
+  },
+  {
+   "axis": "内层返回行数",
+   "normal": [
+    "0 行",
+    "1 行"
+   ],
+   "boundary": [
+    "1 行 NULL"
+   ],
+   "abnormal": [
+    "多行（标量上下文 1242）",
+    "多列（1241）"
+   ],
+   "note": "标量上下文最多一行一列"
+  },
+  {
+   "axis": "引用解析层级",
+   "normal": [
+    "1 层",
+    "2 层"
+   ],
+   "boundary": [
+    "3 层",
+    "同名别名遮蔽"
+   ],
+   "abnormal": [
+    "引用更内层定义的对象"
+   ],
+   "note": "由内向外解析"
+  },
+  {
+   "axis": "优化开关",
+   "normal": [
+    "subquery_to_derived=off"
+   ],
+   "boundary": [
+    "subquery_to_derived=on"
+   ],
+   "abnormal": [
+    "8.0.22 是否有实现"
+   ],
+   "note": "见 verification.notes 的分歧"
+  }
+ ],
+ "combinable": [
+  "可与 EXISTS / IN / ANY / ALL、聚合、窗口函数、JOIN、UNION、CTE、派生表组合",
+  "可出现在 UPDATE / DELETE / INSERT ... SELECT 中",
+  "可与子查询内的 ORDER BY ... LIMIT、GROUP BY、DISTINCT 组合"
+ ],
+ "exclusive": [
+  "标量上下文要求相关子查询最多返回一行一列（1242 / 1241）",
+  "LIMIT 等只接受字面量的位置不能放相关子查询",
+  "相关子查询引用的是外层查询块的列，不能引用更内层查询块的对象"
+ ],
+ "version_limits": [
+  "手册：相关标量子查询转派生表（subquery_to_derived）自 MySQL 8.0.24 起可用；8.0.22 实测该 optimizer_switch 项已存在且可设置，但开启后 EXPLAIN 无变化（见 verification.notes）",
+  "派生表与 CTE 内的外层引用限制自 8.0.14 解除，因此 8.0.22 的相关子查询可以出现在 WHERE 内的派生表里",
+  "子查询的合并/物化策略见 10.2.2.4，EXPLAIN 中相关子查询通常显示为 DEPENDENT SUBQUERY"
+ ],
+ "exclusions": [
+  {
+   "feature": "相关标量子查询改写为派生表（subquery_to_derived 的实际改写效果）",
+   "introduced": "8.0.24",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/correlated-subqueries.html",
+   "note": "8.0.22 实例虽有该开关名且可 SET，但实测 EXPLAIN 未出现改写，不能作为 8.0.22 的因子"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S3/select-derived-lateral.json",
+   "work/evidence/S3/select-derived-lateral-supp.json",
+   "work/evidence/D2/subquery-window-derived.json"
+  ],
+  "notes": "已实测：= ANY / EXISTS / NOT EXISTS 与非相关对照、各子句位置、UPDATE/DELETE 写语句、三层嵌套、别名遮蔽写法、未知外层列 1054、LIMIT 位置 1064、GROUP BY 1055、标量多行 1242、空安全 <=>、视图外层引用、subquery_to_derived 开关。手册与实测分歧：手册称 subquery_to_derived 自 8.0.24 起，而 8.0.22 实例的 @@optimizer_switch 已含 subquery_to_derived=off 且 SET 成功（select-derived-lateral.json seq 23-25），但开关 on/off 的 EXPLAIN 完全一致（select-derived-lateral-supp.json seq 7/11/15），未观察到转派生表改写。未实测：相关子查询的半连接/物化 EXPLAIN 细节、相关子查询在触发器与生成列中的行为、并发下相关子查询的求值次数。 D2 补：双层 EXISTS、HAVING、相关 ANY、逐行标量计数与同表相关已实测。"
+ },
+ "omissions": [
+  "未展开：相关子查询在触发器、生成列、CHECK 约束中的可用性",
+  "未展开：相关子查询的求值次数与性能（每行重算 vs 物化）",
+  "未展开：相关子查询与半连接/反半接（semijoin、materialization、firstmatch、loosescan）策略的对应关系"
+ ],
+ "next": [
+  "用能区分 t1/t2 的数据重测三层同名别名的解析结果，确认“由内向外”",
+  "在可保留数据目录的实例上确认 subquery_to_derived 在 8.0.22 是否只是空开关",
+  "补相关子查询与 optimizer_switch 半连接开关组合的 EXPLAIN 观察"
+ ],
+ "notes_for_integrator": "需复核：① 8.0.22 实例 @@optimizer_switch 含 subquery_to_derived（默认 off，可 SET），与手册“8.0.24 起”的说法不一致，且开启后 EXPLAIN 无变化，请确认该二进制是否为准 8.0.22 以及开关是否为占位；② 手册示例的三层同名别名写法实测返回空集，未能证明解析方向，建议后续用区分数据重测。条目本身不涉及新页面，sources 已有的 subqueries.html 足够，精确子页为 correlated-subqueries.html（15.2.15.7），如需补 source/subpages.tsv 请加入该页。",
+ "card": {
+  "form": "SELECT ... FROM t1 WHERE col = ANY (SELECT ... FROM t2 WHERE t2.k = t1.k) 或 EXISTS (SELECT 1 FROM t2 WHERE t2.k = t1.k)",
+  "aliases": "-",
+  "axes": "外层引用位置=WHERE|select列表|HAVING|ORDER BY|JOIN ON|UPDATE SET|DELETE WHERE；关联谓词==|IN|= ANY|EXISTS|NOT EXISTS|<=>；内层返回行数=0|1|多行；引用层级=1层|2层|3层|同名别名遮蔽；优化开关=subquery_to_derived off|on",
+  "variants": "对照相关与非相关写法（去掉 t2.k=t1.k）看行数差异；把相关子查询从 WHERE 移到 select 列表、HAVING、ORDER BY 与 JOIN ON；把关联谓词从 = ANY 换成 EXISTS、NOT EXISTS 与 <=>；把子查询放进 UPDATE SET 与 DELETE WHERE 后回读表；打开 subquery_to_derived 开关对比 EXPLAIN",
+  "check": "比较相关与非相关的返回行数、每行求值结果、1054/1064/1055/1242/1241 错误码、写语句后的表内容、EXPLAIN 的 select_type 与 Note 1276",
+  "limits": "标量上下文最多一行一列（1242/1241）；LIMIT 等只接受字面量的位置不可用（1064）；外层引用由内向外解析；subquery_to_derived 的改写按手册自 8.0.24 起，8.0.22 实例有开关但实测无效果"
+ }
+}

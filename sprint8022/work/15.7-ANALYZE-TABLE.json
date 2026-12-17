@@ -1,0 +1,1183 @@
+{
+ "id": "15.7-ANALYZE-TABLE",
+ "name": "ANALYZE TABLE",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/analyze-table.html",
+   "topic": "四种语法形式（键分布分析 / UPDATE HISTOGRAM / DROP HISTOGRAM / USING DATA）、NO_WRITE_TO_BINLOG|LOCAL、结果集四列、权限 SELECT+INSERT、InnoDB/MyISAM/NDB 支持与视图不支持、分区支持、读锁、桶数 1..1024 默认 100、information_schema_stats_expiry"
+  },
+  {
+   "section": "10.9.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/optimizer-statistics.html",
+   "topic": "COLUMN_STATISTICS.HISTOGRAM 的 JSON 键（buckets/data-type/null-values/collation-id/last-updated/sampling-rate/histogram-type/number-of-buckets-specified）、singleton 与 equi-height 两种桶结构、除空间类型与 JSON 外所有数据类型可建直方图"
+  },
+  {
+   "section": "15.7.7.22",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-index.html",
+   "topic": "用 SHOW INDEX / information_schema.STATISTICS 读回基数（CARDINALITY）作为 ANALYZE 的观察点"
+  }
+ ],
+ "syntax": "ANALYZE [NO_WRITE_TO_BINLOG | LOCAL] TABLE tbl_name [, tbl_name] ... ｜ ANALYZE [NO_WRITE_TO_BINLOG | LOCAL] TABLE tbl_name UPDATE HISTOGRAM ON col_name [, col_name] ... [WITH N BUCKETS] ｜ ANALYZE [NO_WRITE_TO_BINLOG | LOCAL] TABLE tbl_name DROP HISTOGRAM ON col_name [, col_name] ...。实测补充：① 关键字 TABLE 可写成 TABLES（ANALYZE TABLES t 被接受）；② 修饰符只能出现在 TABLE 之前，写在表名之后报 1064；③ 同一语句不能同时带 UPDATE HISTOGRAM 与 DROP HISTOGRAM（1064）；④ 直方图形式只允许一个表名",
+ "optional_items": [
+  {
+   "item": "NO_WRITE_TO_BINLOG | LOCAL",
+   "meaning": "不写 binlog（两者同义）",
+   "range": "只能紧跟 ANALYZE、位于 TABLE 之前",
+   "version": "8.0.22",
+   "source": "15.7.3.1"
+  },
+  {
+   "item": "tbl_name [, tbl_name] ...",
+   "meaning": "键分布分析可多表",
+   "range": "直方图形式只允许一个表名（多表返回结果集内 Error 行）",
+   "version": "8.0.22",
+   "source": "15.7.3.1"
+  },
+  {
+   "item": "UPDATE HISTOGRAM ON col_name [, ...]",
+   "meaning": "为列生成直方图并写入数据字典",
+   "range": "列名不能带表前缀（t.v 报 1064）；大小写与反引号均可",
+   "version": "8.0.22",
+   "source": "15.7.3.1"
+  },
+  {
+   "item": "WITH N BUCKETS",
+   "meaning": "指定桶数",
+   "range": "1..1024，省略为 100；0 与 1025 报 1690；负数与非整数报 1064",
+   "version": "8.0.22",
+   "source": "15.7.3.1"
+  },
+  {
+   "item": "DROP HISTOGRAM ON col_name [, ...]",
+   "meaning": "删除列的直方图",
+   "range": "无直方图时返回结果集内 Error 行而不是语句错误",
+   "version": "8.0.22",
+   "source": "15.7.3.1"
+  },
+  {
+   "item": "USING DATA 'json_data'",
+   "meaning": "用用户提供的 JSON 覆盖单列直方图",
+   "range": "8.0.22 不支持（实测 1064）",
+   "version": "8.0.31",
+   "source": "15.7.3.1"
+  },
+  {
+   "item": "直方图类型 singleton / equi-height",
+   "meaning": "由列 distinct 值与指定的桶数比较决定",
+   "range": "手册 10.9.6：distinct ≤ buckets 时为 singleton，distinct > buckets 时为 equi-height；8.0.22 实测 100 distinct/100 buckets→singleton(100)、100/10→equi-height(10)、2/100→singleton(2)、2/1→equi-height(1)",
+   "version": "8.0.22",
+   "source": "10.9.6"
+  }
+ ],
+ "branches": [
+  {
+   "form": "ANALYZE TABLE t",
+   "subject": "InnoDB 表 t 的键分布分析与返回结果集",
+   "preconditions": [
+    "d.t 为 InnoDB 且有数据",
+    "root"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT, c VARCHAR(20), n INT NULL, KEY idx_v(v)) ENGINE=InnoDB",
+    "INSERT INTO t ... 2000 行",
+    "SET SESSION information_schema_stats_expiry = 0"
+   ],
+   "action": "ANALYZE TABLE t",
+   "variations": [
+    {
+     "axis": "目标数量",
+     "replace": "ANALYZE TABLE t, m（多表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限定名",
+     "replace": "ANALYZE TABLE d.t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "ANALYZE TABLE m（MyISAM）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "ANALYZE TABLE tmp（临时表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "ANALYZE TABLE p（分区表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "ANALYZE TABLE nosuch（不存在的表）",
+     "kind": "负例"
+    },
+    {
+     "axis": "对象",
+     "replace": "ANALYZE TABLE v1（视图）",
+     "kind": "负例"
+    },
+    {
+     "axis": "混合",
+     "replace": "ANALYZE TABLE t, nosuch",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "结果集四列 Table/Op/Msg_type/Msg_text 的全部行（不是只看 errno）",
+    "MyISAM 未变更时 Msg_text 为 Table is already up to date，InnoDB 恒为 OK",
+    "不存在的表/视图是结果集内 Error 行 + status Operation failed，且 errno 仍为 0",
+    "多表时逐表给行，缺失表不中断其它表"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/analyze-table.json",
+     "seq": [
+      16,
+      17,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29
+     ],
+     "proves": "InnoDB 返回 status OK；多表逐表返回；MyISAM 未变更返回 Table is already up to date；缺失表与视图返回结果集内 Error 行 + Operation failed 且 errno=0；临时表与分区表返回 OK"
+    },
+    {
+     "run": "work/evidence/R3/analyze-table2.json",
+     "seq": [
+      17
+     ],
+     "proves": "MyISAM 在插入新行之后再 ANALYZE 返回 OK（不再是 already up to date）"
+    },
+    {
+     "run": "work/evidence/R3/analyze-table3.json",
+     "seq": [
+      13,
+      18
+     ],
+     "proves": "有 2000 行数据时 InnoDB 返回 OK、MyISAM 首次分析即返回 Table is already up to date"
+    },
+    {
+     "run": "work/evidence/R1/B-admin/analyze-table-br1-br2.json",
+     "seq": [
+      6,
+      7,
+      8
+     ],
+     "proves": "独立复测显式断言：ANALYZE TABLE t 结果集 status/OK；ANALYZE TABLE nosuch 与视图 v1 均为结果集内 Error 行 + status/Operation failed，语句 errno=0（不是 1146/1064）。（原 expected_errno=1146 已更正为 0+结果行）"
+    }
+   ],
+   "unknown": [
+    "NDB 表未测（本实例无 NDB）",
+    "权限不足（需要 SELECT+INSERT）时的表现未测，probe 只能用 root"
+   ],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/R3/analyze-table.json",
+      "seq": 25,
+      "role": "target",
+      "expected": "expect_errno=1146",
+      "actual": "errno=0，rows=[['d.nosuch','analyze','Error',\"Table 'd.nosuch' doesn't exist\"],['d.nosuch','analyze','status','Operation failed']]",
+      "disposition": "expected_errno_corrected",
+      "basis": "官方 15.7.3.1 ANALYZE TABLE 返回四列结果集；缺表在结果集内给 Error 行并把状态记为 Operation failed，语句本身 errno=0。原 run 第 25 步实测如此，同 run 第 26 步视图亦然。本轮 analyze-table-br1-br2.json 第 7、8 步显式 expect_errno=0 + expect_rows 两行均 rows_ok=true。分支文字已写 errno=0 与结果集 Error 行，无需改。",
+      "recheck": {
+       "run": "work/evidence/R1/B-admin/analyze-table-br1-br2.json",
+       "seq": [
+        7,
+        8
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.7-ANALYZE-TABLE#B1",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/analyze-table.json",
+      "seq": 25
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-admin/analyze-table-br1-br2.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R1/B-admin/analyze-table-br1-br2.json",
+      "seq": 8
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "ANALYZE TABLE t"
+    ]
+   }
+  },
+  {
+   "form": "ANALYZE [NO_WRITE_TO_BINLOG | LOCAL] TABLE t 与语法边界",
+   "subject": "修饰符位置与关键字同义形式",
+   "preconditions": [
+    "d.t 存在"
+   ],
+   "setup": [],
+   "action": "ANALYZE NO_WRITE_TO_BINLOG TABLE t",
+   "variations": [
+    {
+     "axis": "修饰符",
+     "replace": "ANALYZE LOCAL TABLE t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "关键字",
+     "replace": "ANALYZE TABLES t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "关键字",
+     "replace": "ANALYZE LOCAL TABLES t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "修饰符位置",
+     "replace": "ANALYZE TABLE t NO_WRITE_TO_BINLOG",
+     "kind": "负例"
+    },
+    {
+     "axis": "选项",
+     "replace": "ANALYZE TABLE t QUICK",
+     "kind": "负例"
+    },
+    {
+     "axis": "列表",
+     "replace": "ANALYZE TABLE t,（尾逗号）",
+     "kind": "负例"
+    },
+    {
+     "axis": "列表",
+     "replace": "ANALYZE TABLE（无表名）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "是否 1064 以及 near 指向的记号",
+    "NO_WRITE_TO_BINLOG/LOCAL 是否影响结果集（实测不影响）",
+    "TABLES 同义词是否被接受"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/analyze-table.json",
+     "seq": [
+      20,
+      21,
+      30,
+      31
+     ],
+     "proves": "NO_WRITE_TO_BINLOG 与 LOCAL 形式都返回正常结果集；ANALYZE TABLES t 被接受并返回 d.t 的 analyze 行；无表名报 1064"
+    },
+    {
+     "run": "work/evidence/R3/analyze-table2.json",
+     "seq": [
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "ANALYZE TABLES / ANALYZE LOCAL TABLES 被接受；ANALYZE TABLE t QUICK、ANALYZE TABLE t NO_WRITE_TO_BINLOG、尾逗号、空表名全部 1064"
+    },
+    {
+     "run": "work/evidence/R1/B-admin/analyze-table-br1-br2.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "独立复测显式断言：ANALYZE TABLES t、ANALYZE LOCAL TABLES t、ANALYZE NO_WRITE_TO_BINLOG TABLE t、ANALYZE LOCAL TABLE t 均被接受并返回 d.t/analyze/status/OK；无表名 ANALYZE TABLE 报 1064。（原对 ANALYZE TABLES t 的 expected_errno=1064 已更正为 0+结果行）"
+    }
+   ],
+   "unknown": [
+    "NO_WRITE_TO_BINLOG/LOCAL 对 binlog 的实际影响未测：本工具实例以 --skip-log-bin 启动，无法观察 binlog 内容"
+   ],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/R3/analyze-table.json",
+      "seq": 31,
+      "role": "target",
+      "expected": "expect_errno=1064",
+      "actual": "errno=0，rows=[['d.t','analyze','status','OK']]",
+      "disposition": "expected_errno_corrected",
+      "basis": "官方 15.7.3.1 语法为 ANALYZE [NO_WRITE_TO_BINLOG | LOCAL] TABLE tbl_name...；8.0.22 解析器接受 TABLES 同义词。原 run 第 31 步实测 errno=0 并返回 d.t 行；本轮 analyze-table-br1-br2.json 第 9、10 步显式断言 ANALYZE TABLES/LOCAL TABLES 均 status/OK，第 11-13 步复现修饰符与空表名 1064。旧 expected_errno=1064 错误；分支文字已写被接受，无需改。",
+      "recheck": {
+       "run": "work/evidence/R1/B-admin/analyze-table-br1-br2.json",
+       "seq": [
+        9,
+        10
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.7-ANALYZE-TABLE#B2",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/analyze-table.json",
+      "seq": 31
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-admin/analyze-table-br1-br2.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R1/B-admin/analyze-table-br1-br2.json",
+      "seq": 10
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "ANALYZE [NO_WRITE_TO_BINLOG | LOCAL] TABLE t 与语法边界；动作：ANALYZE NO_WRITE_TO_BINLOG TABLE t"
+    ]
+   }
+  },
+  {
+   "form": "ANALYZE TABLE t UPDATE HISTOGRAM ON v",
+   "subject": "列 v 的直方图生成与 COLUMN_STATISTICS 中的 JSON 结构",
+   "preconditions": [
+    "d.t 有 2000 行，v 为 n%7（7 个不同值）"
+   ],
+   "setup": [
+    "SET SESSION information_schema_stats_expiry = 0"
+   ],
+   "action": "ANALYZE TABLE t UPDATE HISTOGRAM ON v",
+   "variations": [
+    {
+     "axis": "桶数",
+     "replace": "ANALYZE TABLE t UPDATE HISTOGRAM ON c WITH 10 BUCKETS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "桶数",
+     "replace": "ANALYZE TABLE t UPDATE HISTOGRAM ON c WITH 1 BUCKETS",
+     "kind": "边界"
+    },
+    {
+     "axis": "桶数",
+     "replace": "ANALYZE TABLE t UPDATE HISTOGRAM ON v WITH 1024 BUCKETS",
+     "kind": "边界"
+    },
+    {
+     "axis": "桶数",
+     "replace": "ANALYZE TABLE t UPDATE HISTOGRAM ON v WITH 0 BUCKETS",
+     "kind": "负例"
+    },
+    {
+     "axis": "桶数",
+     "replace": "ANALYZE TABLE t UPDATE HISTOGRAM ON v WITH 1025 BUCKETS",
+     "kind": "负例"
+    },
+    {
+     "axis": "桶数",
+     "replace": "ANALYZE TABLE t UPDATE HISTOGRAM ON v WITH -1 BUCKETS / WITH abc BUCKETS",
+     "kind": "负例"
+    },
+    {
+     "axis": "列数",
+     "replace": "ANALYZE TABLE t UPDATE HISTOGRAM ON v, c, n WITH 3 BUCKETS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列名",
+     "replace": "ON V（大写）/ ON `v`（反引号）/ ON t.v（带表前缀）/ ON nosuchcol",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "结果集 Op 列是否为 histogram、Msg_text 是否为 Histogram statistics created for column 'x'",
+    "桶数越界是语句级 1690 还是结果集行",
+    "COLUMN_STATISTICS.HISTOGRAM 的键集合与 histogram-type/data-type/collation-id/null-values/sampling-rate/number-of-buckets-specified 取值",
+    "字符串列的 buckets 是否为 base64:type254:... 形式",
+    "指定桶数与实际桶数是否一致（不同值少于桶数时按不同值数生成）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/analyze-table3.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      41,
+      42
+     ],
+     "proves": "默认 100 桶时 v（7 个不同值）实际生成 7 个桶、sampling-rate 1.0、null-values 0.0；c 列 10 桶实际 5 桶、1 桶时为单个 equi-height 桶且值为 base64:type254 形式；n 列（10% NULL）null-values 为 0.1；多列一次生成且 number-of-buckets-specified 记为 3"
+    },
+    {
+     "run": "work/evidence/R3/analyze-table.json",
+     "seq": [
+      36,
+      37,
+      38,
+      39,
+      40,
+      41
+     ],
+     "proves": "WITH 0 与 WITH 1025 BUCKETS 报语句级 1690（Number of buckets value is out of range），WITH 1 与 WITH 1024 成功；负数与非整数报 1064"
+    },
+    {
+     "run": "work/evidence/R3/analyze-table2.json",
+     "seq": [
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54
+     ],
+     "proves": "列名大小写与反引号可用；带表前缀 t.v、m.v 报 1064；空列列表、缺 ON、缺 WITH、缺 BUCKETS 关键字均 1064"
+    },
+    {
+     "run": "work/evidence/R3/supp1.json",
+     "seq": [
+      21,
+      22,
+      24
+     ],
+     "proves": "8.0.22 的 HISTOGRAM JSON 键为 buckets/data-type/null-values/collation-id/last-updated/sampling-rate/histogram-type/number-of-buckets-specified；int 列 data-type=int、collation-id=8，字符串列 data-type=string、collation-id=255；histogram-type 实测为 equi-height"
+    }
+   ],
+   "unknown": [
+    "已在 G2 验证：singleton 与 equi-height 由 distinct 与桶数比较决定（见新分支）"
+   ],
+   "branch_id": "15.7-ANALYZE-TABLE#B3",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/analyze-table3.json",
+      "seq": 20
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ANALYZE TABLE t UPDATE HISTOGRAM ON v"
+    ]
+   }
+  },
+  {
+   "form": "ANALYZE TABLE t UPDATE HISTOGRAM ON <受限列>（对象与列类型限制）",
+   "subject": "直方图不可建立的列与对象",
+   "preconditions": [
+    "d.t、d.ty、d.m、d.v1、临时表 tmp 存在"
+   ],
+   "setup": [],
+   "action": "ANALYZE TABLE t UPDATE HISTOGRAM ON id",
+   "variations": [
+    {
+     "axis": "列约束",
+     "replace": "ON id（单列唯一索引/主键）",
+     "kind": "负例"
+    },
+    {
+     "axis": "列约束",
+     "replace": "ON u.a / u.b（多列唯一索引的成员列）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列类型",
+     "replace": "ON j（JSON）/ ON g（GEOMETRY）",
+     "kind": "负例"
+    },
+    {
+     "axis": "列类型",
+     "replace": "ON b（BLOB）/ ON tx（TEXT）/ ON vc（VARCHAR）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "生成列",
+     "replace": "ON gen（VIRTUAL 生成列）/ ON sgen（STORED 生成列）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "ANALYZE TABLE v1 UPDATE HISTOGRAM ON v（视图）",
+     "kind": "负例"
+    },
+    {
+     "axis": "对象",
+     "replace": "ANALYZE TABLE tmp UPDATE HISTOGRAM ON v（临时表）",
+     "kind": "负例"
+    },
+    {
+     "axis": "对象",
+     "replace": "ANALYZE TABLE m UPDATE HISTOGRAM ON v（MyISAM）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表数量",
+     "replace": "ANALYZE TABLE t, m UPDATE HISTOGRAM ON v",
+     "kind": "负例"
+    },
+    {
+     "axis": "列",
+     "replace": "ANALYZE TABLE t UPDATE HISTOGRAM ON nosuchcol",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "受限列是结果集内 Error 行（errno 仍为 0）还是语句错误",
+    "Error 行的 Msg_text 文案（单列唯一索引 / unsupported data type / 视图 / 临时表 / 多表 / 列不存在）",
+    "多表直方图时 Table 列是否为空字符串",
+    "混合列时是否逐列给行且部分成功"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/analyze-table2.json",
+     "seq": [
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      40,
+      43,
+      44,
+      45,
+      46,
+      47
+     ],
+     "proves": "单列唯一索引列报 The column 'id' is covered by a single-part unique index；JSON 与 GEOMETRY 报 unsupported data type；BLOB/TEXT/VARCHAR/VIRTUAL 与 STORED 生成列均可建直方图；视图报 Cannot create histogram statistics for a view；临时表报 Cannot create histogram statistics for a temporary table；MyISAM 可建；多表报 Only one table can be specified while modifying histogram statistics 且 Table 列为空串；列不存在报 The column 'nosuchcol' does not exist；混合列时逐列给行（j 失败、vc 成功）"
+    },
+    {
+     "run": "work/evidence/R3/analyze-table3.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34
+     ],
+     "proves": "主键列被拒；带普通索引的列可建；多列唯一索引的成员列 a、b 均可建；MyISAM 上 WITH 4 BUCKETS 实际生成 4 桶"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-ANALYZE-TABLE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "ANALYZE TABLE t DROP HISTOGRAM ON v",
+   "subject": "直方图删除与重复删除",
+   "preconditions": [
+    "d.t 的 v 列已有直方图"
+   ],
+   "setup": [
+    "ANALYZE TABLE t UPDATE HISTOGRAM ON v, c"
+   ],
+   "action": "ANALYZE TABLE t DROP HISTOGRAM ON v",
+   "variations": [
+    {
+     "axis": "重复",
+     "replace": "对已删除的列再次 DROP",
+     "kind": "边界"
+    },
+    {
+     "axis": "多列",
+     "replace": "ANALYZE TABLE t DROP HISTOGRAM ON v, c（其中一列已无直方图）",
+     "kind": "边界"
+    },
+    {
+     "axis": "列",
+     "replace": "DROP HISTOGRAM ON nosuchcol",
+     "kind": "负例"
+    },
+    {
+     "axis": "表数量",
+     "replace": "ANALYZE TABLE t, m DROP HISTOGRAM ON v",
+     "kind": "负例"
+    },
+    {
+     "axis": "组合",
+     "replace": "ANALYZE TABLE t UPDATE HISTOGRAM ON v, DROP HISTOGRAM ON c",
+     "kind": "负例"
+    },
+    {
+     "axis": "修饰符",
+     "replace": "ANALYZE NO_WRITE_TO_BINLOG TABLE t UPDATE HISTOGRAM ON v WITH 5 BUCKETS / ANALYZE LOCAL TABLE t DROP HISTOGRAM ON v",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "删除成功后 COLUMN_STATISTICS 中该列是否消失、其它列是否保留",
+    "无直方图时是否返回 Error 行 No histogram statistics found for column 'x'",
+    "UPDATE 与 DROP 同句是否 1064",
+    "修饰符是否影响直方图操作"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/analyze-table.json",
+     "seq": [
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57
+     ],
+     "proves": "DROP 后 COLUMN_STATISTICS 只剩未删除的列；重复 DROP 与对不存在的列 DROP 都返回 Error 行 No histogram statistics found；多表 DROP 报 Only one table can be specified；UPDATE 与 DROP 同句报 1064；NO_WRITE_TO_BINLOG/LOCAL 修饰符可用于直方图操作"
+    },
+    {
+     "run": "work/evidence/R3/analyze-table2.json",
+     "seq": [
+      43,
+      44,
+      45,
+      46
+     ],
+     "proves": "只更新一列时另一列直方图不受影响；只删除一列时另一列仍保留"
+    },
+    {
+     "run": "work/evidence/R3/analyze-table3.json",
+     "seq": [
+      41,
+      42,
+      44
+     ],
+     "proves": "多列 WITH 3 BUCKETS 一次生成三列直方图；清理语句逐列返回 removed 行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-ANALYZE-TABLE#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "统计读回：information_schema_stats_expiry 与基数/直方图",
+   "subject": "ANALYZE 的实际效果如何被观察",
+   "preconditions": [
+    "d.t 有 2000 行",
+    "information_schema_stats_expiry 可设"
+   ],
+   "setup": [
+    "SET SESSION information_schema_stats_expiry = 0"
+   ],
+   "action": "ANALYZE TABLE t",
+   "variations": [
+    {
+     "axis": "观察面",
+     "replace": "SELECT INDEX_NAME, CARDINALITY FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='t'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "观察面",
+     "replace": "SHOW INDEX FROM t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "缓存",
+     "replace": "SET SESSION information_schema_stats_expiry = 86400 后再读 STATISTICS",
+     "kind": "边界"
+    },
+    {
+     "axis": "重复",
+     "replace": "连续两次 ANALYZE TABLE t",
+     "kind": "边界"
+    },
+    {
+     "axis": "直方图保持",
+     "replace": "已有直方图时执行不带 HISTOGRAM 子句的 ANALYZE TABLE t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "直方图陈旧",
+     "replace": "INSERT 新行后不重建直方图，直接读 last-updated",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "ANALYZE 前后 STATISTICS.CARDINALITY 的变化（实测 PRIMARY 由 10 变为 2000）",
+    "stats_expiry=86400 时是否读到缓存旧值",
+    "重复 ANALYZE 是否改变结果集文案（InnoDB 恒 OK）",
+    "键分布分析是否清除既有直方图（手册称不受影响）",
+    "DML 之后直方图是否自动刷新（实测 last-updated 不变）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/analyze-table3.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      19
+     ],
+     "proves": "stats_expiry=0 时 ANALYZE 前 PRIMARY 基数是 10、idx_v 是 7，ANALYZE 后 PRIMARY 变为 2000、idx_v 仍为 7；SHOW INDEX 与 STATISTICS 读数一致；重复 ANALYZE 结果集仍为 OK；MyISAM 的 idx_v 基数为 6"
+    },
+    {
+     "run": "work/evidence/R3/analyze-table3.json",
+     "seq": [
+      35,
+      36,
+      37,
+      38,
+      39,
+      40
+     ],
+     "proves": "INSERT 后直方图 last-updated 不变（不自动刷新），显式 UPDATE HISTOGRAM 后 last-updated 才更新；不带 HISTOGRAM 子句的 ANALYZE 不清除既有直方图（c/n/v 三列仍在）"
+    },
+    {
+     "run": "work/evidence/R3/analyze-table2.json",
+     "seq": [
+      41,
+      42
+     ],
+     "proves": "键分布分析后 COLUMN_STATISTICS 仍保留 c/n/v 三列直方图"
+    }
+   ],
+   "unknown": [
+    "innodb_stats_persistent=OFF（改用 transient 采样）时基数的差异未实测",
+    "innodb_read_only=ON 时 ANALYZE 失败的表现未实测（手册称可能失败）"
+   ],
+   "branch_id": "15.7-ANALYZE-TABLE#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "锁与并发：ANALYZE 的读锁与 MDL 行为",
+   "subject": "c2 的 ANALYZE 在 c1 持锁/持事务时的表现",
+   "preconditions": [
+    "c1、c2 两个连接",
+    "c2 lock_wait_timeout=2"
+   ],
+   "setup": [
+    "LOCK TABLES t WRITE（c1）"
+   ],
+   "action": "ANALYZE TABLE t",
+   "variations": [
+    {
+     "axis": "锁",
+     "replace": "c1 持有 LOCK TABLES t WRITE 时由 c2 执行 ANALYZE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "解锁后",
+     "replace": "c1 UNLOCK TABLES 后 c2 再次 ANALYZE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "事务",
+     "replace": "c1 开启事务并做普通 SELECT（一致性读）后由 c2 执行 ANALYZE",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "被写锁阻塞时是否返回结果集内 Error 行 Lock wait timeout exceeded（errno 仍为 0）",
+    "解锁后是否立即成功",
+    "仅持有一致性读事务（共享 MDL）是否阻塞 ANALYZE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/analyze-table.json",
+     "seq": [
+      59,
+      60,
+      61,
+      62,
+      63
+     ],
+     "proves": "c1 持有 LOCK TABLES t WRITE 时，c2 的 ANALYZE TABLE t 返回结果集内 Error 行 Lock wait timeout exceeded + status Operation failed（errno=0），解锁后立即返回 OK"
+    },
+    {
+     "run": "work/evidence/R3/analyze-table.json",
+     "seq": [
+      64,
+      65,
+      66,
+      67
+     ],
+     "proves": "c1 开启事务并做普通 SELECT 后，c2 的 ANALYZE 仍返回 OK（未被 MDL 阻塞），这与 OPTIMIZE/REPAIR 的表现不同"
+    }
+   ],
+   "unknown": [
+    "8.0.22 上 ANALYZE 是否会取 flush 锁并让后续语句等待（手册称该问题在 8.0.24 才解决）未做时序级验证：probe 步骤串行执行，无法观察并发排队"
+   ],
+   "branch_id": "15.7-ANALYZE-TABLE#B7",
+   "citation": "observed"
+  },
+  {
+   "form": "ANALYZE TABLE t UPDATE HISTOGRAM ON v USING DATA '...'",
+   "subject": "8.0.31 引入的 USING DATA 形式",
+   "preconditions": [
+    "d.t 存在"
+   ],
+   "setup": [],
+   "action": "ANALYZE TABLE t UPDATE HISTOGRAM ON v USING DATA '{\"histogram_type\":\"singleton\",\"buckets\":[]}'",
+   "variations": [
+    {
+     "axis": "写法",
+     "replace": "把 JSON 换成合法 histogram 结构再试",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "同列用 WITH N BUCKETS 形式（8.0.22 可用）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "是否 1064（8.0.22 不识别 USING DATA）",
+    "near 指向的记号是否为 USING DATA"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/analyze-table.json",
+     "seq": [
+      48
+     ],
+     "proves": "8.0.22 上 USING DATA 报 1064，near 指向 \"USING DATA '{\\\"h...\"，确认该子句在 8.0.22 不存在"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-ANALYZE-TABLE#B8",
+   "citation": "observed"
+  },
+  {
+   "form": "直方图类型选择：singleton 与 equi-height",
+   "subject": "InnoDB 表 h（100 个 distinct 值）与 h2（2 个 distinct 值）的直方图 JSON",
+   "preconditions": [
+    "information_schema_stats_expiry=0 或默认 86400 下直方图元数据即时可见（COLUMN_STATISTICS 直接读数据字典）",
+    "记录 MySQL 8.0.22"
+   ],
+   "setup": [
+    "CREATE TABLE h (id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO h WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM s WHERE n<100) SELECT n, n FROM s",
+    "CREATE TABLE h2 (id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO h2 VALUES (1,10),(2,20),(3,10),(4,20)"
+   ],
+   "action": "ANALYZE TABLE h UPDATE HISTOGRAM ON v WITH 100 BUCKETS",
+   "variations": [
+    {
+     "axis": "distinct 与桶数",
+     "replace": "ANALYZE TABLE h UPDATE HISTOGRAM ON v WITH 10 BUCKETS（100 distinct / 10 桶）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "distinct 与桶数",
+     "replace": "ANALYZE TABLE h2 UPDATE HISTOGRAM ON v WITH 100 BUCKETS（2 distinct / 100 桶）",
+     "kind": "边界"
+    },
+    {
+     "axis": "distinct 与桶数",
+     "replace": "ANALYZE TABLE h2 UPDATE HISTOGRAM ON v WITH 1 BUCKETS（2 distinct / 1 桶）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "100 distinct / 100 桶：histogram-type=singleton，buckets=100，values 路径不存在",
+    "100 distinct / 10 桶：histogram-type=equi-height，buckets=10",
+    "2 distinct / 100 桶：histogram-type=singleton，buckets=2（实际 bucket 数等于 distinct 数，不是指定的 100）",
+    "2 distinct / 1 桶：histogram-type=equi-height，buckets=1",
+    "number-of-buckets-specified 保留请求的桶数，JSON_LENGTH($.buckets) 为实际桶数；结果与手册 distinct≤buckets 规则一致"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch1.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "100 distinct/100 桶→singleton 100；100/10→equi-height 10；2/100→singleton 2；2/1→equi-height 1，验证手册 10.9.6 的 distinct≤buckets 规则"
+    }
+   ],
+   "unknown": [
+    "未验证 NULL 值对 distinct 计数与 histogram-type 的影响",
+    "未验证超过 1024 桶（非法）之外的更大样本"
+   ],
+   "branch_id": "15.7-ANALYZE-TABLE#B9",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "目标对象",
+   "normal": [
+    "InnoDB 表",
+    "MyISAM 表",
+    "临时表",
+    "分区表"
+   ],
+   "boundary": [
+    "空表",
+    "未变更的 MyISAM 表"
+   ],
+   "abnormal": [
+    "不存在的表",
+    "视图",
+    "破损视图"
+   ],
+   "note": "不存在的表与视图是结果集内 Error 行，errno 仍为 0"
+  },
+  {
+   "axis": "目标数量",
+   "normal": [
+    "单表",
+    "多表"
+   ],
+   "boundary": [
+    "多表含缺失表",
+    "直方图形式多表（被拒）"
+   ],
+   "abnormal": [
+    "空表名列表（1064）",
+    "尾逗号（1064）"
+   ],
+   "note": "多表逐表给行，缺失表不中断其它表"
+  },
+  {
+   "axis": "修饰符",
+   "normal": [
+    "无",
+    "NO_WRITE_TO_BINLOG",
+    "LOCAL"
+   ],
+   "boundary": [
+    "TABLES 同义词"
+   ],
+   "abnormal": [
+    "修饰符写在表名之后（1064）",
+    "QUICK 等其它语句的选项（1064）"
+   ],
+   "note": "本实例 --skip-log-bin，无法观察 binlog 差异"
+  },
+  {
+   "axis": "直方图操作",
+   "normal": [
+    "无（键分布分析）",
+    "UPDATE HISTOGRAM",
+    "DROP HISTOGRAM"
+   ],
+   "boundary": [
+    "重复 DROP",
+    "多列混合成功与失败"
+   ],
+   "abnormal": [
+    "UPDATE 与 DROP 同句（1064）",
+    "多表直方图（结果集 Error）"
+   ],
+   "note": "直方图只允许一个表名"
+  },
+  {
+   "axis": "桶数",
+   "normal": [
+    "省略（100）",
+    "10",
+    "3"
+   ],
+   "boundary": [
+    "1",
+    "1024",
+    "实际桶数小于指定桶数"
+   ],
+   "abnormal": [
+    "0（1690）",
+    "1025（1690）",
+    "负数（1064）",
+    "非整数（1064）"
+   ],
+   "note": "桶数越界是语句级错误，列级问题是结果集行"
+  },
+  {
+   "axis": "列类型与约束",
+   "normal": [
+    "INT",
+    "VARCHAR",
+    "BLOB",
+    "TEXT",
+    "含 NULL 的列",
+    "VIRTUAL/STORED 生成列",
+    "多列唯一索引成员列"
+   ],
+   "boundary": [
+    "带普通索引的列"
+   ],
+   "abnormal": [
+    "JSON",
+    "GEOMETRY",
+    "单列唯一索引/主键列",
+    "不存在的列"
+   ],
+   "note": "空间类型与 JSON 不可建直方图（手册 10.9.6 与实测一致）"
+  },
+  {
+   "axis": "统计读回",
+   "normal": [
+    "information_schema.STATISTICS",
+    "SHOW INDEX",
+    "COLUMN_STATISTICS"
+   ],
+   "boundary": [
+    "stats_expiry=86400 读到缓存",
+    "重复 ANALYZE"
+   ],
+   "abnormal": [
+    "DML 后不重建直方图（陈旧）"
+   ],
+   "note": "读回前需把 information_schema_stats_expiry 设为 0"
+  },
+  {
+   "axis": "锁与并发",
+   "normal": [
+    "无锁"
+   ],
+   "boundary": [
+    "另一连接持有一致性读事务"
+   ],
+   "abnormal": [
+    "另一连接持有 LOCK TABLES WRITE（结果集 Error 行 1205 文案）"
+   ],
+   "note": "被阻塞时 errno 仍为 0"
+  },
+  {
+   "axis": "直方图类型",
+   "normal": [
+    "singleton（distinct ≤ 桶数）",
+    "equi-height（distinct > 桶数）"
+   ],
+   "boundary": [
+    "distinct = 桶数",
+    "distinct = 桶数+1",
+    "桶数=1 且 distinct=2"
+   ],
+   "abnormal": [
+    "桶数 0（1690）",
+    "桶数 1025（1690）"
+   ],
+   "note": "类型由 distinct 与桶数比较决定，与请求桶数保留在 number-of-buckets-specified"
+  }
+ ],
+ "combinable": [
+  "可与 UPDATE/DELETE 后重新收集统计配合",
+  "可与 SHOW INDEX / information_schema.STATISTICS / COLUMN_STATISTICS 组成读回断言",
+  "可与 ALTER TABLE ... ANALYZE PARTITION 对照（分区维护）",
+  "可与 information_schema_stats_expiry、innodb_stats_persistent 组合"
+ ],
+ "exclusive": [
+  "不能用于视图（键分布分析与直方图都拒绝）",
+  "直方图形式只允许一个表名且列名不能带表前缀",
+  "不能与 CHECK/OPTIMIZE/REPAIR 的选项互换（ANALYZE 没有 QUICK 等选项）",
+  "USING DATA 在 8.0.22 不存在"
+ ],
+ "version_limits": [
+  "8.0.22：ANALYZE TABLE 仍会取 flush 锁，手册称“后续操作需等待”的问题在 8.0.24 才解决，因此 8.0.22 的并发行为按旧行为断言",
+  "8.0.22：不支持 UPDATE HISTOGRAM ... USING DATA（8.0.31 引入）",
+  "8.0.22：InnoDB 自 8.0.19 起使用自己的采样实现（手册 15.7.3.1 标注）",
+  "需要 SELECT 与 INSERT 权限；InnoDB 与 MyISAM 分析期间加读锁",
+  "innodb_read_only 开启时 ANALYZE 可能失败；要把统计读回需 information_schema_stats_expiry=0",
+  "本工具实例以 --skip-log-bin 启动，NO_WRITE_TO_BINLOG/LOCAL 的 binlog 效果不可观察"
+ ],
+ "exclusions": [
+  {
+   "feature": "ANALYZE TABLE tbl UPDATE HISTOGRAM ON col USING DATA 'json_data'",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/analyze-table.html",
+   "note": "手册写明 MySQL 8.0.31 and later；8.0.22 实测 1064（analyze-table.json seq 48）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R3/analyze-table.json",
+   "work/evidence/R3/analyze-table2.json",
+   "work/evidence/R3/analyze-table3.json",
+   "work/evidence/R3/supp1.json",
+   "work/evidence/G2/g2-batch1.json"
+  ],
+  "notes": "键分布分析、修饰符与语法边界、直方图生成/删除/限制、统计读回、锁行为均已实测；三轮运行里 analyze-table.json 的表是空的（数据插入用了不存在的 seq_1_to_200），analyze-table3.json 才是有数据的版本，做基数与桶数断言必须引用 analyze-table3.json。权限分支、innodb_read_only、NDB、binlog 效果未测。 G2 新增：直方图类型规则（singleton/equi-height）已实测并与手册 10.9.6 一致。"
+ },
+ "omissions": [
+  "未实测：权限不足（SELECT/INSERT）时的表现",
+  "未实测：innodb_read_only=ON 与 innodb_stats_persistent=OFF",
+  "已实测（G2）：singleton 产生条件为 distinct≤桶数，见「直方图类型选择」分支",
+  "未实测：8.0.22 flush 锁导致的并发排队时序",
+  "未实测：ANALYZE TABLE 在 NDB 表上的行为"
+ ],
+ "next": [
+  "补一个不同值数远小于桶数的样本以触发 singleton 直方图并记录桶结构",
+  "在开启 binlog 的实例上对比 NO_WRITE_TO_BINLOG/LOCAL 是否真的不写 binlog"
+ ],
+ "notes_for_integrator": "需要复核：① 缺失表/视图/列级问题都走结果集 Error 行且 errno=0，做自动断言时不能只看 errno；② MyISAM 未变更返回 Table is already up to date 而 InnoDB 恒返回 OK；③ 直方图 JSON 键名带连字符（histogram-type、data-type、null-values、collation-id、last-updated、sampling-rate、number-of-buckets-specified），用 JSON_EXTRACT 时必须写 $.\"histogram-type\"，写 $.histogram_type 会返回 NULL。 G2 补充：直方图类型规则已实测（distinct≤buckets→singleton，否则 equi-height），与手册 10.9.6 一致，原 omissions 中该项已解决。",
+ "card": {
+  "form": "ANALYZE [NO_WRITE_TO_BINLOG|LOCAL] TABLE 表列表 [UPDATE HISTOGRAM ON 列列表 [WITH N BUCKETS] | DROP HISTOGRAM ON 列列表]",
+  "aliases": "-",
+  "axes": "目标=InnoDB|MyISAM|临时表|分区表|视图|不存在的表；数量=单表|多表|多表含缺失；操作=键分布分析|UPDATE HISTOGRAM|DROP HISTOGRAM；桶数=省略|1|10|1024|0|1025",
+  "variants": "同一表在 InnoDB 与 MyISAM 上对照 OK 与 Table is already up to date；缺失表与视图对照结果集 Error 行与 errno=0；UPDATE HISTOGRAM 分别指定 1、10、1024、0、1025 桶对照实际桶数与 1690",
+  "check": "记录结果集全部行（Table/Op/Msg_type/Msg_text）、errno 与 warnings、STATISTICS 与 SHOW INDEX 的 CARDINALITY 前后变化、COLUMN_STATISTICS.HISTOGRAM 的键与桶数",
+  "limits": "需 SELECT+INSERT；视图不支持；直方图只允许单表且列名不能带表前缀；桶数 1..1024；JSON 与空间类型不可建直方图；主键或单列唯一索引列不可建直方图；USING DATA 为 8.0.31"
+ }
+}

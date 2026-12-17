@@ -1,0 +1,393 @@
+{
+ "label": "R2 readback: XA MEMORY table write persists after rollback and XA savepoint rollback",
+ "run_id": "probe-20261216T050234Z-765e2d",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-gj2z57k0/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "create db",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.2
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "use d",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "create memory table m",
+   "sql": "CREATE TABLE m(id INT) ENGINE=MEMORY",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.41
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "create innodb table t",
+   "sql": "CREATE TABLE t(a INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.07
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "xa start xm",
+   "sql": "XA START 'xm'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "insert into memory table",
+   "sql": "INSERT INTO m VALUES (1)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 3.3,
+   "errno_ok": true
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "xa end xm",
+   "sql": "XA END 'xm'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "xa rollback xm",
+   "sql": "XA ROLLBACK 'xm'",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Warning",
+     1196,
+     "Some non-transactional changed tables couldn't be rolled back"
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.25,
+   "errno_ok": true
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "memory row survives rollback",
+   "sql": "SELECT COUNT(*) FROM m",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.29,
+   "rows_ok": true
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "xa start xs",
+   "sql": "XA START 'xs'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "insert t 5",
+   "sql": "INSERT INTO t VALUES (5)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.6,
+   "errno_ok": true
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "savepoint sp",
+   "sql": "SAVEPOINT sp",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "insert t 6",
+   "sql": "INSERT INTO t VALUES (6)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.2,
+   "errno_ok": true
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "rollback to savepoint",
+   "sql": "ROLLBACK TO SAVEPOINT sp",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "xa end xs",
+   "sql": "XA END 'xs'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "xa commit one phase",
+   "sql": "XA COMMIT 'xs' ONE PHASE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "only pre-savepoint row kept",
+   "sql": "SELECT COUNT(*) FROM t WHERE a IN (5,6)",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.67,
+   "rows_ok": true
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "innodb total rows",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.57,
+   "rows_ok": true
+  }
+ ]
+}

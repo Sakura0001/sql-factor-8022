@@ -1,0 +1,668 @@
+{
+ "id": "13-TINYBLOB",
+ "name": "TINYBLOB",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "13.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/string-type-syntax.html",
+   "topic": "字符串类型语法：BLOB/TEXT 的字节与字符长度单位、四档容量与长度前缀字节数、BLOB[(M)]/TEXT[(M)] 的 M 含义、TEXT 可带 CHARACTER SET/COLLATE 而 BLOB 不行、CHARACTER SET binary 使 TEXT 变 BLOB、BINARY 属性自 8.0.17 起弃用、ASCII/UNICODE 自 8.0.28 起弃用"
+  },
+  {
+   "section": "13.3.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/blob.html",
+   "topic": "BLOB/TEXT 四档容量、二进制串与非二进制串的比较排序、非严格模式截断警告、TEXT 尾部空格截断恒给警告、插入不补齐读出不剥离、索引必须给前缀、TEXT 索引比较补空格、不能有 DEFAULT、max_sort_length、内部临时表落盘、max_allowed_packet"
+  },
+  {
+   "section": "13.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/data-type-defaults.html",
+   "topic": "8.0.13 起的表达式默认值：BLOB/TEXT/GEOMETRY/JSON 只能写表达式默认值，DEFAULT(col) 不适用于表达式默认值列"
+  },
+  {
+   "section": "13.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/storage-requirements.html",
+   "topic": "BLOB/TEXT 的 L+1/L+2/L+3/L+4 字节存储与行大小只计 9~12 字节"
+  },
+  {
+   "section": "10.3.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/column-indexes.html",
+   "topic": "BLOB/TEXT 索引必须指定前缀长度；前缀长度对 TEXT 按字符、对 BLOB 按字节；InnoDB DYNAMIC/COMPRESSED 前缀上限 3072 字节"
+  },
+  {
+   "section": "15.1.15",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-index.html",
+   "topic": "BLOB/TEXT 前缀键值、只能用于 InnoDB/MyISAM/BLACKHOLE、FULLTEXT 只支持 CHAR/VARCHAR/TEXT 且不支持前缀"
+  },
+  {
+   "section": "15.1.20.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/silent-column-changes.html",
+   "topic": "静默列变更：CHARACTER SET binary 把 TEXT 变 BLOB；非严格模式下超长 VARCHAR/VARBINARY 转 TEXT/BLOB"
+  },
+  {
+   "section": "7.1.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/server-system-variables.html",
+   "topic": "max_allowed_packet（全局与会话，会话值只读）与 max_sort_length（会话可改）"
+  },
+  {
+   "section": "7.1.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/sql-mode.html",
+   "topic": "严格模式决定超长写入是报错还是截断警告"
+  },
+  {
+   "section": "13.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/other-vendor-data-types.html",
+   "topic": "LONG VARBINARY→MEDIUMBLOB、LONG VARCHAR/LONG→MEDIUMTEXT 的映射"
+  }
+ ],
+ "syntax": "TINYBLOB。最大 255（2^8-1）字节，每个值用 1 字节长度前缀。不接受 (M) 长度，不接受 CHARACTER SET / COLLATE 子句（列恒为 binary 字符集与 binary 排序规则，information_schema 中 CHARACTER_SET_NAME/COLLATION_NAME 为 NULL）。比较与排序按字节数值。字面量默认值被拒（1101），表达式默认值（DEFAULT ('abc')）可用。",
+ "optional_items": [
+  {
+   "item": "(M)",
+   "meaning": "不存在；TINYBLOB 不接受长度",
+   "range": "写 TINYBLOB(10) 报 1064",
+   "version": "8.0.22",
+   "source": "13.3.1"
+  },
+  {
+   "item": "CHARACTER SET / COLLATE",
+   "meaning": "不存在；列固定为 binary 字符集",
+   "range": "CHARACTER SET utf8mb4 报 1064；COLLATE utf8mb4_bin 报 1253；COLLATE binary 被接受",
+   "version": "8.0.22",
+   "source": "13.3.1"
+  },
+  {
+   "item": "DEFAULT (expr)",
+   "meaning": "表达式默认值",
+   "range": "DEFAULT 'abc' 报 1101；DEFAULT ('abc') 可用；DEFAULT(col) 报 3773",
+   "version": "8.0.13 起",
+   "source": "13.6"
+  },
+  {
+   "item": "NOT NULL",
+   "meaning": "列可空性",
+   "range": "NOT NULL 列写 NULL 报 1048；省略列且无默认值报 1364",
+   "version": "8.0.22",
+   "source": "13.3.4"
+  },
+  {
+   "item": "索引前缀 col(N)",
+   "meaning": "BLOB/TEXT 索引必须给前缀",
+   "range": "不给前缀报 1170；N 按字节；DYNAMIC 行格式上限 3072 字节，3073 报 1071",
+   "version": "8.0.22",
+   "source": "10.3.5 / 15.1.15"
+  },
+  {
+   "item": "FULLTEXT",
+   "meaning": "全文索引",
+   "range": "BLOB 列不能进 FULLTEXT，报 1283",
+   "version": "8.0.22",
+   "source": "15.1.15"
+  }
+ ],
+ "branches": [
+  {
+   "form": "TINYBLOB",
+   "subject": "表 tb1 的列 v",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE tb1(v TINYBLOB) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO tb1 VALUES (REPEAT(X'FF',255)), (X''), (NULL), (0x00), (X'4100')",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "REPEAT(X'FF',255) 换成 X'' / 0x00 / NULL / X'4100'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "SELECT OCTET_LENGTH(v), HEX(v), v IS NULL FROM tb1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "TINYBLOB(10)",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "BLOB(255)（对照：被静默改成 TINYBLOB）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "information_schema.COLUMNS 的 DATA_TYPE/COLUMN_TYPE/CHARACTER_MAXIMUM_LENGTH（实测 255/255，字符集为 NULL）",
+    "255 字节值完整写入，首尾字节均为 FF",
+    "空字节串 OCTET_LENGTH=0 且非 NULL；0x00 保留为 1 字节；X'4100' 保留 2 字节",
+    "TINYBLOB(10) 报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/blob-family.json",
+     "seq": [
+      3,
+      7,
+      8,
+      9,
+      16,
+      17,
+      26,
+      30,
+      31
+     ],
+     "proves": "TINYBLOB 列为 tinyblob、长度上限 255、无字符集；255 字节 0xFF 值完整写入并读回；空串/0x00/X'4100'/NULL 读回与写入一致；BLOB(255) 被建成 tinyblob；TINYBLOB(10) 报 1064"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/blob-rest.json",
+     "seq": [
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58
+     ],
+     "proves": "R2 复测：TINYBLOB 元数据 255、无字符集；255 字节 X'FF' 写入并读回首尾 FF；空字节串长度 0 非 NULL、NULL 保持 NULL、0x00 保留 1 字节、X'4100' 保留 2 字节；TINYBLOB(10) 报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-TINYBLOB#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "TINYBLOB 元数据 255、无字符集；255 字节 X'FF' 写入并读回首尾 FF；空字节串长度 0 非 NULL、NULL 保持 NULL、0x00 保留 1 字节、X'4100' 保留 2 字节；TINYBLOB(10) 报 1064"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/blob-family.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/S1/blob-family.json",
+      "seq": 16
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 52
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 53
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 54
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 55
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 56
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 57
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 58
+     }
+    ],
+    "basis": "R2/types-rest/blob-rest.json 第53步 expect_rows 证明 TINYBLOB 元数据，第54-57步 expect 证明 255 字节写入、首尾字节及空/0x00/4100 读回，第58步 expect_errno=1064 证明 TINYBLOB(10) 被拒；旧 S1 第8/16步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "TINYBLOB 边界 255/256 字节",
+   "subject": "表 tb1 的列 v",
+   "preconditions": [
+    "先在严格模式测 256 字节，再把 sql_mode 置空测截断"
+   ],
+   "setup": [
+    "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'"
+   ],
+   "action": "INSERT INTO tb1 VALUES (REPEAT(X'FF',256))",
+   "variations": [
+    {
+     "axis": "语境",
+     "replace": "严格模式（默认）",
+     "kind": "边界"
+    },
+    {
+     "axis": "语境",
+     "replace": "SET SESSION sql_mode='' 后重试",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "REPEAT(X'FF',255)",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "严格模式报 1406 且不写入（行数仍为 1）",
+    "非严格模式写入成功并给 Warning 1265",
+    "截断后 OCTET_LENGTH=255，首尾字节仍为 FF"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/blob-family.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "256 字节在严格模式报 1406 且未写入；非严格模式写入并给 1265 警告，值被截到 255 字节"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-TINYBLOB#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/blob-family.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/S1/blob-family.json",
+      "seq": 13
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/S1/blob-family.json",
+      "seq": 10
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "TINYBLOB 边界 255/256 字节；动作：INSERT INTO tb1 VALUES (REPEAT(X'FF',256))"
+    ]
+   }
+  },
+  {
+   "form": "TINYBLOB 的 DEFAULT、索引与可空性",
+   "subject": "表 df2/ix1/ix2/nn1 的列 v",
+   "preconditions": [
+    "InnoDB DYNAMIC 行格式"
+   ],
+   "setup": [
+    "CREATE TABLE ix1(v BLOB, KEY(v)) ENGINE=InnoDB",
+    "CREATE TABLE ix2(v BLOB, KEY(v(10))) ENGINE=InnoDB",
+    "CREATE TABLE df1(v BLOB DEFAULT 'abc') ENGINE=InnoDB",
+    "CREATE TABLE df2(v BLOB DEFAULT ('abc')) ENGINE=InnoDB",
+    "CREATE TABLE nn1(v BLOB NOT NULL) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO df2 () VALUES (); SELECT HEX(v), OCTET_LENGTH(v) FROM df2",
+   "variations": [
+    {
+     "axis": "索引",
+     "replace": "KEY(v) 不给前缀",
+     "kind": "负例"
+    },
+    {
+     "axis": "索引",
+     "replace": "KEY(v(3073)) 超前缀上限",
+     "kind": "负例"
+    },
+    {
+     "axis": "默认值",
+     "replace": "DEFAULT 'abc' 字面量",
+     "kind": "负例"
+    },
+    {
+     "axis": "可空性",
+     "replace": "NOT NULL 列写 NULL / 省略列",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "不给前缀报 1170；v(10) 成功；v(3073) 报 1071",
+    "字面量默认值报 1101；表达式默认值成功并读回 616263",
+    "NOT NULL 列写 NULL 报 1048，省略列报 1364"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/blob-family.json",
+     "seq": [
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      51,
+      52,
+      53
+     ],
+     "proves": "BLOB/TEXT 索引不给前缀报 1170、前缀 10 可建、3073 报 1071；字面量默认值报 1101 而表达式默认值可建并生效；NOT NULL 列写 NULL 报 1048、省略列报 1364"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/blob-rest.json",
+     "seq": [
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68
+     ],
+     "proves": "R2 复测：TINYBLOB 无前缀索引 1170、v(10) 可建、v(3073) 报 1071；字面量默认值 1101、表达式默认值可建并读回 616263/3；NOT NULL 写 NULL 报 1048、省略列报 1364"
+    }
+   ],
+   "unknown": [
+    "索引前缀在 REDUNDANT/COMPRESSED 行格式下的 767 字节上限未测"
+   ],
+   "branch_id": "13-TINYBLOB#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "TINYBLOB 无前缀索引 1170、v(10) 可建、v(3073) 报 1071；字面量默认值 1101、表达式默认值可建并读回 616263/3；NOT NULL 写 NULL 报 1048、省略列报 1364"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/blob-family.json",
+      "seq": 40
+     },
+     {
+      "run": "work/evidence/S1/blob-family.json",
+      "seq": 41
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 59
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 60
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 61
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 62
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 63
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 64
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 65
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 66
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 67
+     },
+     {
+      "run": "work/evidence/R2/types-rest/blob-rest.json",
+      "seq": 68
+     }
+    ],
+    "basis": "R2/types-rest/blob-rest.json 第59-61步 expect 证明索引前缀边界，第62-65步 expect 证明默认值规则与表达式默认值读回，第66-68步 expect 证明 NOT NULL 的 1048/1364；旧 S1 第40/41步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "TINYBLOB 与相邻类型互转",
+   "subject": "表 ab 的列 v",
+   "preconditions": [
+    "已有 255 字节数据"
+   ],
+   "setup": [
+    "CREATE TABLE ab(v TINYBLOB) ENGINE=InnoDB",
+    "INSERT INTO ab VALUES (REPEAT(X'41',255))"
+   ],
+   "action": "ALTER TABLE ab MODIFY v BLOB",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "ALTER TABLE ab MODIFY v TINYBLOB（缩回小档）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "CREATE TABLE al1(v BLOB) 后 MODIFY v VARCHAR(10)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "放大到 BLOB 后 255 字节数据保留",
+    "缩回 TINYBLOB 不报错且数据保留（未超过 255 字节）",
+    "BLOB→VARCHAR(10) 成功；VARCHAR→BLOB 成功，CHARACTER_SET_NAME 变 NULL"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/blob-text-extra.json",
+     "seq": [
+      65,
+      66,
+      67,
+      68,
+      69,
+      70
+     ],
+     "proves": "TINYBLOB→BLOB→TINYBLOB 的 ALTER 均成功且 255 字节值保留"
+    }
+   ],
+   "unknown": [
+    "缩回更小档位且数据超长时的截断/报错行为未测"
+   ],
+   "branch_id": "13-TINYBLOB#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "TINYBLOB 的 LOAD DATA 与前缀索引上限",
+   "subject": "表 ltb(v TINYBLOB)、rf4(v TINYBLOB, KEY(v(767))) ROW_FORMAT=REDUNDANT",
+   "preconditions": [
+    "server 端 LOAD DATA，文件 text.txt 每行带尾部空格",
+    "InnoDB REDUNDANT 行格式"
+   ],
+   "setup": [
+    "CREATE TABLE ltb(v TINYBLOB)",
+    "CREATE TABLE rf4(v TINYBLOB, KEY(v(767))) ENGINE=InnoDB ROW_FORMAT=REDUNDANT"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/text.txt' INTO TABLE ltb",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "CREATE TABLE rf4(v TINYBLOB, KEY(v(767))) ROW_FORMAT=REDUNDANT",
+     "kind": "负例"
+    },
+    {
+     "axis": "读回",
+     "replace": "SELECT HEX(v), OCTET_LENGTH(v) FROM ltb ORDER BY v",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "LOAD DATA 写入 TINYBLOB 保留尾部空格（两行 HEX 61622020、4 字节）",
+    "TINYBLOB 上 KEY(v(767)) 报 1071，提示 max key length is 255 bytes（类型自身 255 字节上限先于行格式 767 生效）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/string-deep2.json",
+     "seq": [
+      34,
+      35,
+      36
+     ],
+     "proves": "seq 34 建 TINYBLOB 表；seq 35 LOAD text.txt；seq 36 两行 HEX 都是 61622020、OCTET_LENGTH=4；补充证据 string-deep seq 42：TINYBLOB 上 KEY(v(767)) REDUNDANT 报 1071 max key length 255 bytes"
+    },
+    {
+     "run": "work/evidence/A/string-deep.json",
+     "seq": [
+      42
+     ],
+     "proves": "string-deep seq 42：TINYBLOB 上 KEY(v(767)) ROW_FORMAT=REDUNDANT 报 1071 max key length 255 bytes"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-TINYBLOB#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "TINYBLOB",
+    "BLOB(255)（等价）",
+    "NOT NULL"
+   ],
+   "boundary": [
+    "COLLATE binary"
+   ],
+   "abnormal": [
+    "TINYBLOB(10)",
+    "CHARACTER SET utf8mb4",
+    "COLLATE utf8mb4_bin"
+   ],
+   "note": "TINYBLOB 不接受长度与字符集子句；容量恒为 255 字节"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "X'41'",
+    "REPEAT(X'FF',255)",
+    "X''",
+    "NULL",
+    "0x00"
+   ],
+   "boundary": [
+    "255 字节满长",
+    "X'4100' 含零字节"
+   ],
+   "abnormal": [
+    "256 字节",
+    "非严格模式下超长"
+   ],
+   "note": "按字节判定边界；零字节与尾部空格都不被剥离"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "OCTET_LENGTH(v)",
+    "HEX(v)",
+    "v IS NULL",
+    "LEFT/RIGHT"
+   ],
+   "boundary": [
+    "HEX(LEFT(v,2)) 与 HEX(RIGHT(v,2))",
+    "COUNT(v) 与 COUNT(*)"
+   ],
+   "abnormal": [
+    "把原始字节直接 SELECT 交给客户端解码"
+   ],
+   "note": "读回一律用 HEX()/OCTET_LENGTH()/TO_BASE64() 包装"
+  },
+  {
+   "axis": "语境",
+   "normal": [
+    "默认严格模式",
+    "sql_mode=''"
+   ],
+   "boundary": [
+    "索引前缀 v(10)/v(3072)",
+    "表达式默认值"
+   ],
+   "abnormal": [
+    "无前缀索引",
+    "字面量默认值",
+    "FULLTEXT 索引",
+    "MEMORY 引擎"
+   ],
+   "note": "MEMORY 引擎不支持 BLOB/TEXT（实测 1163）"
+  }
+ ],
+ "combinable": [
+  "可与 PRIMARY KEY/UNIQUE 的前缀键、CHECK、生成列、分区键组合",
+  "可与 DEFAULT (expr)、NOT NULL、COMMENT 组合",
+  "可与 BLOB/TEXT/VARBINARY 互相比较与 ALTER 互转"
+ ],
+ "exclusive": [
+  "TINYBLOB 恒为 binary 字符集，与 TINYTEXT 的比较/排序语义不同",
+  "TINYBLOB 容量 255 字节，小于 TEXT 家族的同档字符数语义",
+  "索引必须给前缀，不能像 CHAR/VARCHAR 那样省略"
+ ],
+ "version_limits": [
+  "8.0.22：TINYBLOB 上限 255 字节，1 字节长度前缀",
+  "8.0.13 起 BLOB/TEXT 可用表达式默认值（DEFAULT ('abc')）；字面量默认值在 8.0.22 仍报 1101",
+  "8.0.17 起 BINARY 属性弃用（对 TEXT 生效，1287 警告）；BLOB 本身无该属性",
+  "8.0.28 起 ASCII/UNICODE 列属性弃用（8.0.22 仍可用，本条未测）",
+  "ASCII / UNICODE 列属性弃用（8.0.28 起）：8.0.22 仍可用，本轮未实测，不作为 8.0.22 因子"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S1/blob-family.json",
+   "work/evidence/S1/blob-text-extra.json",
+   "work/evidence/A/string-deep2.json",
+   "work/evidence/A/string-deep.json"
+  ],
+  "notes": "已实测：声明与元数据、255/256 字节边界在严格与非严格模式、空串/NULL/0x00/含零字节值、索引前缀（1170/1071）、字面量与表达式默认值（1101/3773）、NOT NULL（1048/1364）、TINYBLOB↔BLOB 的 ALTER 互转。手册与实测分歧：13.3.4 写“BLOB and TEXT columns cannot have DEFAULT values”，实测 8.0.22 上 DEFAULT ('abc') 可用（blob-family.json seq 39-41），与 13.6 的 8.0.13 起表达式默认值一致；13.3.4 未更新。max_allowed_packet 的实际包上限未测（见 unknown）。 深化：新增 string-deep2：TINYBLOB 的 LOAD DATA 与 KEY 前缀上限（255 字节）。"
+ },
+ "omissions": [
+  "未测：SELECT INTO OUTFILE 写 TINYBLOB、TINYBLOB 作为分区键"
+ ],
+ "next": [
+  "补测 TINYBLOB 的 OUTFILE 读写与分区键",
+  "补测 TINYBLOB 前缀索引的 255 字节正边界"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：13.6、13.7、10.3.5、15.1.15、15.1.20.7、7.1.8、7.1.11、13.9、12.3.5。 深化：新增 TINYBLOB 分支；修正原 unknown 关于 REDUNDANT/COMPRESSED 767 上限的说法（TINYBLOB 先受 255 字节约束）。",
+ "card": {
+  "form": "TINYBLOB",
+  "aliases": "-",
+  "axes": "声明=TINYBLOB|BLOB(255)|NOT NULL|COLLATE binary；输入=空字节串|0x00|255字节满长|NULL|256字节；读回=OCTET_LENGTH|HEX|IS NULL|LEFT与RIGHT；语境=严格模式|非严格模式|前缀索引|表达式默认值|MEMORY引擎",
+  "variants": "用 REPEAT(X'FF',255) 与 256 字节分别在严格与非严格模式写入，观察 1406 与 1265 以及截断后的 OCTET_LENGTH；把声明换成 BLOB(255) 观察被静默建成 tinyblob；把列改成 NOT NULL 后分别写 NULL 与省略列，观察 1048 与 1364；给列加 KEY(v) 与 KEY(v(10)) 对照 1170 与成功；用 LOAD DATA 写入带尾部空格的文本到 TINYBLOB；在 REDUNDANT 表上给 TINYBLOB 建 767 字符前缀索引观察 1071",
+  "check": "核对 information_schema.COLUMNS 的 DATA_TYPE/COLUMN_TYPE/CHARACTER_MAXIMUM_LENGTH、OCTET_LENGTH 与 HEX 首尾字节、写入前后行数、警告与错误码（1406/1265/1170/1071/1101/3773/1048/1364/1064/1253/1283/1163）",
+  "limits": "以字节判定边界，上限 255 字节；不接受 (M)、不接受 CHARACTER SET；索引必须给前缀且按字节计；字面量默认值被拒，仅表达式默认值可用；MEMORY 引擎不支持；TINYBLOB 的索引前缀受自身 255 字节上限约束（KEY(v(767)) 报 1071 max 255），不适用 767 行格式上限；LOAD DATA 保留尾部空格"
+ }
+}

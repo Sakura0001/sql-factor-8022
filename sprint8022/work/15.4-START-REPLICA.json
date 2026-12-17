@@ -1,0 +1,776 @@
+{
+ "id": "15.4-START-REPLICA",
+ "name": "START REPLICA",
+ "category": "复制",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.4.2.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/start-replica.html",
+   "topic": "START REPLICA [thread_types] [until_option] [connection_options] [channel_option] 语法、线程类型、UNTIL 的四种条件、USER/PASSWORD/DEFAULT_AUTH/PLUGIN_DIR 连接选项、隐式提交、8.0.22 起取代 START SLAVE"
+  },
+  {
+   "section": "15.3.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/implicit-commit.html",
+   "topic": "START REPLICA 隐式提交当前事务"
+  },
+  {
+   "section": "19.2.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/replication-channels.html",
+   "topic": "多通道下不带 FOR CHANNEL 时对所有通道生效；组复制通道的限制"
+  }
+ ],
+ "syntax": "START REPLICA [thread_type[, thread_type]...] [until_option] [connection_options] [FOR CHANNEL channel]；thread_type: IO_THREAD | SQL_THREAD；until_option: UNTIL {SQL_BEFORE_GTIDS=gtid_set | SQL_AFTER_GTIDS=gtid_set | MASTER_LOG_FILE='f', MASTER_LOG_POS=n | RELAY_LOG_FILE='f', RELAY_LOG_POS=n | SQL_AFTER_MTS_GAPS}；connection_options: [USER='u'] [PASSWORD='p'] [DEFAULT_AUTH='plugin'] [PLUGIN_DIR='dir']（各项之间与线程类型之间都不写逗号）；不带线程类型或同时给两个线程类型表示启动全部线程；需要 REPLICATION_SLAVE_ADMIN（或已弃用的 SUPER）；隐式提交当前事务；连接选项要求启动接收线程（不能只启动 SQL_THREAD）",
+ "optional_items": [
+  {
+   "item": "IO_THREAD / SQL_THREAD",
+   "meaning": "只启动接收线程或应用线程",
+   "range": "可给一个或两个（逗号分隔）；重复同一线程类型 8.0.22 实测被接受",
+   "version": "8.0.22",
+   "source": "15.4.2.6"
+  },
+  {
+   "item": "UNTIL MASTER_LOG_FILE/POS",
+   "meaning": "应用到源端二进制日志位点后停止",
+   "range": "必须成对出现，只给一半报 1277；不能与其它 UNTIL 条件同用（1277）",
+   "version": "8.0.22",
+   "source": "15.4.2.6"
+  },
+  {
+   "item": "UNTIL RELAY_LOG_FILE/POS",
+   "meaning": "应用到中继日志位点后停止",
+   "range": "同上",
+   "version": "8.0.22",
+   "source": "15.4.2.6"
+  },
+  {
+   "item": "UNTIL SQL_BEFORE_GTIDS / SQL_AFTER_GTIDS",
+   "meaning": "按 GTID 集合停止",
+   "range": "GTID 集合格式错误报 1772；两个 GTID 条件不能同用（1064）",
+   "version": "8.0.22",
+   "source": "15.4.2.6"
+  },
+  {
+   "item": "UNTIL SQL_AFTER_MTS_GAPS",
+   "meaning": "补齐多线程复制的间隙后停止",
+   "range": "8.0.22 可用",
+   "version": "8.0.22",
+   "source": "15.4.2.6"
+  },
+  {
+   "item": "USER / PASSWORD / DEFAULT_AUTH / PLUGIN_DIR",
+   "meaning": "本次启动使用的复制账号与认证插件",
+   "range": "各项之间不能有逗号；只启动 SQL_THREAD 时报 1763；手册称 USER 不能为空且给 PASSWORD 时必须给 USER，8.0.22 实测两种违规都被接受",
+   "version": "8.0.22",
+   "source": "15.4.2.6"
+  },
+  {
+   "item": "FOR CHANNEL channel",
+   "meaning": "限定通道",
+   "range": "通道不存在报 3074；不带时对所有通道生效",
+   "version": "8.0.22",
+   "source": "15.4.2.6"
+  },
+  {
+   "item": "START SLAVE",
+   "meaning": "已弃用的同义写法",
+   "range": "8.0.22 仍可用并给警告 1287",
+   "version": "8.0.22",
+   "source": "15.4.2.6"
+  },
+  {
+   "item": "START REPLICA 返回语义",
+   "meaning": "START REPLICA 在所有复制线程已启动后即返回，接收线程此时可能尚未连上源端，应用线程也可能随即停止；语句不会监控后续状态，需查错误日志或 SHOW REPLICA STATUS",
+   "range": "手册 15.4.2.6；已有 1871/启动后状态证据与此相关",
+   "version": "8.0.22",
+   "source": "15.4.2.6"
+  },
+  {
+   "item": "组复制通道限制",
+   "meaning": "START REPLICA 完全不能用于 group_replication_recovery 通道；group_replication_applier 通道只能在组复制未运行时用 SQL_THREAD 启动（该通道无接收线程）",
+   "range": "手册 15.4.2.6；本实例未安装组复制插件，已有证据中的 3074 是通道未配置而非插件已装后的限制",
+   "version": "8.0.22",
+   "source": "15.4.2.6"
+  },
+  {
+   "item": "UNTIL 与 --skip-slave-start",
+   "meaning": "UNTIL 让副本处理到指定位点后停止，可与 --skip-slave-start 配合调试；8.0.22 只有 --skip-slave-start 启动选项（无 skip_slave_start 系统变量）",
+   "range": "手册 15.4.2.6；skip_slave_start 仅 8.0.24+，已有 1193 证据",
+   "version": "8.0.22",
+   "source": "15.4.2.6"
+  }
+ ],
+ "branches": [
+  {
+   "form": "START REPLICA",
+   "subject": "默认通道的接收线程与应用线程",
+   "preconditions": [
+    "通道已通过 CHANGE MASTER TO 配置",
+    "源端口指向本机未监听端口（避免连到宿主机 3306）"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1', MASTER_PORT=33061, MASTER_USER='repl', MASTER_PASSWORD='placeholder'"
+   ],
+   "action": "START REPLICA",
+   "variations": [
+    {
+     "axis": "线程类型",
+     "replace": "START REPLICA IO_THREAD",
+     "kind": "单因素"
+    },
+    {
+     "axis": "线程类型",
+     "replace": "START REPLICA SQL_THREAD",
+     "kind": "单因素"
+    },
+    {
+     "axis": "线程类型",
+     "replace": "START REPLICA IO_THREAD, SQL_THREAD",
+     "kind": "单因素"
+    },
+    {
+     "axis": "线程类型",
+     "replace": "START REPLICA IO_THREAD, IO_THREAD（重复）",
+     "kind": "边界"
+    },
+    {
+     "axis": "写法",
+     "replace": "START SLAVE（弃用写法）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "未配置通道时执行（1200）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "errno（1200）与警告 1287",
+    "SHOW REPLICA STATUS 的 Replica_IO_Running/Replica_SQL_Running/Last_IO_Errno",
+    "performance_schema.replication_connection_status / replication_applier_status 的 SERVICE_STATE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-start-stop-reset.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "四种线程类型组合都被接受并返回成功；SHOW REPLICA STATUS 显示接收线程 Connecting、应用线程 Yes"
+    },
+    {
+     "run": "work/evidence/R2/repl-cmt-bounds.json",
+     "seq": [
+      68,
+      69
+     ],
+     "proves": "重复 IO_THREAD 被接受；START REPLICA THREAD 为 1064"
+    },
+    {
+     "run": "work/evidence/R2/repl-reset-start-stop.json",
+     "seq": [
+      8,
+      10,
+      11
+     ],
+     "proves": "未配置通道时报 1200；配置后启动成功且接收线程进入 Connecting"
+    },
+    {
+     "run": "work/evidence/R2/repl-start-stop-reset.json",
+     "seq": [
+      56
+     ],
+     "proves": "START SLAVE 可用但给警告 1287（同时因未配置通道报 1200）"
+    }
+   ],
+   "unknown": [
+    "线程真正连上源端并拉取事件的行为未测"
+   ],
+   "branch_id": "15.4-START-REPLICA#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "START REPLICA UNTIL MASTER_LOG_FILE='binlog.000001', MASTER_LOG_POS=4",
+   "subject": "UNTIL 停止条件",
+   "preconditions": [
+    "通道已配置",
+    "记录应用线程状态"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1', MASTER_PORT=33061"
+   ],
+   "action": "START REPLICA UNTIL MASTER_LOG_FILE='binlog.000001', MASTER_LOG_POS=4",
+   "variations": [
+    {
+     "axis": "条件类型",
+     "replace": "UNTIL RELAY_LOG_FILE='relay.000001', RELAY_LOG_POS=4",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件类型",
+     "replace": "UNTIL SQL_AFTER_MTS_GAPS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件类型",
+     "replace": "UNTIL SQL_BEFORE_GTIDS='11111111-1111-1111-1111-111111111111:1-5'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件类型",
+     "replace": "UNTIL SQL_AFTER_GTIDS='11111111-1111-1111-1111-111111111111:1-5'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "线程类型",
+     "replace": "START REPLICA IO_THREAD UNTIL ...（UNTIL 被忽略）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组合",
+     "replace": "同时给 MASTER_LOG_FILE/POS 与 RELAY_LOG_FILE/POS（1277）",
+     "kind": "负例"
+    },
+    {
+     "axis": "缺项",
+     "replace": "只给 MASTER_LOG_POS 或只给 MASTER_LOG_FILE（1277）",
+     "kind": "负例"
+    },
+    {
+     "axis": "取值",
+     "replace": "SQL_BEFORE_GTIDS='not-a-gtid'（1772）",
+     "kind": "负例"
+    },
+    {
+     "axis": "版本",
+     "replace": "UNTIL SOURCE_LOG_FILE=..., SOURCE_LOG_POS=...（1064）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "errno（1277/1772/1064）",
+    "提示 1278（建议配合 --skip-slave-start）",
+    "SHOW REPLICA STATUS 的 Until_Condition/Until_Log_File/Until_Log_Pos"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-start-stop-reset.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "四种 UNTIL 条件与 IO_THREAD+UNTIL 组合被接受；带位点的 UNTIL 会给提示 1278；同时给两类位点报 1277；SOURCE_LOG_FILE/SOURCE_LOG_POS 在 8.0.22 报 1064"
+    },
+    {
+     "run": "work/evidence/R2/repl-cmt-bounds.json",
+     "seq": [
+      61,
+      63,
+      64,
+      65,
+      66
+     ],
+     "proves": "SQL_AFTER_GTIDS 被接受（并带提示 1279）；非法 GTID 集合报 1772；只给一半位点报 1277；两个 GTID 条件同用报 1064"
+    }
+   ],
+   "unknown": [
+    "UNTIL 条件是否真的让应用线程停在指定位点未测（无中继日志内容）"
+   ],
+   "branch_id": "15.4-START-REPLICA#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "START REPLICA IO_THREAD USER='repl' PASSWORD='placeholder'",
+   "subject": "本次启动的连接选项",
+   "preconditions": [
+    "通道已配置"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1', MASTER_PORT=33061"
+   ],
+   "action": "START REPLICA IO_THREAD USER='repl' PASSWORD='placeholder'",
+   "variations": [
+    {
+     "axis": "写法",
+     "replace": "线程类型与连接选项之间加逗号（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "线程类型",
+     "replace": "START REPLICA SQL_THREAD USER=... PASSWORD=...（1763）",
+     "kind": "负例"
+    },
+    {
+     "axis": "取值",
+     "replace": "USER='' PASSWORD='placeholder'（实测被接受）",
+     "kind": "边界"
+    },
+    {
+     "axis": "取值",
+     "replace": "只给 PASSWORD（实测被接受）",
+     "kind": "边界"
+    },
+    {
+     "axis": "选项",
+     "replace": "追加 DEFAULT_AUTH='mysql_native_password' PLUGIN_DIR='/nonexistent'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno（1064/1763）",
+    "提示 1759（明文口令）",
+    "连接选项是否落库（本选项只保存在内存）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-start-stop-reset.json",
+     "seq": [
+      39,
+      41,
+      42,
+      43
+     ],
+     "proves": "线程类型与连接选项之间、以及连接选项之间使用逗号都会报 1064"
+    },
+    {
+     "run": "work/evidence/R2/repl-cmt-bounds.json",
+     "seq": [
+      53,
+      55,
+      57,
+      59,
+      60
+     ],
+     "proves": "无逗号写法被接受并给提示 1759；只启动 SQL_THREAD 带连接选项报 1763；USER='' 与只给 PASSWORD 在 8.0.22 均被接受"
+    }
+   ],
+   "unknown": [
+    "连接选项是否真的用于本次连接、是否覆盖 CHANGE MASTER TO 中的账号未测"
+   ],
+   "branch_id": "15.4-START-REPLICA#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "RESET REPLICA 之后启动",
+   "subject": "RESET 之后的启动路径（1871 线索）",
+   "preconditions": [
+    "复制线程曾经启动过"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1', MASTER_PORT=33061",
+    "START REPLICA",
+    "STOP REPLICA",
+    "RESET REPLICA"
+   ],
+   "action": "START REPLICA SQL_THREAD",
+   "variations": [
+    {
+     "axis": "启动方式",
+     "replace": "START REPLICA（两线程）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "启动方式",
+     "replace": "START REPLICA IO_THREAD",
+     "kind": "单因素"
+    },
+    {
+     "axis": "启动方式",
+     "replace": "START REPLICA SQL_THREAD UNTIL RELAY_LOG_FILE=..., RELAY_LOG_POS=4",
+     "kind": "单因素"
+    },
+    {
+     "axis": "恢复",
+     "replace": "先重新 CHANGE MASTER TO 再 START REPLICA SQL_THREAD",
+     "kind": "单因素"
+    },
+    {
+     "axis": "恢复",
+     "replace": "再执行一次 RESET REPLICA 后重试",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "errno 1871 与错误文本",
+    "performance_schema.replication_applier_status 的 SERVICE_STATE",
+    "mysql.slave_master_info 是否仍然完整"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-1871-narrow.json",
+     "seq": [
+      10,
+      11,
+      12,
+      23,
+      24,
+      25,
+      32,
+      33,
+      34,
+      43,
+      44,
+      45,
+      52,
+      53,
+      54
+     ],
+     "proves": "线程启动过并 RESET REPLICA 之后，单独 START REPLICA SQL_THREAD 在 5 种前置形状下都报 1871"
+    },
+    {
+     "run": "work/evidence/R2/repl-1871-recovery.json",
+     "seq": [
+      8,
+      9,
+      10,
+      30,
+      31,
+      32,
+      40,
+      41,
+      42,
+      50,
+      51,
+      52,
+      53,
+      54,
+      62,
+      63,
+      64,
+      74,
+      75,
+      76
+     ],
+     "proves": "两线程或 IO_THREAD 启动正常；重新 CHANGE MASTER TO 后 SQL_THREAD 可以启动；再 RESET 一次仍然报 1871"
+    },
+    {
+     "run": "work/evidence/R2/repl-1871-replay.json",
+     "seq": [
+      13,
+      14
+     ],
+     "proves": "原始序列重放同样复现"
+    }
+   ],
+   "unknown": [
+    "1871 根因未定位；是否与 relay_log_info_repository=TABLE 或实例从未真正连接源端有关未验证"
+   ],
+   "branch_id": "15.4-START-REPLICA#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "多通道与组复制通道",
+   "subject": "FOR CHANNEL 与通道存在性",
+   "preconditions": [
+    "存在默认通道与命名通道"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1', MASTER_PORT=33061",
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1' FOR CHANNEL 'ch2'"
+   ],
+   "action": "START REPLICA FOR CHANNEL 'ch2'",
+   "variations": [
+    {
+     "axis": "通道",
+     "replace": "不带 FOR CHANNEL（对所有通道生效）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "通道",
+     "replace": "FOR CHANNEL 'nosuch'（3074）",
+     "kind": "负例"
+    },
+    {
+     "axis": "通道",
+     "replace": "FOR CHANNEL 'group_replication_recovery'（3074）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "errno 3074",
+    "performance_schema.replication_connection_status 的各通道 SERVICE_STATE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-start-stop-reset.json",
+     "seq": [
+      45
+     ],
+     "proves": "不存在的通道报 3074"
+    },
+    {
+     "run": "work/evidence/R2/repl-reset-start-stop.json",
+     "seq": [
+      26,
+      27,
+      48
+     ],
+     "proves": "不带 FOR CHANNEL 的启动对两个通道都返回成功；group_replication_recovery 通道报 3074"
+    },
+    {
+     "run": "work/evidence/R2/repl-reset-all-restart.json",
+     "seq": [
+      18,
+      19,
+      20,
+      22,
+      23
+     ],
+     "proves": "多通道启动后两个通道的应用线程均为 ON，接收线程为 OFF/CONNECTING"
+    }
+   ],
+   "unknown": [
+    "多通道下不带 FOR CHANNEL 时是否对所有通道真正启动线程，接收线程状态受连接失败影响，未能完全确认"
+   ],
+   "branch_id": "15.4-START-REPLICA#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "事务中执行 START REPLICA",
+   "subject": "隐式提交",
+   "preconditions": [
+    "存在 InnoDB 表 d.t",
+    "会话处于显式事务中"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "INSERT INTO t VALUES (11)"
+   ],
+   "action": "START REPLICA",
+   "variations": [
+    {
+     "axis": "事务",
+     "replace": "执行后 ROLLBACK 并核对行数",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ROLLBACK 后 SELECT COUNT(*) 是否包含该行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-reset-start-stop.json",
+     "seq": [
+      41,
+      42,
+      43,
+      44,
+      45
+     ],
+     "proves": "事务内 INSERT 后执行 START REPLICA 再 ROLLBACK，行仍然存在，证实隐式提交"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.4-START-REPLICA#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "START REPLICA 对组复制通道的限制（文档）",
+   "subject": "group_replication_recovery / group_replication_applier 通道",
+   "preconditions": [
+    "实例安装了 group_replication 插件",
+    "本工具链实例未安装插件，已有 3074 证据来自通道未配置"
+   ],
+   "setup": [
+    "START REPLICA FOR CHANNEL 'group_replication_recovery'",
+    "START REPLICA IO_THREAD FOR CHANNEL 'group_replication_applier'",
+    "START REPLICA SQL_THREAD FOR CHANNEL 'group_replication_applier'"
+   ],
+   "action": "START REPLICA FOR CHANNEL 'group_replication_recovery'",
+   "variations": [
+    {
+     "axis": "通道",
+     "replace": "group_replication_recovery（手册称完全不可用）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "通道",
+     "replace": "group_replication_applier + IO_THREAD（该通道无接收线程）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "通道",
+     "replace": "group_replication_applier + SQL_THREAD（组复制未运行时可用）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "各写法的错误码与文案",
+    "组复制运行/未运行时的差异"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "组复制插件安装后的通道限制未实测"
+   ],
+   "branch_id": "15.4-START-REPLICA#B7",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "线程类型",
+   "normal": [
+    "省略（全部）",
+    "IO_THREAD",
+    "SQL_THREAD",
+    "IO_THREAD, SQL_THREAD"
+   ],
+   "boundary": [
+    "同一线程类型重复"
+   ],
+   "abnormal": [
+    "未知线程类型（1064）"
+   ],
+   "note": "UNTIL 只作用于应用线程"
+  },
+  {
+   "axis": "UNTIL 条件",
+   "normal": [
+    "MASTER_LOG_FILE/POS",
+    "RELAY_LOG_FILE/POS",
+    "SQL_BEFORE_GTIDS",
+    "SQL_AFTER_GTIDS",
+    "SQL_AFTER_MTS_GAPS"
+   ],
+   "boundary": [
+    "IO_THREAD 单独带 UNTIL（被忽略）"
+   ],
+   "abnormal": [
+    "只给一半位点（1277）",
+    "两类位点同用（1277）",
+    "两个 GTID 条件同用（1064）",
+    "非法 GTID 集合（1772）",
+    "SOURCE_LOG_FILE（1064）"
+   ],
+   "note": "8.0.22 只支持 MASTER_* 位点写法"
+  },
+  {
+   "axis": "连接选项",
+   "normal": [
+    "USER",
+    "PASSWORD",
+    "DEFAULT_AUTH",
+    "PLUGIN_DIR"
+   ],
+   "boundary": [
+    "USER=''",
+    "只给 PASSWORD"
+   ],
+   "abnormal": [
+    "与线程类型之间加逗号（1064）",
+    "只启动 SQL_THREAD（1763）"
+   ],
+   "note": "连接选项之间也不能有逗号"
+  },
+  {
+   "axis": "通道与前置状态",
+   "normal": [
+    "默认通道",
+    "FOR CHANNEL 命名通道",
+    "多通道省略"
+   ],
+   "boundary": [
+    "RESET REPLICA 之后"
+   ],
+   "abnormal": [
+    "未配置通道（1200）",
+    "不存在的通道（3074）",
+    "RESET 之后单独 SQL_THREAD（1871）"
+   ],
+   "note": "1871 为 8.0.22 实测线索"
+  }
+ ],
+ "combinable": [
+  "与 CHANGE MASTER TO / STOP REPLICA / RESET REPLICA 组成通道生命周期",
+  "与 CHANGE REPLICATION FILTER 组合（过滤器需先停 SQL 线程）"
+ ],
+ "exclusive": [
+  "连接选项不能与“只启动 SQL_THREAD”同用（1763）",
+  "UNTIL 条件只能给一种",
+  "8.0.22 不支持 SOURCE_LOG_FILE/SOURCE_LOG_POS 形式的 UNTIL"
+ ],
+ "version_limits": [
+  "8.0.22 起 START REPLICA 取代 START SLAVE（后者仍可用但已弃用）",
+  "8.0.22 的 UNTIL 只支持 MASTER_LOG_FILE/MASTER_LOG_POS，SOURCE_LOG_FILE/SOURCE_LOG_POS 自 8.0.23 起才有",
+  "8.0.22 无 skip_slave_start 系统变量（8.0.24 起），只能使用 --skip-slave-start 启动选项",
+  "手册 15.4.2.6：START REPLICA 成功返回不代表接收线程已连接（Replica_IO_Running 可能仍为 No）；需检查错误日志或 SHOW REPLICA STATUS",
+  "手册 15.4.2.6：START REPLICA 不能用于 group_replication_recovery 通道；group_replication_applier 仅在组复制未运行时以 SQL_THREAD 启动"
+ ],
+ "exclusions": [
+  {
+   "feature": "UNTIL SOURCE_LOG_FILE / SOURCE_LOG_POS",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/start-replica.html",
+   "note": "8.0.22 实测 1064（repl-start-stop-reset.json seq 35）"
+  },
+  {
+   "feature": "skip_slave_start 系统变量",
+   "introduced": "8.0.24",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/start-replica.html",
+   "note": "8.0.22 实测 1193（repl-cmt-options.json seq 2）"
+  },
+  {
+   "feature": "8.0.26 起多线程复制间隙检查的跳过行为与 START REPLICA UNTIL SQL_AFTER_MTS_GAPS 的新语义",
+   "introduced": "8.0.26",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/start-replica.html",
+   "note": "8.0.22 仍会检查间隙；本实例未测"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R2/repl-start-stop-reset.json",
+   "work/evidence/R2/repl-cmt-bounds.json",
+   "work/evidence/R2/repl-reset-start-stop.json",
+   "work/evidence/R2/repl-reset-all-restart.json",
+   "work/evidence/R2/repl-1871-replay.json",
+   "work/evidence/R2/repl-1871-narrow.json",
+   "work/evidence/R2/repl-1871-recovery.json"
+  ],
+  "notes": "只验证了语法、选项组合的错误码与线程状态表；没有真实源端，因此接收线程始终处于 Connecting/OFF，未验证任何事件拉取或 UNTIL 停止行为。手册与实测分歧：①手册称 USER 不能为空、给 PASSWORD 时必须给 USER，8.0.22 实测两种写法都被接受（repl-cmt-bounds.json seq 59/60）；②手册未提到 RESET REPLICA 之后单独启动 SQL_THREAD 会失败，8.0.22 实测稳定报 1871（repl-1871-narrow.json、repl-1871-recovery.json），疑似缺陷；③手册称不带 FOR CHANNEL 时对所有通道生效，实测语句返回成功但接收线程状态受连接失败影响，未能完全确认；④实测 `START REPLICA UNTIL SQL_AFTER_GTIDS=...` 返回提示 1279（SQL 线程不启动故 UNTIL 被忽略），其触发条件未进一步确认（repl-cmt-bounds.json seq 61）。"
+ },
+ "omissions": [
+  "未测：真实连接与事件应用、UNTIL 停止点、多线程复制间隙、连接选项实际生效",
+  "未测：非 root 身份下的权限错误"
+ ],
+ "next": [
+  "在真实主从拓扑上验证 UNTIL 与连接选项",
+  "定位 1871 根因并确认是否可稳定复现于 relay_log_info_repository=FILE",
+  "补测 gtid_next 非 AUTOMATIC 时启动线程的报错"
+ ],
+ "notes_for_integrator": "1871 线索（RESET REPLICA 之后单独 START REPLICA SQL_THREAD 失败）请主模型复核；建议在卡片 limits 中保留该提示。 G2 补充：START REPLICA 的返回语义、组复制通道限制、UNTIL 配合 --skip-slave-start 来自手册 15.4.2.6；未执行新的复制测试。",
+ "card": {
+  "form": "START REPLICA [IO_THREAD|SQL_THREAD] [UNTIL 条件] [USER/PASSWORD/DEFAULT_AUTH/PLUGIN_DIR] [FOR CHANNEL 通道]",
+  "aliases": "START SLAVE",
+  "axes": "线程类型=省略|IO_THREAD|SQL_THREAD|两者|重复；UNTIL=省略|MASTER_LOG_FILE+POS|RELAY_LOG_FILE+POS|SQL_BEFORE_GTIDS|SQL_AFTER_GTIDS|SQL_AFTER_MTS_GAPS|缺一半位点；连接选项=无|USER+PASSWORD|DEFAULT_AUTH+PLUGIN_DIR|加逗号|只启动SQL线程；通道=默认|命名|不存在|未配置",
+  "variants": "把线程类型与连接选项之间的逗号去掉对照 1064；把 UNTIL 的位点只给一半或与另一类位点同用对照 1277；改用 SOURCE_LOG_FILE 对照 1064；RESET REPLICA 之后分别用两线程、IO_THREAD、SQL_THREAD 启动对照 1871",
+  "check": "记录 errno 与提示（1278/1279/1759/3083）；读 SHOW REPLICA STATUS 的 Replica_IO_Running/Replica_SQL_Running/Until_* 与 performance_schema.replication_connection_status、replication_applier_status 的 SERVICE_STATE",
+  "limits": "需 REPLICATION_SLAVE_ADMIN；隐式提交；连接选项不能与只启动 SQL_THREAD 同用（1763）且各项之间不能有逗号；8.0.22 的 UNTIL 无 SOURCE_LOG_FILE/POS；未配置通道报 1200、通道不存在报 3074；RESET REPLICA 之后单独启动 SQL_THREAD 报 1871"
+ }
+}

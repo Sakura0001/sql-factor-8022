@@ -1,0 +1,511 @@
+{
+ "id": "15.3-UNLOCK-INSTANCE",
+ "name": "UNLOCK INSTANCE",
+ "category": "事务与锁",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.3.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/lock-instance-for-backup.html",
+   "topic": "UNLOCK INSTANCE 释放当前会话持有的备份锁；会话终止时备份锁也释放；备份锁独立于事务锁与 FLUSH TABLES WITH READ LOCK"
+  },
+  {
+   "section": "15.3.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/lock-tables.html",
+   "topic": "对照：UNLOCK TABLES 释放表锁并可能隐式提交，与备份锁互不影响"
+  }
+ ],
+ "syntax": "UNLOCK INSTANCE；释放当前会话持有的实例级备份锁；不释放其他会话的备份锁，也不释放 LOCK TABLES 表锁或 FLUSH TABLES WITH READ LOCK 全局读锁；会话终止时其备份锁自动释放；语句没有可选项",
+ "optional_items": [
+  {
+   "item": "无",
+   "meaning": "语句不接受表名、模式或任何可选子句",
+   "range": "-",
+   "version": "8.0.22",
+   "source": "15.3.5"
+  },
+  {
+   "item": "会话终止自动释放",
+   "meaning": "会话终止时其持有的备份锁自动释放",
+   "range": "8.0.22 已用 KILL 会话验证；其他会话的备份锁不受影响",
+   "version": "8.0.22",
+   "source": "15.3.5"
+  }
+ ],
+ "branches": [
+  {
+   "form": "UNLOCK INSTANCE",
+   "subject": "c1 持有的备份锁，以及 c2 在锁期间的文件类操作",
+   "preconditions": [
+    "c1 持有 LOCK INSTANCE FOR BACKUP",
+    "c2 已设置 lock_wait_timeout=2"
+   ],
+   "setup": [
+    "LOCK INSTANCE FOR BACKUP"
+   ],
+   "action": "UNLOCK INSTANCE",
+   "variations": [
+    {
+     "axis": "状态",
+     "replace": "未持有备份锁时执行 UNLOCK INSTANCE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "会话",
+     "replace": "由未持锁的 c2 执行 UNLOCK INSTANCE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "并发动作",
+     "replace": "释放后 c2 立即 CREATE TABLE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "未持锁时是否报错",
+    "是否影响其他会话持有的备份锁",
+    "释放后被阻止的 DDL 是否恢复"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/lock-instance.json",
+     "seq": [
+      29,
+      30,
+      32,
+      33
+     ],
+     "proves": "c1 UNLOCK INSTANCE 后 c2 建表成功；未持锁时连续两次 UNLOCK INSTANCE 均返回 errno 0"
+    },
+    {
+     "run": "work/evidence/F1/unlock-instance.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "c2 未持锁时执行 UNLOCK INSTANCE 不报错也不释放 c1 的锁（c2 建表仍 1205），c1 释放后 c2 建表成功"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-UNLOCK-INSTANCE#B1",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/lock-instance.json",
+      "seq": 29
+     },
+     {
+      "run": "work/evidence/F1/lock-instance.json",
+      "seq": 32
+     },
+     {
+      "run": "work/evidence/F1/lock-instance.json",
+      "seq": 33
+     },
+     {
+      "run": "work/evidence/F1/unlock-instance.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/F1/unlock-instance.json",
+      "seq": 19
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UNLOCK INSTANCE"
+    ]
+   }
+  },
+  {
+   "form": "多会话同时持锁时的 UNLOCK INSTANCE",
+   "subject": "c1 与 c2 各自持有的备份锁",
+   "preconditions": [
+    "c1、c2 都执行过 LOCK INSTANCE FOR BACKUP"
+   ],
+   "setup": [
+    "LOCK INSTANCE FOR BACKUP",
+    "c2: LOCK INSTANCE FOR BACKUP"
+   ],
+   "action": "UNLOCK INSTANCE",
+   "variations": [
+    {
+     "axis": "会话",
+     "replace": "c1 先释放，c2 仍持锁",
+     "kind": "单因素"
+    },
+    {
+     "axis": "并发动作",
+     "replace": "持锁会话自身执行 CREATE TABLE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "释放后另一会话的限制是否仍在",
+    "持锁会话自身是否被自己的备份锁限制"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/unlock-instance.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "c1 释放自己的锁后，c2 仍可执行自己的 CREATE TABLE（持锁会话不被自己的锁阻止），c2 释放后 c1 建表成功"
+    },
+    {
+     "run": "work/evidence/F1/lock-instance.json",
+     "seq": [
+      21,
+      22,
+      23
+     ],
+     "proves": "c2 释放自己的备份锁后仍受 c1 的锁限制（建表仍 1205）"
+    },
+    {
+     "run": "work/evidence/R1/B-admin/unlock-instance-br2.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "独立复测显式断言：c1、c2 同时持备份锁，c1 释放后 c1 建表仍被 c2 的锁阻止（1205），持锁会话 c2 自身建表成功（0），c2 释放后 c1 建表成功。（原 expected_errno=1205 已更正为 0：持锁会话不被自身备份锁阻止）"
+    }
+   ],
+   "unknown": [
+    "两个会话同时持锁时，另一会话的 DDL 是否被任一锁阻止的组合场景仅覆盖了单侧释放"
+   ],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/F1/unlock-instance.json",
+      "seq": 13,
+      "role": "target",
+      "expected": "expect_errno=1205",
+      "actual": "errno=0，无 rows/message/warnings",
+      "disposition": "expected_errno_corrected",
+      "basis": "官方 15.3.5 备份锁限制其他会话；原 run 第 13 步 c2 在 c1 已 UNLOCK、c2 自己持锁时 CREATE TABLE t2 成功（errno=0），说明持锁会话不被自己的备份锁阻止。本轮 unlock-instance-br2.json 第 11 步显式 expect_errno=0；同 run 第 10 步 c1 仍被 c2 的锁阻止 1205，第 13 步 c2 释放后 c1 建表成功。旧 expected_errno=1205 错误；分支文字已描述该行为，无需改。",
+      "recheck": {
+       "run": "work/evidence/R1/B-admin/unlock-instance-br2.json",
+       "seq": [
+        11
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.3-UNLOCK-INSTANCE#B2",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/unlock-instance.json",
+      "seq": 13
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-admin/unlock-instance-br2.json",
+      "seq": 11
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "多会话同时持锁时的 UNLOCK INSTANCE"
+    ]
+   }
+  },
+  {
+   "form": "会话终止导致的备份锁释放",
+   "subject": "c2 持有的备份锁，c1 通过 KILL 终止 c2",
+   "preconditions": [
+    "c2 已把 CONNECTION_ID() 写入表 cid",
+    "c1 为 root"
+   ],
+   "setup": [
+    "c2: INSERT INTO cid VALUES (CONNECTION_ID())",
+    "c2: LOCK INSTANCE FOR BACKUP"
+   ],
+   "action": "KILL @cid",
+   "variations": [
+    {
+     "axis": "终止方式",
+     "replace": "客户端正常断开（probe 无法直接执行）",
+     "kind": "候选"
+    },
+    {
+     "axis": "对照",
+     "replace": "LOCK TABLES 表锁在会话终止后同样释放",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "c2 被 KILL 后 c1 的 CREATE TABLE 是否立即成功",
+    "c2 后续语句的错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/unlock-instance.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "c1 KILL 持锁的 c2 之后，c1 的 CREATE TABLE 成功（备份锁随会话终止释放），c2 后续语句返回 2006"
+    },
+    {
+     "run": "work/evidence/F1/lock-tables-kill.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "对照：c2 持有 LOCK TABLES t WRITE 时被 KILL，c1 的读立即恢复"
+    }
+   ],
+   "unknown": [
+    "客户端正常断开（非 KILL）时的释放时机未单独验证"
+   ],
+   "branch_id": "15.3-UNLOCK-INSTANCE#B3",
+   "citation": "restricted"
+  },
+  {
+   "form": "UNLOCK INSTANCE 与其他锁语句的组合",
+   "subject": "备份锁与 UNLOCK TABLES、事务的关系",
+   "preconditions": [
+    "c1 持有备份锁"
+   ],
+   "setup": [
+    "LOCK INSTANCE FOR BACKUP"
+   ],
+   "action": "UNLOCK TABLES",
+   "variations": [
+    {
+     "axis": "其他锁",
+     "replace": "先 UNLOCK TABLES 再 UNLOCK INSTANCE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "顺序",
+     "replace": "FLUSH TABLES WITH READ LOCK 之后 UNLOCK TABLES 再 UNLOCK INSTANCE（手册允许序列）",
+     "kind": "候选"
+    }
+   ],
+   "observe": [
+    "UNLOCK TABLES 是否释放备份锁",
+    "UNLOCK INSTANCE 是否影响表锁或全局读锁"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/lock-instance.json",
+     "seq": [
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "持有备份锁时执行 UNLOCK TABLES 不会释放备份锁（c2 建表仍 1205），随后 UNLOCK INSTANCE 才恢复"
+    }
+   ],
+   "unknown": [
+    "与 FLUSH TABLES WITH READ LOCK 的四种允许序列未实测"
+   ],
+   "branch_id": "15.3-UNLOCK-INSTANCE#B4",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/lock-instance.json",
+      "seq": 35
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UNLOCK INSTANCE 与其他锁语句的组合；动作：UNLOCK TABLES"
+    ]
+   }
+  },
+  {
+   "form": "权限与异常边界（候选）",
+   "subject": "非特权用户执行 UNLOCK INSTANCE",
+   "preconditions": [
+    "需要能以非 root 用户连接；probe.py 无法切换账号"
+   ],
+   "setup": [
+    "CREATE USER u1@localhost"
+   ],
+   "action": "UNLOCK INSTANCE",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "授予 BACKUP_ADMIN 后重试",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "会话已被 KILL 后再执行",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "权限不足时的错误码",
+    "连接已断开时的表现"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "权限分支未测：probe.py 的 connections 只能复用同一账号"
+   ],
+   "branch_id": "15.3-UNLOCK-INSTANCE#B5",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "持锁状态",
+   "normal": [
+    "本会话持锁",
+    "本会话未持锁"
+   ],
+   "boundary": [
+    "多会话同时持锁",
+    "会话终止后"
+   ],
+   "abnormal": [
+    "未持锁的会话代为释放（无效但不出错）"
+   ],
+   "note": "只能释放本会话的锁"
+  },
+  {
+   "axis": "并发观察",
+   "normal": [
+    "释放后另一会话 DDL 恢复",
+    "另一会话仍被限制"
+   ],
+   "boundary": [
+    "持锁会话自身执行文件类 DDL"
+   ],
+   "abnormal": [
+    "把 UNLOCK INSTANCE 当作 UNLOCK TABLES 使用"
+   ],
+   "note": "备份锁与表锁互不影响"
+  },
+  {
+   "axis": "组合语句",
+   "normal": [
+    "单独执行",
+    "与 LOCK INSTANCE FOR BACKUP 成对"
+   ],
+   "boundary": [
+    "与 UNLOCK TABLES 混用",
+    "与 FLUSH TABLES WITH READ LOCK 混用"
+   ],
+   "abnormal": [
+    "在已断开的连接上执行"
+   ],
+   "note": "手册列出四种允许的组合序列"
+  },
+  {
+   "axis": "终止方式",
+   "normal": [
+    "KILL 会话",
+    "显式 UNLOCK INSTANCE"
+   ],
+   "boundary": [
+    "客户端正常断开"
+   ],
+   "abnormal": [
+    "服务端异常停止（未测）"
+   ],
+   "note": "会话终止即释放"
+  }
+ ],
+ "combinable": [
+  "可与 LOCK INSTANCE FOR BACKUP 成对使用",
+  "可与 LOCK TABLES / UNLOCK TABLES 并存",
+  "可与 FLUSH TABLES ... WITH READ LOCK 组合（手册给出允许序列）",
+  "可与普通事务并存，不隐式提交",
+  "与 LOCK INSTANCE FOR BACKUP 配对；不释放其他会话的备份锁，也不释放 LOCK TABLES 表锁或全局读锁"
+ ],
+ "exclusive": [
+  "不能释放其他会话的备份锁",
+  "不能释放 LOCK TABLES 表锁或全局读锁",
+  "不是事务控制语句，不提交也不回滚"
+ ],
+ "version_limits": [
+  "15.3.5 手册未标注 UNLOCK INSTANCE 在 8.0.23 及之后有新增语法项；8.0.22 实例实测可执行",
+  "会话终止时备份锁自动释放（手册表述，8.0.22 用 KILL 验证）"
+ ],
+ "exclusions": [
+  {
+   "feature": "持有 LOCK INSTANCE FOR BACKUP 时禁止 PURGE BINARY LOGS",
+   "introduced": "8.0.28",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/lock-instance-for-backup.html",
+   "note": "8.0.22 仍为未禁止的旧行为，本轮未实测"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F1/lock-instance.json",
+   "work/evidence/F1/unlock-instance.json",
+   "work/evidence/F1/lock-tables-kill.json"
+  ],
+  "notes": "覆盖本会话释放、未持锁不报错、不释放他人锁、持锁会话自身不受限、KILL 后自动释放、与 UNLOCK TABLES 互不影响；unlock-instance.json 第 26 步之后因 c1 客户端读超时导致连接失效，未作为证据引用"
+ },
+ "omissions": [
+  "未测：非 root 用户的权限分支",
+  "未测：与 FLUSH TABLES WITH READ LOCK 的四种允许序列",
+  "未测：客户端正常断开时的释放时机"
+ ],
+ "next": [
+  "补 BACKUP_ADMIN 权限分支（需可切换账号的执行器）",
+  "补 FLUSH TABLES WITH READ LOCK 组合序列",
+  "把 KILL 场景扩展到组复制/多实例（本轮不涉及）"
+ ],
+ "notes_for_integrator": "probe.py 的 connections 只能复用同一账号，权限类分支无法覆盖；unlock-instance.json 中 c1 因默认 lock_wait_timeout 阻塞 30 秒触发客户端读超时，后续步骤未真正执行，引用证据时须避开第 26 步之后",
+ "card": {
+  "form": "UNLOCK INSTANCE",
+  "aliases": "-",
+  "axes": "持锁状态=本会话持锁|本会话未持锁|多会话同时持锁|会话终止后；并发观察=另一会话 DDL 恢复|另一会话仍受限|持锁会话自身 DDL；组合语句=单独执行|与 UNLOCK TABLES 混用|与 FLUSH TABLES WITH READ LOCK 混用；终止方式=显式释放|KILL 会话|客户端断开",
+  "variants": "在未持锁的会话上执行 UNLOCK INSTANCE，观察是否报错以及是否影响他人锁；让两个会话同时持锁后只释放其中一个，观察另一会话的 DDL 是否仍被阻止；用 KILL 终止持锁会话，观察文件类 DDL 是否立即恢复",
+  "check": "未持锁时是否返回 errno 0、另一会话的建表是成功还是 1205、持锁会话自身建表是否成功、被 KILL 的会话后续语句错误码",
+  "limits": "只释放本会话的备份锁；不释放表锁与全局读锁；未持锁时不报错；会话终止时自动释放；8.0.28 起备份锁期间禁止 PURGE BINARY LOGS"
+ }
+}

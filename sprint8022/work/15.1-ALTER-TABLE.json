@@ -1,0 +1,3566 @@
+{
+ "id": "15.1-ALTER-TABLE",
+ "name": "ALTER TABLE",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.1.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/alter-table.html",
+   "topic": "完整 alter_option 清单、表选项、算法、并发控制、列/索引/约束/字符集/分区子句"
+  },
+  {
+   "section": "17.12.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html",
+   "topic": "各操作对 INSTANT/INPLACE/COPY、是否重建表、是否允许并发 DML 的支持矩阵与限制"
+  },
+  {
+   "section": "15.1.20",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-table.html",
+   "topic": "column_definition 与 table_option 的完整取值（ALTER 复用 CREATE 的子句）"
+  },
+  {
+   "section": "15.1.9.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/alter-table-generated-columns.html",
+   "topic": "生成列的 ADD/MODIFY/CHANGE、虚拟列原地操作边界与 WITH/WITHOUT VALIDATION"
+  }
+ ],
+ "syntax": "ALTER TABLE tbl_name [alter_option [, alter_option] ...] [partition_options]。alter_option 覆盖：表选项；ADD [COLUMN] col [FIRST|AFTER col]；ADD [COLUMN] (col,...)；ADD {INDEX|KEY} [name] [index_type] (key_part,...) [index_option]；ADD {FULLTEXT|SPATIAL} [INDEX|KEY] [name] (...)；ADD [CONSTRAINT [symbol]] PRIMARY KEY/UNIQUE/FOREIGN KEY/CHECK；DROP {CHECK|CONSTRAINT} symbol；ALTER {CHECK|CONSTRAINT} symbol [NOT] ENFORCED；ALGORITHM [=] {DEFAULT|INSTANT|INPLACE|COPY}；ALTER [COLUMN] col {SET DEFAULT {literal|(expr)} | SET {VISIBLE|INVISIBLE} | DROP DEFAULT}；ALTER INDEX name {VISIBLE|INVISIBLE}；CHANGE [COLUMN] old new column_definition [FIRST|AFTER]；[DEFAULT] CHARACTER SET [=] cs [COLLATE [=] coll]；CONVERT TO CHARACTER SET cs [COLLATE coll]；{DISABLE|ENABLE} KEYS；{DISCARD|IMPORT} TABLESPACE；DROP [COLUMN] col；DROP {INDEX|KEY} name；DROP PRIMARY KEY；DROP FOREIGN KEY symbol；FORCE；LOCK [=] {DEFAULT|NONE|SHARED|EXCLUSIVE}；MODIFY [COLUMN] col column_definition [FIRST|AFTER]；ORDER BY col[,col...]；RENAME COLUMN old TO new；RENAME {INDEX|KEY} old TO new；RENAME [TO|AS] new_name；{WITHOUT|WITH} VALIDATION。多个 ADD/ALTER/DROP/CHANGE 子句可用逗号并列（MySQL 扩展）；不写任何 alter_option 时语句不做任何事。需要 ALTER、CREATE、INSERT 权限（改名还需旧表 DROP 与新表 ALTER/CREATE/INSERT）。",
+ "optional_items": [
+  {
+   "item": "ADD [COLUMN] col [FIRST | AFTER col]",
+   "meaning": "加列，默认加在末尾",
+   "range": "column_definition 同 CREATE TABLE；可一次加多列；重名报 1060",
+   "version": "8.0.22",
+   "source": "15.1.9"
+  },
+  {
+   "item": "CHANGE / MODIFY / RENAME COLUMN",
+   "meaning": "改列名与/或列定义",
+   "range": "CHANGE 可同时改名与改定义；MODIFY 只改定义；RENAME COLUMN 只改名且 COLUMN 关键字不可省；未在新定义中写出的属性不会保留",
+   "version": "8.0.22",
+   "source": "15.1.9"
+  },
+  {
+   "item": "ALTER [COLUMN] col SET DEFAULT / DROP DEFAULT",
+   "meaning": "改或删列默认值",
+   "range": "SET DEFAULT 可用字面量或 (expr)；DROP DEFAULT 后可空列默认为 NULL，不可空列按类型隐式默认值",
+   "version": "8.0.22",
+   "source": "15.1.9"
+  },
+  {
+   "item": "ALTER [COLUMN] col SET {VISIBLE|INVISIBLE}",
+   "meaning": "改列可见性",
+   "range": "8.0.23 才有，8.0.22 不支持",
+   "version": "8.0.23（8.0.22 不支持）",
+   "source": "15.1.9"
+  },
+  {
+   "item": "ADD/DROP/RENAME INDEX、ALTER INDEX VISIBLE|INVISIBLE",
+   "meaning": "索引增删改名与可见性",
+   "range": "index_option: KEY_BLOCK_SIZE、index_type(USING BTREE|HASH)、WITH PARSER、COMMENT、VISIBLE|INVISIBLE；主键不能设为不可见",
+   "version": "8.0.22",
+   "source": "15.1.9"
+  },
+  {
+   "item": "ADD/DROP FOREIGN KEY、ADD/DROP/ALTER CHECK|CONSTRAINT",
+   "meaning": "外键与 CHECK 约束",
+   "range": "ADD FOREIGN KEY 忽略 index_name，只有 CONSTRAINT symbol 生效；DROP CONSTRAINT / ALTER CONSTRAINT 自 8.0.19 起可用；同名不同类型约束并存时 DROP CONSTRAINT 报 3939",
+   "version": "8.0.19 起可用，8.0.22 支持",
+   "source": "15.1.9"
+  },
+  {
+   "item": "ALGORITHM [=] {DEFAULT|INSTANT|INPLACE|COPY}",
+   "meaning": "指定执行算法",
+   "range": "省略或 DEFAULT 时优先 INSTANT，其次 INPLACE，再次 COPY；指定了不支持的算法则报错而不是降级",
+   "version": "8.0.22（INSTANT 自 8.0.12）",
+   "source": "15.1.9"
+  },
+  {
+   "item": "LOCK [=] {DEFAULT|NONE|SHARED|EXCLUSIVE}",
+   "meaning": "并发控制级别",
+   "range": "只有 LOCK=DEFAULT 能与 ALGORITHM=INSTANT 同用；COPY 算法至少需要 LOCK=SHARED",
+   "version": "8.0.22",
+   "source": "15.1.9"
+  },
+  {
+   "item": "{WITHOUT|WITH} VALIDATION",
+   "meaning": "虚拟生成列变更是否校验",
+   "range": "只影响虚拟生成列的原地修改",
+   "version": "8.0.22",
+   "source": "15.1.9"
+  },
+  {
+   "item": "表选项（ENGINE、ROW_FORMAT、COMMENT、AUTO_INCREMENT、KEY_BLOCK_SIZE、STATS_*、TABLESPACE、ENCRYPTION、ENGINE_ATTRIBUTE 等）",
+   "meaning": "改表级属性",
+   "range": "ALTER TABLE 忽略 DATA DIRECTORY / INDEX DIRECTORY（仅分区选项可用且需 FILE 权限）；指定 ENGINE 会重建表，即使引擎不变",
+   "version": "8.0.22",
+   "source": "15.1.9"
+  },
+  {
+   "item": "CONVERT TO CHARACTER SET cs [COLLATE coll]",
+   "meaning": "改表默认字符集并转换所有字符列",
+   "range": "会按需放大列类型（TEXT→MEDIUMTEXT 等）；CONVERT TO binary 把字符列变成 BINARY/VARBINARY/BLOB；外键涉及字符列时 foreign_key_checks=ON 会拒绝",
+   "version": "8.0.22",
+   "source": "15.1.9"
+  },
+  {
+   "item": "{DISABLE|ENABLE} KEYS",
+   "meaning": "MyISAM 非唯一索引的延迟重建开关",
+   "range": "InnoDB 上执行只产生 Note 1031",
+   "version": "8.0.22",
+   "source": "15.1.9"
+  },
+  {
+   "item": "ORDER BY col[,col...]",
+   "meaning": "按列重排物理行序",
+   "range": "只允许列名，不允许表达式；InnoDB 因聚簇索引会忽略并告警 1105",
+   "version": "8.0.22",
+   "source": "15.1.9"
+  },
+  {
+   "item": "FORCE",
+   "meaning": "等价于 ALTER TABLE ... ENGINE=InnoDB 的空重建",
+   "range": "InnoDB 上用于碎片整理",
+   "version": "8.0.22",
+   "source": "15.1.9"
+  },
+  {
+   "item": "{DISCARD|IMPORT} TABLESPACE",
+   "meaning": "可传输表空间导入导出",
+   "range": "需要 .ibd/.cfg 文件配合，属于文件级操作",
+   "version": "8.0.22",
+   "source": "15.1.9"
+  },
+  {
+   "item": "RENAME [TO|AS] new_tbl_name",
+   "meaning": "改表名，可跨库",
+   "range": "InnoDB 内部生成的外键名（tbl_name_ibfk_*）与 CHECK 名（tbl_name_chk_*）会随表名变化",
+   "version": "8.0.22",
+   "source": "15.1.9"
+  },
+  {
+   "item": "ADD [COLUMN] col column_definition（含 SRID / 生成列 / 列级 CHECK）",
+   "meaning": "加列时同时指定列属性或约束",
+   "range": "geometry 列可写 SRID 0..2^32-1（8.0.3 起，实测 SRID 4326 生效）；GENERATED ALWAYS AS (...) VIRTUAL|STORED；列级 CHECK 自动命名为 tbl_chk_N；InnoDB 不支持 COLUMN_FORMAT/STORAGE（解析后忽略）",
+   "version": "8.0.22",
+   "source": "15.1.9"
+  },
+  {
+   "item": "table_options 全集（ALTER TABLE 复用 CREATE TABLE）",
+   "meaning": "改表级属性",
+   "range": "AUTOEXTEND_SIZE（8.0.23 才有，8.0.22 实测 1064）、AUTO_INCREMENT、AVG_ROW_LENGTH、[DEFAULT] CHARACTER SET/COLLATE、CHECKSUM、COMMENT、COMPRESSION、CONNECTION、DATA/INDEX DIRECTORY（ALTER TABLE 忽略）、DELAY_KEY_WRITE、ENCRYPTION、ENGINE、ENGINE_ATTRIBUTE（8.0.21，InnoDB 报 3981）、INSERT_METHOD、KEY_BLOCK_SIZE、MAX_ROWS、MIN_ROWS、PACK_KEYS、PASSWORD、ROW_FORMAT、SECONDARY_ENGINE_ATTRIBUTE（8.0.21，实测可存入 SHOW CREATE TABLE）、STATS_AUTO_RECALC、STATS_PERSISTENT、STATS_SAMPLE_PAGES、TABLESPACE、UNION",
+   "version": "多数 8.0.22；AUTOEXTEND_SIZE 8.0.23；ENGINE_ATTRIBUTE/SECONDARY_ENGINE_ATTRIBUTE 8.0.21",
+   "source": "15.1.9"
+  },
+  {
+   "item": "ADD {FULLTEXT | SPATIAL} [INDEX | KEY] name (key_part) [index_option]",
+   "meaning": "加全文或空间索引",
+   "range": "FULLTEXT 可配 WITH PARSER ngram（实测成功）；同一列重复加同类索引 8.0.22 允许但告警 1831（未来将禁止）；空间索引列无 SRID 属性时告警 3674 且优化器不用",
+   "version": "8.0.22",
+   "source": "15.1.9"
+  },
+  {
+   "item": "RENAME [TO | AS] new_tbl_name 与其它 alter_option 同句",
+   "meaning": "改名可与加列/改列等子句写在一条语句",
+   "range": "实测 ALTER TABLE rc ADD COLUMN b INT, RENAME TO rc2 成功；只改名为自身名成功（与 RENAME TABLE 报 1050 不同）；目标已存在报 1050",
+   "version": "8.0.22",
+   "source": "15.1.9"
+  },
+  {
+   "item": "{WITHOUT | WITH} VALIDATION 的实际边界",
+   "meaning": "只作用于 ADD/CHANGE/MODIFY COLUMN 的虚拟生成列",
+   "range": "8.0.22 实测：修改已存在虚拟生成列的表达式指定 ALGORITHM=INPLACE 时报 1845（无论是否带 VALIDATION 子句）；ADD COLUMN ... VIRTUAL 可 INSTANT；STORED 生成列加列用 INSTANT/INPLACE 均被拒，需 COPY；8.0.22 与滚动手册的差异已记录",
+   "version": "8.0.22",
+   "source": "15.1.9.2"
+  },
+  {
+   "item": "sql_require_primary_key 对 DROP PRIMARY KEY / ADD/ALTER 的影响",
+   "meaning": "会话变量限制无主键表",
+   "range": "开启后 ALTER TABLE ... DROP PRIMARY KEY 报 3750；普通 ADD PRIMARY KEY 不受影响；建表无主键同样被拒",
+   "version": "8.0.22",
+   "source": "15.1.9"
+  }
+ ],
+ "branches": [
+  {
+   "form": "ALTER TABLE ADD COLUMN：添加可空列；重复列名 1060",
+   "subject": "表 d.t 的列集合与列顺序",
+   "preconditions": [
+    "InnoDB 表",
+    "记录变更前 SHOW CREATE TABLE 与 information_schema.COLUMNS"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT UNSIGNED DEFAULT 1 COMMENT 'my column', b VARCHAR(10), c INT) ENGINE=InnoDB",
+    "INSERT INTO t VALUES (1,10,'hello',100),(2,20,'world',200)"
+   ],
+   "action": "ALTER TABLE t ADD COLUMN d INT",
+   "variations": [
+    {
+     "axis": "位置",
+     "replace": "ADD COLUMN z INT FIRST / ADD COLUMN y INT AFTER a",
+     "kind": "单因素"
+    },
+    {
+     "axis": "数量",
+     "replace": "ADD COLUMN (m1 INT, m2 VARCHAR(4) NOT NULL DEFAULT 'x')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "默认值",
+     "replace": "ADD COLUMN e INT NOT NULL DEFAULT 7",
+     "kind": "单因素"
+    },
+    {
+     "axis": "重名",
+     "replace": "再次 ADD COLUMN d INT",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "位置",
+     "replace": "ADD COLUMN q INT AFTER nosuch",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE TABLE 的列顺序与默认值",
+    "已有行的该列取值（NOT NULL 无默认值时实测补 0，可空时补 NULL）",
+    "重名报 1060、AFTER 不存在的列报 1054",
+    "information_schema.COLUMNS 的 ORDINAL_POSITION / COLUMN_DEFAULT"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-columns.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58
+     ],
+     "proves": "末尾/FIRST/AFTER/多列/带默认值加列均成功且列顺序符合预期；重名 1060；NOT NULL 无默认值列已有行补 0，可空列补 NULL；AFTER 不存在的列 1054"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-columns.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：末尾/FIRST/AFTER/多列/带默认值加列均成功且列顺序符合预期；重名 1060；NOT NULL 无默认值列已有行补 0，可空列补 NULL；AFTER 不存在的列 1054"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-TABLE#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-columns.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/C/alter-table-columns.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-columns.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-columns.json",
+      "seq": 9
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-columns.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-columns.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-columns.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-columns.json",
+      "seq": 12
+     }
+    ],
+    "basis": "R1 repl-alter-table-columns #5 首次 ADD d 成功；#11 数据保留两行且 d 为 NULL；#12 SHOW CREATE 含 d int DEFAULT NULL；#9 列 d 已存在时同一语句报 1060。",
+    "reviewed": "r5-ambiguous-review",
+    "source": "review",
+    "target_facts": [
+     "表 t 初始有 id/a/b/c 四列及两行数据；首次 ALTER TABLE t ADD COLUMN d INT 添加可空列 d（默认 NULL），数据保留；后续 SHOW CREATE TABLE 显示 d int DEFAULT NULL",
+     "当列 d 已存在时再次执行同一语句报 1060 Duplicate column name 'd'"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE t ADD COLUMN c INT, ALGORITHM=INSTANT",
+   "subject": "INSTANT 加列在 8.0.22 的可用范围",
+   "preconditions": [
+    "InnoDB 表",
+    "表无 FULLTEXT 索引、非 ROW_FORMAT=COMPRESSED、非临时表"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT, b VARCHAR(10)) ENGINE=InnoDB"
+   ],
+   "action": "ALTER TABLE t ADD COLUMN c INT, ALGORITHM=INSTANT",
+   "variations": [
+    {
+     "axis": "位置",
+     "replace": "ADD COLUMN c0 INT FIRST, ALGORITHM=INSTANT（8.0.22 应被拒）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "ADD COLUMN c1 INT AFTER a, ALGORITHM=INSTANT（8.0.22 应被拒）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "动作",
+     "replace": "DROP COLUMN c, ALGORITHM=INSTANT（8.0.29 才有）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "动作",
+     "replace": "RENAME COLUMN a TO a2, ALGORITHM=INSTANT（8.0.28 才有）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "数量",
+     "replace": "ADD COLUMN m1 INT, ADD COLUMN m2 INT, ALGORITHM=INSTANT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "末尾加列成功，INSTANT_COLS 由 0 变为原列数",
+    "FIRST/AFTER 加列、INSTANT 删列、INSTANT 改列名均报 1845 ALGORITHM=INSTANT is not supported for this operation",
+    "同语句加多列仍可 INSTANT"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-algorithm-lock.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      14
+     ],
+     "proves": "INSTANT 末尾加列成功；FIRST/AFTER 加列、INSTANT 删列、INSTANT 改列名均报 1845；同语句加两列仍成功"
+    },
+    {
+     "run": "work/evidence/C/alter-table-instant-scope.json",
+     "seq": [
+      5,
+      6,
+      7
+     ],
+     "proves": "INSTANT_COLS 从 0 变为 3，证明 8.0.22 用 INSTANT_COLS 而不是 8.0.29 的 TOTAL_ROW_VERSIONS"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-algorithm-lock.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      14
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：INSTANT 末尾加列成功；FIRST/AFTER 加列、INSTANT 删列、INSTANT 改列名均报 1845；同语句加两列仍成功"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-instant-scope.json",
+     "seq": [
+      5,
+      6,
+      7
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：INSTANT_COLS 从 0 变为 3，证明 8.0.22 用 INSTANT_COLS 而不是 8.0.29 的 TOTAL_ROW_VERSIONS"
+    }
+   ],
+   "unknown": [
+    "8.0.22 中 INSTANT 加列是否检查行大小上限（手册说 8.0.29 起才检查）未实测"
+   ],
+   "branch_id": "15.1-ALTER-TABLE#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-algorithm-lock.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/C/alter-table-instant-scope.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-algorithm-lock.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-instant-scope.json",
+      "seq": 6
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-algorithm-lock.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-instant-scope.json",
+      "seq": 6
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t ADD COLUMN c INT, ALGORITHM=INSTANT"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE t MODIFY COLUMN a BIGINT",
+   "subject": "列定义与属性保留",
+   "preconditions": [
+    "a 原定义为 INT UNSIGNED DEFAULT 1 COMMENT 'my column'"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT UNSIGNED DEFAULT 1 COMMENT 'my column', b VARCHAR(10), c INT) ENGINE=InnoDB"
+   ],
+   "action": "ALTER TABLE t MODIFY COLUMN a BIGINT",
+   "variations": [
+    {
+     "axis": "写法",
+     "replace": "MODIFY COLUMN a BIGINT UNSIGNED DEFAULT 1 COMMENT 'my column'（显式保留属性）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "改名",
+     "replace": "CHANGE COLUMN a a2 BIGINT UNSIGNED",
+     "kind": "单因素"
+    },
+    {
+     "axis": "只改名",
+     "replace": "RENAME COLUMN a2 TO a3",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法",
+     "replace": "ALTER TABLE t RENAME a3 TO a4（省略 COLUMN）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "改名",
+     "replace": "同语句交换两列名 / 三列轮换",
+     "kind": "单因素"
+    },
+    {
+     "axis": "改名",
+     "replace": "RENAME COLUMN a TO b（目标名已存在）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "未写出的 UNSIGNED/DEFAULT/COMMENT 是否丢失（实测丢失）",
+    "CHANGE 可同时改名与改定义，RENAME COLUMN 只改名且不丢属性",
+    "省略 COLUMN 关键字报 1064",
+    "同语句交换 a↔b 与 a→b,b→c,c→a 轮换均成功；改名到已存在的列名报 1060",
+    "改名后索引与外键引用是否自动跟随"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-columns.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      24,
+      25
+     ],
+     "proves": "MODIFY 不带属性时丢失 UNSIGNED/DEFAULT/COMMENT；显式写出则保留；CHANGE 同时改名改定义；RENAME COLUMN 只改名；省略 COLUMN 报 1064；改名到不存在的列 1054"
+    },
+    {
+     "run": "work/evidence/C/alter-table-supplement.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "同语句交换两列名与三列轮换均成功；改名到已存在的列名报 1060 Duplicate column name"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-columns.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      24,
+      25
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：MODIFY 不带属性时丢失 UNSIGNED/DEFAULT/COMMENT；显式写出则保留；CHANGE 同时改名改定义；RENAME COLUMN 只改名；省略 COLUMN 报 1064；改名到不存在的列 1054"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-supplement.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：同语句交换两列名与三列轮换均成功；改名到已存在的列名报 1060 Duplicate column name"
+    }
+   ],
+   "unknown": [
+    "改名后生成列表达式、分区表达式、视图与存储程序中的引用不会自动改名（手册说明），未逐项实测"
+   ],
+   "branch_id": "15.1-ALTER-TABLE#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-columns.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-columns.json",
+      "seq": 13
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-columns.json",
+      "seq": 13
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t MODIFY COLUMN a BIGINT"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE t ALTER COLUMN b SET DEFAULT 'zz'",
+   "subject": "列默认值",
+   "preconditions": [
+    "b 为可空列",
+    "e 为 NOT NULL 列"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, b VARCHAR(10), c INT, e INT NOT NULL DEFAULT 7)"
+   ],
+   "action": "ALTER TABLE t ALTER COLUMN b SET DEFAULT 'zz'",
+   "variations": [
+    {
+     "axis": "默认值类型",
+     "replace": "ALTER COLUMN c SET DEFAULT (1+2)（表达式默认值）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "方向",
+     "replace": "ALTER COLUMN b DROP DEFAULT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "可空性",
+     "replace": "对 NOT NULL 列 e 执行 DROP DEFAULT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "information_schema.COLUMNS.COLUMN_DEFAULT（表达式默认值记为 '(1 + 2)' 且 EXTRA=DEFAULT_GENERATED）",
+    "DROP DEFAULT 后可空列 COLUMN_DEFAULT 为 NULL",
+    "NOT NULL 列 DROP DEFAULT 后插入不带该列报 1364 Field doesn't have a default value"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-columns.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35
+     ],
+     "proves": "SET DEFAULT 字面量与表达式均生效；DROP DEFAULT 后 COLUMN_DEFAULT 变 NULL；NOT NULL 列 DROP DEFAULT 后 INSERT 报 1364 且行未写入"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-columns.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：SET DEFAULT 字面量与表达式均生效；DROP DEFAULT 后 COLUMN_DEFAULT 变 NULL；NOT NULL 列 DROP DEFAULT 后 INSERT 报 1364 且行未写入"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-TABLE#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-columns.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-columns.json",
+      "seq": 26
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-columns.json",
+      "seq": 26
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t ALTER COLUMN b SET DEFAULT 'zz'"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE t ADD INDEX idx_a (a)",
+   "subject": "索引集合与索引属性",
+   "preconditions": [
+    "InnoDB 表",
+    "记录 SHOW INDEX FROM t"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT, a INT, b VARCHAR(20), c INT, j JSON) ENGINE=InnoDB",
+    "INSERT INTO t VALUES (1,10,'aa',100,'[1,2,3]'),(2,20,'bb',200,'[4,5]')"
+   ],
+   "action": "ALTER TABLE t ADD INDEX idx_a (a)",
+   "variations": [
+    {
+     "axis": "索引类型",
+     "replace": "ADD UNIQUE INDEX uq_c (c) / ADD PRIMARY KEY (id) / ADD KEY idx_b (b)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "索引选项",
+     "replace": "ADD INDEX idx_opt (a,b) KEY_BLOCK_SIZE=8 COMMENT 'idx comment' USING BTREE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "索引选项",
+     "replace": "ADD INDEX idx_inv (c) INVISIBLE / ADD INDEX idx_prefix (b(2)) / ADD INDEX idx_desc (a DESC, b ASC)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "索引选项",
+     "replace": "ADD INDEX idx_hash (a) USING HASH（InnoDB 不支持）",
+     "kind": "边界"
+    },
+    {
+     "axis": "表达式索引",
+     "replace": "ADD INDEX idx_expr ((a+1)) / ADD INDEX idx_mv ((CAST(j->'$[*]' AS UNSIGNED ARRAY)))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "可见性",
+     "replace": "ALTER INDEX idx_a INVISIBLE / VISIBLE；对 PRIMARY 执行 ALTER INDEX",
+     "kind": "单因素"
+    },
+    {
+     "axis": "改名与删除",
+     "replace": "RENAME INDEX idx_a TO idx_a_new / DROP INDEX idx_a_new / DROP KEY idx_b",
+     "kind": "单因素"
+    },
+    {
+     "axis": "负例",
+     "replace": "ADD INDEX idx_a (b)（重名）/ DROP INDEX nosuch / RENAME INDEX nosuch TO x / ADD PRIMARY KEY 两次 / DROP PRIMARY KEY 两次",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "SHOW INDEX FROM t 与 SHOW CREATE TABLE 的索引定义、可见性、USING BTREE、COMMENT",
+    "UNIQUE 在有重复值时报 1062；索引重名 1061；重复主键 1068；删除不存在索引 1091；改名不存在索引 1176",
+    "USING HASH 在 InnoDB 上产生 Note 3502 与重复索引告警 1831",
+    "对 PRIMARY 执行 ALTER INDEX ... INVISIBLE 报 1064",
+    "函数索引与多值索引（8.0.17 起）可创建"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-index-constraints.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34
+     ],
+     "proves": "索引增删改名、UNIQUE/主键、索引选项、INVISIBLE、函数索引与多值索引均已执行；各类负例错误码已记录"
+    },
+    {
+     "run": "work/evidence/C/alter-table-supplement.json",
+     "seq": [
+      17,
+      18,
+      19,
+      28
+     ],
+     "proves": "ADD INDEX 用 INSTANT 被拒 1845，INPLACE 成功；SPATIAL 索引加 LOCK=NONE 被拒 1846"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-index-constraints.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：索引增删改名、UNIQUE/主键、索引选项、INVISIBLE、函数索引与多值索引均已执行；各类负例错误码已记录"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-supplement.json",
+     "seq": [
+      17,
+      18,
+      19,
+      28
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：ADD INDEX 用 INSTANT 被拒 1845，INPLACE 成功；SPATIAL 索引加 LOCK=NONE 被拒 1846"
+    }
+   ],
+   "unknown": [
+    "WITH PARSER 选项与 FULLTEXT 索引在 8.0.22 的完整行为未单独实测（FULLTEXT 表上的 INSTANT/INPLACE 加列被拒已在 AI 中记录）"
+   ],
+   "branch_id": "15.1-ALTER-TABLE#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-index-constraints.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-index-constraints.json",
+      "seq": 5
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-index-constraints.json",
+      "seq": 5
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t ADD INDEX idx_a (a)"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE c ADD CONSTRAINT fk_p FOREIGN KEY (pid) REFERENCES p(id)",
+   "subject": "外键约束",
+   "preconditions": [
+    "父子表均为 InnoDB",
+    "子表数据满足引用完整性"
+   ],
+   "setup": [
+    "CREATE TABLE p(id INT PRIMARY KEY) ENGINE=InnoDB",
+    "INSERT INTO p VALUES (1),(2),(3)",
+    "CREATE TABLE c(id INT PRIMARY KEY, pid INT, v VARCHAR(10)) ENGINE=InnoDB",
+    "INSERT INTO c VALUES (10,1,'a'),(20,2,'b')"
+   ],
+   "action": "ALTER TABLE c ADD CONSTRAINT fk_p FOREIGN KEY (pid) REFERENCES p(id)",
+   "variations": [
+    {
+     "axis": "命名",
+     "replace": "ADD CONSTRAINT fk_p2 FOREIGN KEY idx_named (pid) REFERENCES p(id)（index_name 被忽略）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "命名",
+     "replace": "ADD FOREIGN KEY (pid) REFERENCES p(id)（无 CONSTRAINT，自动命名 c_ibfk_1）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引用动作",
+     "replace": "ON DELETE CASCADE ON UPDATE SET NULL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "数据不满足",
+     "replace": "子表存在父表没有的 pid 值时再加外键",
+     "kind": "边界"
+    },
+    {
+     "axis": "负例",
+     "replace": "引用不存在的表 / 列类型不兼容 / 自引用缺索引",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "删除",
+     "replace": "DROP FOREIGN KEY fk_p / DROP FOREIGN KEY nosuch",
+     "kind": "单因素"
+    },
+    {
+     "axis": "改名",
+     "replace": "ALTER TABLE c RENAME TO c2 后观察自动生成的外键名",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE TABLE 的 CONSTRAINT 子句与自动创建的索引",
+    "information_schema.KEY_COLUMN_USAGE 与 REFERENTIAL_CONSTRAINTS 的 UPDATE_RULE/DELETE_RULE",
+    "数据不满足时报 1452；引用表不存在 1824；列类型不兼容 3780；自引用缺索引 1822",
+    "删除不存在外键 1091",
+    "改名后 tbl_name_ibfk_* 形式的自动外键名随表名变为 c2_ibfk_1",
+    "删除被外键引用的父表报 3730"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-foreign-keys.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28
+     ],
+     "proves": "合法数据下加外键成功并自动建索引；index_name 被忽略；无 CONSTRAINT 时自动命名 c_ibfk_1 并在改名后变为 c2_ibfk_1；各类负例错误码已记录；父表被引用时 DROP TABLE 报 3730"
+    },
+    {
+     "run": "work/evidence/C/alter-table-index-constraints.json",
+     "seq": [
+      36,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45
+     ],
+     "proves": "子表数据不满足引用时报 1452 且外键未创建；引用不存在表 1824；类型不兼容 3780"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-foreign-keys.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：合法数据下加外键成功并自动建索引；index_name 被忽略；无 CONSTRAINT 时自动命名 c_ibfk_1 并在改名后变为 c2_ibfk_1；各类负例错误码已记录；父表被引用时 DROP TABLE 报 3730"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-index-constraints.json",
+     "seq": [
+      36,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：子表数据不满足引用时报 1452 且外键未创建；引用不存在表 1824；类型不兼容 3780"
+    }
+   ],
+   "unknown": [
+    "同一 ALTER TABLE 中同时增删外键：INPLACE 支持而 COPY 不支持（手册说明），未单独实测"
+   ],
+   "branch_id": "15.1-ALTER-TABLE#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-foreign-keys.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-foreign-keys.json",
+      "seq": 7
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-foreign-keys.json",
+      "seq": 7
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE c ADD CONSTRAINT fk_p FOREIGN KEY (pid) REFERENCES p(id)"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE t ADD CONSTRAINT chk_a CHECK (a > 0)",
+   "subject": "CHECK 约束与约束名命名空间",
+   "preconditions": [
+    "InnoDB 表",
+    "8.0.16 起 CHECK 生效"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT, a INT, c INT) ENGINE=InnoDB"
+   ],
+   "action": "ALTER TABLE t ADD CONSTRAINT chk_a CHECK (a > 0)",
+   "variations": [
+    {
+     "axis": "强制状态",
+     "replace": "ADD CONSTRAINT chk_c CHECK (c > 0) NOT ENFORCED",
+     "kind": "单因素"
+    },
+    {
+     "axis": "强制状态",
+     "replace": "ALTER CHECK chk_a NOT ENFORCED / ALTER CHECK chk_a ENFORCED",
+     "kind": "单因素"
+    },
+    {
+     "axis": "通用语法",
+     "replace": "ALTER CONSTRAINT chk_a NOT ENFORCED（8.0.19 起）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "删除",
+     "replace": "DROP CHECK chk_a / DROP CONSTRAINT chk_c / DROP CONSTRAINT nosuch",
+     "kind": "单因素"
+    },
+    {
+     "axis": "命名冲突",
+     "replace": "同名 CHECK 与 UNIQUE 并存后 DROP CONSTRAINT",
+     "kind": "边界"
+    },
+    {
+     "axis": "非 CHECK 约束",
+     "replace": "ALTER CONSTRAINT uq_v NOT ENFORCED",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "依赖列",
+     "replace": "DROP COLUMN 掉只被单个 CHECK 引用的列",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "information_schema.TABLE_CONSTRAINTS 的 CONSTRAINT_TYPE 与 ENFORCED（8.0.22 的 CHECK_CONSTRAINTS 视图没有 ENFORCED 列）",
+    "违反强制 CHECK 报 3819；NOT ENFORCED 的约束不拦截写入",
+    "删除不存在约束 3940；同名不同类型并存时 DROP CONSTRAINT 报 3939",
+    "对 UNIQUE 约束改强制状态报 3941",
+    "删除被单个 CHECK 引用的列会自动删除该约束"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-index-constraints.json",
+     "seq": [
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58
+     ],
+     "proves": "CHECK 的添加/强制状态切换/删除均已执行；违反报 3819；删除不存在约束 3940；CHECK_CONSTRAINTS 无 ENFORCED 列"
+    },
+    {
+     "run": "work/evidence/C/alter-table-foreign-keys.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+     ],
+     "proves": "同名 CHECK 与 UNIQUE 并存后 DROP CONSTRAINT 报 3939；对 UNIQUE 改强制状态报 3941；删除被单个 CHECK 引用的列会自动删除约束"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-index-constraints.json",
+     "seq": [
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：CHECK 的添加/强制状态切换/删除均已执行；违反报 3819；删除不存在约束 3940；CHECK_CONSTRAINTS 无 ENFORCED 列"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-foreign-keys.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：同名 CHECK 与 UNIQUE 并存后 DROP CONSTRAINT 报 3939；对 UNIQUE 改强制状态报 3941；删除被单个 CHECK 引用的列会自动删除约束"
+    }
+   ],
+   "unknown": [
+    "给 CHECK 约束中的列加 AUTO_INCREMENT 等被拒的场景未测"
+   ],
+   "branch_id": "15.1-ALTER-TABLE#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-index-constraints.json",
+      "seq": 46
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-index-constraints.json",
+      "seq": 46
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-index-constraints.json",
+      "seq": 46
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t ADD CONSTRAINT chk_a CHECK (a > 0)"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE t ADD COLUMN i1 INT, ALGORITHM=INPLACE",
+   "subject": "ALGORITHM 与 LOCK 的组合",
+   "preconditions": [
+    "InnoDB 表",
+    "记录 @@old_alter_table"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT, b VARCHAR(10)) ENGINE=InnoDB"
+   ],
+   "action": "ALTER TABLE t ADD COLUMN i1 INT, ALGORITHM=INPLACE",
+   "variations": [
+    {
+     "axis": "算法",
+     "replace": "ALGORITHM=INSTANT / ALGORITHM=COPY / 省略 ALGORITHM / ALGORITHM=DEFAULT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "锁",
+     "replace": "LOCK=NONE / LOCK=SHARED / LOCK=EXCLUSIVE / LOCK=DEFAULT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组合",
+     "replace": "ALGORITHM=INSTANT 与 LOCK=NONE|SHARED|EXCLUSIVE 同用",
+     "kind": "边界"
+    },
+    {
+     "axis": "组合",
+     "replace": "ALGORITHM=COPY 与 LOCK=NONE 同用",
+     "kind": "边界"
+    },
+    {
+     "axis": "非法值",
+     "replace": "ALGORITHM=FAST / LOCK=READ",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "会话变量",
+     "replace": "SET SESSION old_alter_table=1 后再执行，并对比显式 ALGORITHM=INSTANT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "INSTANT 与非 DEFAULT 的 LOCK 同用报 1221 Incorrect usage of ALGORITHM=INSTANT and LOCK=NONE/SHARED/EXCLUSIVE",
+    "COPY + LOCK=NONE 报 1846 LOCK=NONE is not supported. Reason: COPY algorithm requires a lock. Try LOCK=SHARED.",
+    "INPLACE 与三种 LOCK 均可执行；省略算法时默认走 INSTANT",
+    "未知 ALGORITHM 值报 1800；非法 LOCK 值报 1064",
+    "old_alter_table=1 时仍可用显式 ALGORITHM=INSTANT（ALGORITHM 子句优先）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-algorithm-lock.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      48,
+      49
+     ],
+     "proves": "INSTANT+非 DEFAULT LOCK 报 1221；COPY+LOCK=NONE 报 1846；INPLACE/COPY 与各 LOCK 组合已执行；未知算法 1800、非法 LOCK 1064"
+    },
+    {
+     "run": "work/evidence/C/alter-table-instant-scope.json",
+     "seq": [
+      43,
+      44,
+      45,
+      46
+     ],
+     "proves": "old_alter_table=1 时默认 COPY，显式 ALGORITHM=INSTANT 仍成功"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-algorithm-lock.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      48,
+      49
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：INSTANT+非 DEFAULT LOCK 报 1221；COPY+LOCK=NONE 报 1846；INPLACE/COPY 与各 LOCK 组合已执行；未知算法 1800、非法 LOCK 1064"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-instant-scope.json",
+     "seq": [
+      43,
+      44,
+      45,
+      46
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：old_alter_table=1 时默认 COPY，显式 ALGORITHM=INSTANT 仍成功"
+    }
+   ],
+   "unknown": [
+    "并发 DML 下 LOCK=NONE/SHARED/EXCLUSIVE 的实际阻塞行为未实测（需要多连接与长事务）"
+   ],
+   "branch_id": "15.1-ALTER-TABLE#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-algorithm-lock.json",
+      "seq": 31
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-algorithm-lock.json",
+      "seq": 31
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-algorithm-lock.json",
+      "seq": 31
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t ADD COLUMN i1 INT, ALGORITHM=INPLACE"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE tl MODIFY COLUMN c VARCHAR(256), ALGORITHM=INPLACE",
+   "subject": "改列类型与 VARCHAR 长度字节边界",
+   "preconditions": [
+    "latin1 单字节字符集的列",
+    "对照 utf8mb4 列"
+   ],
+   "setup": [
+    "CREATE TABLE tl(id INT PRIMARY KEY, c VARCHAR(10)) ENGINE=InnoDB DEFAULT CHARSET=latin1",
+    "CREATE TABLE tu(id INT PRIMARY KEY, c VARCHAR(10)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+   ],
+   "action": "ALTER TABLE tl MODIFY COLUMN c VARCHAR(256), ALGORITHM=INPLACE",
+   "variations": [
+    {
+     "axis": "长度",
+     "replace": "VARCHAR(10)→VARCHAR(255)（latin1，字节数仍在 1 字节长度内）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "长度",
+     "replace": "VARCHAR(256)→VARCHAR(300)（长度字节不变）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "长度",
+     "replace": "缩短 VARCHAR（只能 COPY）",
+     "kind": "边界"
+    },
+    {
+     "axis": "字符集",
+     "replace": "utf8mb4 列 VARCHAR(63)→VARCHAR(64)（252→256 字节）",
+     "kind": "边界"
+    },
+    {
+     "axis": "算法",
+     "replace": "同一条改类型用 ALGORITHM=COPY / ALGORITHM=INSTANT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "跨 255 字节边界时 INPLACE 报 1846 ALGORITHM=INPLACE is not supported. Reason: Cannot change column type INPLACE. Try ALGORITHM=COPY.",
+    "边界按字节计：latin1 的 VARCHAR(255)→(256) 被拒，utf8mb4 的 VARCHAR(63)→(64) 被拒",
+    "缩短长度同样只能 COPY",
+    "改类型用 INSTANT 报 1846（Reason: Cannot change column type INPLACE. Try ALGORITHM=COPY/INPLACE.）",
+    "CHARACTER_OCTET_LENGTH 在 information_schema.COLUMNS 中可用来确认字节数"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-varchar-bytes.json",
+     "seq": [
+      5,
+      6,
+      7,
+      9,
+      11,
+      13,
+      14,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "latin1 VARCHAR(10)→(255) INPLACE 成功，→(256) 被拒 1846，COPY 成功；(256)→(300) INPLACE 成功；缩短被拒；utf8mb4 (63)→(64) 被拒且 OCTET_LENGTH 由 252 变 256"
+    },
+    {
+     "run": "work/evidence/C/alter-table-algorithm-lock.json",
+     "seq": [
+      41,
+      42,
+      43,
+      44,
+      45
+     ],
+     "proves": "改类型 INSTANT/INPLACE 均被拒，COPY 成功；utf8mb4 下跨边界同样被拒"
+    },
+    {
+     "run": "work/evidence/C/alter-table-supplement.json",
+     "seq": [
+      5,
+      7,
+      9,
+      10,
+      11
+     ],
+     "proves": "utf8mb4 VARCHAR(10)→(255)→(300) 全部被 INPLACE 拒绝，COPY 成功"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-varchar-bytes.json",
+     "seq": [
+      5,
+      6,
+      7,
+      9,
+      11,
+      13,
+      14,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：latin1 VARCHAR(10)→(255) INPLACE 成功，→(256) 被拒 1846，COPY 成功；(256)→(300) INPLACE 成功；缩短被拒；utf8mb4 (63)→(64) 被拒且 OCTET_LENGTH 由 252 变 256"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-algorithm-lock.json",
+     "seq": [
+      41,
+      42,
+      43,
+      44,
+      45
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：改类型 INSTANT/INPLACE 均被拒，COPY 成功；utf8mb4 下跨边界同样被拒"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-supplement.json",
+     "seq": [
+      5,
+      7,
+      9,
+      10,
+      11
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：utf8mb4 VARCHAR(10)→(255)→(300) 全部被 INPLACE 拒绝，COPY 成功"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-TABLE#B9",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-varchar-bytes.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-varchar-bytes.json",
+      "seq": 7
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-varchar-bytes.json",
+      "seq": 7
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE tl MODIFY COLUMN c VARCHAR(256), ALGORITHM=INPLACE"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE t ENGINE=InnoDB",
+   "subject": "表级选项与引擎切换",
+   "preconditions": [
+    "记录变更前 SHOW CREATE TABLE 与 information_schema.TABLES"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT AUTO_INCREMENT PRIMARY KEY, a INT, s VARCHAR(20), txt TEXT) ENGINE=InnoDB",
+    "INSERT INTO t(a,s,txt) VALUES (3,'abc','hello'),(1,'def','world'),(2,'ghi','foo')"
+   ],
+   "action": "ALTER TABLE t ENGINE=InnoDB",
+   "variations": [
+    {
+     "axis": "引擎",
+     "replace": "ENGINE=MyISAM / ENGINE=MERGE / ENGINE=BLACKHOLE / ENGINE=NoSuchEngine",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行格式",
+     "replace": "ROW_FORMAT=DYNAMIC / COMPRESSED / FIXED / WEIRD",
+     "kind": "单因素"
+    },
+    {
+     "axis": "字符集",
+     "replace": "DEFAULT CHARACTER SET latin1（只改默认）与 CONVERT TO CHARACTER SET utf8mb4（转换列）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "字符集",
+     "replace": "CONVERT TO CHARACTER SET binary 后再 CONVERT 回 utf8mb4",
+     "kind": "单因素"
+    },
+    {
+     "axis": "自增",
+     "replace": "AUTO_INCREMENT=100 与低于当前最大值的值",
+     "kind": "单因素"
+    },
+    {
+     "axis": "其它",
+     "replace": "COMMENT='' / KEY_BLOCK_SIZE=8 / STATS_PERSISTENT=1 / FORCE / DISABLE KEYS / ENABLE KEYS / ORDER BY a",
+     "kind": "单因素"
+    },
+    {
+     "axis": "改名",
+     "replace": "RENAME TO t2 / RENAME AS t3 / RENAME TO d2.t4（跨库）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE TABLE 与 information_schema.TABLES 的 ENGINE/ROW_FORMAT/TABLE_COMMENT/AUTO_INCREMENT/CREATE_OPTIONS",
+    "只改 DEFAULT CHARACTER SET 不影响已有列，新加列才继承新默认值",
+    "CONVERT TO 会改写字符列类型（latin1 TEXT→utf8mb4 MEDIUMTEXT）",
+    "CONVERT TO binary 把字符列变成 VARBINARY/BLOB 且不可逆回字符类型",
+    "AUTO_INCREMENT 低于当前最大值时被重置为最大值+1",
+    "未知引擎 1286；InnoDB 不支持 ROW_FORMAT=FIXED（1478）；非法 ROW_FORMAT 值 1064",
+    "InnoDB 上 DISABLE/ENABLE KEYS 只产生 Note 1031；ORDER BY 在 InnoDB 上被忽略并告警 1105，ORDER BY 表达式报 1064",
+    "不写任何 alter_option 时语句成功且不做任何事"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-options-innodb.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60
+     ],
+     "proves": "引擎切换、行格式、字符集默认与 CONVERT、自增重置、COMMENT、KEY_BLOCK_SIZE、STATS_*、FORCE、DISABLE/ENABLE KEYS、ORDER BY 均已执行并记录告警与错误码"
+    },
+    {
+     "run": "work/evidence/C/alter-table-options.json",
+     "seq": [
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      59
+     ],
+     "proves": "RENAME TO / RENAME AS / 跨库 RENAME 成功；不存在表 1146；改名到同名成功；多子句中引用不存在列报 1091 且整句失败"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-options-innodb.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：引擎切换、行格式、字符集默认与 CONVERT、自增重置、COMMENT、KEY_BLOCK_SIZE、STATS_*、FORCE、DISABLE/ENABLE KEYS、ORDER BY 均已执行并记录告警与错误码"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-options.json",
+     "seq": [
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      59
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：RENAME TO / RENAME AS / 跨库 RENAME 成功；不存在表 1146；改名到同名成功；多子句中引用不存在列报 1091 且整句失败"
+    }
+   ],
+   "unknown": [
+    "TABLESPACE 迁移与 DISCARD/IMPORT TABLESPACE 未实测（需要文件级操作）"
+   ],
+   "branch_id": "15.1-ALTER-TABLE#B10",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-options-innodb.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-options-innodb.json",
+      "seq": 11
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-options-innodb.json",
+      "seq": 11
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t ENGINE=InnoDB"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE rc ADD COLUMN b INT, ALGORITHM=INSTANT",
+   "subject": "INSTANT 的不可用场景",
+   "preconditions": [
+    "表使用 ROW_FORMAT=COMPRESSED / 含 FULLTEXT 索引 / 是临时表 / 含自增列 / 与非 INSTANT 动作同语句"
+   ],
+   "setup": [
+    "CREATE TABLE rc(a INT) ENGINE=InnoDB ROW_FORMAT=COMPRESSED",
+    "CREATE TABLE ft(id INT, txt TEXT, FULLTEXT KEY ftk(txt)) ENGINE=InnoDB",
+    "CREATE TEMPORARY TABLE tt(a INT)"
+   ],
+   "action": "ALTER TABLE rc ADD COLUMN b INT, ALGORITHM=INSTANT",
+   "variations": [
+    {
+     "axis": "表属性",
+     "replace": "在 FULLTEXT 索引表上加列",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表属性",
+     "replace": "在临时表上加列（只能 COPY）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "动作组合",
+     "replace": "ADD COLUMN 与 ADD INDEX 同语句并指定 INSTANT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列属性",
+     "replace": "ADD COLUMN ai INT AUTO_INCREMENT UNIQUE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "生成列",
+     "replace": "ADD COLUMN ... VIRTUAL / STORED",
+     "kind": "单因素"
+    },
+    {
+     "axis": "索引动作",
+     "replace": "ADD INDEX / ALTER INDEX ... INVISIBLE / RENAME INDEX 指定 INSTANT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ROW_FORMAT=COMPRESSED 表 INSTANT 加列报 1845",
+    "FULLTEXT 表 INSTANT 与 INPLACE 加列均报 1846（Reason: InnoDB presently supports one FULLTEXT index creation at a time）",
+    "临时表 INSTANT 加列报 1845 并提示 Try ALGORITHM=COPY",
+    "加列与建索引同语句指定 INSTANT 报 1845",
+    "加自增列 INSTANT 报 1846、INPLACE+LOCK=NONE 报 1846，需要 INPLACE+LOCK=SHARED",
+    "虚拟生成列可 INSTANT 增删，存储生成列只能用 COPY",
+    "ADD INDEX / ALTER INDEX 可见性 / RENAME INDEX 指定 INSTANT 均报 1845"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-algorithm-lock.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "压缩行格式与临时表上 INSTANT 加列被拒 1845，临时表 COPY 成功"
+    },
+    {
+     "run": "work/evidence/C/alter-table-instant-scope.json",
+     "seq": [
+      8,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      18,
+      19,
+      20,
+      34,
+      35,
+      36,
+      40,
+      41,
+      42
+     ],
+     "proves": "与非 INSTANT 动作同句、存储生成列、索引动作、FULLTEXT 表、自增列的 INSTANT/INPLACE 组合结果与错误码"
+    },
+    {
+     "run": "work/evidence/C/alter-table-supplement.json",
+     "seq": [
+      17,
+      19,
+      22
+     ],
+     "proves": "ADD INDEX 与 ALTER INDEX 可见性指定 INSTANT 报 1845；CHANGE 列指定 INSTANT 报 1846"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-algorithm-lock.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：压缩行格式与临时表上 INSTANT 加列被拒 1845，临时表 COPY 成功"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-instant-scope.json",
+     "seq": [
+      8,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      18,
+      19,
+      20,
+      34,
+      35,
+      36,
+      40,
+      41,
+      42
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：与非 INSTANT 动作同句、存储生成列、索引动作、FULLTEXT 表、自增列的 INSTANT/INPLACE 组合结果与错误码"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-supplement.json",
+     "seq": [
+      17,
+      19,
+      22
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：ADD INDEX 与 ALTER INDEX 可见性指定 INSTANT 报 1845；CHANGE 列指定 INSTANT 报 1846"
+    }
+   ],
+   "unknown": [
+    "手册称“修改索引类型”支持 INSTANT，但实测 ADD INDEX ... USING BTREE 与 ALTER INDEX ... VISIBLE 指定 INSTANT 均被拒，差异需复核"
+   ],
+   "branch_id": "15.1-ALTER-TABLE#B11",
+   "citation": "observed",
+   "claim_review": {
+    "verdict": "observed",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-algorithm-lock.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-algorithm-lock.json",
+      "seq": 27
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-algorithm-lock.json",
+      "seq": 27
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "invalidated": "R2 auto behavior cannot upgrade an R1 observed/restricted branch"
+   }
+  },
+  {
+   "form": "ALTER TABLE t ENGINE=MERGE",
+   "subject": "手册与实测分歧：禁止切换到 MERGE/BLACKHOLE",
+   "preconditions": [
+    "InnoDB 表且已有 3 行数据"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT AUTO_INCREMENT PRIMARY KEY, a INT, s VARCHAR(20), txt TEXT) ENGINE=InnoDB",
+    "INSERT INTO t(a,s,txt) VALUES (3,'abc','hello'),(1,'def','world'),(2,'ghi','foo')"
+   ],
+   "action": "ALTER TABLE t ENGINE=MERGE",
+   "variations": [
+    {
+     "axis": "引擎",
+     "replace": "ENGINE=BLACKHOLE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "再切回 ENGINE=InnoDB",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "语句是否成功（实测 errno=0，SHOW CREATE TABLE 变为 ENGINE=MRG_MyISAM）",
+    "切换后行数（实测 0，数据丢失）",
+    "切回 InnoDB 后行数仍为 0",
+    "手册 15.1.9 写明“ALTER TABLE cannot be used to change the storage engine of a table to MERGE or BLACKHOLE”，与实测不符"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-options-innodb.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "InnoDB 表带 3 行数据执行 ALTER TABLE t ENGINE=MERGE 成功、SHOW CREATE TABLE 显示 MRG_MyISAM、SELECT COUNT(*) 返回 0；ENGINE=BLACKHOLE 同样成功且行数为 0；切回 InnoDB 后行数仍为 0"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-options-innodb.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：InnoDB 表带 3 行数据执行 ALTER TABLE t ENGINE=MERGE 成功、SHOW CREATE TABLE 显示 MRG_MyISAM、SELECT COUNT(*) 返回 0；ENGINE=BLACKHOLE 同样成功且行数为 0；切回 InnoDB 后行数仍为 0"
+    }
+   ],
+   "unknown": [
+    "该分歧需要在 8.0.22 归档手册或发行说明中复核；本次仅记录实测结果，不改写手册结论"
+   ],
+   "branch_id": "15.1-ALTER-TABLE#B12",
+   "citation": "observed",
+   "claim_review": {
+    "verdict": "observed",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-options-innodb.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-options-innodb.json",
+      "seq": 5
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-options-innodb.json",
+      "seq": 5
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "invalidated": "R2 auto behavior cannot upgrade an R1 observed/restricted branch"
+   }
+  },
+  {
+   "form": "ALTER TABLE t DISCARD TABLESPACE / IMPORT TABLESPACE",
+   "subject": "可传输表空间导入导出",
+   "preconditions": [
+    "InnoDB file-per-table 表",
+    "需要 .ibd 与 .cfg 文件"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT) ENGINE=InnoDB",
+    "FLUSH TABLES t FOR EXPORT（需要文件访问）"
+   ],
+   "action": "ALTER TABLE t DISCARD TABLESPACE",
+   "variations": [
+    {
+     "axis": "方向",
+     "replace": "ALTER TABLE t IMPORT TABLESPACE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "目标",
+     "replace": "对分区表使用 DISCARD PARTITION ... TABLESPACE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "DISCARD 后查询该表/分区的错误码",
+    "IMPORT 在缺少 .ibd/.cfg 时的错误码与告警",
+    "文件是否被移动或删除"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "文件级操作会删除表空间文件并使表不可读；分区表的 DISCARD/IMPORT 已在隔离实例内执行并记录（见 15.1-ALTER-TABLE-PARTITION），非分区表的 IMPORT 未测"
+   ],
+   "branch_id": "15.1-ALTER-TABLE#B13",
+   "citation": "candidate"
+  },
+  {
+   "form": "ALTER TABLE t MAX_ROWS=100 MIN_ROWS=10 AVG_ROW_LENGTH=50",
+   "subject": "ALTER TABLE 复用 CREATE TABLE 的完整 table_options 清单及版本门",
+   "preconditions": [
+    "InnoDB 表",
+    "逐项记录 SHOW CREATE TABLE 与告警"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT, b VARCHAR(10)) ENGINE=InnoDB"
+   ],
+   "action": "ALTER TABLE t MAX_ROWS=100 MIN_ROWS=10 AVG_ROW_LENGTH=50",
+   "variations": [
+    {
+     "axis": "表选项",
+     "replace": "CHECKSUM=1 / DELAY_KEY_WRITE=1 / PACK_KEYS=1 / COMPRESSION='ZLIB' / ENCRYPTION='N'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表选项",
+     "replace": "STATS_AUTO_RECALC=1 STATS_PERSISTENT=1 STATS_SAMPLE_PAGES=20",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎属性",
+     "replace": "ENGINE_ATTRIBUTE='{\"k\":\"v\"}'",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "引擎属性",
+     "replace": "SECONDARY_ENGINE_ATTRIBUTE='{\"k\":\"v\"}'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "版本门",
+     "replace": "ALTER TABLE t AUTOEXTEND_SIZE=4M",
+     "kind": "版本排除候选"
+    },
+    {
+     "axis": "特殊引擎",
+     "replace": "MyISAM/MERGE 表上 UNION=(...) 与 INSERT_METHOD=LAST",
+     "kind": "单因素"
+    },
+    {
+     "axis": "默认表达式",
+     "replace": "ADD COLUMN d DATETIME DEFAULT (NOW()) / ADD COLUMN d3 INT DEFAULT (RAND())",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "CHECKSUM=1、DELAY_KEY_WRITE=1、MAX_ROWS/MIN_ROWS/AVG_ROW_LENGTH、PACK_KEYS=1、COMPRESSION='ZLIB'、ENCRYPTION='N' 在 8.0.22 的 InnoDB 表上均接受并出现在 SHOW CREATE TABLE",
+    "STATS_AUTO_RECALC / STATS_PERSISTENT / STATS_SAMPLE_PAGES 写入 SHOW CREATE TABLE",
+    "ENGINE_ATTRIBUTE 在 InnoDB 报 3981 Storage engine 'InnoDB' does not support ENGINE_ATTRIBUTE",
+    "SECONDARY_ENGINE_ATTRIBUTE 被接受，SHOW CREATE TABLE 以 /*!80021 ... */ 形式保存",
+    "ALTER TABLE ... AUTOEXTEND_SIZE=4M 在 8.0.22 报 1064 语法错误（该表选项自 8.0.23 引入）",
+    "MERGE 表可 ALTER TABLE ... UNION=(mg1) 与 INSERT_METHOD=LAST；默认表达式 (NOW()) 允许，(RAND()) 报 1674（binlog 不安全）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/alter-table-extras.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      69,
+      70,
+      71,
+      72,
+      73,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82
+     ],
+     "proves": "seq 4-14 逐项执行 CHECKSUM/DELAY_KEY_WRITE/MAX_ROWS/MIN_ROWS/AVG_ROW_LENGTH/PACK_KEYS/COMPRESSION/ENCRYPTION/ENGINE_ATTRIBUTE/SECONDARY_ENGINE_ATTRIBUTE/STATS_* 并记录 SHOW CREATE TABLE 与 3981；seq 15 证明 AUTOEXTEND_SIZE 在 8.0.22 报 1064；seq 69-73 证明 DEFAULT (NOW()) 接受、(RAND()) 报 1674；seq 76-82 证明 MERGE 表 UNION/INSERT_METHOD 可用"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-extras.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      69,
+      70,
+      71,
+      72,
+      73,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：seq 4-14 逐项执行 CHECKSUM/DELAY_KEY_WRITE/MAX_ROWS/MIN_ROWS/AVG_ROW_LENGTH/PACK_KEYS/COMPRESSION/ENCRYPTION/ENGINE_ATTRIBUTE/SECONDARY_ENGINE_ATTRIBUTE/STATS_* 并记录 SHOW CREATE TABLE 与 3981；seq 15 证明 AUTOEXTEND_SIZE 在 8.0.22 报 1064；seq 69-73 证明 DEFAULT (NOW()) 接受、(RAND()) 报 1674；seq 76-82 证明 MERGE 表 UNION/INSERT_METHOD 可用"
+    }
+   ],
+   "unknown": [
+    "COMPRESSION 在不同行格式/文件系统上的实际压缩效果未验证（本 run 仅见 SHOW CREATE 记录与 punch hole 告警 138）",
+    "AUTOEXTEND_SIZE 在本 8.0.22 实例报 1064，按版本排除处理，未再尝试其它写法"
+   ],
+   "branch_id": "15.1-ALTER-TABLE#B14",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C2/alter-table-extras.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-extras.json",
+      "seq": 7
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-extras.json",
+      "seq": 7
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t MAX_ROWS=100 MIN_ROWS=10 AVG_ROW_LENGTH=50"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE g ADD COLUMN p2 POINT SRID 4326",
+   "subject": "几何列 SRID 属性与列级 CHECK",
+   "preconditions": [
+    "InnoDB 表",
+    "几何列 p2 为可空 POINT"
+   ],
+   "setup": [
+    "CREATE TABLE g(id INT PRIMARY KEY, p POINT)",
+    "CREATE TABLE cc(a INT)"
+   ],
+   "action": "ALTER TABLE g ADD COLUMN p2 POINT SRID 4326",
+   "variations": [
+    {
+     "axis": "可空性",
+     "replace": "MODIFY COLUMN p2 POINT NOT NULL SRID 4326",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列级约束",
+     "replace": "ALTER TABLE cc ADD COLUMN b INT CHECK (b > 0)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "命名约束",
+     "replace": "ALTER TABLE cc ADD COLUMN c INT CONSTRAINT chk_cc CHECK (c > 0)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "删列连带约束",
+     "replace": "ALTER TABLE g DROP COLUMN z（z 被单列 CHECK 引用）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SRID 4326 的几何列建立成功，SHOW CREATE TABLE 显示 /*!80003 SRID 4326 */",
+    "MODIFY 为 NOT NULL SRID 4326 成功",
+    "列级 CHECK 在 SHOW CREATE TABLE 中自动命名为 cc_chk_1；插入 -1 违反 CHECK 报 3819",
+    "ADD COLUMN 与 ADD CONSTRAINT 可同句；删除只被单个 CHECK 引用的列会自动删除该约束（TABLE_CONSTRAINTS 计数 0）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/alter-table-extras.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65
+     ],
+     "proves": "seq 16-19 证明 SRID 4326 列的添加/修改及 SHOW CREATE 显示；seq 20-23 证明 ADD COLUMN 与 CHECK 同句、删除只被 CHECK 引用的列自动删约束（计数 0）；seq 60-65 证明列级及命名 CHECK 的自动命名与 3819 违反错误"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-extras.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：seq 16-19 证明 SRID 4326 列的添加/修改及 SHOW CREATE 显示；seq 20-23 证明 ADD COLUMN 与 CHECK 同句、删除只被 CHECK 引用的列自动删约束（计数 0）；seq 60-65 证明列级及命名 CHECK 的自动命名与 3819 违反错误"
+    }
+   ],
+   "unknown": [
+    "SRID 越界或与数据不匹配时的几何校验细节未展开"
+   ],
+   "branch_id": "15.1-ALTER-TABLE#B15",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C2/alter-table-extras.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-extras.json",
+      "seq": 17
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-extras.json",
+      "seq": 17
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE g ADD COLUMN p2 POINT SRID 4326"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE ft ADD FULLTEXT INDEX ftk2(txt)",
+   "subject": "FULLTEXT/SPATIAL 索引及 WITH PARSER",
+   "preconditions": [
+    "InnoDB 表",
+    "已有 FULLTEXT 索引 ftk",
+    "另有 SPATIAL 索引表与 ngram 用例"
+   ],
+   "setup": [
+    "CREATE TABLE ft(id INT PRIMARY KEY, txt TEXT, FULLTEXT KEY ftk(txt)) ENGINE=InnoDB",
+    "CREATE TABLE sp(id INT PRIMARY KEY, g POINT NOT NULL, SPATIAL KEY spk(g)) ENGINE=InnoDB",
+    "CREATE TABLE ng(id INT PRIMARY KEY, txt TEXT)"
+   ],
+   "action": "ALTER TABLE ft ADD FULLTEXT INDEX ftk2(txt)",
+   "variations": [
+    {
+     "axis": "索引类型",
+     "replace": "ALTER TABLE sp ADD SPATIAL INDEX spk2(g)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "可见性",
+     "replace": "ALTER TABLE sp ALTER INDEX spk INVISIBLE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "解析器",
+     "replace": "ALTER TABLE ng ADD FULLTEXT INDEX ngk(txt) WITH PARSER ngram",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "同一列再加 FULLTEXT 索引成功但告警 1831（重复索引，未来版本将禁止）",
+    "同一列再加 SPATIAL 索引同样成功并告警 1831；列无 SRID 属性时另告警 3674",
+    "SPATIAL 索引可 ALTER INDEX ... INVISIBLE",
+    "WITH PARSER ngram 建立成功，SHOW CREATE TABLE 显示 /*!50100 WITH PARSER `ngram` */，并因添加 FTS_DOC_ID 告警 124（重建整表）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/alter-table-extras.json",
+     "seq": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      66,
+      67,
+      68
+     ],
+     "proves": "seq 24-29 证明重复 FULLTEXT/SPATIAL 索引被接受且告警 1831/3674、SPATIAL 索引可设 INVISIBLE；seq 66-68 证明 WITH PARSER ngram 建立成功及 SHOW CREATE 记录"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-extras.json",
+     "seq": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      66,
+      67,
+      68
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：seq 24-29 证明重复 FULLTEXT/SPATIAL 索引被接受且告警 1831/3674、SPATIAL 索引可设 INVISIBLE；seq 66-68 证明 WITH PARSER ngram 建立成功及 SHOW CREATE 记录"
+    }
+   ],
+   "unknown": [
+    "ngram 解析器的实际分词检索结果未在本 run 验证",
+    "WITH PARSER 与其它解析器插件（需安装）未测"
+   ],
+   "branch_id": "15.1-ALTER-TABLE#B16",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C2/alter-table-extras.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-extras.json",
+      "seq": 25
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-extras.json",
+      "seq": 25
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE ft ADD FULLTEXT INDEX ftk2(txt)"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE rc ADD COLUMN b INT, RENAME TO rc2",
+   "subject": "同一语句中的多子句组合与 RENAME 组合规则",
+   "preconditions": [
+    "InnoDB 表 rc(id, a)"
+   ],
+   "setup": [
+    "CREATE TABLE rc(id INT PRIMARY KEY, a INT)"
+   ],
+   "action": "ALTER TABLE rc ADD COLUMN b INT, RENAME TO rc2",
+   "variations": [
+    {
+     "axis": "组合",
+     "replace": "ALTER TABLE rc2 ADD COLUMN c INT, ALGORITHM=COPY",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组合",
+     "replace": "ALTER TABLE rc3 RENAME COLUMN a TO a1, ADD COLUMN d INT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "重复操作",
+     "replace": "ALTER TABLE rc3 ADD COLUMN ps INT, DROP COLUMN ps, ALGORITHM=INSTANT",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "改名目标",
+     "replace": "ALTER TABLE rn RENAME TO rn（自身名）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "改名目标",
+     "replace": "ALTER TABLE rn RENAME TO rn2（目标已存在）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "默认值+算法",
+     "replace": "ALTER TABLE t ALTER COLUMN a SET DEFAULT 5, ALGORITHM=INSTANT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ADD COLUMN 与 RENAME TO 同句成功，新表名为 rc2（SHOW TABLES LIKE 'rc%' 只有 rc2）",
+    "RENAME COLUMN 与 ADD COLUMN 同句成功，列顺序与定义按预期变化",
+    "同一语句 ADD COLUMN ps 后 DROP COLUMN ps 报 1091（DROP 时该列尚不存在）",
+    "ALTER TABLE rn RENAME TO rn（自身名）成功且表仍在；目标已存在报 1050",
+    "ALTER COLUMN SET DEFAULT 与 ALGORITHM=INSTANT 同句成功",
+    "不能删除表中最后一列：报 1090 You can't delete all columns with ALTER TABLE; use DROP TABLE instead"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/alter-table-extras.json",
+     "seq": [
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      57,
+      58
+     ],
+     "proves": "seq 30-35 证明 ADD COLUMN 与 RENAME TO 同句、改名链和 RENAME COLUMN+ADD COLUMN 组合成功；seq 36-37 证明 DROP COLUMN 语句成功；seq 39-42 证明 8.0.22 拒绝列 INVISIBLE 语法（1064）、INSTANT+LOCK=NONE 报 1221、COMMENT 指定 INSTANT 报 1845；seq 43 证明 SHOW CREATE 状态；seq 44 证明 ADD/DROP 同名同句报 1091；seq 57 证明 SET DEFAULT 可配 INSTANT"
+    },
+    {
+     "run": "work/evidence/C2/alter-table-instance-gates.json",
+     "seq": [
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "seq 32-33 证明不能删除最后一列（1090）；seq 34-38 证明 ALTER TABLE rn RENAME TO rn 自身改名成功、目标已存在报 1050，表集合不变"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-extras.json",
+     "seq": [
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      57,
+      58
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：seq 30-35 证明 ADD COLUMN 与 RENAME TO 同句、改名链和 RENAME COLUMN+ADD COLUMN 组合成功；seq 36-37 证明 DROP COLUMN 语句成功；seq 39-42 证明 8.0.22 拒绝列 INVISIBLE 语法（1064）、INSTANT+LOCK=NONE 报 1221、COMMENT 指定 INSTANT 报 1845；seq 43 证明 SHOW CREATE 状态；seq 44 证明 ADD/DROP 同名同句报 1091；seq 57 证明 SET DEFAULT 可配 INSTANT"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-instance-gates.json",
+     "seq": [
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：seq 32-33 证明不能删除最后一列（1090）；seq 34-38 证明 ALTER TABLE rn RENAME TO rn 自身改名成功、目标已存在报 1050，表集合不变"
+    }
+   ],
+   "unknown": [
+    "RENAME TO 与 ALGORITHM/LOCK 子句、分区子句同时出现时的全部组合未穷尽"
+   ],
+   "branch_id": "15.1-ALTER-TABLE#B17",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C2/alter-table-extras.json",
+      "seq": 31
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-extras.json",
+      "seq": 31
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-extras.json",
+      "seq": 31
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE rc ADD COLUMN b INT, RENAME TO rc2"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE gv MODIFY COLUMN c INT AS (a*2) VIRTUAL, ALGORITHM=INPLACE",
+   "subject": "生成列的算法边界与 WITH/WITHOUT VALIDATION",
+   "preconditions": [
+    "InnoDB 表 gv(a,b,c AS (a+b) VIRTUAL)"
+   ],
+   "setup": [
+    "CREATE TABLE gv(a INT, b INT, c INT AS (a+b) VIRTUAL)"
+   ],
+   "action": "ALTER TABLE gv MODIFY COLUMN c INT AS (a*2) VIRTUAL, ALGORITHM=INPLACE",
+   "variations": [
+    {
+     "axis": "验证子句",
+     "replace": "同句加 WITHOUT VALIDATION / WITH VALIDATION",
+     "kind": "单因素"
+    },
+    {
+     "axis": "加列",
+     "replace": "ALTER TABLE gv ADD COLUMN d INT AS (a+1) VIRTUAL, ALGORITHM=INSTANT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "存储列",
+     "replace": "ALTER TABLE gv ADD COLUMN e INT AS (a+1) STORED, ALGORITHM=INSTANT / ALGORITHM=INPLACE",
+     "kind": "边界"
+    },
+    {
+     "axis": "验证子句位置",
+     "replace": "ALTER TABLE gv ADD COLUMN d INT AS (a+1) VIRTUAL, ALGORITHM=INSTANT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "修改已有虚拟生成列表达式时指定 ALGORITHM=INPLACE 报 1845（Try ALGORITHM=COPY），带不带 VALIDATION 子句结果相同",
+    "ADD COLUMN ... VIRTUAL 可 ALGORITHM=INSTANT 成功",
+    "ADD COLUMN ... STORED 用 INSTANT/INPLACE 报 1845/1846，只能用 COPY",
+    "WITH/WITHOUT VALIDATION 在 8.0.22 实测只接受于 ADD/CHANGE/MODIFY 列操作，未改变上述算法拒绝结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/alter-table-instance-gates.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "seq 13-15 证明修改虚拟列表达式指定 INPLACE 报 1845（三种验证子句组合均同）；seq 16 证明 VIRTUAL 加列 INSTANT 成功；seq 17-18 证明 STORED 加列 INSTANT/INPLACE 均被拒；seq 19 证明表定义保留原有虚拟列与新增虚拟列"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-instance-gates.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：seq 13-15 证明修改虚拟列表达式指定 INPLACE 报 1845（三种验证子句组合均同）；seq 16 证明 VIRTUAL 加列 INSTANT 成功；seq 17-18 证明 STORED 加列 INSTANT/INPLACE 均被拒；seq 19 证明表定义保留原有虚拟列与新增虚拟列"
+    }
+   ],
+   "unknown": [
+    "滚动手册描述 WITH/WITHOUT VALIDATION 对虚拟列原地操作的影响，但本 8.0.22 实测未出现 INPLACE 成功路径，需在带 COPY 或不指定 ALGORITHM 时对照验证"
+   ],
+   "branch_id": "15.1-ALTER-TABLE#B18",
+   "citation": "observed",
+   "claim_review": {
+    "verdict": "observed",
+    "target_steps": [
+     {
+      "run": "work/evidence/C2/alter-table-instance-gates.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-instance-gates.json",
+      "seq": 13
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-instance-gates.json",
+      "seq": 13
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "invalidated": "R2 auto behavior cannot upgrade an R1 observed/restricted branch"
+   }
+  },
+  {
+   "form": "ALTER TABLE DROP PRIMARY KEY：普通模式成功；sql_require_primary_key=1 时 3750",
+   "subject": "sql_require_primary_key 与主键删除",
+   "preconditions": [
+    "表 np(a INT NOT NULL PRIMARY KEY)"
+   ],
+   "setup": [
+    "CREATE TABLE np(a INT NOT NULL, PRIMARY KEY(a))"
+   ],
+   "action": "ALTER TABLE np DROP PRIMARY KEY",
+   "variations": [
+    {
+     "axis": "会话变量",
+     "replace": "SET SESSION sql_require_primary_key=1 后 DROP PRIMARY KEY",
+     "kind": "单因素"
+    },
+    {
+     "axis": "会话变量",
+     "replace": "sql_require_primary_key=1 时 ADD PRIMARY KEY",
+     "kind": "单因素"
+    },
+    {
+     "axis": "顺序",
+     "replace": "DROP PRIMARY KEY 成功后重新 ADD PRIMARY KEY",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "sql_require_primary_key=0 时 DROP PRIMARY KEY 成功",
+    "sql_require_primary_key=1 时 DROP PRIMARY KEY 报 3750；ADD PRIMARY KEY 成功",
+    "会话变量在 ALTER TABLE 执行时读取，改变后同一表可重新加主键"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/alter-table-instance-gates.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "seq 26-27 证明默认设置下 DROP PRIMARY KEY 成功；seq 28-30 证明 sql_require_primary_key=1 时 DROP PRIMARY KEY 报 3750，而先前 ADD PRIMARY KEY 成功；seq 31 恢复会话变量"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-instance-gates.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：seq 26-27 证明默认设置下 DROP PRIMARY KEY 成功；seq 28-30 证明 sql_require_primary_key=1 时 DROP PRIMARY KEY 报 3750，而先前 ADD PRIMARY KEY 成功；seq 31 恢复会话变量"
+    }
+   ],
+   "unknown": [
+    "sql_require_primary_key 对 CREATE TABLE 与其它 ALTER 操作的影响未在本 run 展开"
+   ],
+   "branch_id": "15.1-ALTER-TABLE#B19",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C2/alter-table-instance-gates.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/C2/alter-table-instance-gates.json",
+      "seq": 30
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-instance-gates.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-instance-gates.json",
+      "seq": 30
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-instance-gates.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-instance-gates.json",
+      "seq": 29
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-instance-gates.json",
+      "seq": 30
+     }
+    ],
+    "basis": "R1 instance-gates #26-30：默认模式 #27 删除主键成功；#29 重新加主键成功；开启 sql_require_primary_key=1 后 #30 同一语句报 3750。",
+    "reviewed": "r5-ambiguous-review",
+    "source": "review",
+    "target_facts": [
+     "表 np(a INT NOT NULL, PRIMARY KEY(a))；sql_require_primary_key 默认 0 时 ALTER TABLE np DROP PRIMARY KEY 成功（#27）",
+     "设置 sql_require_primary_key=1 后重新 ADD PRIMARY KEY 成功（#29），再执行同一 DROP PRIMARY KEY 报 3750（#30），说明差异来自该会话模式而不是 SQL 文本"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE t ADD COLUMN cf INT COLUMN_FORMAT FIXED",
+   "subject": "列级属性与引擎差异（COLUMN_FORMAT、TABLESPACE、MERGE）",
+   "preconditions": [
+    "InnoDB 表 t",
+    "MyISAM 子表 mg1/mg2",
+    "MERGE 表 mg"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT, b VARCHAR(10)) ENGINE=InnoDB",
+    "CREATE TABLE mg1(id INT) ENGINE=MyISAM",
+    "CREATE TABLE mg2(id INT) ENGINE=MyISAM",
+    "CREATE TABLE mg(id INT) ENGINE=MERGE UNION=(mg1,mg2)"
+   ],
+   "action": "ALTER TABLE t ADD COLUMN cf INT COLUMN_FORMAT FIXED",
+   "variations": [
+    {
+     "axis": "表空间",
+     "replace": "ALTER TABLE t TABLESPACE=innodb_file_per_table",
+     "kind": "单因素"
+    },
+    {
+     "axis": "MERGE",
+     "replace": "ALTER TABLE mg UNION=(mg1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "MERGE",
+     "replace": "ALTER TABLE mg INSERT_METHOD=LAST",
+     "kind": "单因素"
+    },
+    {
+     "axis": "替换引擎",
+     "replace": "ALTER TABLE mg ENGINE=InnoDB",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "InnoDB 表上 ADD COLUMN ... COLUMN_FORMAT FIXED 被接受（解析后对 InnoDB 无实际存储效果）",
+    "ALTER TABLE t TABLESPACE=innodb_file_per_table 成功；本 run 因表此前设 COMPRESSION='ZLIB' 产生 Warning 138（文件系统不支持 punch hole，压缩被禁用）",
+    "MERGE 表可通过 ALTER TABLE 改 UNION 列表与 INSERT_METHOD，SHOW CREATE TABLE 反映新值"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/alter-table-extras.json",
+     "seq": [
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82
+     ],
+     "proves": "seq 74 证明 COLUMN_FORMAT FIXED 语法被接受；seq 75 证明 TABLESPACE=innodb_file_per_table 成功并带 Warning 138；seq 76-82 证明 MERGE 的 UNION 与 INSERT_METHOD 可 ALTER 并在 SHOW CREATE TABLE 中体现"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-extras.json",
+     "seq": [
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82
+     ],
+     "proves": "R1 独立实例自包含复测显式断言：COLUMN_FORMAT FIXED 语法被接受；TABLESPACE=innodb_file_per_table 成功；MERGE 的 UNION 与 INSERT_METHOD 可 ALTER；步骤均带 expect_errno=0/expect_rows 且匹配。分支仍为 observed（COLUMN_FORMAT 对非 NDB 的忽略语义与表空间迁移未逐项核对）"
+    }
+   ],
+   "unknown": [
+    "COLUMN_FORMAT/STORAGE 仅对 NDB 有实际意义，InnoDB/MyISAM 的忽略语义未从手册逐条核对",
+    "TABLESPACE 迁移到通用表空间/系统表空间的文件级行为本次未测"
+   ],
+   "branch_id": "15.1-ALTER-TABLE#B20",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER TABLE t DROP COLUMN b（删除列、连带索引与最后一列错误）",
+   "subject": "表 d.td 的列集合与索引",
+   "preconditions": [
+    "InnoDB 表",
+    "记录变更前 COLUMNS 与 STATISTICS"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE td(id INT PRIMARY KEY, a INT, b VARCHAR(10), KEY kb(b)) ENGINE=InnoDB",
+    "INSERT INTO td VALUES (1,10,'x'),(2,20,'y')"
+   ],
+   "action": "ALTER TABLE td DROP COLUMN b",
+   "variations": [
+    {
+     "axis": "索引",
+     "replace": "DROP COLUMN 删除被 KEY 引用的列",
+     "kind": "单因素（索引随之删除）"
+    },
+    {
+     "axis": "负例",
+     "replace": "DROP COLUMN nosuch",
+     "kind": "非法候选（1091）"
+    },
+    {
+     "axis": "顺序",
+     "replace": "同句 DROP COLUMN a, DROP COLUMN b",
+     "kind": "单因素"
+    },
+    {
+     "axis": "边界",
+     "replace": "删除表中最后一列",
+     "kind": "负例（1090）"
+    },
+    {
+     "axis": "算法",
+     "replace": "DROP COLUMN ... ALGORITHM=INSTANT",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "information_schema.COLUMNS 的剩余列与顺序",
+    "SHOW INDEX/STATISTICS 中被连带的索引",
+    "SELECT COUNT(*) 验证数据行仍在",
+    "不存在列 1091、删最后一列 1090"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-ddl/alter-table-new.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "R1 显式断言：DROP COLUMN b 后 COLUMNS 只剩 id,a、kb 在 STATISTICS 中归零、2 行保留；DROP COLUMN nosuch 报 1091；再删 a 后删最后一列 id 报 1090"
+    }
+   ],
+   "unknown": [
+    "删除列时被视图、生成列或存储程序引用的失效行为未在本分支展开"
+   ],
+   "citation": "behavior",
+   "branch_id": "15.1-ALTER-TABLE#B21",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/alter-table-new.json",
+      "seq": 5
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/alter-table-new.json",
+      "seq": 5
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t DROP COLUMN b（删除列、连带索引与最后一列错误）；动作：ALTER TABLE td DROP COLUMN b"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE t DROP INDEX ia / RENAME INDEX ib TO ib2",
+   "subject": "表 d.ti 的索引集合与索引名",
+   "preconditions": [
+    "InnoDB 表",
+    "记录 SHOW INDEX"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE ti(id INT, a INT, b INT, KEY ia(a), KEY ib(b)) ENGINE=InnoDB"
+   ],
+   "action": "ALTER TABLE ti DROP INDEX ia",
+   "variations": [
+    {
+     "axis": "删除",
+     "replace": "DROP INDEX nosuch",
+     "kind": "负例（1091）"
+    },
+    {
+     "axis": "改名",
+     "replace": "RENAME INDEX ib TO ib2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "改名",
+     "replace": "RENAME INDEX nosuch TO x",
+     "kind": "非法候选（1176）"
+    },
+    {
+     "axis": "主键",
+     "replace": "DROP PRIMARY KEY / 对主键 RENAME INDEX",
+     "kind": "边界"
+    },
+    {
+     "axis": "引擎",
+     "replace": "MyISAM 表上同样语法",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "information_schema.STATISTICS 的索引行与 INDEX_NAME",
+    "SHOW CREATE TABLE 的索引定义",
+    "不存在索引 1091 / 1176"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-ddl/alter-table-new.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "R1 显式断言：DROP INDEX ia 后 STATISTICS 中 ia 归零；DROP INDEX nosuch 报 1091；RENAME INDEX ib TO ib2 后 ib2 有 1 行；RENAME INDEX nosuch TO x 报 1176"
+    }
+   ],
+   "unknown": [
+    "索引改名后外键依赖与查询计划缓存的影响未在本分支展开"
+   ],
+   "citation": "behavior",
+   "branch_id": "15.1-ALTER-TABLE#B22",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/alter-table-new.json",
+      "seq": 13
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/alter-table-new.json",
+      "seq": 13
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t DROP INDEX ia / RENAME INDEX ib TO ib2；动作：ALTER TABLE ti DROP INDEX ia"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE t RENAME COLUMN a TO a2",
+   "subject": "表 d.tr 的列名、数据与索引列引用",
+   "preconditions": [
+    "InnoDB 表",
+    "记录变更前 SHOW CREATE TABLE"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE tr(id INT PRIMARY KEY, a INT, b INT, KEY ka(a)) ENGINE=InnoDB",
+    "INSERT INTO tr VALUES (1,10,20)"
+   ],
+   "action": "ALTER TABLE tr RENAME COLUMN a TO a2",
+   "variations": [
+    {
+     "axis": "目标列",
+     "replace": "RENAME COLUMN nosuch TO x",
+     "kind": "非法候选（1054）"
+    },
+    {
+     "axis": "语法",
+     "replace": "ALTER TABLE tr RENAME a2 TO a3（省略 COLUMN）",
+     "kind": "非法候选（1064）"
+    },
+    {
+     "axis": "冲突",
+     "replace": "RENAME COLUMN id TO b（目标名已存在）",
+     "kind": "非法候选（1060）"
+    },
+    {
+     "axis": "交换",
+     "replace": "同句交换两列名（RENAME COLUMN a TO tmp, ...）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "COLUMNS 的列名与顺序",
+    "原列数据在新列名下的读回",
+    "STATISTICS 中索引列名是否跟随",
+    "1054/1064/1060 错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-ddl/alter-table-new.json",
+     "seq": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "R1 显式断言：RENAME COLUMN a TO a2 后列序 id,a2,b、数据 10 读回、索引 ka 列名变为 a2；不存在列报 1054；省略 COLUMN 报 1064；目标名已存在报 1060"
+    }
+   ],
+   "unknown": [
+    "视图、生成列表达式与分区表达式中对旧列名的引用未在本分支展开"
+   ],
+   "citation": "behavior",
+   "branch_id": "15.1-ALTER-TABLE#B23",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/alter-table-new.json",
+      "seq": 21
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/alter-table-new.json",
+      "seq": 21
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t RENAME COLUMN a TO a2；动作：ALTER TABLE tr RENAME COLUMN a TO a2"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE c DROP FOREIGN KEY fk_c",
+   "subject": "表 d.cfk 的外键约束与索引",
+   "preconditions": [
+    "InnoDB 父子表",
+    "记录 TABLE_CONSTRAINTS 与 KEY_COLUMN_USAGE"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE pfk(id INT PRIMARY KEY) ENGINE=InnoDB",
+    "CREATE TABLE cfk(id INT PRIMARY KEY, pid INT, CONSTRAINT fk_c FOREIGN KEY (pid) REFERENCES pfk(id)) ENGINE=InnoDB"
+   ],
+   "action": "ALTER TABLE cfk DROP FOREIGN KEY fk_c",
+   "variations": [
+    {
+     "axis": "删除",
+     "replace": "DROP FOREIGN KEY nosuch",
+     "kind": "负例（1091）"
+    },
+    {
+     "axis": "写法",
+     "replace": "DROP CONSTRAINT fk_c / DROP FOREIGN KEY 后再 ADD 同名",
+     "kind": "单因素"
+    },
+    {
+     "axis": "索引",
+     "replace": "删除外键后观察自动创建的索引是否保留",
+     "kind": "边界"
+    },
+    {
+     "axis": "数据",
+     "replace": "先写入孤儿 pid 后删外键",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "TABLE_CONSTRAINTS 的 FOREIGN KEY 行归零",
+    "SHOW CREATE TABLE 的约束消失",
+    "自动创建的索引是否保留",
+    "不存在外键 1091"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-ddl/alter-table-new.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "R1 显式断言：DROP FOREIGN KEY fk_c 后 TABLE_CONSTRAINTS 中外键计数为 0；DROP FOREIGN KEY nosuch 报 1091"
+    }
+   ],
+   "unknown": [
+    "DROP CONSTRAINT 写法与自动索引保留状态未在本 R1 分支断言"
+   ],
+   "citation": "behavior",
+   "branch_id": "15.1-ALTER-TABLE#B24",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/alter-table-new.json",
+      "seq": 30
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/alter-table-new.json",
+      "seq": 30
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE c DROP FOREIGN KEY fk_c；动作：ALTER TABLE cfk DROP FOREIGN KEY fk_c"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "列操作",
+   "normal": [
+    "ADD",
+    "MODIFY",
+    "CHANGE",
+    "RENAME COLUMN",
+    "ALTER COLUMN SET/DROP DEFAULT"
+   ],
+   "boundary": [
+    "FIRST/AFTER 位置",
+    "同语句多列",
+    "列名交换与轮换"
+   ],
+   "abnormal": [
+    "重名列 1060",
+    "不存在的列 1054/1091",
+    "省略 RENAME 的 COLUMN 关键字 1064",
+    "删掉唯一列 1090"
+   ],
+   "note": "未写出的列属性不会保留"
+  },
+  {
+   "axis": "索引与约束",
+   "normal": [
+    "ADD/DROP INDEX",
+    "PRIMARY KEY",
+    "UNIQUE",
+    "FOREIGN KEY",
+    "CHECK"
+   ],
+   "boundary": [
+    "INVISIBLE 索引",
+    "前缀索引",
+    "函数索引",
+    "多值索引",
+    "同名不同类型约束"
+   ],
+   "abnormal": [
+    "索引重名 1061",
+    "重复主键 1068",
+    "删除不存在索引/外键 1091",
+    "约束名歧义 3939",
+    "非 CHECK 约束改强制状态 3941"
+   ],
+   "note": "约束名按类型分命名空间"
+  },
+  {
+   "axis": "算法",
+   "normal": [
+    "DEFAULT/省略",
+    "INSTANT",
+    "INPLACE",
+    "COPY"
+   ],
+   "boundary": [
+    "8.0.22 的 INSTANT 只能末尾加列",
+    "VARCHAR 255 字节边界",
+    "ENUM 尾部追加成员"
+   ],
+   "abnormal": [
+    "未知算法 1800",
+    "INSTANT 删列/改列名",
+    "INSTANT 与非 DEFAULT LOCK 同用 1221"
+   ],
+   "note": "指定算法不支持时报错而非降级"
+  },
+  {
+   "axis": "锁",
+   "normal": [
+    "DEFAULT",
+    "NONE",
+    "SHARED",
+    "EXCLUSIVE"
+   ],
+   "boundary": [
+    "COPY+LOCK=NONE 1846",
+    "自增列需要 LOCK=SHARED",
+    "SPATIAL 索引不支持 LOCK=NONE"
+   ],
+   "abnormal": [
+    "非法 LOCK 值 1064"
+   ],
+   "note": "只有 LOCK=DEFAULT 可与 INSTANT 同用"
+  },
+  {
+   "axis": "表选项",
+   "normal": [
+    "ENGINE",
+    "ROW_FORMAT",
+    "COMMENT",
+    "AUTO_INCREMENT",
+    "CHARACTER SET/COLLATE",
+    "KEY_BLOCK_SIZE",
+    "STATS_*"
+   ],
+   "boundary": [
+    "CONVERT TO 引起列类型放大",
+    "AUTO_INCREMENT 低于最大值",
+    "TABLESPACE 迁移",
+    "ENGINE_ATTRIBUTE"
+   ],
+   "abnormal": [
+    "未知引擎 1286",
+    "ROW_FORMAT=FIXED 1478",
+    "引擎不支持 ENCRYPTION 1178",
+    "DATA DIRECTORY 被忽略 1618"
+   ],
+   "note": "DDL 需分清创建后/变更后/删除后的对象状态"
+  },
+  {
+   "axis": "变更后状态",
+   "normal": [
+    "SHOW CREATE TABLE 与 information_schema 一致",
+    "已有行数据保持"
+   ],
+   "boundary": [
+    "重建表后 INSTANT_COLS 归零",
+    "加 NOT NULL 列补隐式默认值",
+    "删列连带缩短索引"
+   ],
+   "abnormal": [
+    "切换到 MERGE/BLACKHOLE 丢数据",
+    "COPY/INPLACE 被拒时表定义保持不变"
+   ],
+   "note": "失败后要核对是否有部分变更"
+  },
+  {
+   "axis": "表选项全集",
+   "normal": [
+    "ENGINE",
+    "ROW_FORMAT",
+    "COMMENT",
+    "AUTO_INCREMENT",
+    "CHECKSUM",
+    "DELAY_KEY_WRITE",
+    "MAX_ROWS/MIN_ROWS",
+    "AVG_ROW_LENGTH",
+    "PACK_KEYS",
+    "COMPRESSION",
+    "ENCRYPTION",
+    "STATS_AUTO_RECALC",
+    "STATS_PERSISTENT",
+    "STATS_SAMPLE_PAGES",
+    "SECONDARY_ENGINE_ATTRIBUTE",
+    "TABLESPACE"
+   ],
+   "boundary": [
+    "ALTER TABLE 忽略 DATA DIRECTORY/INDEX DIRECTORY",
+    "AUTOEXTEND_SIZE 8.0.23 才有",
+    "ENGINE_ATTRIBUTE InnoDB 拒绝",
+    "行数估算选项只影响 SHOW CREATE/优化器提示"
+   ],
+   "abnormal": [
+    "AUTOEXTEND_SIZE 在 8.0.22 报 1064",
+    "ENGINE_ATTRIBUTE 报 3981",
+    "未知引擎 1286",
+    "ROW_FORMAT=FIXED 1478"
+   ],
+   "note": "ALTER TABLE 复用 CREATE TABLE 的 table_options；版本门逐项标注"
+  },
+  {
+   "axis": "同句组合",
+   "normal": [
+    "ADD+ADD",
+    "ADD+RENAME TO",
+    "RENAME COLUMN+ADD",
+    "ALTER SET DEFAULT+ALGORITHM",
+    "DROP COLUMN+DROP COLUMN"
+   ],
+   "boundary": [
+    "ADD 与 DROP 同一列 1091",
+    "RENAME TO 自身名成功",
+    "RENAME TO 已存在目标 1050",
+    "RENAME COLUMN 与 ADD 同句"
+   ],
+   "abnormal": [
+    "删除最后一列 1090",
+    "DROP 不存在的列/约束 1091/3940",
+    "同句引用被删列失败"
+   ],
+   "note": "多子句从左到右按语句内定义合并，不能对同一列既 ADD 又 DROP"
+  },
+  {
+   "axis": "列属性与生成列",
+   "normal": [
+    "SRID",
+    "列级 CHECK",
+    "GENERATED VIRTUAL/STORED",
+    "COLUMN_FORMAT",
+    "默认表达式 (expr)"
+   ],
+   "boundary": [
+    "虚拟列修改表达式需 COPY",
+    "虚拟列加列可 INSTANT",
+    "存储生成列只能 COPY",
+    "WITH/WITHOUT VALIDATION 仅用于 ADD/CHANGE/MODIFY"
+   ],
+   "abnormal": [
+    "存储列 INSTANT/INPLACE 1845",
+    "NOW() 默认允许而 RAND() 报 1674"
+   ],
+   "note": "列级 CHECK 名称自动生成 tbl_chk_N"
+  }
+ ],
+ "combinable": [
+  "可与 information_schema.COLUMNS/STATISTICS/KEY_COLUMN_USAGE/REFERENTIAL_CONSTRAINTS/TABLE_CONSTRAINTS/INNODB_TABLES 对照",
+  "可与分区子句组合（分区子句见 15.1-ALTER-TABLE-PARTITION）",
+  "可与 old_alter_table、foreign_key_checks、sql_mode、table_encryption_privilege_check 组合",
+  "可与 sql_require_primary_key、binlog_format/复制安全性、default expression 限制组合",
+  "可与 FULLTEXT 解析器（ngram）和空间 SRID 属性组合",
+  "可与 MERGE 引擎的 UNION/INSERT_METHOD 表选项组合"
+ ],
+ "exclusive": [
+  "ALGORITHM=INSTANT 只能与 LOCK=DEFAULT 同用",
+  "8.0.22 的 INSTANT 只能把列加在末尾，且不支持 INSTANT 删列与 INSTANT 改列名",
+  "COPY 算法至少需要 LOCK=SHARED",
+  "不能把表引擎改成不支持原生的 MERGE/BLACKHOLE（手册；实测与手册不符）",
+  "分区操作子句不能与其它 alter 规格同句（PARTITION BY / REMOVE PARTITIONING 除外，且必须放最后）",
+  "ALTER TABLE t ADD COLUMN ps INT, DROP COLUMN ps 同句会报 1091（DROP 时该列尚不存在）",
+  "ALTER TABLE t RENAME TO t（自身名）成功，而 RENAME TABLE t TO t 报 1050",
+  "8.0.22 不接受列可见性语法：ADD COLUMN ... INVISIBLE 与 ALTER COLUMN ... SET INVISIBLE 均报 1064",
+  "AUTOEXTEND_SIZE 表选项在 8.0.22 报 1064（8.0.23 才引入）",
+  "修改既有虚拟生成列表达式不能使用 ALGORITHM=INPLACE（实测 1845）；新增虚拟列可用 INSTANT，存储生成列需 COPY"
+ ],
+ "version_limits": [
+  "INSTANT 算法自 8.0.12 引入；8.0.22 中 INSTANT 加列只能加在末尾（任意位置加列自 8.0.29 起）",
+  "INSTANT 删列自 8.0.29 起、INSTANT 改列名自 8.0.28 起，8.0.22 均不支持（实测 1845）",
+  "8.0.22 的 information_schema.INNODB_TABLES 有 INSTANT_COLS，没有 TOTAL_ROW_VERSIONS（后者随 8.0.29 行版本机制引入）",
+  "CHECK 约束自 8.0.16 起可增删改；DROP CONSTRAINT / ALTER CONSTRAINT 通用语法自 8.0.19 起",
+  "多值索引自 8.0.17 起可用",
+  "ENGINE_ATTRIBUTE / SECONDARY_ENGINE_ATTRIBUTE 自 8.0.21 起可用（InnoDB 实测不支持 ENGINE_ATTRIBUTE，报 3981）",
+  "ENCRYPTION 子句自 8.0.16 起也可用于通用表空间中的表；表与表空间加密必须一致",
+  "改 VARCHAR 长度能否 INPLACE 取决于字节长度是否跨 255 字节边界",
+  "COPY 算法在共享表空间中会额外占用与表数据加索引相当的空间且不归还操作系统",
+  "ALTER TABLE 会隐式提交，不能在事务中回滚",
+  "ALTER TABLE ... AUTOEXTEND_SIZE 表选项自 8.0.23 引入；8.0.22 实测 1064 语法错误",
+  "列级 INVISIBLE 属性（ADD COLUMN ... INVISIBLE / ALTER ... SET INVISIBLE）自 8.0.23 引入；8.0.22 实测 1064",
+  "sql_require_primary_key=1 时 DROP PRIMARY KEY 报 3750；该变量可在会话级切换",
+  "SRID 列属性自 8.0.3 引入，8.0.22 的 SHOW CREATE TABLE 以 /*!80003 SRID n */ 形式输出",
+  "生成列：VIRTUAL 加列可 INSTANT；STORED 加列 INSTANT/INPLACE 均被拒需 COPY；修改虚拟列表达式指定 INPLACE 实测报 1845",
+  "默认表达式：DEFAULT (NOW()) 在 8.0.22 允许并记为 DEFAULT (now())；DEFAULT (RAND()) 报 1674 不安全（binlog 相关）",
+  "ALTER TABLE ... ADD COLUMN 与 RENAME TO 可在同一条语句组合（8.0.22 实测成功）"
+ ],
+ "exclusions": [
+  {
+   "feature": "ALTER TABLE ... ALTER [COLUMN] col SET {VISIBLE|INVISIBLE}（列可见性）",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/alter-table.html",
+   "note": "手册明确“As of MySQL 8.0.23”，8.0.22 不支持"
+  },
+  {
+   "feature": "INSTANT DROP COLUMN",
+   "introduced": "8.0.29",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html",
+   "note": "实测 8.0.22 报 1845"
+  },
+  {
+   "feature": "INSTANT 任意位置加列（FIRST/AFTER）",
+   "introduced": "8.0.29",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html",
+   "note": "实测 8.0.22 报 1845"
+  },
+  {
+   "feature": "INSTANT 加列时检查行大小并报 4092",
+   "introduced": "8.0.29",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html",
+   "note": "8.0.29 之前 DDL 阶段不检查行大小，只在 DML 时检查"
+  },
+  {
+   "feature": "INSTANT 改列名",
+   "introduced": "8.0.28",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html",
+   "note": "实测 8.0.22 报 1845"
+  },
+  {
+   "feature": "INNODB_TABLES.TOTAL_ROW_VERSIONS 与 64 个行版本上限",
+   "introduced": "8.0.29",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html",
+   "note": "实测 8.0.22 查询该列报 1054"
+  },
+  {
+   "feature": "INSTANT 不能用于系统库表的限制",
+   "introduced": "8.0.29",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html",
+   "note": "该限制 8.0.29 才加入，8.0.22 未记录此限制"
+  },
+  {
+   "feature": "ALTER TABLE ... AUTOEXTEND_SIZE 表选项",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/alter-table.html",
+   "note": "手册标注 8.0.23；8.0.22 实测报 1064 语法错误（C2 alter-table-extras seq 15）"
+  },
+  {
+   "feature": "ALTER TABLE ... ADD COLUMN ... INVISIBLE（列可见性属性）",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/alter-table.html",
+   "note": "手册明确 8.0.23 起；8.0.22 实测报 1064（C2 alter-table-extras seq 39）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/C/alter-table-algorithm-lock.json",
+   "work/evidence/C/alter-table-instant-scope.json",
+   "work/evidence/C/alter-table-columns.json",
+   "work/evidence/C/alter-table-index-constraints.json",
+   "work/evidence/C/alter-table-foreign-keys.json",
+   "work/evidence/C/alter-table-options.json",
+   "work/evidence/C/alter-table-options-innodb.json",
+   "work/evidence/C/alter-table-supplement.json",
+   "work/evidence/C/alter-table-varchar-bytes.json",
+   "work/evidence/C2/alter-table-extras.json",
+   "work/evidence/C2/alter-table-instance-gates.json"
+  ],
+  "notes": "已实测列操作、索引与约束、外键、ALGORITHM/LOCK 组合、INSTANT 边界、VARCHAR 字节边界、表选项与引擎切换；未测并发 DML 下的 LOCK 实际阻塞、TABLESPACE 迁移、非分区表 IMPORT TABLESPACE、权限分支。手册与实测分歧两处：①手册称不能把引擎改为 MERGE/BLACKHOLE，实测成功且丢数据；②手册称“修改索引类型”支持 INSTANT，实测 ADD INDEX/ALTER INDEX 指定 INSTANT 均被拒 C2 新增：完整 table_options 清单与 AUTOEXTEND_SIZE 版本门、SRID 与列级 CHECK、FULLTEXT/SPATIAL/WITH PARSER、ADD+RENAME TO 组合、生成列与 VALIDATION、sql_require_primary_key、自改名与 1090、COPY 锁组合、MERGE UNION/INSERT_METHOD。"
+ },
+ "omissions": [
+  "未展开：并发会话下 LOCK=NONE/SHARED/EXCLUSIVE 的阻塞与超时",
+  "未展开：非分区表的 DISCARD/IMPORT TABLESPACE 与 TABLESPACE 迁移",
+  "未展开：权限不足时的报错（ALTER/CREATE/INSERT）",
+  "未展开：WITH PARSER 与 FULLTEXT 索引的完整行为",
+  "未展开：AUTOEXTEND_SIZE 8.0.23 行为对照（目标版本外）",
+  "未展开：NDB 的 COLUMN_FORMAT/STORAGE 实际效果",
+  "未展开：ngram 解析器检索结果与 WITH PARSER 其它插件"
+ ],
+ "next": [
+  "用两个连接验证 LOCK=NONE/SHARED/EXCLUSIVE 对并发 DML 的实际影响",
+  "复核 MERGE/BLACKHOLE 分歧与“修改索引类型 INSTANT”分歧",
+  "对虚拟生成列在 COPY 算法下补测 WITH/WITHOUT VALIDATION 差异",
+  "补测 AUTOEXTEND_SIZE 之外其它 8.0.23+ 表选项（如 NDB 专属）的版本门",
+  "复核手册与实测在生成列 INPLACE 支持上的表述差异"
+ ],
+ "notes_for_integrator": "需要复核两处手册与实测分歧（ENGINE=MERGE/BLACKHOLE、修改索引类型 INSTANT）；另 8.0.22 的 information_schema.CHECK_CONSTRAINTS 没有 ENFORCED 列，ENFORCED 在 TABLE_CONSTRAINTS 中 C2 新增两项版本排除：ALTER TABLE AUTOEXTEND_SIZE（8.0.23）与 ADD COLUMN ... INVISIBLE（8.0.23）；另记录 ALTER TABLE t RENAME TO t 自身改名成功（RENAME TABLE 报 1050）与 ADD/DROP 同列 1091。",
+ "card": {
+  "form": "ALTER TABLE t 动作[,动作...] [分区子句]",
+  "aliases": "-",
+  "axes": "列操作=ADD|MODIFY|CHANGE|RENAME COLUMN|DROP|ALTER COLUMN SET DEFAULT|ALTER COLUMN DROP DEFAULT；位置=末尾|FIRST|AFTER；键=PRIMARY KEY|UNIQUE|INDEX|FULLTEXT|SPATIAL|FOREIGN KEY|CHECK；键动作=ADD|DROP|RENAME INDEX|ALTER INDEX|ALTER CHECK；算法=DEFAULT|INSTANT|INPLACE|COPY；锁=DEFAULT|NONE|SHARED|EXCLUSIVE；表操作=RENAME TO|CONVERT TO CHARACTER SET|ENGINE|ROW_FORMAT|CHECKSUM|DELAY_KEY_WRITE|MAX_ROWS|COMPRESSION|TABLESPACE|MERGE UNION|ORDER BY|FORCE",
+  "variants": "同一表追加普通列、插入中间列并与 INSTANT 组合对照；分步与单句组合 ADD COLUMN 和 ADD INDEX；比较 CHECK 的 ENFORCED 与 NOT ENFORCED；分开比较修改默认字符集和 CONVERT 转换列数据；改 VARCHAR 长度跨越 255 字节边界对照 INPLACE 与 COPY",
+  "check": "核对 SHOW CREATE TABLE、information_schema.COLUMNS/STATISTICS/KEY_COLUMN_USAGE/TABLE_CONSTRAINTS/INNODB_TABLES、行数据、约束写入结果及失败后是否有部分变更",
+  "limits": "8.0.22 的 INSTANT 只能末尾加列，不支持 INSTANT 删列与 INSTANT 改列名；INSTANT 只能配 LOCK=DEFAULT；COPY 至少要 LOCK=SHARED；INSTANT_COLS 取代 8.0.29 的 TOTAL_ROW_VERSIONS；AUTOEXTEND_SIZE 与列 INVISIBLE 属 8.0.23+；同句 ADD+DROP 同列报 1091；虚拟列改表达式需 COPY"
+ }
+}

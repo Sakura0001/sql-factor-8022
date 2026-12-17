@@ -1,0 +1,260 @@
+{
+ "label": "F1 核实：COMMIT RELEASE 是否真的断开连接（比较 CONNECTION_ID 与 Threads_connected）",
+ "run_id": "probe-20261215T100235Z-bd11dc",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ],
+   "c3": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-fxsf27jo/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.69
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE t(a INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.8
+  },
+  {
+   "seq": 4,
+   "conn": "c3",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 5,
+   "conn": "c3",
+   "label": "c3 连接 id",
+   "sql": "SELECT CONNECTION_ID(), @@session.completion_type",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     9,
+     "NO_CHAIN"
+    ]
+   ],
+   "columns": [
+    "CONNECTION_ID()",
+    "@@session.completion_type"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 6,
+   "conn": "c3",
+   "label": "c3 开始事务",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 7,
+   "conn": "c3",
+   "label": "c3 写 80",
+   "sql": "INSERT INTO t VALUES (80)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.66
+  },
+  {
+   "seq": 8,
+   "conn": "c3",
+   "label": "c3 COMMIT RELEASE",
+   "sql": "COMMIT RELEASE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": null,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 9,
+   "conn": "c3",
+   "label": "c3 之后连接 id",
+   "sql": "SELECT CONNECTION_ID(), @@session.completion_type",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": "",
+   "rows": null,
+   "columns": null,
+   "warnings": null,
+   "duration_ms": 0.01
+  },
+  {
+   "seq": 10,
+   "conn": "c3",
+   "label": "c3 写入是否在新会话",
+   "sql": "INSERT INTO t VALUES (81)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": "",
+   "rows": null,
+   "columns": null,
+   "warnings": null,
+   "duration_ms": 0.01
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "c1 看 80/81",
+   "sql": "SELECT COUNT(*) FROM t WHERE a IN (80,81)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "线程数",
+   "sql": "SHOW STATUS LIKE 'Threads_connected'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "Threads_connected",
+     "1"
+    ]
+   ],
+   "columns": [
+    "Variable_name",
+    "Value"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.56
+  },
+  {
+   "seq": 13,
+   "conn": "c3",
+   "label": "c3 再次 COMMIT RELEASE(无事务)",
+   "sql": "COMMIT RELEASE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": "",
+   "rows": null,
+   "columns": null,
+   "warnings": null,
+   "duration_ms": 0.01
+  },
+  {
+   "seq": 14,
+   "conn": "c3",
+   "label": "c3 再查 id",
+   "sql": "SELECT CONNECTION_ID()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": "",
+   "rows": null,
+   "columns": null,
+   "warnings": null,
+   "duration_ms": 0.01
+  }
+ ]
+}

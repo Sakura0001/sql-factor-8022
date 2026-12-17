@@ -1,0 +1,433 @@
+{
+ "id": "15.7-RENAME-USER",
+ "name": "RENAME USER",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.1.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/rename-user.html",
+   "topic": "RENAME USER old_user TO new_user [, old_user TO new_user] ...；旧账户不存在或新账户已存在时报错；需全局 CREATE USER 或 mysql 系统库 UPDATE 权限；read_only 时还需 CONNECTION_ADMIN/SUPER；8.0.22 起重命名作为存储对象 DEFINER 的账户受保护（无 SET_USER_ID 报错，有则成功并带警告）；权限随账户迁移；不自动删除旧用户创建的对象"
+  },
+  {
+   "section": "8.2.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/account-names.html",
+   "topic": "账户名格式，省略 host 默认 %"
+  },
+  {
+   "section": "8.2.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/privilege-changes.html",
+   "topic": "权限变更生效时机"
+  }
+ ],
+ "syntax": "RENAME USER old_user TO new_user [, old_user TO new_user] ...；old_user/new_user 均为 'name' 或 'name'@'host'。",
+ "optional_items": [
+  {
+   "item": "多对 old_user TO new_user",
+   "meaning": "一次重命名多个账户，全成或全回滚",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.1.7"
+  },
+  {
+   "item": "host 部分",
+   "meaning": "省略为 %",
+   "range": "8.0.22 实测支持显式/省略",
+   "version": "8.0.22",
+   "source": "8.2.4"
+  },
+  {
+   "item": "orphan DEFINER 保护",
+   "meaning": "8.0.22 新增，受 SET_USER_ID 影响",
+   "range": "8.0.22 实测 4005/4006",
+   "version": "8.0.22",
+   "source": "15.7.1.7"
+  }
+ ],
+ "branches": [
+  {
+   "form": "RENAME USER old TO new",
+   "subject": "账户改名与权限迁移",
+   "preconditions": [
+    "旧账户存在",
+    "新账户不存在",
+    "root/有权限账户"
+   ],
+   "setup": [
+    "CREATE USER 'u3'@'localhost' IDENTIFIED BY 'x'"
+   ],
+   "action": "RENAME USER 'u3'@'localhost' TO 'u3b'@'localhost'",
+   "variations": [
+    {
+     "axis": "带权限改名",
+     "replace": "先 GRANT SELECT 再 RENAME，SHOW GRANTS FOR 新名显示原权限",
+     "kind": "单因素"
+    },
+    {
+     "axis": "旧名消失",
+     "replace": "SHOW GRANTS FOR 'pu'@'localhost' 报 1141",
+     "kind": "单因素"
+    },
+    {
+     "axis": "角色改名",
+     "replace": "RENAME USER 'rr'@'%' TO 'rr2'@'%' 成功，属性保持 ACCOUNT LOCK",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE USER 新名",
+    "旧名不存在",
+    "SHOW GRANTS 中权限跟随新名"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      60,
+      63
+     ],
+     "proves": "RENAME USER 'u3'@'localhost' TO 'u3b'@'localhost' 成功；SHOW CREATE USER 新名可见"
+    },
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      32,
+      33,
+      34
+     ],
+     "proves": "带 SET_USER_ID 等权限的 pu 改名为 pu2 后权限随迁；旧名 SHOW GRANTS 报 1141"
+    },
+    {
+     "run": "work/evidence/G1/accounts4.json",
+     "seq": [
+      19,
+      20,
+      21
+     ],
+     "proves": "角色 rr 可被 RENAME USER 改名为 rr2，保持 ACCOUNT LOCK"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-RENAME-USER#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "RENAME USER 旧不存在 / 新已存在",
+   "subject": "存在性错误",
+   "preconditions": [
+    "旧账户不存在或新账户已存在"
+   ],
+   "setup": [
+    "CREATE USER 'u3b'@'localhost'",
+    "CREATE USER 'u2'@'%'"
+   ],
+   "action": "RENAME USER 'u3'@'localhost' TO 'u3c'@'localhost'",
+   "variations": [
+    {
+     "axis": "新账户已存在",
+     "replace": "RENAME USER 'u3b'@'localhost' TO 'u2'@'%'（报 1396）",
+     "kind": "负例"
+    },
+    {
+     "axis": "旧账户不存在",
+     "replace": "RENAME USER 'nosuch'@'%' TO 'x'@'%'（报 1396）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "错误码 1396",
+    "原账户状态不变"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      61,
+      62
+     ],
+     "proves": "旧账户不存在与新账户已存在均报 1396；u3b 保留"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-RENAME-USER#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "RENAME USER 多对原子性",
+   "subject": "部分失败回滚",
+   "preconditions": [
+    "p1、p2 存在，nosuch 不存在"
+   ],
+   "setup": [
+    "CREATE USER 'p1'@'localhost'",
+    "CREATE USER 'p2'@'localhost'"
+   ],
+   "action": "RENAME USER 'p1'@'localhost' TO 'p1b'@'localhost', 'nosuch'@'localhost' TO 'x2'@'localhost'",
+   "variations": [
+    {
+     "axis": "成功多对",
+     "replace": "RENAME USER 'p1'@'localhost' TO 'p1b'@'localhost', 'p2'@'localhost' TO 'p2b'@'localhost'（成功）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "失败后确认",
+     "replace": "SHOW CREATE USER 'x1'@'localhost' 报 1396，p1b 未改名",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误码 1396",
+    "失败时其他对是否改名"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      37,
+      38,
+      39,
+      40,
+      41
+     ],
+     "proves": "多对改名成功；含不存在旧账户时整条报 1396 且 x1 未创建（回滚）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-RENAME-USER#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "RENAME USER 与存储对象 DEFINER（8.0.22）",
+   "subject": "orphan DEFINER 保护",
+   "preconditions": [
+    "账户被存储例程 DEFINER 引用",
+    "是否存在 SET_USER_ID"
+   ],
+   "setup": [
+    "CREATE USER 'od4'@'localhost'",
+    "CREATE DEFINER='od4'@'localhost' PROCEDURE d.r() SELECT 3"
+   ],
+   "action": "（无 SET_USER_ID）RENAME USER 'od4'@'localhost' TO 'od5'@'localhost'",
+   "variations": [
+    {
+     "axis": "无 SET_USER_ID",
+     "replace": "报 4006，账户保留，改名失败",
+     "kind": "版本边界"
+    },
+    {
+     "axis": "有 SET_USER_ID",
+     "replace": "（accounts5 中为 DROP 场景）成功并带 4005 警告",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误码 4006 / 警告 4005"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts5.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "存储例程 DEFINER 账户 od4 在无 SET_USER_ID 时 RENAME USER 报 4006，账户保留"
+    }
+   ],
+   "unknown": [
+    "有 SET_USER_ID 时的 RENAME USER 未单独执行（同批 DROP USER 场景已验证 4005 警告路径）"
+   ],
+   "branch_id": "15.7-RENAME-USER#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "RENAME USER 对象与对象归属",
+   "subject": "对象不自动迁移",
+   "preconditions": [
+    "账户被存储对象 DEFINER 引用"
+   ],
+   "setup": [],
+   "action": "RENAME USER（对象保留原 DEFINER）",
+   "variations": [
+    {
+     "axis": "对象保留",
+     "replace": "文档：不自动删除或改旧用户创建的对象/DEFINER，访问可能出错",
+     "kind": "单因素"
+    },
+    {
+     "axis": "DEFINER 改名后的执行",
+     "replace": "未执行以旧/新名执行例程",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE PROCEDURE 的 DEFINER 是否变化",
+    "以定义者身份执行是否报错"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 无 SET_USER_ID 时改名被阻止；有权限时未验证对象 DEFINER 是否仍指向旧名"
+   ],
+   "branch_id": "15.7-RENAME-USER#B5",
+   "citation": "candidate"
+  },
+  {
+   "form": "RENAME USER 权限与 read_only 环境",
+   "subject": "权限前提",
+   "preconditions": [
+    "需全局 CREATE USER 或 mysql 系统库 UPDATE 权限",
+    "read_only 时需 CONNECTION_ADMIN/SUPER"
+   ],
+   "setup": [],
+   "action": "RENAME USER 'a'@'%' TO 'b'@'%'",
+   "variations": [
+    {
+     "axis": "权限不足",
+     "replace": "未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "read_only",
+     "replace": "未执行",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "错误码"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 固定 root，权限/只读分支未测"
+   ],
+   "branch_id": "15.7-RENAME-USER#B6",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "存在性",
+   "normal": [
+    "旧存在且新不存在"
+   ],
+   "boundary": [
+    "新账户与旧账户同名（未测）"
+   ],
+   "abnormal": [
+    "旧不存在（1396）",
+    "新已存在（1396）"
+   ],
+   "note": "错误码均为 1396"
+  },
+  {
+   "axis": "数量与原子性",
+   "normal": [
+    "单对",
+    "多对"
+   ],
+   "boundary": [
+    "多对含不存在旧账户"
+   ],
+   "abnormal": [
+    "部分失败（整条回滚）"
+   ],
+   "note": "回滚已验证"
+  },
+  {
+   "axis": "账户类型",
+   "normal": [
+    "普通用户",
+    "角色"
+   ],
+   "boundary": [
+    "锁定账户",
+    "被 DEFINER 引用账户"
+   ],
+   "abnormal": [
+    "无 SET_USER_ID 改 DEFINER 账户（4006）"
+   ],
+   "note": "角色可改名且属性保持"
+  },
+  {
+   "axis": "权限与对象",
+   "normal": [
+    "无权限账户",
+    "带权限账户（权限随迁）"
+   ],
+   "boundary": [
+    "旧对象与 DEFINER 不自动改名"
+   ],
+   "abnormal": [
+    "以旧名 SHOW GRANTS 报 1141"
+   ],
+   "note": "对象归属变化未测"
+  },
+  {
+   "axis": "权限环境",
+   "normal": [
+    "root"
+   ],
+   "boundary": [
+    "read_only=ON"
+   ],
+   "abnormal": [
+    "无 CREATE USER/UPDATE 权限（未测）"
+   ],
+   "note": "权限分支仅文档"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE USER/DROP USER、GRANT/REVOKE、SHOW GRANTS、SHOW CREATE USER 组合",
+  "与存储对象 DEFINER、SET_USER_ID 交互",
+  "可与 mysql.user 表对照"
+ ],
+ "exclusive": [
+  "旧账户必须存在、新账户必须不存在",
+  "无 SET_USER_ID 时不能改名作为存储对象 DEFINER 的账户（4006）",
+  "不自动迁移/修改旧对象 DEFINER"
+ ],
+ "version_limits": [
+  "8.0.22 实测 RENAME USER 支持多对、角色改名、权限随迁",
+  "8.0.22 起 DEFINER 账户保护：无 SET_USER_ID 报 4006，有权限成功并带 4005 警告",
+  "手册未描述 8.0.23+ 新语法；未发现需排除项"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/accounts.json",
+   "work/evidence/G1/accounts3.json",
+   "work/evidence/G1/accounts4.json",
+   "work/evidence/G1/accounts5.json"
+  ],
+  "notes": "已验证改名、权限迁移、角色改名、存在性错误、多对原子性、DEFINER 保护；对象归属与权限环境未测"
+ },
+ "omissions": [
+  "未验证有 SET_USER_ID 时 RENAME 被引用账户的警告路径",
+  "未验证新名与旧名相同的行为",
+  "未验证无权限/read_only 分支",
+  "未验证改名后对象 DEFINER 实际指向"
+ ],
+ "next": [
+  "授予 SET_USER_ID 后验证 RENAME 的 4005 警告",
+  "改名后查询存储对象 DEFINER 与实际执行",
+  "测试 host 省略形式与非法名"
+ ],
+ "notes_for_integrator": "①权限随改名迁移，旧名立即不可查（SHOW GRANTS 1141）；②角色可用 RENAME USER 改名；③8.0.22 起作为存储对象 DEFINER 的账户：无 SET_USER_ID 报 4006，有权限成功并带 4005 警告；④对象 DEFINER 不自动更新。",
+ "card": {
+  "form": "RENAME USER old_user TO new_user [, old_user TO new_user] ...",
+  "aliases": "-",
+  "axes": "存在性=旧存在新不存在|旧不存在|新已存在；数量=单对|多对|含不存在；账户类型=普通用户|角色|DEFINER 引用账户；权限=无权限|带权限|有存储对象；权限环境=root|受限账户|read_only",
+  "variants": "把旧账户改为不存在或把新账户改为已存在，观察 1396；把单对改为多对并包含不存在旧账户，观察回滚；对带权限用户改名，用 SHOW GRANTS 观察权限迁移与旧名 1141；对角色改名观察属性保持；对 DEFINER 引用账户改名，观察 4006/4005",
+  "check": "SHOW CREATE USER 新旧名、SHOW GRANTS 新旧名、错误 1396、警告/错误 4005/4006、多对失败后的残留",
+  "limits": "旧账户必须存在、新账户必须不存在；需 CREATE USER 或 mysql 系统库 UPDATE 权限；read_only 需 CONNECTION_ADMIN/SUPER；不自动修改对象 DEFINER；8.0.22 DEFINER 保护"
+ }
+}

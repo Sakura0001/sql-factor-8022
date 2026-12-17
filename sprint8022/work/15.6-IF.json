@@ -1,0 +1,441 @@
+{
+ "id": "15.6-IF",
+ "name": "IF",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.6.5.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/if.html",
+   "topic": "IF search_condition THEN statement_list [ELSEIF ...] [ELSE ...] END IF 语法、ELSEIF/ELSE 可选、statement_list 不能为空、必须以 END IF 加分号结束、可嵌套、与 IF() 函数的区别"
+  },
+  {
+   "section": "15.6.7.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/signal.html",
+   "topic": "SIGNAL 可在 IF 分支内产生条件并由 DECLARE HANDLER 按类/具体条件捕获"
+  }
+ ],
+ "syntax": "IF search_condition THEN statement_list [ELSEIF search_condition THEN statement_list] ... [ELSE statement_list] END IF。条件为真执行对应分支；都不为真执行 ELSE；没有 ELSE 且都不为真时什么都不做；条件为 NULL 视为不成立；每个 statement_list 至少一条语句；必须写 END IF（后面还要有分号）；可以嵌套；ELSE IF（两个词）等价于 ELSE 后跟一个嵌套 IF，需要额外一个 END IF。",
+ "optional_items": [
+  {
+   "item": "search_condition",
+   "meaning": "分支条件",
+   "range": "可以是表达式、变量、子查询；NULL 视为不成立；除零等错误在条件位置不抛错而是得到非真结果",
+   "version": "8.0.22",
+   "source": "15.6.5.2"
+  },
+  {
+   "item": "ELSEIF",
+   "meaning": "追加条件分支",
+   "range": "可多个；必须写 THEN；写成 ELSE IF 会变成嵌套 IF，需要多一个 END IF",
+   "version": "8.0.22",
+   "source": "15.6.5.2"
+  },
+  {
+   "item": "ELSE",
+   "meaning": "兜底分支",
+   "range": "可省略；省略且条件都不成立时整块不执行任何语句",
+   "version": "8.0.22",
+   "source": "15.6.5.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "IF p > 0 THEN ... ELSEIF p = 0 THEN ... ELSE ... END IF",
+   "subject": "二路与多路条件分支",
+   "preconditions": [
+    "宿主是存储过程"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE pi1(p INT) BEGIN IF p > 0 THEN SET @r='pos'; ELSEIF p = 0 THEN SET @r='zero'; ELSE SET @r='neg'; END IF; END",
+   "variations": [
+    {
+     "axis": "分支",
+     "replace": "只有 IF ... END IF（无 ELSE）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分支",
+     "replace": "多个 ELSEIF",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "条件为 NULL（变量为 NULL / 字面量 NULL）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "条件是子查询",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "条件是 1/0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法",
+     "replace": "THEN 后为空 / 缺 END IF / 缺 THEN / ELSEIF 后缺 THEN",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "正数、零、负数分别命中 pos/zero/neg",
+    "无 ELSE 时条件不成立则整块不执行（@r 保持原值）",
+    "多个 ELSEIF 命中对应分支",
+    "条件为 NULL 走 ELSE 或 IS NULL 分支；字面量 NULL 走 ELSE",
+    "子查询条件可用；1/0 在条件位置不报错，走 ELSE",
+    "THEN 后为空、缺 END IF、缺 THEN、ELSEIF 缺 THEN 都报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/if.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      29,
+      37,
+      38,
+      39,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50
+     ],
+     "proves": "三路分支分别命中 pos/zero/neg；无 ELSE 时保持 untouched；NULL 条件走 isnull/else；多 ELSEIF 命中 c；子查询条件命中 has；1/0 条件不报错走 else；空 THEN、缺 END IF、缺 THEN、ELSEIF 缺 THEN 均 1064"
+    }
+   ],
+   "unknown": [
+    "未测：条件中包含子查询返回多行时的行为"
+   ],
+   "branch_id": "15.6-IF#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "IF n = m THEN ... ELSE IF n > m THEN ... ELSE ... END IF; END IF;",
+   "subject": "嵌套 IF 与 ELSE IF 两词写法",
+   "preconditions": [
+    "宿主是存储过程或函数"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE pi11(n INT, m INT) BEGIN IF n = m THEN SET @r='equals'; ELSE IF n > m THEN SET @r='greater'; ELSE SET @r='less'; END IF; END IF; END",
+   "variations": [
+    {
+     "axis": "写法",
+     "replace": "ELSEIF（一个词）配合单个 END IF",
+     "kind": "单因素"
+    },
+    {
+     "axis": "写法",
+     "replace": "ELSE IF 但只写一个 END IF",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "求值",
+     "replace": "用带副作用的条件验证 ELSEIF 短路",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ELSE IF 是 ELSE + 嵌套 IF，需要两个 END IF；三组取值分别得到 equals/greater/less",
+    "ELSE IF 只写一个 END IF 报 1064",
+    "ELSEIF 命中第一个条件后不再求值后续条件（@n=1）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/if.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      40,
+      41,
+      42
+     ],
+     "proves": "ELSE IF 两词写法可执行并得到 zero；只写一个 END IF 报 1064；嵌套 IF 三组取值 equals/greater/less；带副作用条件证明命中后短路（@n=1）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-IF#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "IF ... END IF 作为函数体 / 触发器体 / 事件体",
+   "subject": "不同宿主中的 IF 语句",
+   "preconditions": [
+    "宿主分别是函数、触发器、事件"
+   ],
+   "setup": [
+    "CREATE TABLE tif2(id INT PRIMARY KEY, a INT) ENGINE=InnoDB"
+   ],
+   "action": "CREATE FUNCTION fi1(n INT, m INT) RETURNS VARCHAR(20) DETERMINISTIC BEGIN DECLARE s VARCHAR(20); IF n > m THEN SET s = '>'; ELSEIF n = m THEN SET s = '='; ELSE SET s = '<'; END IF; RETURN CONCAT(n,' ',s,' ',m); END",
+   "variations": [
+    {
+     "axis": "宿主",
+     "replace": "CREATE TRIGGER ... BEGIN IF NEW.a < 0 THEN ... ELSEIF NEW.a > 10 THEN ... END IF; END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "CREATE EVENT ... DO BEGIN IF 1 THEN ... ELSE ... END IF; END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SET @r = IF(p>0,'fn-pos','fn-neg')（IF() 函数）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "在存储程序之外直接发送 IF 1 THEN ... END IF",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "函数体内 IF/ELSEIF/ELSE 拼出 '2 > 1'、'1 = 1'、'1 < 2'",
+    "触发器体内 IF 把负数改成 0、大于 10 截成 10、5 保持",
+    "事件体中的 IF 定义保存在 information_schema.EVENTS",
+    "IF() 函数与 IF 语句语法不同但可在同一过程里并存",
+    "存储程序之外单独发送 IF 语句报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/if.json",
+     "seq": [
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67
+     ],
+     "proves": "函数 IF 返回三种比较字符串；触发器 IF 改写为 0/10/5；事件体定义保存；IF() 函数对照返回 fn-pos；存储程序外单独 IF 报 1064"
+    }
+   ],
+   "unknown": [
+    "未测：事件被调度执行时 IF 的实际行为"
+   ],
+   "branch_id": "15.6-IF#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "IF 分支内 SIGNAL/RESIGNAL 与处理器的交互（候选）",
+   "subject": "IF/ELSEIF/ELSE 分支内 SIGNAL 后的处理器命中与流程",
+   "preconditions": [
+    "存储过程内 IF 与 DECLARE CONTINUE/EXIT HANDLER 组合"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE i_sig(p INT) BEGIN DECLARE CONTINUE HANDLER FOR SQLSTATE '45000' SET @isig=1; IF p=1 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='if'; ELSE SET @r='else'; END IF; SET @after=1; END",
+   "variations": [
+    {
+     "axis": "处理器",
+     "replace": "去掉 CONTINUE 处理器后 p=1 调用",
+     "kind": "单因素"
+    },
+    {
+     "axis": "动作",
+     "replace": "SIGNAL 后在同一分支继续写 SET @r=1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "在存储函数/触发器的 IF 分支内 SIGNAL",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "CONTINUE 处理器捕获后是否继续 IF 之后语句",
+    "无处理器时 CALL 是否 1644 并终止",
+    "信号后同分支语句是否不执行"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未执行：IF 分支内 SIGNAL 的处理器交互；仅据手册与过程内 SIGNAL 规则提出候选"
+   ],
+   "branch_id": "15.6-IF#B4",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "条件",
+   "normal": [
+    "比较表达式",
+    "变量",
+    "子查询"
+   ],
+   "boundary": [
+    "条件为 NULL"
+   ],
+   "abnormal": [
+    "1/0 条件不报错走 ELSE"
+   ],
+   "note": "NULL 视为不成立"
+  },
+  {
+   "axis": "分支",
+   "normal": [
+    "二路",
+    "多路 ELSEIF",
+    "无 ELSE"
+   ],
+   "boundary": [
+    "ELSE IF 两词写法"
+   ],
+   "abnormal": [
+    "空 THEN 1064",
+    "缺 END IF 1064",
+    "缺 THEN 1064"
+   ],
+   "note": "ELSE IF 需要额外 END IF"
+  },
+  {
+   "axis": "嵌套",
+   "normal": [
+    "单层",
+    "IF 内嵌 IF"
+   ],
+   "boundary": [
+    "IF 内嵌循环/块"
+   ],
+   "abnormal": [
+    "END IF 数量不匹配 1064"
+   ],
+   "note": "每个 IF 必须有自己的 END IF"
+  },
+  {
+   "axis": "求值",
+   "normal": [
+    "按顺序求值",
+    "命中后短路"
+   ],
+   "boundary": [
+    "带副作用条件"
+   ],
+   "abnormal": [
+    "无 ELSE 且条件不成立时什么都不做"
+   ],
+   "note": "后续 ELSEIF 不再求值"
+  },
+  {
+   "axis": "宿主",
+   "normal": [
+    "存储过程",
+    "存储函数",
+    "触发器",
+    "事件"
+   ],
+   "boundary": [
+    "事件仅保存定义"
+   ],
+   "abnormal": [
+    "存储程序之外 1064"
+   ],
+   "note": "IF 语句只能出现在存储程序体内"
+  }
+ ],
+ "combinable": [
+  "与 CASE、LOOP/WHILE/REPEAT 组合（分支内放循环）",
+  "与 DECLARE 局部变量、SELECT ... INTO 组合",
+  "与 IF() 函数对照（表达式 vs 语句）",
+  "与 SHOW CREATE PROCEDURE / information_schema.ROUTINES / EVENTS 组合核对定义文本",
+  "与 SIGNAL/DECLARE HANDLER 组合：IF 分支内 SIGNAL 后由处理器捕获或终止过程（待实测）"
+ ],
+ "exclusive": [
+  "IF 语句必须以 END IF 结束，且 END IF 后要有分号",
+  "statement_list 不能为空",
+  "IF 语句与 IF() 函数是两套语法",
+  "ELSE IF 是 ELSE + 嵌套 IF，不是 ELSEIF 的另一种拼写"
+ ],
+ "version_limits": [
+  "8.0.22 中条件位置的 1/0 不抛 1365，而是得到非真结果走 ELSE（与赋值场景不同）",
+  "8.0.22 中 IF 条件为 NULL 时视为不成立"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S2/if.json",
+   "work/evidence/F2/signal.json"
+  ],
+  "notes": "已实测：三路分支、无 ELSE、NULL 条件、子查询条件、除零条件、多 ELSEIF、ELSE IF 两词写法与 END IF 数量、嵌套、求值短路、函数/触发器/事件宿主、IF() 函数对照、存储程序外 1064。未实测：条件中子查询返回多行、事件实际调度"
+ },
+ "omissions": [
+  "未展开：IF 条件中子查询返回多行或报错的行为",
+  "未展开：IF 分支内语句抛错与处理器的交互",
+  "未展开：事件被调度执行时的 IF 行为",
+  "未测：IF 分支内 SIGNAL/RESIGNAL 与处理器的交互（候选分支）"
+ ],
+ "next": [
+  "补测 IF 条件子查询返回多行时的错误码",
+  "补测 IF 分支内 SIGNAL/报错与 DECLARE HANDLER 的交互"
+ ],
+ "notes_for_integrator": "-",
+ "card": {
+  "form": "IF 条件 THEN 语句 [ELSEIF ...] [ELSE ...] END IF",
+  "aliases": "IF STATEMENT",
+  "axes": "条件=真|假|NULL|子查询|除零；分支=二路|多路 ELSEIF|无 ELSE|ELSE IF 两词；嵌套=单层|多层；语法=END IF 齐全|缺 END IF|缺 THEN|空 THEN；宿主=过程|函数|触发器|事件|程序之外",
+  "variants": "改变条件，对比真、假、NULL 与除零；改变分支，对比二路、多路与无 ELSE；改变写法，对比 ELSEIF 与 ELSE IF 的 END IF 数量；改变宿主，对比过程、函数、触发器与事件",
+  "check": "检查命中分支、会话变量取值、条件求值次数、错误码 1064、定义文本是否保留",
+  "limits": "存储程序内使用；statement_list 不能为空；IF 语句与 IF() 函数不可互换；事件仅验证定义"
+ }
+}

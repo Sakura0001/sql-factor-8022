@@ -1,0 +1,645 @@
+{
+ "id": "15.1-ALTER-EVENT",
+ "name": "ALTER EVENT",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.1.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/alter-event.html",
+   "topic": "ALTER EVENT 的可改特征、RENAME TO、跨库改名与调度表达式限制"
+  },
+  {
+   "section": "15.1.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-event.html",
+   "topic": "ON SCHEDULE / ON COMPLETION / ENABLE|DISABLE 子句的完整语法（ALTER 与 CREATE 相同）"
+  }
+ ],
+ "syntax": "ALTER [DEFINER = user] EVENT event_name [ON SCHEDULE schedule] [ON COMPLETION [NOT] PRESERVE] [RENAME TO new_event_name] [ENABLE | DISABLE | DISABLE ON SLAVE] [COMMENT 'string'] [DO event_body]；schedule 形如 AT timestamp [+ INTERVAL n unit] 或 EVERY interval [STARTS timestamp] [ENDS timestamp]。各子句语法与 CREATE EVENT 完全相同；只写要改的子句，未写的保持原值。执行成功者成为该事件的新 DEFINER。需要所在库的 EVENT 权限（跨库改名需同时有旧库与新库的 EVENT 权限）。",
+ "optional_items": [
+  {
+   "item": "DEFINER = user",
+   "meaning": "指定事件的定义者",
+   "range": "省略时执行者成为新 definer",
+   "version": "8.0.22",
+   "source": "15.1.3"
+  },
+  {
+   "item": "ON SCHEDULE schedule",
+   "meaning": "改调度：AT 一次性或 EVERY 周期，可带 STARTS/ENDS",
+   "range": "表达式可用内置函数与用户变量；不允许存储例程、可加载函数、表引用，允许 SELECT FROM DUAL",
+   "version": "8.0.22",
+   "source": "15.1.3"
+  },
+  {
+   "item": "ON COMPLETION [NOT] PRESERVE",
+   "meaning": "一次性事件执行后是否保留",
+   "range": "PRESERVE / NOT PRESERVE",
+   "version": "8.0.22",
+   "source": "15.1.3"
+  },
+  {
+   "item": "RENAME TO new_event_name",
+   "meaning": "改名；可用 db.event 形式跨库移动",
+   "range": "同名报 1551；没有独立的 RENAME EVENT 语句",
+   "version": "8.0.22",
+   "source": "15.1.3"
+  },
+  {
+   "item": "ENABLE | DISABLE | DISABLE ON SLAVE",
+   "meaning": "事件状态",
+   "range": "information_schema.EVENTS.STATUS 分别显示 ENABLED / DISABLED / SLAVESIDE_DISABLED",
+   "version": "8.0.22",
+   "source": "15.1.3"
+  },
+  {
+   "item": "COMMENT 'string'",
+   "meaning": "事件注释",
+   "range": "字符串",
+   "version": "8.0.22",
+   "source": "15.1.3"
+  },
+  {
+   "item": "DO event_body",
+   "meaning": "事件体",
+   "range": "可含复合语句；DO 体里再写 ALTER EVENT 语法上成功但调度执行时会失败",
+   "version": "8.0.22",
+   "source": "15.1.3"
+  }
+ ],
+ "branches": [
+  {
+   "form": "ALTER EVENT e1 DISABLE",
+   "subject": "事件 d.e1 的状态",
+   "preconditions": [
+    "event_scheduler=OFF（不触发执行）",
+    "e1 已存在"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(a INT)",
+    "SET @@global.event_scheduler=OFF",
+    "CREATE EVENT e1 ON SCHEDULE EVERY 6 HOUR COMMENT 'c0' DO UPDATE t SET a=a+1"
+   ],
+   "action": "ALTER EVENT e1 DISABLE",
+   "variations": [
+    {
+     "axis": "状态",
+     "replace": "ALTER EVENT e1 ENABLE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "ALTER EVENT e1 DISABLE ON SLAVE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "属性",
+     "replace": "ALTER EVENT e1 COMMENT 'c1'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "information_schema.EVENTS.STATUS（实测 DISABLED / ENABLED / SLAVESIDE_DISABLED）",
+    "EVENT_COMMENT 是否随之变化",
+    "未写的子句是否保持原值（实测改 COMMENT 不影响 STATUS）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-event-chars.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      15,
+      16,
+      41,
+      42
+     ],
+     "proves": "DISABLE/ENABLE/DISABLE ON SLAVE 分别把 EVENTS.STATUS 改为 DISABLED/ENABLED/SLAVESIDE_DISABLED；改 COMMENT 不影响状态；SHOW CREATE EVENT 反映 DEFINER、时区与 sql_mode"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-EVENT#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER EVENT e1 ON SCHEDULE AT CURRENT_TIMESTAMP + INTERVAL 1 DAY",
+   "subject": "事件 d.e1 的调度",
+   "preconditions": [
+    "e1 为 EVERY 6 HOUR 的周期事件"
+   ],
+   "setup": [
+    "CREATE EVENT e1 ON SCHEDULE EVERY 6 HOUR COMMENT 'c0' DO UPDATE t SET a=a+1"
+   ],
+   "action": "ALTER EVENT e1 ON SCHEDULE AT CURRENT_TIMESTAMP + INTERVAL 1 DAY",
+   "variations": [
+    {
+     "axis": "调度类型",
+     "replace": "ON SCHEDULE EVERY 12 HOUR STARTS CURRENT_TIMESTAMP + INTERVAL 4 HOUR",
+     "kind": "单因素"
+    },
+    {
+     "axis": "调度表达式",
+     "replace": "ON SCHEDULE AT @ts（用户变量）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "调度表达式",
+     "replace": "ON SCHEDULE AT (SELECT p())（引用存储过程）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "EVENTS.EVENT_TYPE（ONE TIME / RECURRING）、EXECUTE_AT、INTERVAL_VALUE、INTERVAL_FIELD",
+    "用户变量是否被求值（实测 EXECUTE_AT 取到具体时间）",
+    "引用存储例程是否报 1235（实测）",
+    "非法间隔单位报 1064（实测）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-event-chars.json",
+     "seq": [
+      13,
+      14,
+      19,
+      20,
+      34,
+      35,
+      37,
+      38,
+      39,
+      40
+     ],
+     "proves": "AT 改成 ONE TIME 且 EXECUTE_AT 非空；EVERY 12 HOUR 改回 RECURRING；非法单位 1064；SELECT NOW() 允许；引用存储过程 p() 报 1235；用户变量 @ts 被求值"
+    }
+   ],
+   "unknown": [
+    "ENDS 子句与 STARTS/ENDS 组合未单独实测"
+   ],
+   "branch_id": "15.1-ALTER-EVENT#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER EVENT e1 RENAME TO e2",
+   "subject": "事件名与所属库",
+   "preconditions": [
+    "e1 存在",
+    "跨库改名需目标库存在"
+   ],
+   "setup": [
+    "CREATE EVENT e1 ON SCHEDULE EVERY 6 HOUR DO SELECT 1",
+    "CREATE DATABASE d2"
+   ],
+   "action": "ALTER EVENT e1 RENAME TO e2",
+   "variations": [
+    {
+     "axis": "目标名",
+     "replace": "ALTER EVENT e2 RENAME TO e2（同名）",
+     "kind": "边界"
+    },
+    {
+     "axis": "所属库",
+     "replace": "ALTER EVENT d.e2 RENAME TO d2.e2（跨库）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "EVENTS 中的 EVENT_NAME / EVENT_SCHEMA（实测 d.e1 → d.e2 → d2.e2）",
+    "同名是否报 1551 Same old and new event name（实测）",
+    "改名后定义与状态是否保持"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-event-chars.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "改名后 EVENTS 中只剩 e2；同名报 1551；跨库改名后 EVENT_SCHEMA 变为 d2"
+    }
+   ],
+   "unknown": [
+    "跨库改名时缺少目标库 EVENT 权限的行为未测（需要非 root 账号）"
+   ],
+   "branch_id": "15.1-ALTER-EVENT#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER EVENT nosuch ON SCHEDULE EVERY '2:3' DAY_HOUR",
+   "subject": "不存在的事件",
+   "preconditions": [
+    "当前库 d 中无 nosuch"
+   ],
+   "setup": [
+    "USE d"
+   ],
+   "action": "ALTER EVENT nosuch ON SCHEDULE EVERY '2:3' DAY_HOUR",
+   "variations": [
+    {
+     "axis": "库限定",
+     "replace": "ALTER EVENT d.nosuch DISABLE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "子句",
+     "replace": "ALTER EVENT d2.e2（不带任何子句）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "错误码与消息（实测 1539 Unknown event 'nosuch'；手册示例写的是 1517）",
+    "不带任何子句报 1064（实测）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-event-chars.json",
+     "seq": [
+      31,
+      32,
+      33
+     ],
+     "proves": "8.0.22 实测未知事件报 1539；不带任何子句的 ALTER EVENT 报 1064"
+    },
+    {
+     "run": "work/evidence/R1/B-admin/alter-event-br4.json",
+     "seq": [
+      6,
+      7,
+      8
+     ],
+     "proves": "独立复测显式断言：未知事件（ON SCHEDULE 与 d.nosuch DISABLE 两种形式）均报 1539 Unknown event；不带任何子句报 1064。（原 expected_errno=1517 已更正为 1539）"
+    }
+   ],
+   "unknown": [],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/C/alter-event-chars.json",
+      "seq": 31,
+      "role": "target",
+      "expected": "expect_errno=1517",
+      "actual": "errno=1539，message=\"Unknown event 'nosuch'\"，warnings=[['Error',1539,\"Unknown event 'nosuch'\"]]",
+      "disposition": "expected_errno_corrected",
+      "basis": "官方手册 15.1.3 示例写 1517（旧 expected 沿用）；原 run 第 31 步 8.0.22 实测 1539；本轮 alter-event-br4.json 第 6/7 步对 ON SCHEDULE 与 d.nosuch DISABLE 两种写法显式 expect_errno=1539 且 errno_ok=true，第 8 步空子句 1064。分支文字已写 1539，无需改。",
+      "recheck": {
+       "run": "work/evidence/R1/B-admin/alter-event-br4.json",
+       "seq": [
+        6,
+        7
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.1-ALTER-EVENT#B4",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-event-chars.json",
+      "seq": 31
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-admin/alter-event-br4.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R1/B-admin/alter-event-br4.json",
+      "seq": 7
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "ALTER EVENT nosuch ON SCHEDULE EVERY '2:3' DAY_HOUR"
+    ]
+   }
+  },
+  {
+   "form": "ALTER EVENT e1 ON SCHEDULE EVERY 12 HOUR DISABLE COMMENT 'c2' DO SELECT 1",
+   "subject": "一条语句改多个特征",
+   "preconditions": [
+    "e1 存在"
+   ],
+   "setup": [
+    "CREATE EVENT e1 ON SCHEDULE EVERY 6 HOUR COMMENT 'c0' DO UPDATE t SET a=a+1"
+   ],
+   "action": "ALTER EVENT e1 ON SCHEDULE EVERY 12 HOUR STARTS CURRENT_TIMESTAMP + INTERVAL 4 HOUR DISABLE COMMENT 'c2' DO SELECT 1",
+   "variations": [
+    {
+     "axis": "保留",
+     "replace": "ALTER EVENT e1 ON COMPLETION PRESERVE / NOT PRESERVE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "定义者",
+     "replace": "ALTER DEFINER = CURRENT_USER EVENT e1 COMMENT 'c3'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "事件体",
+     "replace": "ALTER EVENT e1 DO TRUNCATE TABLE t",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "EVENTS 中 INTERVAL_VALUE、STATUS、COMMENT、EVENT_DEFINITION 是否全部按新值",
+    "ON_COMPLETION 字段（实测 PRESERVE / NOT PRESERVE）",
+    "DEFINER 是否为执行者（实测 root@localhost）",
+    "DO 体是否整体替换（实测 EVENT_DEFINITION 变为 TRUNCATE TABLE t）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-event-chars.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      43,
+      44
+     ],
+     "proves": "多子句一次改齐调度、状态、注释与事件体；ON COMPLETION 可来回切换；DEFINER 子句生效且 DEFINER 为 root@localhost"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-EVENT#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER EVENT e2 DO ALTER EVENT d2.e2 DISABLE",
+   "subject": "事件体中嵌套 ALTER EVENT",
+   "preconditions": [
+    "e2 存在",
+    "event_scheduler=OFF，不实际执行"
+   ],
+   "setup": [
+    "CREATE EVENT e2 ON SCHEDULE EVERY 6 HOUR DO SELECT 1"
+   ],
+   "action": "ALTER EVENT e2 DO ALTER EVENT d2.e2 DISABLE",
+   "variations": [
+    {
+     "axis": "事件体",
+     "replace": "DO BEGIN ... END 复合语句",
+     "kind": "单因素候选"
+    }
+   ],
+   "observe": [
+    "语句是否成功（实测成功，EVENT_DEFINITION 记录嵌套语句）",
+    "调度执行时是否失败（手册：执行时报错；未测，因 event_scheduler=OFF）"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-event-chars.json",
+     "seq": [
+      45,
+      46
+     ],
+     "proves": "嵌套 ALTER EVENT 的 DO 体被接受并写入 EVENTS.EVENT_DEFINITION；未验证调度执行时的失败"
+    }
+   ],
+   "unknown": [
+    "调度执行时的失败行为未测（需要开启事件调度器并等待触发）"
+   ],
+   "branch_id": "15.1-ALTER-EVENT#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER EVENT ev ON SCHEDULE EVERY 2 HOUR STARTS CURRENT_TIMESTAMP + INTERVAL 1 HOUR ENDS CURRENT_TIMESTAMP + INTERVAL 1 DAY DISABLE",
+   "subject": "STARTS/ENDS 组合、ON COMPLETION 切换、跨库改名与 DO 体修改",
+   "preconditions": [
+    "事件调度器为 ON",
+    "事件 ev 存在于 d"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE DATABASE d2",
+    "CREATE EVENT ev ON SCHEDULE EVERY 1 DAY DO SELECT 1"
+   ],
+   "action": "ALTER EVENT ev ON SCHEDULE EVERY 2 HOUR STARTS CURRENT_TIMESTAMP + INTERVAL 1 HOUR ENDS CURRENT_TIMESTAMP + INTERVAL 1 DAY DISABLE",
+   "variations": [
+    {
+     "axis": "调度",
+     "replace": "ALTER EVENT ev ON SCHEDULE EVERY 2 HOUR STARTS ... ENDS ... DISABLE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "完成",
+     "replace": "ALTER EVENT ev ON COMPLETION PRESERVE ENABLE COMMENT 'c1' DO SELECT 2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "完成",
+     "replace": "ALTER EVENT ev ON COMPLETION NOT PRESERVE DISABLE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "跨库改名",
+     "replace": "ALTER EVENT ev RENAME TO d2.ev2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "事件体",
+     "replace": "ALTER EVENT d2.ev2 DO SELECT 9",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不存在",
+     "replace": "ALTER EVENT d2.nosuch DISABLE",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "STARTS/ENDS 同句设置成功，SHOW CREATE EVENT 显示 EVERY 2 HOUR STARTS '...' ENDS '...' ON COMPLETION NOT PRESERVE DISABLE COMMENT 'c1' DO SELECT 9",
+    "ON COMPLETION PRESERVE/NOT PRESERVE 可在后续 ALTER 中切换；ENABLE/DISABLE 与 COMMENT 同句生效",
+    "跨库改名 ALTER EVENT ev RENAME TO d2.ev2 成功，SHOW EVENTS FROM d2 可见",
+    "ALTER EVENT d2.ev2 DO SELECT 9 修改事件体成功，SHOW CREATE EVENT 中 DO 变为 SELECT 9",
+    "不存在的事件报 1539 Unknown event 'nosuch'"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/ddl-object-gaps.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "seq 29-30 建立事件；seq 31 证明 STARTS/ENDS 设置；seq 32-33 证明 ON COMPLETION/ENABLE/COMMENT 切换；seq 34-36 证明跨库改名与事件体修改；seq 37 的 SHOW CREATE EVENT 反映全部定义；seq 38 证明不存在报 1539"
+    }
+   ],
+   "unknown": [
+    "事件在调度器实际触发时的执行失败与日志行为未测",
+    "跨库改名时非特权账号所需 EVENT 权限未测",
+    "ENDS 已过期时的事件状态（DISABLE/ON COMPLETION）未测"
+   ],
+   "branch_id": "15.1-ALTER-EVENT#B7",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "被改特征",
+   "normal": [
+    "ON SCHEDULE",
+    "ENABLE/DISABLE",
+    "COMMENT",
+    "DO 体",
+    "ON COMPLETION"
+   ],
+   "boundary": [
+    "RENAME TO 同名",
+    "DEFINER"
+   ],
+   "abnormal": [
+    "不带任何子句",
+    "未知事件",
+    "非法间隔单位"
+   ],
+   "note": "未写的子句保持原值"
+  },
+  {
+   "axis": "调度",
+   "normal": [
+    "AT",
+    "EVERY",
+    "EVERY + STARTS"
+   ],
+   "boundary": [
+    "用户变量 @ts",
+    "SELECT NOW() 子查询"
+   ],
+   "abnormal": [
+    "引用存储例程或可加载函数",
+    "引用表"
+   ],
+   "note": "调度表达式可用内置函数与用户变量，不可用存储例程/表"
+  },
+  {
+   "axis": "状态",
+   "normal": [
+    "ENABLED",
+    "DISABLED"
+   ],
+   "boundary": [
+    "SLAVESIDE_DISABLED"
+   ],
+   "abnormal": [
+    "只读库中的事件执行"
+   ],
+   "note": "DISABLE ON SLAVE 对应 SLAVESIDE_DISABLED"
+  },
+  {
+   "axis": "对象位置",
+   "normal": [
+    "当前库事件",
+    "显式库事件"
+   ],
+   "boundary": [
+    "跨库 RENAME TO"
+   ],
+   "abnormal": [
+    "目标库不存在",
+    "缺 EVENT 权限"
+   ],
+   "note": "跨库改名需两个库的 EVENT 权限"
+  },
+  {
+   "axis": "变更后状态",
+   "normal": [
+    "EVENTS 视图与 SHOW CREATE EVENT 一致"
+   ],
+   "boundary": [
+    "改调度后 EXECUTE_AT / INTERVAL_* 字段变化"
+   ],
+   "abnormal": [
+    "事件体引用已删除对象"
+   ],
+   "note": "调度修改与实际触发分开观察"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE EVENT / DROP EVENT 组合观察生命周期",
+  "可与 information_schema.EVENTS、SHOW CREATE EVENT 对照",
+  "可与 event_scheduler、时区、sql_mode 组合"
+ ],
+ "exclusive": [
+  "没有 RENAME EVENT 语句，改名只能用 ALTER EVENT ... RENAME TO",
+  "调度表达式不能引用存储例程、可加载函数与表",
+  "DO 体中嵌套 ALTER EVENT 语法可接受但执行时失败"
+ ],
+ "version_limits": [
+  "8.0.22 中 ALTER EVENT 只能改特征，不能改事件体以外的其它已不存在项；改名/跨库移动均通过 RENAME TO",
+  "执行成功的 ALTER EVENT 使执行者成为该事件的新 definer",
+  "DISABLE ON SLAVE 用于复制拓扑中标记来自源端但不在副本执行的事件",
+  "8.0.22 允许 ALTER EVENT 通过 RENAME TO 跨库改名（实测 d.ev → d2.ev2）",
+  "ON COMPLETION PRESERVE/NOT PRESERVE、STARTS/ENDS、ENABLE/DISABLE、COMMENT、DO 均可在 ALTER EVENT 中修改"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/C/alter-event-chars.json",
+   "work/evidence/C2/ddl-object-gaps.json"
+  ],
+  "notes": "已实测状态、注释、调度类型、事件体、ON COMPLETION、改名与跨库改名、未知事件、非法调度表达式；未测事件真正被调度执行、权限与复制语义。手册示例写未知事件为 1517，8.0.22 实测为 1539 C2 补充：STARTS/ENDS 组合、ON COMPLETION PRESERVE/NOT PRESERVE 切换、跨库 RENAME TO、DO 体修改与不存在 1539。"
+ },
+ "omissions": [
+  "未展开：ENDS 子句、复合语句事件体",
+  "未展开：开启 event_scheduler 后事件实际触发的观察",
+  "未展开：权限不足时的报错",
+  "未测事件调度器实际触发时的执行与失败行为",
+  "未测非特权账号跨库改名的权限"
+ ],
+ "next": [
+  "在开启事件调度器的隔离实例上验证调度与 ON COMPLETION PRESERVE 的实际效果",
+  "复核手册 1517 与实测 1539 的差异",
+  "开启事件调度器并等待触发，核对 ALTER EVENT 后实际执行体与时间",
+  "构造 ENDS 过期后的事件状态"
+ ],
+ "notes_for_integrator": "手册 15.1.3 的示例写 ERROR 1517，8.0.22 实测为 1539 Unknown event；建议以实测为准并在 source 中标注 C2 补 STARTS/ENDS、ON COMPLETION 切换、跨库改名与 DO 修改证据。",
+ "card": {
+  "form": "ALTER [DEFINER=user] EVENT e [ON SCHEDULE 调度] [ON COMPLETION] [RENAME TO e2] [状态] [COMMENT] [DO 体]",
+  "aliases": "-",
+  "axes": "调度=AT|EVERY|EVERY+STARTS|ENDS；状态=ENABLE|DISABLE|DISABLE ON SLAVE；变更=事件体|名称|跨库名|COMMENT|ON COMPLETION|DEFINER；负例=未知事件|空子句|非法间隔单位|引用存储例程",
+  "variants": "禁用事件后由一次性改成周期性并读 EVENTS 字段；仅改事件名与替换 DO 体对照；把调度表达式换成用户变量或存储过程调用观察是否被拒",
+  "check": "比较 information_schema.EVENTS 的名称、状态、时区、定义、EXECUTE_AT/INTERVAL_* 与 SHOW CREATE EVENT",
+  "limits": "定义修改与实际调度分开，默认使用禁用事件；调度表达式不可用存储例程与表；未知事件实测报 1539"
+ }
+}

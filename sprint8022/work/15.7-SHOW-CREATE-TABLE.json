@@ -1,0 +1,596 @@
+{
+ "id": "15.7-SHOW-CREATE-TABLE",
+ "name": "SHOW CREATE TABLE",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.7.7.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-create-table.html",
+   "topic": "SHOW CREATE TABLE tbl_name；返回创建该表的 CREATE TABLE 语句；需要对该表有某种权限；对视图同样有效；8.0.16 起显示 CHECK 约束且全部以表级约束形式输出；标识符是否加引号取决于 sql_quote_show_create；改存储引擎时不适用的表选项会保留在定义里；严格模式关闭时 SHOW CREATE TABLE 显示的是 CREATE TABLE 里指定的行格式；8.0.30 起默认包含生成的不可见主键"
+  },
+  {
+   "section": "7.1.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/server-system-variables.html",
+   "topic": "sql_quote_show_create 控制输出中表名与列名是否加引号"
+  },
+  {
+   "section": "15.1.20.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/invisible-columns.html",
+   "topic": "不可见列（8.0.23 起）在 SHOW CREATE TABLE 中以 /*!80023 INVISIBLE */ 版本注释输出"
+  },
+  {
+   "section": "15.1.20.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/generated-invisible-primary-keys.html",
+   "topic": "生成的不可见主键与 show_gipk_in_create_table_and_information_schema（8.0.30 起）"
+  }
+ ],
+ "syntax": "SHOW CREATE TABLE tbl_name。表名可写成 db.tbl；对视图返回 View / Create View / character_set_client / collation_connection 四列；不接受 LIKE、WHERE、多名称、db.t.t（实测 1064）。",
+ "optional_items": [
+  {
+   "item": "tbl_name",
+   "meaning": "表名，可带库名限定",
+   "range": "表不存在 1146；库不存在 1049；名称按调用时写法回显（大写 T2 仍输出 `T2`）",
+   "version": "8.0.22",
+   "source": "15.7.7.10"
+  },
+  {
+   "item": "sql_quote_show_create",
+   "meaning": "控制输出中的反引号",
+   "range": "=0 时表名、列名、索引名都不加反引号；=1 时全部加",
+   "version": "8.0.22",
+   "source": "7.1.8"
+  },
+  {
+   "item": "AUTO_INCREMENT=N",
+   "meaning": "输出当前自增计数",
+   "range": "计数大于 1 时输出；TRUNCATE 之后不再输出；与 information_schema.TABLES.AUTO_INCREMENT 一致",
+   "version": "8.0.22",
+   "source": "15.7.7.10"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW CREATE TABLE t2",
+   "subject": "简单 InnoDB 表 t2（id INT PRIMARY KEY, s CHAR(60)）",
+   "preconditions": [
+    "表已创建；记录 @@sql_quote_show_create、@@sql_mode、@@lower_case_table_names"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE d.t2(id INT PRIMARY KEY, s CHAR(60)) ENGINE=InnoDB"
+   ],
+   "action": "SHOW CREATE TABLE t2",
+   "variations": [
+    {
+     "axis": "限定",
+     "replace": "SHOW CREATE TABLE d.t2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限定",
+     "replace": "SHOW CREATE TABLE d2.t（另一个库的同名表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称大小写",
+     "replace": "SHOW CREATE TABLE T2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称",
+     "replace": "SHOW CREATE TABLE `my-tbl`（需引用的表名）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "SHOW CREATE TABLE nosuchtbl / nosuchdb.t2",
+     "kind": "边界"
+    },
+    {
+     "axis": "子句",
+     "replace": "不写表名 / 两个表名 / d.t2.t / LIKE / WHERE",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "输出 2 列：Table、Create Table；文本为多行 CREATE TABLE，带 2 空格缩进的列定义与表选项",
+    "表选项形如 ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci",
+    "限定名与不限定名输出一致；另一个库的同名表输出另一份定义",
+    "表名按调用时写法回显（T2 输出 `T2`），本实例 lower_case_table_names=2",
+    "表不存在 1146；库不存在 1049；其余非法写法 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-create-table.json",
+     "seq": [
+      23,
+      24,
+      26,
+      27,
+      28,
+      29,
+      41,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+     ],
+     "proves": "2 列输出与表选项文本；限定名与异库同名表；需引用表名；大写表名回显；1146/1049/1064 矩阵"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-CREATE-TABLE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW CREATE TABLE t（富定义表）",
+   "subject": "包含自增、注释、列级排序规则、ON UPDATE 时间戳、虚拟/存储生成列、表达式默认值、唯一键、隐藏索引、复合索引的表",
+   "preconditions": [
+    "表 d.t 按下列定义创建"
+   ],
+   "setup": [
+    "CREATE TABLE d.t(id INT NOT NULL AUTO_INCREMENT PRIMARY KEY COMMENT 'pk', a INT NOT NULL DEFAULT 5, b VARCHAR(20) COLLATE utf8mb4_bin COMMENT 'cb', c TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, e INT GENERATED ALWAYS AS (a+1) VIRTUAL, f INT GENERATED ALWAYS AS (a+2) STORED, g INT DEFAULT (a+10), h INT, UNIQUE KEY uk_g (g), KEY idx_h (h) INVISIBLE, KEY idx_ab (a,b)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+   ],
+   "action": "SHOW CREATE TABLE t",
+   "variations": [
+    {
+     "axis": "约束",
+     "replace": "SHOW CREATE TABLE ck（列级 CHECK + 表级 CHECK + NOT ENFORCED）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分区",
+     "replace": "SHOW CREATE TABLE pt（RANGE 分区）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "索引",
+     "replace": "SHOW CREATE TABLE ft（FULLTEXT 索引）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "外键",
+     "replace": "SHOW CREATE TABLE child（外键 + 自动生成的 KEY）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "SHOW CREATE TABLE e1（InnoDB 改 MyISAM 后保留 ROW_FORMAT=COMPACT）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "变更",
+     "replace": "ALTER TABLE t2 ADD COLUMN z INT NOT NULL DEFAULT 0 FIRST 后再看输出",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "列定义按定义顺序输出，ALTER ADD ... FIRST 后新列排在最前",
+    "生成列输出 GENERATED ALWAYS AS ((`a` + 1)) VIRTUAL / STORED，表达式默认值输出 DEFAULT ((`a` + 10))",
+    "列级排序规则输出 varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin，注释输出 COMMENT 'cb'",
+    "隐藏索引输出 KEY `idx_h` (`h`) /*!80000 INVISIBLE */，SHOW INDEX 的 Visible 列对应为 NO",
+    "CHECK 约束一律以表级 CONSTRAINT 输出并自动命名 ck_chk_1/2/3；NOT ENFORCED 输出为 /*!80016 NOT ENFORCED */",
+    "分区输出 /*!50100 PARTITION BY RANGE (...) */；外键输出 CONSTRAINT ... FOREIGN KEY ... ON DELETE CASCADE 及自动 KEY",
+    "改引擎后不适用的 ROW_FORMAT=COMPACT 仍保留在表选项里"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-create-table.json",
+     "seq": [
+      25,
+      37,
+      38,
+      39,
+      40,
+      43,
+      58,
+      59,
+      62
+     ],
+     "proves": "富定义表的完整输出文本；CHECK 自动命名与 /*!80016 NOT ENFORCED */；分区与 FULLTEXT；外键；引擎变更保留 ROW_FORMAT；ALTER 后列顺序；SHOW INDEX 的 Visible=NO 与输出的 INVISIBLE 注释对应"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-CREATE-TABLE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW CREATE TABLE v（视图）与 SHOW CREATE TABLE information_schema.TABLES",
+   "subject": "视图对象的输出形态",
+   "preconditions": [
+    "视图 d.v 已创建"
+   ],
+   "setup": [
+    "CREATE VIEW d.v AS SELECT id, a FROM d.t"
+   ],
+   "action": "SHOW CREATE TABLE v",
+   "variations": [
+    {
+     "axis": "引用",
+     "replace": "sql_quote_show_create=0 时同一视图的输出",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "SHOW CREATE TABLE information_schema.TABLES（系统视图）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT VIEW_DEFINITION, DEFINER, ... FROM information_schema.VIEWS",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "对视图输出 4 列：View、Create View、character_set_client、collation_connection（不是 Table / Create Table）",
+    "文本形如 CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v` AS select `t`.`id` AS `id`,`t`.`a` AS `a` from `t`",
+    "sql_quote_show_create=0 时视图输出同样去掉反引号",
+    "information_schema.TABLES 也能被 SHOW CREATE TABLE 读取，返回其内部视图定义（DEFINER=`mysql.infoschema`@`localhost`）",
+    "8.0.22 的 information_schema.VIEWS 没有 SQL_SECURITY 列（用该列名查询报 1054），应使用 SECURITY_TYPE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-create-table.json",
+     "seq": [
+      30,
+      50,
+      51,
+      52,
+      53,
+      54,
+      63
+     ],
+     "proves": "视图输出 4 列与文本；sql_quote_show_create=0 时表与视图都不加反引号；information_schema.TABLES 的内部视图定义；VIEWS 无 SQL_SECURITY 列（1054）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-CREATE-TABLE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW CREATE TABLE ai（自增计数）与 TRUNCATE / INSERT 之后的变化",
+   "subject": "AUTO_INCREMENT=N 表选项",
+   "preconditions": [
+    "表 ai 已插入 3 行并删除 id=3"
+   ],
+   "setup": [
+    "CREATE TABLE d.ai(id INT AUTO_INCREMENT PRIMARY KEY, a INT) ENGINE=InnoDB",
+    "INSERT INTO d.ai(a) VALUES (1),(2),(3)",
+    "DELETE FROM d.ai WHERE id = 3"
+   ],
+   "action": "SHOW CREATE TABLE ai",
+   "variations": [
+    {
+     "axis": "数据变化",
+     "replace": "TRUNCATE TABLE ai 之后",
+     "kind": "单因素"
+    },
+    {
+     "axis": "数据变化",
+     "replace": "再 INSERT 一行之后",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' AND TABLE_NAME='ai'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SHOW TABLE STATUS LIKE 't2'（Auto_increment 列）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "删除最大行后输出 AUTO_INCREMENT=4，与 information_schema.TABLES.AUTO_INCREMENT=4 一致",
+    "TRUNCATE 之后输出不再带 AUTO_INCREMENT 子句",
+    "再插入一行后输出 AUTO_INCREMENT=2",
+    "SHOW TABLE STATUS 的 18 列里 Auto_increment 对空表为 NULL"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-create-table.json",
+     "seq": [
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      60,
+      61
+     ],
+     "proves": "AUTO_INCREMENT=4 与 information_schema 一致；TRUNCATE 后子句消失；再插入后为 2；SHOW TABLE STATUS 的 18 个列名与空表 Auto_increment 为 NULL"
+    }
+   ],
+   "unknown": [
+    "未测：重启实例后 AUTO_INCREMENT 是否仍保留在输出（依赖持久化自增，8.0 引入，未测）"
+   ],
+   "branch_id": "15.7-SHOW-CREATE-TABLE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "CALL d.p_sct()（DEFINER='u11'@'localhost' 的 SQL SECURITY DEFINER 过程内执行 SHOW CREATE TABLE d.t2）",
+   "subject": "只有 USAGE 与 EXECUTE ON d.*、对表无任何权限的账号",
+   "preconditions": [
+    "u11 已创建并被授予 EXECUTE ON d.*"
+   ],
+   "setup": [
+    "CREATE USER 'u11'@'localhost'",
+    "GRANT EXECUTE ON d.* TO 'u11'@'localhost'",
+    "CREATE DEFINER='u11'@'localhost' PROCEDURE d.p_sct() SQL SECURITY DEFINER SHOW CREATE TABLE d.t2"
+   ],
+   "action": "CALL d.p_sct()",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "给 u11 授 SELECT ON d.t2 后再次 CALL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "对视图执行同样测试（需要 SHOW VIEW 权限）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "GRANT SELECT ON d.t 后由 DEFINER 过程执行 SHOW CREATE TABLE d.t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "GRANT SHOW VIEW ON d.v 后执行 SHOW CREATE TABLE d.v",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "无表权限时报 1142 SHOW command denied to user 'u11'@'localhost' for table 't2'（文案是 SHOW command denied，不是 SELECT command denied）",
+    "手册只说“需要对该表有某种权限”，未给错误码；1142 为 8.0.22 实测",
+    "临时表在同一会话内可正常 SHOW CREATE TABLE，输出 CREATE TEMPORARY TABLE",
+    "只有表级 SELECT 权限：SHOW CREATE TABLE d.t 成功返回完整两列定义",
+    "只有视图的 SHOW VIEW 权限：SHOW CREATE TABLE d.v 成功返回 4 列视图定义，不需要 SELECT",
+    "与手册“需要对该表有某种权限”一致；无权限原有证据报 1142 SHOW command denied"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-create-table.json",
+     "seq": [
+      42,
+      56,
+      57
+     ],
+     "proves": "u11 只有 USAGE 与 EXECUTE ON d.* 时 CALL 报 1142 SHOW command denied；临时表输出 CREATE TEMPORARY TABLE"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch3.json",
+     "seq": [
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81
+     ],
+     "proves": "SELECT ON d.t 可通过 DEFINER 过程 SHOW CREATE TABLE 成功；SHOW VIEW ON d.v 可读取视图定义（4 列）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-CREATE-TABLE#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "SET SESSION sql_mode='' 后 CREATE TABLE rf (a INT) ENGINE=MyISAM ROW_FORMAT=COMPRESSED，再 SHOW CREATE TABLE 与 SHOW TABLE STATUS",
+   "subject": "非严格模式下请求引擎不支持的行格式",
+   "preconditions": [
+    "MyISAM 表不指定可变长列时默认行格式为 Fixed",
+    "记录 MySQL 8.0.22"
+   ],
+   "setup": [
+    "SET SESSION sql_mode = ''",
+    "CREATE TABLE rf (a INT) ENGINE=MyISAM ROW_FORMAT=COMPRESSED"
+   ],
+   "action": "SHOW CREATE TABLE rf",
+   "variations": [
+    {
+     "axis": "对照",
+     "replace": "SHOW TABLE STATUS LIKE 'rf'（看 Row_format 与 Create_options）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "恢复 sql_mode=STRICT_TRANS_TABLES 后再评价同一建表行为",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE TABLE 仍输出请求的 ROW_FORMAT=COMPRESSED（Create_options='row_format=COMPRESSED' 类信息）",
+    "SHOW TABLE STATUS 的 Row_format 列实际为 Fixed（MyISAM 默认行格式），Create_options 为 row_format=COMPRESSED",
+    "与手册 15.7.7.10 描述一致：非严格模式下不支持的请求行格式采用引擎默认，实际行格式在 SHOW TABLE STATUS 报告，而 SHOW CREATE TABLE 显示请求值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch3.json",
+     "seq": [
+      87,
+      88,
+      89,
+      90,
+      91
+     ],
+     "proves": "非严格模式下 MyISAM ROW_FORMAT=COMPRESSED 建表成功；SHOW CREATE TABLE 显示 ROW_FORMAT=COMPRESSED 而 SHOW TABLE STATUS.Row_format 为 Fixed"
+    }
+   ],
+   "unknown": [
+    "未在严格模式下重复同一请求（严格模式是否给出警告/错误需另测）；请求的 COMPRESSED 是否实际被忽略需结合 SHOW TABLE STATUS 判断"
+   ],
+   "branch_id": "15.7-SHOW-CREATE-TABLE#B6",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "对象类型",
+   "normal": [
+    "普通表",
+    "分区表",
+    "带外键的表"
+   ],
+   "boundary": [
+    "视图（4 列输出）",
+    "临时表",
+    "information_schema 系统视图"
+   ],
+   "abnormal": [
+    "表不存在（1146）",
+    "库不存在（1049）"
+   ],
+   "note": "视图与表的输出列名不同"
+  },
+  {
+   "axis": "表定义",
+   "normal": [
+    "列、索引、表选项"
+   ],
+   "boundary": [
+    "生成列",
+    "表达式默认值",
+    "隐藏索引",
+    "CHECK 约束",
+    "分区"
+   ],
+   "abnormal": [
+    "-"
+   ],
+   "note": "8.0.22 用版本注释输出 INVISIBLE / NOT ENFORCED / PARTITION"
+  },
+  {
+   "axis": "动态状态",
+   "normal": [
+    "AUTO_INCREMENT=N"
+   ],
+   "boundary": [
+    "TRUNCATE 后无该子句",
+    "计数为 1 时不输出"
+   ],
+   "abnormal": [
+    "-"
+   ],
+   "note": "与 information_schema.TABLES.AUTO_INCREMENT 一致"
+  },
+  {
+   "axis": "引用",
+   "normal": [
+    "sql_quote_show_create=1"
+   ],
+   "boundary": [
+    "sql_quote_show_create=0（表与视图都无反引号）"
+   ],
+   "abnormal": [
+    "-"
+   ],
+   "note": "同时影响 SHOW CREATE DATABASE/VIEW"
+  },
+  {
+   "axis": "权限",
+   "normal": [
+    "对表有某种权限"
+   ],
+   "boundary": [
+    "只有库级 EXECUTE"
+   ],
+   "abnormal": [
+    "无表权限（1142 SHOW command denied）"
+   ],
+   "note": "错误文案与 SELECT 拒绝不同"
+  },
+  {
+   "axis": "名称",
+   "normal": [
+    "t",
+    "d.t"
+   ],
+   "boundary": [
+    "大写表名",
+    "需引用表名"
+   ],
+   "abnormal": [
+    "多名称 / db.t.t / LIKE / WHERE（1064）"
+   ],
+   "note": "名称按调用写法回显"
+  }
+ ],
+ "combinable": [
+  "与 CREATE TABLE / ALTER TABLE / TRUNCATE TABLE / DROP TABLE 组合核对定义与动态状态",
+  "与 SHOW COLUMNS、SHOW INDEX、SHOW TABLE STATUS、information_schema.TABLES 对照",
+  "与 SHOW CREATE DATABASE / SHOW CREATE VIEW 共用 sql_quote_show_create 观察",
+  "与 DEFINER 存储过程组合验证权限分支"
+ ],
+ "exclusive": [
+  "对视图输出 4 列且列名为 View / Create View，不能按 Table / Create Table 断言",
+  "8.0.22 的 information_schema.VIEWS 没有 SQL_SECURITY 列",
+  "AUTO_INCREMENT 子句只在计数大于 1 时出现，不能用它判断表是否有自增列"
+ ],
+ "version_limits": [
+  "8.0.22 实测：CHECK 约束以表级 CONSTRAINT 输出并自动命名，NOT ENFORCED 输出为 /*!80016 NOT ENFORCED */",
+  "8.0.22 实测：隐藏索引输出为 /*!80000 INVISIBLE */，SHOW INDEX 的 Visible 列为 NO",
+  "8.0.22 实测：分区子句输出为 /*!50100 PARTITION BY ... */",
+  "8.0.22 实测：SHOW TABLE STATUS 输出 18 列；information_schema.VIEWS 无 SQL_SECURITY 列",
+  "8.0.22 实测：非严格模式下 MyISAM ROW_FORMAT=COMPRESSED 建表成功，SHOW CREATE TABLE 输出请求值 COMPRESSED，而 SHOW TABLE STATUS.Row_format 为默认 Fixed",
+  "8.0.22 实测：SELECT ON 表即可 SHOW CREATE TABLE 该表；只持 SHOW VIEW ON 视图即可 SHOW CREATE TABLE 该视图"
+ ],
+ "exclusions": [
+  {
+   "feature": "不可见列在 SHOW CREATE TABLE 中以 /*!80023 INVISIBLE */ 输出",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/invisible-columns.html",
+   "note": "手册写明不可见列自 8.0.23 起支持；8.0.22 实测 CREATE TABLE ... INVISIBLE 报 1064（见 work/evidence/R4/show-columns.json seq 46）"
+  },
+  {
+   "feature": "SHOW CREATE TABLE 默认包含生成的不可见主键（show_gipk_in_create_table_and_information_schema）",
+   "introduced": "8.0.30",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/show-create-table.html",
+   "note": "手册标注 MySQL 8.0.30 and later；8.0.22 实测 @@show_gipk_in_create_table_and_information_schema 报 1193（work/evidence/R4/show-create-table.json seq 55）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R4/show-create-table.json",
+   "work/evidence/G2/g2-batch3.json"
+  ],
+  "notes": "已实测：表与视图的输出列、限定与名称回显、1146/1049/1064、富定义（生成列/表达式默认值/列级排序规则/注释/隐藏索引/CHECK/分区/FULLTEXT/外键）、引擎变更保留选项、AUTO_INCREMENT 动态变化、sql_quote_show_create、临时表、information_schema 系统视图、无表权限的 1142、8.0.23/8.0.30 排除项负例。未实测：重启后 AUTO_INCREMENT 的持久化、视图的 SHOW VIEW 权限分支、授 SELECT 后的成功路径。 G3 新增：SELECT/SHOW VIEW 权限成功路径；非严格模式行格式差异（SHOW CREATE TABLE 请求值 vs SHOW TABLE STATUS 实际 Fixed）。"
+ },
+ "omissions": [
+  "已实测（G3）：SHOW VIEW ON 视图可读视图定义；SELECT ON 表可读表定义",
+  "未展开：重启实例后 AUTO_INCREMENT 是否仍在输出中",
+  "已实测（G3）：非严格模式下 MyISAM ROW_FORMAT=COMPRESSED 时 SHOW CREATE TABLE 显示请求值、SHOW TABLE STATUS.Row_format 为 Fixed"
+ ],
+ "next": [
+  "补测视图在仅 SHOW VIEW / 仅 SELECT 权限下的输出",
+  "补测非严格模式指定行格式的场景"
+ ],
+ "notes_for_integrator": "手册页面 show-create-table.html、invisible-columns.html、generated-invisible-primary-keys.html 已用；提示：8.0.22 的 information_schema.VIEWS 无 SQL_SECURITY 列（用该名查询报 1054），与滚动手册可能不同，已记录在 version_limits。 G3 补充：SELECT 与 SHOW VIEW 的成功权限路径已实测；非严格模式下请求行格式与实际行格式的差异符合手册，已新增分支。",
+ "card": {
+  "form": "SHOW CREATE TABLE tbl_name",
+  "aliases": "-",
+  "axes": "对象=普通表|分区表|视图|临时表|系统视图|不存在；定义=列与索引|生成列|表达式默认值|隐藏索引|CHECK|外键；状态=AUTO_INCREMENT 计数|TRUNCATE 后；引用=sql_quote_show_create=1|0；权限=有表权限|无；名称=t|d.t|大写|需引用",
+  "variants": "同一表先后 TRUNCATE 与 INSERT 比较 AUTO_INCREMENT 子句；把 sql_quote_show_create 置 0 比较表与视图的引用；把表换成视图比较输出列名；用无表权限账号执行比较 1142",
+  "check": "核对 Table/Create Table 或 View/Create View 列名、定义文本与版本注释、AUTO_INCREMENT 数值、错误码 1146/1049/1064/1142、与 SHOW INDEX/SHOW TABLE STATUS/information_schema 的一致性",
+  "limits": "8.0.22 无不可见列与 GIPK；AUTO_INCREMENT 子句只在计数大于 1 时出现；权限分支用 DEFINER 过程间接验证"
+ }
+}

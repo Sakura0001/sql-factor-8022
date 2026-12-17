@@ -1,0 +1,507 @@
+{
+ "label": "CREATE FUNCTION (LOADABLE) 仅安全负例：不加载任何库，核对 mysql.func 与 user_defined_functions 残留（隔离实例 8.0.22）",
+ "run_id": "probe-20261215T100322Z-eae828",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-528oxbmr/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.55
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "SELECT @@plugin_dir, CURRENT_USER()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "/Users/yuyu/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64/lib/plugin/",
+     "root@localhost"
+    ]
+   ],
+   "columns": [
+    "@@plugin_dir",
+    "CURRENT_USER()"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "session",
+   "sql": "SELECT COUNT(*) AS func_rows FROM mysql.func",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "func_rows"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "session",
+   "sql": "SELECT UDF_NAME, UDF_RETURN_TYPE FROM performance_schema.user_defined_functions ORDER BY UDF_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 5,
+   "rows": [
+    [
+     "asynchronous_connection_failover_add_source",
+     "char"
+    ],
+    [
+     "asynchronous_connection_failover_delete_source",
+     "char"
+    ],
+    [
+     "innodb_redo_log_archive_flush",
+     "integer"
+    ],
+    [
+     "innodb_redo_log_archive_start",
+     "integer"
+    ],
+    [
+     "innodb_redo_log_archive_stop",
+     "integer"
+    ]
+   ],
+   "columns": [
+    "UDF_NAME",
+    "UDF_RETURN_TYPE"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.99
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "soname-missing-lib",
+   "sql": "CREATE FUNCTION f1 RETURNS STRING SONAME 'nosuch_b.so'",
+   "expect_errno": 1126,
+   "expect_rows": null,
+   "errno": 1126,
+   "message": "Can't open shared library 'nosuch_b.so' (errno: 2 dlopen(/Users/yuyu/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64/lib/plugin/nosuch_b.so, 0x0002): tried: '/Users/yuyu/mysql8022/)",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1126,
+     "Can't open shared library 'nosuch_b.so' (errno: 2 dlopen(/Users/yuyu/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64/lib/plugin/nosuch_b.so, 0x0002): tried: '/Users/yuyu/mysql8022/)"
+    ]
+   ],
+   "duration_ms": 0.31,
+   "errno_ok": true
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "aggregate-missing-lib",
+   "sql": "CREATE AGGREGATE FUNCTION f2 RETURNS INTEGER SONAME 'nosuch_b.so'",
+   "expect_errno": 1126,
+   "expect_rows": null,
+   "errno": 1126,
+   "message": "Can't open shared library 'nosuch_b.so' (errno: 2 dlopen(/Users/yuyu/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64/lib/plugin/nosuch_b.so, 0x0002): tried: '/Users/yuyu/mysql8022/)",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1126,
+     "Can't open shared library 'nosuch_b.so' (errno: 2 dlopen(/Users/yuyu/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64/lib/plugin/nosuch_b.so, 0x0002): tried: '/Users/yuyu/mysql8022/)"
+    ]
+   ],
+   "duration_ms": 0.19,
+   "errno_ok": true
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "decimal-missing-lib",
+   "sql": "CREATE FUNCTION f3 RETURNS DECIMAL SONAME 'nosuch_b.so'",
+   "expect_errno": 1126,
+   "expect_rows": null,
+   "errno": 1126,
+   "message": "Can't open shared library 'nosuch_b.so' (errno: 2 dlopen(/Users/yuyu/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64/lib/plugin/nosuch_b.so, 0x0002): tried: '/Users/yuyu/mysql8022/)",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1126,
+     "Can't open shared library 'nosuch_b.so' (errno: 2 dlopen(/Users/yuyu/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64/lib/plugin/nosuch_b.so, 0x0002): tried: '/Users/yuyu/mysql8022/)"
+    ]
+   ],
+   "duration_ms": 0.18,
+   "errno_ok": true
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "real-missing-lib",
+   "sql": "CREATE FUNCTION f4 RETURNS REAL SONAME 'nosuch_b.so'",
+   "expect_errno": 1126,
+   "expect_rows": null,
+   "errno": 1126,
+   "message": "Can't open shared library 'nosuch_b.so' (errno: 2 dlopen(/Users/yuyu/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64/lib/plugin/nosuch_b.so, 0x0002): tried: '/Users/yuyu/mysql8022/)",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1126,
+     "Can't open shared library 'nosuch_b.so' (errno: 2 dlopen(/Users/yuyu/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64/lib/plugin/nosuch_b.so, 0x0002): tried: '/Users/yuyu/mysql8022/)"
+    ]
+   ],
+   "duration_ms": 0.21,
+   "errno_ok": true
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "if-not-exists-8.0.29",
+   "sql": "CREATE FUNCTION IF NOT EXISTS f5 RETURNS STRING SONAME 'nosuch_b.so'",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'IF NOT EXISTS f5 RETURNS STRING SONAME 'nosuch_b.so'' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'IF NOT EXISTS f5 RETURNS STRING SONAME 'nosuch_b.so'' at line 1"
+    ]
+   ],
+   "duration_ms": 0.09,
+   "errno_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "bad-return-type",
+   "sql": "CREATE FUNCTION f6 RETURNS VARCHAR SONAME 'nosuch_b.so'",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'VARCHAR SONAME 'nosuch_b.so'' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'VARCHAR SONAME 'nosuch_b.so'' at line 1"
+    ]
+   ],
+   "duration_ms": 0.08,
+   "errno_ok": true
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "no-soname",
+   "sql": "CREATE FUNCTION f7 RETURNS STRING",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1"
+    ]
+   ],
+   "duration_ms": 0.08,
+   "errno_ok": true
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "no-returns-falls-to-stored",
+   "sql": "CREATE FUNCTION f8 SONAME 'nosuch_b.so'",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'SONAME 'nosuch_b.so'' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'SONAME 'nosuch_b.so'' at line 1"
+    ]
+   ],
+   "duration_ms": 0.08,
+   "errno_ok": true
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "builtin-name",
+   "sql": "CREATE FUNCTION abs RETURNS INTEGER SONAME 'nosuch_b.so'",
+   "expect_errno": 1585,
+   "expect_rows": null,
+   "errno": 1585,
+   "message": "This function 'abs' has the same name as a native function",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1585,
+     "This function 'abs' has the same name as a native function"
+    ]
+   ],
+   "duration_ms": 0.08,
+   "errno_ok": true
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "builtin-name-if-not-exists",
+   "sql": "CREATE FUNCTION IF NOT EXISTS abs RETURNS INTEGER SONAME 'nosuch_b.so'",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'IF NOT EXISTS abs RETURNS INTEGER SONAME 'nosuch_b.so'' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'IF NOT EXISTS abs RETURNS INTEGER SONAME 'nosuch_b.so'' at line 1"
+    ]
+   ],
+   "duration_ms": 0.08,
+   "errno_ok": true
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "empty-soname",
+   "sql": "CREATE FUNCTION f9 RETURNS STRING SONAME ''",
+   "expect_errno": 1126,
+   "expect_rows": null,
+   "errno": 1126,
+   "message": "Can't open shared library '' (errno: 2 dlopen(/Users/yuyu/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64/lib/plugin/, 0x0002): tried: '/Users/yuyu/mysql8022/dist/mysql-)",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1126,
+     "Can't open shared library '' (errno: 2 dlopen(/Users/yuyu/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64/lib/plugin/, 0x0002): tried: '/Users/yuyu/mysql8022/dist/mysql-)"
+    ]
+   ],
+   "duration_ms": 0.19,
+   "errno_ok": true
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "func-rows-after",
+   "sql": "SELECT COUNT(*) FROM mysql.func",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     0
+    ]
+   ],
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13,
+   "rows_ok": true
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "udf-rows-after",
+   "sql": "SELECT UDF_NAME, UDF_RETURN_TYPE FROM performance_schema.user_defined_functions ORDER BY UDF_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 5,
+   "rows": [
+    [
+     "asynchronous_connection_failover_add_source",
+     "char"
+    ],
+    [
+     "asynchronous_connection_failover_delete_source",
+     "char"
+    ],
+    [
+     "innodb_redo_log_archive_flush",
+     "integer"
+    ],
+    [
+     "innodb_redo_log_archive_start",
+     "integer"
+    ],
+    [
+     "innodb_redo_log_archive_stop",
+     "integer"
+    ]
+   ],
+   "columns": [
+    "UDF_NAME",
+    "UDF_RETURN_TYPE"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "call-f1",
+   "sql": "SELECT f1('x')",
+   "expect_errno": 1305,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "FUNCTION d.f1 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "FUNCTION d.f1 does not exist"
+    ]
+   ],
+   "duration_ms": 0.88,
+   "errno_ok": true
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "show-function-status",
+   "sql": "SHOW FUNCTION STATUS WHERE Db = 'd'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "Db",
+    "Name",
+    "Type",
+    "Definer",
+    "Modified",
+    "Created",
+    "Security_type",
+    "Comment",
+    "character_set_client",
+    "collation_connection",
+    "Database Collation"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.55
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "routines-empty",
+   "sql": "SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     0
+    ]
+   ],
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.4,
+   "rows_ok": true
+  }
+ ]
+}

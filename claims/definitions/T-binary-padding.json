@@ -1,0 +1,133 @@
+{
+  "package": "T-binary-padding",
+  "claims": [
+    {
+      "claim_id": "clm.T-binary-padding.binary-pads",
+      "statement": "BINARY(4) 保存短于 4 字节的值时以 0x00 右补至 4 字节：OCTET_LENGTH 为 4，HEX 为输入字节后接 0x00 直至 4 字节，输入字节本身不变，补齐后末字节 HEX(SUBSTRING(b,-1,1)) 为 00；满 4 字节的输入原样保存。",
+      "conditions": {
+        "column_type": "BINARY(4) NULL",
+        "samples": "NULL、空串、空格、X'00'、'A'、X'4100'、X'4120'、X'410042'、X'41424344'",
+        "table": "InnoDB ROW_FORMAT=DYNAMIC 单列",
+        "sql_mode": "实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "预期由输入字节右补 0x00 至 4 字节独立推出（计划 step.basis 记为手册 binary-varbinary）；s03 的 rows 判据同时断言 IS NULL、OCTET_LENGTH、HEX 与末字节。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-binary-padding.padding-binary-4"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b BINARY(4) NULL)",
+              "actual_errno": 0
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT b IS NULL, OCTET_LENGTH(b), HEX(b), HEX(SUBSTRING(b, -1, 1)) FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "9 个样本各一例：s01 建表、s02 写入均 errno=0；s03 的 rows 判据如 ''→(0,4,00000000,00)、'A'→(0,4,41000000,00)、X'41424344'→(0,4,41424344,44)。"
+        }
+      ]
+    },
+    {
+      "claim_id": "clm.T-binary-padding.varbinary-keeps",
+      "statement": "VARBINARY(4) 按原字节保存，不补齐：OCTET_LENGTH 等于输入字节数，HEX 等于输入字节；空串保存为零长度。",
+      "conditions": {
+        "column_type": "VARBINARY(4) NULL",
+        "samples": "NULL、空串、空格、X'00'、'A'、X'4100'、X'4120'、X'410042'、X'41424344'",
+        "table": "InnoDB ROW_FORMAT=DYNAMIC 单列",
+        "sql_mode": "实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "预期等于输入字节本身（计划 step.basis 记为手册 binary-varbinary）；s03 的 rows 判据同时断言 IS NULL、OCTET_LENGTH、HEX 与末字节。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-binary-padding.padding-varbinary-4"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b VARBINARY(4) NULL)",
+              "actual_errno": 0
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT b IS NULL, OCTET_LENGTH(b), HEX(b), HEX(SUBSTRING(b, -1, 1)) FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "9 个样本各一例：s01 建表、s02 写入均 errno=0；s03 的 rows 判据如 ''→(0,0,'','')、'A'→(0,1,41,41)、X'4100'→(0,2,4100,00)。"
+        }
+      ]
+    },
+    {
+      "claim_id": "clm.T-binary-padding.null-preserved",
+      "statement": "NULL 输入在 BINARY(4) 与 VARBINARY(4) 中均保持 SQL NULL：b IS NULL 为 1，OCTET_LENGTH、HEX 与末字节均为 NULL。",
+      "conditions": {
+        "input": "NULL",
+        "column_type": "BINARY(4) NULL / VARBINARY(4) NULL",
+        "table": "InnoDB ROW_FORMAT=DYNAMIC 单列",
+        "sql_mode": "实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "NULL 不参与补齐；s03 的 rows 判据为 (1, null, null, null)。",
+      "evidence": [
+        {
+          "select": {
+            "factors": {
+              "fac.T-binary-padding.sample": "lvl.T-binary-padding.sample.null"
+            }
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES (NULL)",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT b IS NULL, OCTET_LENGTH(b), HEX(b), HEX(SUBSTRING(b, -1, 1)) FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "2 个用例（BINARY(4) 与 VARBINARY(4) 各一）：s02 写入 NULL，s03 的 rows 判据为 IS NULL=1、其余三项为 null。"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,596 @@
+{
+ "label": "DELETE 与事务/锁：两连接下的快照可见性、未提交删除的回滚、无索引条件删除造成的锁等待超时、删除后自增计数不回退",
+ "run_id": "probe-20261215T100211Z-7dec49",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ],
+   "c2": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-i72l0c8q/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.54
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, v INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.83
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "session",
+   "sql": "INSERT INTO t(v) VALUES (10),(20),(30),(40),(50)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 5,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.89
+  },
+  {
+   "seq": 5,
+   "conn": "c2",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 6,
+   "conn": "c2",
+   "label": "session",
+   "sql": "SET SESSION innodb_lock_wait_timeout=2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 7,
+   "conn": "c2",
+   "label": "c2-snapshot",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     5
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.55
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "c1-begin",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "c1-delete",
+   "sql": "DELETE FROM t WHERE id=1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.63
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "c1-own-read",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     4
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 11,
+   "conn": "c2",
+   "label": "c2-not-visible",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     5
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "c1-rollback",
+   "sql": "ROLLBACK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "c1-after-rollback",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     5
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 14,
+   "conn": "c2",
+   "label": "c2-still-snapshot",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     5
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 15,
+   "conn": "c2",
+   "label": "c2-rollback-end-tx",
+   "sql": "ROLLBACK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 16,
+   "conn": "c2",
+   "label": "c2-fresh-read",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     5
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "c1-begin2",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "c1-delete-noindex",
+   "sql": "DELETE FROM t WHERE v=20",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 19,
+   "conn": "c2",
+   "label": "c2-insert-blocked",
+   "sql": "INSERT INTO t(v) VALUES (99)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1205,
+   "message": "Lock wait timeout exceeded; try restarting transaction",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1205,
+     "Lock wait timeout exceeded; try restarting transaction"
+    ]
+   ],
+   "duration_ms": 3011.43
+  },
+  {
+   "seq": 20,
+   "conn": "c2",
+   "label": "c2-select-blocked",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     5
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.84
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "c1-rollback2",
+   "sql": "ROLLBACK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.47
+  },
+  {
+   "seq": 22,
+   "conn": "c2",
+   "label": "c2-insert-after-release",
+   "sql": "INSERT INTO t(v) VALUES (99)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 23,
+   "conn": "c2",
+   "label": "c2-rollback2",
+   "sql": "ROLLBACK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "rows-after",
+   "sql": "SELECT id, v FROM t ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 5,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     4,
+     40
+    ],
+    [
+     5,
+     50
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "c1-begin3",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "c1-delete-all",
+   "sql": "DELETE FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 5,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "c1-delete-all-again",
+   "sql": "DELETE FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "c1-insert-in-tx",
+   "sql": "INSERT INTO t(v) VALUES (1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "c1-rollback3",
+   "sql": "ROLLBACK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "c1-insert-after-rollback",
+   "sql": "INSERT INTO t(v) VALUES (2)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "rows-final",
+   "sql": "SELECT id, v FROM t ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 6,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     4,
+     40
+    ],
+    [
+     5,
+     50
+    ],
+    [
+     9,
+     2
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.25
+  }
+ ]
+}

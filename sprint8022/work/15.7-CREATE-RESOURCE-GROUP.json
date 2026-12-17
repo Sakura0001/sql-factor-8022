@@ -1,0 +1,672 @@
+{
+ "id": "15.7-CREATE-RESOURCE-GROUP",
+ "name": "CREATE RESOURCE GROUP",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.2.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-resource-group.html",
+   "topic": "完整语法骨架、TYPE 必填、VCPU 单值与 M-N 范围、THREAD_PRIORITY 按类型分档、ENABLE/DISABLE 默认启用、RESOURCE_GROUP_ADMIN 权限、不写 binlog"
+  },
+  {
+   "section": "7.1.16",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/resource-groups.html",
+   "topic": "资源组属性（名字/类型创建后固定；VCPU、THREAD_PRIORITY、启用状态可改）、默认组 SYS_default/USR_default 不可删除不可改、平台限制、information_schema.RESOURCE_GROUPS 与 performance_schema.threads 的观察方式"
+  },
+  {
+   "section": "28.3.26",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-resource-groups-table.html",
+   "topic": "information_schema.RESOURCE_GROUPS 的列定义（列名以本次实测为准）"
+  }
+ ],
+ "syntax": "CREATE RESOURCE GROUP group_name TYPE = {SYSTEM|USER} [VCPU [=] vcpu_spec [, vcpu_spec] ...] [THREAD_PRIORITY [=] N] [ENABLE|DISABLE]；vcpu_spec: {N | M - N}。TYPE 是必填且只能是不带引号的关键字 SYSTEM/USER（实测带引号字符串报 1064）；属性顺序固定为 VCPU → THREAD_PRIORITY → ENABLE|DISABLE（实测把 DISABLE 放到 THREAD_PRIORITY 之前报 1064）；同一属性不能重复出现；8.0.22 解析器接受 VCPU = 0,0、0-3,2-4、0 - 3（平台检查处 3658），拒绝 THREAD_PRIORITY 写在 VCPU 之前与 VCPU 属性重复（1064）",
+ "optional_items": [
+  {
+   "item": "TYPE = {SYSTEM|USER}",
+   "meaning": "必填，决定允许的 THREAD_PRIORITY 区间与线程类型匹配",
+   "range": "SYSTEM 允许 -20..0；USER 允许 0..19",
+   "version": "8.0.22",
+   "source": "15.7.2.2"
+  },
+  {
+   "item": "VCPU [=] vcpu_spec",
+   "meaning": "CPU 亲和性；省略表示不绑核（可用全部 CPU）",
+   "range": "每个数字必须是 0..CPU 数-1 的整数；范围写成 M-N 且 M<=N",
+   "version": "8.0.22",
+   "source": "15.7.2.2"
+  },
+  {
+   "item": "THREAD_PRIORITY [=] N",
+   "meaning": "线程优先级，省略为 0",
+   "range": "-20（最高）..19（最低），按类型分档",
+   "version": "8.0.22",
+   "source": "15.7.2.2"
+  },
+  {
+   "item": "ENABLE | DISABLE",
+   "meaning": "初始启用状态，省略为 ENABLE；被禁用的组不能再分配线程",
+   "range": "二选一，同现报 1064",
+   "version": "8.0.22",
+   "source": "15.7.2.2"
+  },
+  {
+   "item": "group_name",
+   "meaning": "组名，标识符语义，不区分大小写，最长 64 字符",
+   "range": "已存在则报错；创建后不可改名",
+   "version": "8.0.22",
+   "source": "7.1.16"
+  },
+  {
+   "item": "默认组 SYS_default / USR_default",
+   "meaning": "初始化时各存在一个默认系统组和用户组，属性不可修改、不可删除",
+   "range": "手册 7.1.16；macOS 实例 RESOURCE_GROUPS 为空（平台不可用），默认组校验未到达",
+   "version": "8.0.22",
+   "source": "7.1.16"
+  },
+  {
+   "item": "平台限制警告 4560",
+   "meaning": "FreeBSD/Solaris 与 Linux 无 CAP_SYS_NICE 时创建组可成功，但优先级修改输出 Warning 4560 并被忽略",
+   "range": "手册 7.1.16；本次 macOS 全部 3658",
+   "version": "8.0.22",
+   "source": "7.1.16"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE RESOURCE GROUP rg1 TYPE = USER",
+   "subject": "新建 USER 资源组 rg1 及其在 information_schema.RESOURCE_GROUPS 中的行",
+   "preconditions": [
+    "root 具备 RESOURCE_GROUP_ADMIN",
+    "实例所在平台支持资源组（本次 macOS 不支持）"
+   ],
+   "setup": [],
+   "action": "CREATE RESOURCE GROUP rg1 TYPE = USER",
+   "variations": [
+    {
+     "axis": "类型",
+     "replace": "CREATE RESOURCE GROUP rg2 TYPE = SYSTEM",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类型大小写",
+     "replace": "CREATE RESOURCE GROUP rg3 type = user",
+     "kind": "单因素"
+    },
+    {
+     "axis": "属性",
+     "replace": "CREATE RESOURCE GROUP rg23 TYPE = USER VCPU = 0,1 THREAD_PRIORITY = 5 DISABLE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "同名",
+     "replace": "CREATE RESOURCE GROUP rg1 TYPE = USER（第二次执行）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "errno 与 message（平台不支持时为 3658）",
+    "information_schema.RESOURCE_GROUPS 是否新增行及 VCPU_IDS/THREAD_PRIORITY/RESOURCE_GROUP_ENABLED 取值",
+    "SHOW STATUS LIKE 'Com_create_resource_group' 是否自增",
+    "默认组 USR_default/SYS_default 是否仍然存在且不可改"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      3,
+      4,
+      5
+     ],
+     "proves": "8.0.22 在 macOS 实例上，TYPE=USER / TYPE=SYSTEM / 小写 type=user 的 CREATE RESOURCE GROUP 全部返回 3658「Feature Resource Groups is unsupported (Platform Unsupported).」，语句在解析通过后才被平台检查拒绝"
+    },
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      25,
+      28,
+      30,
+      31,
+      32,
+      33
+     ],
+     "proves": "带全部属性、64 字符组名、反引号组名、保留字组名、大写组名、与默认组同名的形式都能通过解析层（返回 3658 而非 1064），因此这些形式在支持平台上是否成功需另行实测"
+    }
+   ],
+   "unknown": [
+    "在支持资源组的平台（Linux）上，创建成功后的 RESOURCE_GROUPS 行内容、重复创建的错误码、默认组不可覆盖的错误码均未实测"
+   ],
+   "branch_id": "15.7-CREATE-RESOURCE-GROUP#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "解析层校验：TYPE 关键字、VCPU/THREAD_PRIORITY 记号、属性顺序与重复",
+   "subject": "语法层面被拒绝的写法（与平台无关，解析先于平台检查）",
+   "preconditions": [
+    "任何平台"
+   ],
+   "setup": [],
+   "action": "CREATE RESOURCE GROUP rg5 TYPE = BOGUS",
+   "variations": [
+    {
+     "axis": "TYPE",
+     "replace": "CREATE RESOURCE GROUP rg4 TYPE = 'USER'（带引号字符串）",
+     "kind": "负例"
+    },
+    {
+     "axis": "TYPE",
+     "replace": "CREATE RESOURCE GROUP rg6（省略 TYPE）",
+     "kind": "负例"
+    },
+    {
+     "axis": "VCPU",
+     "replace": "CREATE RESOURCE GROUP rg11 TYPE = USER VCPU = -1",
+     "kind": "负例"
+    },
+    {
+     "axis": "VCPU",
+     "replace": "CREATE RESOURCE GROUP rg12 TYPE = USER VCPU = abc",
+     "kind": "负例"
+    },
+    {
+     "axis": "VCPU",
+     "replace": "CREATE RESOURCE GROUP rg13 TYPE = USER VCPU =（空值）",
+     "kind": "负例"
+    },
+    {
+     "axis": "优先级",
+     "replace": "CREATE RESOURCE GROUP rg19 TYPE = USER THREAD_PRIORITY = abc",
+     "kind": "负例"
+    },
+    {
+     "axis": "属性顺序",
+     "replace": "CREATE RESOURCE GROUP rg24 TYPE = USER DISABLE THREAD_PRIORITY = 5 VCPU = 0",
+     "kind": "负例"
+    },
+    {
+     "axis": "属性重复",
+     "replace": "CREATE RESOURCE GROUP rg25 TYPE = USER THREAD_PRIORITY = 1 THREAD_PRIORITY = 2",
+     "kind": "负例"
+    },
+    {
+     "axis": "启用状态",
+     "replace": "CREATE RESOURCE GROUP rg22 TYPE = USER ENABLE DISABLE",
+     "kind": "负例"
+    },
+    {
+     "axis": "VCPU 记法",
+     "replace": "CREATE RESOURCE GROUP rgx TYPE = USER VCPU = 0,0（重复 CPU）",
+     "kind": "边界"
+    },
+    {
+     "axis": "VCPU 记法",
+     "replace": "CREATE RESOURCE GROUP rgx2 TYPE = USER VCPU = 0 - 3（带空格范围）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "属性顺序",
+     "replace": "CREATE RESOURCE GROUP rgx3 TYPE = USER THREAD_PRIORITY = 5 VCPU = 0（THREAD_PRIORITY 在 VCPU 前）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "属性重复",
+     "replace": "CREATE RESOURCE GROUP rgx4 TYPE = USER VCPU = 0 THREAD_PRIORITY = 5 VCPU = 1",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "是否 1064（解析层）还是 3658（平台层）",
+    "1064 报文中 near 后面指向的记号",
+    "取值越界（VCPU 超范围、THREAD_PRIORITY 超档）在本次实例上无法区分——它们与合法写法一样返回 3658",
+    "VCPU = 0,0（重复 CPU）与 VCPU = 0 - 3（带空格范围）通过 8.0.22 解析（本平台 3658，不能据此断言取值合法）",
+    "THREAD_PRIORITY 在 VCPU 之前、VCPU 属性重复出现均为 1064，与手册属性顺序一致"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      6,
+      7,
+      8
+     ],
+     "proves": "TYPE 用带引号字符串、未知关键字、整体省略三种写法都报 1064，且 near 指向 'USER'/'BOGUS'/语句结尾，说明 TYPE 是解析层强制关键字"
+    },
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      13,
+      14,
+      15,
+      21
+     ],
+     "proves": "VCPU = -1 / abc / 空值 与 THREAD_PRIORITY = abc 都是 1064（记号层拒绝），而不是 3658"
+    },
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      24,
+      26,
+      27
+     ],
+     "proves": "ENABLE DISABLE 同现、属性顺序颠倒、同一属性重复都是 1064"
+    },
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      11,
+      12,
+      16,
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "VCPU = 3-1（逆序范围）、VCPU = 99999、THREAD_PRIORITY 越档（USER -1、USER 20、SYSTEM 1）都返回 3658 而不是 1064，说明这些是语义层检查，在本实例上被平台检查抢先，无法验证其错误码"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch1.json",
+     "seq": [
+      47,
+      48,
+      49,
+      50
+     ],
+     "proves": "VCPU=0,0 与 VCPU = 0 - 3 通过解析（3658）；THREAD_PRIORITY 在 VCPU 之前报 1064；VCPU 属性重复报 1064"
+    }
+   ],
+   "unknown": [
+    "逆序范围、越界 VCPU、越档 THREAD_PRIORITY 的具体错误码（手册只说“an error occurs”）需在 Linux 实例上实测"
+   ],
+   "branch_id": "15.7-CREATE-RESOURCE-GROUP#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/rg-syntax-matrix.json",
+      "seq": 7
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R3/rg-syntax-matrix.json",
+      "seq": 7
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "解析层校验：TYPE 关键字、VCPU/THREAD_PRIORITY 记号、属性顺序与重复；动作：CREATE RESOURCE GROUP rg5 TYPE = BOGUS"
+    ]
+   }
+  },
+  {
+   "form": "创建后的可观察状态（information_schema.RESOURCE_GROUPS、Com_ 计数器、默认组）",
+   "subject": "资源组元数据在 8.0.22 实例上的实际形态",
+   "preconditions": [
+    "root"
+   ],
+   "setup": [],
+   "action": "SELECT * FROM information_schema.RESOURCE_GROUPS",
+   "variations": [
+    {
+     "axis": "观察对象",
+     "replace": "SHOW COLUMNS FROM information_schema.RESOURCE_GROUPS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "观察对象",
+     "replace": "SHOW STATUS LIKE 'Com_%resource_group'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "观察对象",
+     "replace": "SELECT THREAD_ID, TYPE, RESOURCE_GROUP FROM performance_schema.THREADS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "在执行过 40 余条失败的资源组语句之后再读一次计数器与 RESOURCE_GROUPS",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "RESOURCE_GROUPS 的列名与类型（实测 5 列）",
+    "本实例上该表是否包含手册示例中的 USR_default/SYS_default 两行",
+    "失败的 CREATE 是否让 Com_create_resource_group 自增",
+    "performance_schema.THREADS 是否有 RESOURCE_GROUP 列、其取值"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/_rg-explore.json",
+     "seq": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ],
+     "proves": "8.0.22 实例上 information_schema.RESOURCE_GROUPS 存在但为空（0 行），列为 RESOURCE_GROUP_NAME/RESOURCE_GROUP_TYPE/RESOURCE_GROUP_ENABLED/VCPU_IDS/THREAD_PRIORITY；Com_create_resource_group 等四个计数器存在且为 0；performance_schema.THREADS 有 RESOURCE_GROUP 列且全为 NULL"
+    },
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      60,
+      61,
+      62
+     ],
+     "proves": "执行 40 余条被 3658 拒绝的资源组语句后，RESOURCE_GROUPS 仍为空、四个 Com_ 计数器仍为 0、当前线程的 RESOURCE_GROUP 仍为 NULL"
+    }
+   ],
+   "unknown": [
+    "手册 7.1.16 的示例显示 RESOURCE_GROUPS 初始应有 USR_default 与 SYS_default 两行；本实例为空，是否仅因为 macOS 平台不支持需在 Linux 上复核（已写入 notes_for_integrator）"
+   ],
+   "branch_id": "15.7-CREATE-RESOURCE-GROUP#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "RESOURCE_GROUP 优化器提示（CREATE 之外的等价分配入口）",
+   "subject": "SELECT /*+ RESOURCE_GROUP(...) */ 语句",
+   "preconditions": [
+    "root"
+   ],
+   "setup": [],
+   "action": "SELECT /*+ RESOURCE_GROUP(USR_default) */ 1",
+   "variations": [
+    {
+     "axis": "组名",
+     "replace": "SELECT /*+ RESOURCE_GROUP(nosuch) */ 1（不存在的组）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "提示语法",
+     "replace": "SELECT /*+ RESOURCE_GROUP() */ 1（空参数）",
+     "kind": "负例"
+    },
+    {
+     "axis": "提示位置",
+     "replace": "SELECT 1 FROM DUAL WHERE 1=1 /*+ RESOURCE_GROUP(USR_default) */（提示不在语句开头）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "语句是否仍然执行并返回结果",
+    "warnings 中是 3658 警告还是 1064 警告",
+    "提示不在开头时是否被完全忽略（无警告）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      56,
+      57
+     ],
+     "proves": "平台不支持时 RESOURCE_GROUP 提示只产生 Warning 3658（文案为「Feature Resource groups is unsupported」，与语句级报错的 Resource Groups 大小写不同），语句照常返回结果；组名不存在时同样是 3658 警告，说明平台检查先于组名校验"
+    },
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      58,
+      59
+     ],
+     "proves": "空参数提示产生 Warning 1064（Optimizer hint syntax error），提示放在语句末尾则被忽略且无任何警告"
+    }
+   ],
+   "unknown": [
+    "在支持平台上提示对语句执行的实际影响（线程绑定）未实测"
+   ],
+   "branch_id": "15.7-CREATE-RESOURCE-GROUP#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "语义边界与负例（需支持平台验证）",
+   "subject": "VCPU 边界、THREAD_PRIORITY 分档、组名长度与重复创建",
+   "preconditions": [
+    "Linux 实例，RESOURCE_GROUP_ADMIN",
+    "已知 CPU 数 N"
+   ],
+   "setup": [
+    "SELECT @@version"
+   ],
+   "action": "CREATE RESOURCE GROUP rg_edge TYPE = USER VCPU = 0 THREAD_PRIORITY = 19",
+   "variations": [
+    {
+     "axis": "VCPU",
+     "replace": "VCPU = 0-3,9（范围与单值混用）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "VCPU",
+     "replace": "VCPU = N-1（最大合法 CPU 号）",
+     "kind": "边界"
+    },
+    {
+     "axis": "VCPU",
+     "replace": "VCPU = N（越界）",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "优先级",
+     "replace": "TYPE = USER THREAD_PRIORITY = -1（越过 USER 下限）",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "优先级",
+     "replace": "TYPE = SYSTEM THREAD_PRIORITY = 1（越过 SYSTEM 上限）",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "组名",
+     "replace": "65 字符组名（超过 64）",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "重复",
+     "replace": "对已存在的组再次 CREATE",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "默认组",
+     "replace": "CREATE RESOURCE GROUP USR_default TYPE = USER",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "错误码与报文（手册只写 an error occurs，未给错误码）",
+    "成功后 RESOURCE_GROUPS.VCPU_IDS 的字符串形态（手册示例为 0-3）",
+    "THREAD_PRIORITY 越档是否在 CREATE 阶段即被拒绝"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "全部未实测：本条目实例为 macOS，资源组不可用（3658）"
+   ],
+   "branch_id": "15.7-CREATE-RESOURCE-GROUP#B5",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "类型",
+   "normal": [
+    "USER",
+    "SYSTEM",
+    "小写 user/system"
+   ],
+   "boundary": [
+    "省略 TYPE（1064）"
+   ],
+   "abnormal": [
+    "BOGUS",
+    "'USER' 带引号字符串"
+   ],
+   "note": "TYPE 是解析层强制关键字，实测未知值与带引号值都报 1064"
+  },
+  {
+   "axis": "VCPU",
+   "normal": [
+    "省略",
+    "单个 N",
+    "M-N 范围",
+    "逗号列表",
+    "范围与单值混用"
+   ],
+   "boundary": [
+    "0",
+    "CPU 数-1"
+   ],
+   "abnormal": [
+    "负数（1064）",
+    "非整数（1064）",
+    "空值（1064）",
+    "逆序范围 M>N",
+    "超出 CPU 数"
+   ],
+   "note": "记号层只接受非负整数与 M-N；取值是否越界属语义层，本实例无法区分"
+  },
+  {
+   "axis": "THREAD_PRIORITY",
+   "normal": [
+    "省略（0）",
+    "USER 0..19",
+    "SYSTEM -20..0"
+   ],
+   "boundary": [
+    "USER 0",
+    "USER 19",
+    "SYSTEM -20",
+    "SYSTEM 0"
+   ],
+   "abnormal": [
+    "USER -1",
+    "USER 20",
+    "SYSTEM 1",
+    "非数字（1064）"
+   ],
+   "note": "分档保证用户线程优先级永远不高于系统线程"
+  },
+  {
+   "axis": "启用状态",
+   "normal": [
+    "省略（等价 ENABLE）",
+    "ENABLE",
+    "DISABLE"
+   ],
+   "boundary": [
+    "DISABLE 后再 ALTER ENABLE"
+   ],
+   "abnormal": [
+    "ENABLE DISABLE 同现（1064）"
+   ],
+   "note": "被禁用的组不能分配线程"
+  },
+  {
+   "axis": "组名",
+   "normal": [
+    "普通标识符",
+    "反引号",
+    "大小写混用"
+   ],
+   "boundary": [
+    "64 字符"
+   ],
+   "abnormal": [
+    "65 字符",
+    "保留字不加引号",
+    "与默认组同名",
+    "与已有组同名"
+   ],
+   "note": "长度与重名的错误码本实例未验证"
+  },
+  {
+   "axis": "属性组合与顺序",
+   "normal": [
+    "VCPU → THREAD_PRIORITY → ENABLE|DISABLE"
+   ],
+   "boundary": [
+    "只给一个属性"
+   ],
+   "abnormal": [
+    "顺序颠倒（1064）",
+    "同一属性重复（1064）"
+   ],
+   "note": "顺序在解析层固定"
+  },
+  {
+   "axis": "VCPU 记法边界",
+   "normal": [
+    "0,0（重复）",
+    "0-3,2-4（重叠）",
+    "0 - 3（带空格）",
+    "07（前导零）"
+   ],
+   "boundary": [
+    "省略 = 的 VCPU 子句"
+   ],
+   "abnormal": [
+    "-1（1064）",
+    "abc（1064）",
+    "空值（1064）"
+   ],
+   "note": "8.0.22 解析器不拒绝重复/重叠/前导零；取值范围在平台检查之后"
+  }
+ ],
+ "combinable": [
+  "可与 ALTER RESOURCE GROUP / DROP RESOURCE GROUP / SET RESOURCE GROUP 组成完整生命周期",
+  "可用 RESOURCE_GROUP 优化器提示在语句级临时绑定",
+  "组定义持久化在数据字典中，跨重启保留"
+ ],
+ "exclusive": [
+  "资源组在 macOS 上完全不可用；安装线程池插件时不可用",
+  "CREATE RESOURCE GROUP 不写 binlog、不复制，不能用复制一致性断言",
+  "创建后组名与类型不可修改（只能 DROP 重建）",
+  "默认组 SYS_default/USR_default 不可删除、属性不可改"
+ ],
+ "version_limits": [
+  "资源组能力与平台相关：手册 7.1.16「Resource Group Restrictions」写明 macOS 上资源组不可用（无绑定 CPU 到线程的 API），本次实测实例为 macOS（arm64，10 个逻辑 CPU），所有资源组语句都被 3658 拒绝",
+  "安装线程池插件（thread pool）时资源组不可用",
+  "FreeBSD 与 Solaris 上线程优先级不生效；Windows 上 -20..19 映射到 5 个优先级档；Linux 上可能需要 CAP_SYS_NICE 或 setcap",
+  "CREATE/ALTER/DROP RESOURCE GROUP 需要 RESOURCE_GROUP_ADMIN 权限；SET RESOURCE GROUP 与 RESOURCE_GROUP 提示需要 RESOURCE_GROUP_ADMIN 或 RESOURCE_GROUP_USER",
+  "资源组定义存放在数据字典 resource_groups 表中，重启后保留；管理语句不写 binlog、不复制",
+  "组名不区分大小写，最长 64 字符，创建后名字与类型不可修改",
+  "默认组 SYS_default/USR_default 初始化即存在、属性不可修改不可删除（手册 7.1.16）；macOS 实例 RESOURCE_GROUPS 为空（平台不可用）",
+  "FreeBSD/Solaris 与 Linux 无 CAP_SYS_NICE 时优先级被忽略并输出 Warning 4560；Windows 优先级映射为 5 档（-20..-10、-9..-1、0、1..10、11..19）；macOS 不可用（本次 3658）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R3/rg-syntax-matrix.json",
+   "work/evidence/R3/_rg-explore.json",
+   "work/evidence/R3/supp1.json",
+   "work/evidence/G2/g2-batch1.json"
+  ],
+  "notes": "仅验证了「解析层校验 + macOS 平台统一 3658 拒绝 + 元数据观察面」三件事；成功创建路径、属性取值边界、错误码全部未实测。手册 7.1.16 示例称 RESOURCE_GROUPS 初始含 USR_default/SYS_default 两行，本实例实测为空（rg-syntax-matrix.json seq 60、_rg-explore.json seq 1、supp1.json seq 41），需在 Linux 复核。 G2 新增：VCPU 记法重复/重叠/带空格与属性顺序/重复解析边界。"
+ },
+ "omissions": [
+  "未实测：创建成功后的 RESOURCE_GROUPS 行内容与 VCPU_IDS 字符串形态",
+  "未实测：重复创建、默认组同名、65 字符组名、越界 VCPU/越档优先级的错误码",
+  "未实测：RESOURCE_GROUP_ADMIN 权限缺失时的报错（probe 只能用 root）",
+  "未展开：与 performance_schema.threads 中 RESOURCE_GROUP 列的联动断言"
+ ],
+ "next": [
+  "在 Linux（x86_64）8.0.22 实例上重跑本条目的语义分支，记录 VCPU_IDS 形态与各负例错误码",
+  "确认 macOS 上 RESOURCE_GROUPS 为空是否属于平台差异还是 8.0.22 缺陷"
+ ],
+ "notes_for_integrator": "需要复核：① 手册 7.1.16 的 RESOURCE_GROUPS 初始两行示例与 8.0.22 macOS 实测（空表）不一致；② performance_schema.THREADS 在本实例上 DESCRIBE/SHOW COLUMNS 只返回 6 列，而 information_schema.COLUMNS 计数为 18、SELECT * 返回 18 列（supp1.json seq 35-38），若属实会影响 SHOW COLUMNS 类断言；③ 3658 报文中 Resource Groups 与提示警告的 Resource groups 大小写不同，做字符串断言时勿混用。 G2 补充：VCPU 重复/重叠/带空格通过解析；属性顺序与重复属性为 1064；默认组初始行与不可修改/不可删除、Warning 4560、Windows 五档映射来自手册 7.1.16。",
+ "card": {
+  "form": "CREATE RESOURCE GROUP 组 TYPE = 类型 [VCPU [=] 列表] [THREAD_PRIORITY [=] N] [ENABLE|DISABLE]",
+  "aliases": "-",
+  "axes": "类型=USER|SYSTEM|省略或非法；VCPU=省略|单值|M-N 范围|逗号列表|越界或非整数；优先级=省略或0|USER 0至19|SYSTEM -20至0|越档；启用状态=省略|ENABLE|DISABLE|同现",
+  "variants": "同一组名分别用 USER 与 SYSTEM 创建并对照 THREAD_PRIORITY 允许区间；VCPU 省略与 0-3,9 对照 RESOURCE_GROUPS.VCPU_IDS 形态；把 TYPE 写成带引号字符串或省略，观察 1064 与平台 3658 的区别",
+  "check": "记录 errno、RESOURCE_GROUPS 新增行（名称/类型/启用/VCPU_IDS/THREAD_PRIORITY）、Com_create_resource_group 计数与默认组是否仍在",
+  "limits": "需 RESOURCE_GROUP_ADMIN；macOS 与线程池插件环境不可用（实测 3658）；属性顺序固定且不可重复；组名最长 64 字符且创建后不可改；不写 binlog"
+ }
+}

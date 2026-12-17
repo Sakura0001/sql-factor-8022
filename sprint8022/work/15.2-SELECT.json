@@ -1,0 +1,830 @@
+{
+ "id": "15.2-SELECT",
+ "name": "SELECT",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.2.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/select.html",
+   "topic": "SELECT 完整语法骨架、子句顺序、修饰符、星号与别名规则"
+  },
+  {
+   "section": "15.2.13.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/join.html",
+   "topic": "FROM table_references 的形态（含 PARTITION、索引提示）"
+  },
+  {
+   "section": "15.2.13.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/select-into.html",
+   "topic": "into_option 的三个位置"
+  },
+  {
+   "section": "15.1.20.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/invisible-columns.html",
+   "topic": "不可见列与 * 的关系（8.0.23 起）"
+  }
+ ],
+ "syntax": "SELECT [ALL|DISTINCT|DISTINCTROW] [HIGH_PRIORITY] [STRAIGHT_JOIN] [SQL_SMALL_RESULT] [SQL_BIG_RESULT] [SQL_BUFFER_RESULT] [SQL_NO_CACHE] [SQL_CALC_FOUND_ROWS] select_expr [, select_expr] ... [into_option] [FROM table_references [PARTITION partition_list]] [WHERE where_condition] [GROUP BY {col_name|expr|position} [, ...] [WITH ROLLUP]] [HAVING where_condition] [WINDOW window_name AS (window_spec) [, ...]] [ORDER BY {col_name|expr|position} [ASC|DESC] [, ...]] [LIMIT {[offset,] row_count | row_count OFFSET offset}] [into_option] [FOR {UPDATE|SHARE} [OF tbl_name [, ...]] [NOWAIT|SKIP LOCKED] | LOCK IN SHARE MODE] [into_option]。子句必须按上述顺序书写（HAVING 在 GROUP BY 之后、ORDER BY 之前）；INTO 可出现在三个位置之一，但一条语句只能出现一次。",
+ "optional_items": [
+  {
+   "item": "ALL | DISTINCT | DISTINCTROW",
+   "meaning": "是否去重；DISTINCTROW 是 DISTINCT 的同义词；同时写 ALL 与 DISTINCT 报错",
+   "range": "省略（等同 ALL）|ALL|DISTINCT|DISTINCTROW",
+   "version": "8.0.22",
+   "source": "15.2.13"
+  },
+  {
+   "item": "HIGH_PRIORITY",
+   "meaning": "提高优先级，只影响表级锁引擎；不能用于 UNION 的后续 SELECT",
+   "range": "省略|写出",
+   "version": "8.0.22",
+   "source": "15.2.13"
+  },
+  {
+   "item": "STRAIGHT_JOIN",
+   "meaning": "强制按 FROM 书写顺序连接；const/system 表例外",
+   "range": "省略|写出（也可写在 table_references 中）",
+   "version": "8.0.22",
+   "source": "15.2.13"
+  },
+  {
+   "item": "SQL_SMALL_RESULT / SQL_BIG_RESULT",
+   "meaning": "提示优化器结果集大小，影响临时表与排序选择",
+   "range": "省略|写出",
+   "version": "8.0.22",
+   "source": "15.2.13"
+  },
+  {
+   "item": "SQL_BUFFER_RESULT",
+   "meaning": "把结果放入临时表；只能用于顶层 SELECT，不能用于子查询或 UNION 之后",
+   "range": "省略|写出",
+   "version": "8.0.22",
+   "source": "15.2.13"
+  },
+  {
+   "item": "SQL_NO_CACHE",
+   "meaning": "查询缓存已移除，该修饰符无效果且已弃用",
+   "range": "省略|写出（产生 1681 弃用警告）",
+   "version": "8.0.22",
+   "source": "15.2.13"
+  },
+  {
+   "item": "SQL_CALC_FOUND_ROWS",
+   "meaning": "忽略 LIMIT 计算总行数，配合 FOUND_ROWS()；自 8.0.17 起弃用",
+   "range": "省略|写出（产生 1287 弃用警告）",
+   "version": "8.0.22",
+   "source": "15.2.13"
+  },
+  {
+   "item": "select_expr",
+   "meaning": "至少一个；可为 *、tbl_name.*、表达式，可用 [AS] alias 命名",
+   "range": "常量|列|表达式|子查询|*|tbl_name.*",
+   "version": "8.0.22",
+   "source": "15.2.13"
+  },
+  {
+   "item": "FROM table_references [PARTITION ...]",
+   "meaning": "来源表、派生表、连接表达式；可带分区选择",
+   "range": "省略（无表）|单表|多表|派生表",
+   "version": "8.0.22",
+   "source": "15.2.13、15.2.13.2"
+  },
+  {
+   "item": "into_option",
+   "meaning": "INTO OUTFILE / DUMPFILE / var_list",
+   "range": "三个位置之一，最多一次",
+   "version": "8.0.22",
+   "source": "15.2.13.1"
+  },
+  {
+   "item": "FOR UPDATE | FOR SHARE | LOCK IN SHARE MODE",
+   "meaning": "锁定读",
+   "range": "省略|写出；NOWAIT/SKIP LOCKED/OF 仅 FOR UPDATE/FOR SHARE 支持",
+   "version": "8.0.22",
+   "source": "15.2.13"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SELECT select_expr [, ...]",
+   "subject": "select_expr 列表（投影项）",
+   "preconditions": [
+    "至少一个 select_expr",
+    "记录输出列名与列顺序"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t VALUES (1,10,'a'),(2,20,'b'),(3,10,'c')"
+   ],
+   "action": "SELECT * FROM t ORDER BY id",
+   "variations": [
+    {
+     "axis": "投影",
+     "replace": "SELECT t.* FROM t ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "投影",
+     "replace": "SELECT id+1 AS id1, CONCAT(s,'x') AS full FROM t ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "别名",
+     "replace": "SELECT id id2 FROM t ORDER BY id2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "投影",
+     "replace": "SELECT 1 AS a, 2 AS a",
+     "kind": "边界"
+    },
+    {
+     "axis": "投影",
+     "replace": "SELECT id, * FROM t",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "投影",
+     "replace": "SELECT v s FROM t ORDER BY id",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "输出列名是否等于别名",
+    "重复列名是否保留",
+    "非限定 * 与其他项混用是否语法错",
+    "漏写逗号是否把第二项当别名"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/select-skeleton.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      20,
+      21
+     ],
+     "proves": "*、t.*、带 AS 与不带 AS 的别名都按别名输出列名；SELECT 1 AS a, 2 AS a 输出两列同名 a；SELECT id, * FROM t 为 1064 语法错而 SELECT id, t.* FROM t 合法；SELECT v s FROM t 只输出一列且列名为 s（漏逗号被当作别名）"
+    },
+    {
+     "run": "work/evidence/R2/dml-rest/r2-select.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "R2 新运行：SELECT * 与限定/别名/混合投影形式的显式 expect_rows 匹配；非限定 * 混用显式 expect_errno=1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SELECT#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "SELECT * FROM t ORDER BY id 返回三行读回 [[1,10,'a'],[2,20,'b'],[3,10,'c']]",
+     "t.*、带 AS 表达式与同名列都按预期输出；SELECT id,* FROM t 报 1064 而 SELECT id,t.* FROM t 可用；SELECT v s 只输出一列"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/D/select-skeleton.json",
+      "seq": 10
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml-rest/r2-select.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-select.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-select.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-select.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-select.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-select.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-select.json",
+      "seq": 11
+     }
+    ],
+    "basis": "R2 新运行 r2-select.json：seq5 目标 SELECT * 显式 expect_rows=[[1,10,'a'],[2,20,'b'],[3,10,'c']]；seq6/7 限定星号与别名表达式 expect_rows；seq8 重复输出名；seq9 非限定 * 混合显式 expect_errno=1064；seq10 限定 * 混合读回；seq11 漏逗号别名。旧 D/select-skeleton 第10-21步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "SELECT [ALL|DISTINCT|DISTINCTROW] ...",
+   "subject": "去重修饰符",
+   "preconditions": [
+    "数据中要有重复行与不同行"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t VALUES (1,10,'a'),(2,20,'b'),(3,10,'c')"
+   ],
+   "action": "SELECT DISTINCT v FROM t ORDER BY v",
+   "variations": [
+    {
+     "axis": "去重",
+     "replace": "SELECT DISTINCTROW v FROM t ORDER BY v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "去重",
+     "replace": "SELECT ALL v FROM t ORDER BY v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "去重",
+     "replace": "SELECT ALL DISTINCT v FROM t",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "重复行是否被消除",
+    "DISTINCTROW 是否与 DISTINCT 同结果",
+    "ALL 与 DISTINCT 同时出现时的错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/select-skeleton.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "DISTINCT 与 DISTINCTROW 都把 v 压成 2 行（10、20），ALL 保留 3 行；ALL 与 DISTINCT 同时写报 1221 'Incorrect usage of ALL and DISTINCT'（不是语法错 1064）"
+    },
+    {
+     "run": "work/evidence/R1/B-query/select-all-distinct.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8
+     ],
+     "proves": "R1 复测（独立新实例）：DISTINCT 与 DISTINCTROW 均返回 10、20 两行，ALL 保留 10、10、20 三行；SELECT ALL DISTINCT v FROM t 报 1221 'Incorrect usage of ALL and DISTINCT'（显式 expect_errno=1221 通过），确认旧证据 seq19 的 expect_errno=1064 为预期写错。"
+    }
+   ],
+   "unknown": [],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/D/select-skeleton.json",
+      "seq": 19,
+      "role": "target",
+      "expected": "expect_errno=1064",
+      "actual": "errno=1221, message='Incorrect usage of ALL and DISTINCT'",
+      "disposition": "expected_errno_corrected",
+      "basis": "MySQL 8.0 Reference Manual 15.2.13 SELECT：ALL 与 DISTINCT 同时指定是错误（'It is an error to specify both modifiers.'）；错误参考 1221 ER_WRONG_USAGE = 'Incorrect usage of %s and %s'，实测消息为 'Incorrect usage of ALL and DISTINCT'。R1 新实例复测 seq 8 以显式 expect_errno=1221 复现并一致，旧 expected 1064 属于预期写错；分支正文已按 1221 描述，无需改字。",
+      "recheck": {
+       "run": "work/evidence/R1/B-query/select-all-distinct.json",
+       "seq": [
+        8
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.2-SELECT#B2",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/D/select-skeleton.json",
+      "seq": 19
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-query/select-all-distinct.json",
+      "seq": 8
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "SELECT [ALL|DISTINCT|DISTINCTROW] ...；动作：SELECT DISTINCT v FROM t ORDER BY v"
+    ]
+   }
+  },
+  {
+   "form": "SELECT [HIGH_PRIORITY] [STRAIGHT_JOIN] [SQL_*] ...",
+   "subject": "SELECT 关键字后的优化与提示修饰符",
+   "preconditions": [
+    "记录警告码与是否影响结果",
+    "STRAIGHT_JOIN 需要两张表"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "CREATE TABLE u(id INT PRIMARY KEY, w INT)",
+    "INSERT INTO u VALUES (1,100),(2,200)"
+   ],
+   "action": "SELECT SQL_BUFFER_RESULT * FROM t ORDER BY id",
+   "variations": [
+    {
+     "axis": "优化选项",
+     "replace": "SELECT STRAIGHT_JOIN t.id, u.w FROM t, u WHERE t.id=u.id ORDER BY t.id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "优化选项",
+     "replace": "SELECT SQL_NO_CACHE * FROM t ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "优化选项",
+     "replace": "SELECT SQL_CALC_FOUND_ROWS * FROM t ORDER BY id LIMIT 1 后接 SELECT FOUND_ROWS()",
+     "kind": "单因素"
+    },
+    {
+     "axis": "优化选项",
+     "replace": "SELECT 1 UNION SELECT HIGH_PRIORITY 2",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "优化选项",
+     "replace": "SELECT HIGH_PRIORITY 1 UNION SELECT 2",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "是否产生弃用警告及警告码",
+    "FOUND_ROWS() 是否返回忽略 LIMIT 的行数",
+    "UNION 后续分支的 HIGH_PRIORITY 是否报错"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/select-skeleton.json",
+     "seq": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "STRAIGHT_JOIN 与 SQL_BUFFER_RESULT 正常返回；SQL_NO_CACHE 产生 1681 弃用警告；SQL_CALC_FOUND_ROWS 与 FOUND_ROWS() 都产生 1287 弃用警告且 FOUND_ROWS() 返回 3（忽略 LIMIT 1）；HIGH_PRIORITY 写在首分支被接受，写在后续分支报 1234 'Incorrect usage/placement of HIGH_PRIORITY'"
+    },
+    {
+     "run": "work/evidence/R1/B-query/select-high-priority-union.json",
+     "seq": [
+      7,
+      8
+     ],
+     "proves": "R1 复测：SELECT HIGH_PRIORITY 1 UNION SELECT 2 正常返回 1、2；SELECT 1 UNION SELECT HIGH_PRIORITY 2 报 1234 'Incorrect usage/placement of HIGH_PRIORITY'（显式 expect_errno=1234 通过），确认旧证据 seq30 的 expect_errno=1064 为预期写错。"
+    }
+   ],
+   "unknown": [
+    "HIGH_PRIORITY 对表级锁引擎的实际优先级效果未测（隔离实例内无并发争用）",
+    "SQL_BIG_RESULT/SQL_SMALL_RESULT 的临时表选择未测"
+   ],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/D/select-skeleton.json",
+      "seq": 30,
+      "role": "target",
+      "expected": "expect_errno=1064",
+      "actual": "errno=1234, message=\"Incorrect usage/placement of 'HIGH_PRIORITY'\"",
+      "disposition": "expected_errno_corrected",
+      "basis": "MySQL 8.0 Reference Manual 15.2.13 SELECT：'HIGH_PRIORITY cannot be used with SELECT statements that are part of a UNION.'；错误参考 1234 ER_CANT_USE_OPTION_HERE = 'Incorrect usage/placement of %s'。R1 新实例复测 seq 8 以显式 expect_errno=1234 复现并一致，旧 expected 1064 属于预期写错；分支正文已按 1234 描述，无需改字。",
+      "recheck": {
+       "run": "work/evidence/R1/B-query/select-high-priority-union.json",
+       "seq": [
+        8
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.2-SELECT#B3",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/D/select-skeleton.json",
+      "seq": 30
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-query/select-high-priority-union.json",
+      "seq": 8
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "SELECT [HIGH_PRIORITY] [STRAIGHT_JOIN] [SQL_*] ...；动作：SELECT SQL_BUFFER_RESULT * FROM t ORDER BY id"
+    ]
+   }
+  },
+  {
+   "form": "SELECT ... FROM ... WHERE ... GROUP BY ... HAVING ... WINDOW ... ORDER BY ... LIMIT ...",
+   "subject": "子句书写顺序与 INTO 出现次数",
+   "preconditions": [
+    "记录实际错误码，不预设"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT, s VARCHAR(10))"
+   ],
+   "action": "SELECT v, COUNT(*) FROM t GROUP BY v HAVING COUNT(*)>0",
+   "variations": [
+    {
+     "axis": "子句顺序",
+     "replace": "SELECT v, COUNT(*) FROM t HAVING COUNT(*)>0 GROUP BY v",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "别名可见性",
+     "replace": "SELECT v+1 AS x FROM t WHERE x > 11",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "写入",
+     "replace": "SELECT 1 INTO @a INTO @b",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "HAVING 先于 GROUP BY 是否语法错",
+    "WHERE 能否引用列别名",
+    "两个 INTO 的错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/select-skeleton.json",
+     "seq": [
+      31,
+      32,
+      33
+     ],
+     "proves": "HAVING 写在 GROUP BY 之前是 1064 语法错；WHERE 引用列别名报 1054 'Unknown column x in where clause'；同一条语句两个 INTO 报 3953 'Multiple INTO clauses in one query block.'"
+    }
+   ],
+   "unknown": [
+    "action 的合法基线未被任何引用步骤执行，所引三条均为非法候选；R1 绑定复核后 citation 降为 observed。"
+   ],
+   "branch_id": "15.2-SELECT#B4",
+   "citation": "observed",
+   "binding_review": {
+    "classification": "misbound",
+    "citation": "observed",
+    "basis": "action 的合法基线未被任何引用步骤执行，所引三条均为非法候选；R1 绑定复核后 citation 降为 observed。",
+    "reviewed": "2026-12-16"
+   }
+  },
+  {
+   "form": "SELECT * FROM t（含不可见列的表）",
+   "subject": "* 与 tbl_name.* 的展开范围",
+   "preconditions": [
+    "8.0.22 是否支持不可见列需以手册版本为准"
+   ],
+   "setup": [
+    "CREATE TABLE ic(a INT, b INT INVISIBLE)"
+   ],
+   "action": "SELECT * FROM ic",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "CREATE TABLE ic(a INT, b INT INVISIBLE)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "投影",
+     "replace": "SELECT a, b FROM ic",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "CREATE TABLE 是否接受 INVISIBLE 关键字",
+    "8.0.22 上 * 是否会排除不可见列"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/select-skeleton.json",
+     "seq": [
+      7,
+      8,
+      22,
+      23
+     ],
+     "proves": "8.0.22 执行 CREATE TABLE ic(a INT, b INT INVISIBLE) 报 1064 语法错（near 'INVISIBLE)'），随后对该表的 SELECT * 与 SELECT a,b 均报 1146 表不存在，即 8.0.22 不可用不可见列"
+    }
+   ],
+   "unknown": [
+    "不可见列的 * 语义在 8.0.22 上无法验证，需在 8.0.23+ 实例上另行确认"
+   ],
+   "branch_id": "15.2-SELECT#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "SELECT 表达式（无 FROM）",
+   "subject": "不引用任何表的 SELECT",
+   "preconditions": [
+    "与 FROM DUAL 对照"
+   ],
+   "setup": [],
+   "action": "SELECT 1",
+   "variations": [
+    {
+     "axis": "来源",
+     "replace": "SELECT 1 FROM DUAL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "投影",
+     "replace": "SELECT id, (SELECT MAX(w) FROM u) AS mx FROM t ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "次序",
+     "replace": "SELECT v FROM t",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "是否返回单行",
+    "无 ORDER BY 时的行次序是否被固化",
+    "投影中的标量子查询是否对每行求值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/select-skeleton.json",
+     "seq": [
+      9,
+      34,
+      35,
+      36
+     ],
+     "proves": "无表 SELECT 1 返回 1 行；无 ORDER BY 的 SELECT v FROM t 返回 3 行但本次次序未作断言；投影中的标量子查询对 3 行都返回 200；COUNT(*)/COUNT(v)/COUNT(DISTINCT v) 分别返回 3、3、2"
+    }
+   ],
+   "unknown": [
+    "无 ORDER BY 时的输出次序不作保证，本次记录仅作为观察"
+   ],
+   "branch_id": "15.2-SELECT#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "SELECT [SQL_BIG_RESULT|SQL_SMALL_RESULT|DISTINCT ...] ...",
+   "subject": "优化修饰符、DISTINCT+ROLLUP 与 GROUP/HAVING 名称解析",
+   "preconditions": [
+    "修改符只影响优化器/输出语义",
+    "记录警告与错误码"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')"
+   ],
+   "action": "SELECT SQL_BIG_RESULT v, COUNT(*) AS c FROM t GROUP BY v ORDER BY v",
+   "variations": [
+    {
+     "axis": "SQL_SMALL_RESULT",
+     "replace": "SELECT SQL_SMALL_RESULT DISTINCT v FROM t ORDER BY v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "DISTINCT 与 ROLLUP",
+     "replace": "SELECT DISTINCT v FROM t GROUP BY v WITH ROLLUP ORDER BY v",
+     "kind": "边界"
+    },
+    {
+     "axis": "ROLLUP 与 ORDER BY",
+     "replace": "SELECT v, COUNT(*) AS c FROM t GROUP BY v WITH ROLLUP ORDER BY v DESC",
+     "kind": "边界"
+    },
+    {
+     "axis": "GROUP BY 序号",
+     "replace": "SELECT v, COUNT(*) FROM t GROUP BY 1 ORDER BY 1",
+     "kind": "边界"
+    },
+    {
+     "axis": "GROUP BY 别名",
+     "replace": "SELECT v AS vv, COUNT(*) FROM t GROUP BY vv ORDER BY vv",
+     "kind": "边界"
+    },
+    {
+     "axis": "HAVING 别名歧义",
+     "replace": "SELECT COUNT(a) AS b FROM t2 GROUP BY b HAVING b=2",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "修饰符是否产生警告",
+    "DISTINCT+ROLLUP 是否被接受",
+    "GROUP BY 序号/别名是否可解析",
+    "HAVING 别名歧义是否产生 1052 警告"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/core-select-join-table.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      24
+     ],
+     "proves": "seq12/13：SQL_BIG_RESULT 与 SQL_SMALL_RESULT 被接受，结果分别按分组/去重返回且无警告；seq14：DISTINCT 与 GROUP BY ... WITH ROLLUP 同用被接受；seq15：ROLLUP 查询可加 ORDER BY v DESC；seq16/17：GROUP BY 1 与 GROUP BY 别名 vv 均可解析；seq24：SELECT COUNT(a) AS b FROM t2 GROUP BY b HAVING b=2 返回 1 并产生两条 1052 Column 'b' in group/having statement is ambiguous 警告。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SELECT#B7",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "投影",
+   "normal": [
+    "常量",
+    "列",
+    "表达式",
+    "子查询"
+   ],
+   "boundary": [
+    "*",
+    "tbl_name.*",
+    "重复列名",
+    "漏逗号"
+   ],
+   "abnormal": [
+    "非限定 * 与其他项混用",
+    "零个 select_expr"
+   ],
+   "note": "至少一个 select_expr；* 与其他项混用需限定"
+  },
+  {
+   "axis": "去重",
+   "normal": [
+    "省略",
+    "ALL",
+    "DISTINCT",
+    "DISTINCTROW"
+   ],
+   "boundary": [
+    "DISTINCT 与 ROLLUP 同用（8.0.12 起）"
+   ],
+   "abnormal": [
+    "ALL 与 DISTINCT 同时写"
+   ],
+   "note": "DISTINCTROW 是 DISTINCT 的同义词"
+  },
+  {
+   "axis": "优化选项",
+   "normal": [
+    "省略",
+    "STRAIGHT_JOIN",
+    "SQL_BUFFER_RESULT"
+   ],
+   "boundary": [
+    "SQL_NO_CACHE（弃用）",
+    "SQL_CALC_FOUND_ROWS（弃用）"
+   ],
+   "abnormal": [
+    "UNION 后续分支的 HIGH_PRIORITY",
+    "子查询中的 SQL_BUFFER_RESULT"
+   ],
+   "note": "修饰符只影响优化器或产生弃用警告"
+  },
+  {
+   "axis": "子句顺序",
+   "normal": [
+    "WHERE→GROUP BY→HAVING→WINDOW→ORDER BY→LIMIT"
+   ],
+   "boundary": [
+    "INTO 出现在三个位置之一"
+   ],
+   "abnormal": [
+    "HAVING 先于 GROUP BY",
+    "WINDOW 写在 ORDER BY 之后",
+    "两个 INTO"
+   ],
+   "note": "子句顺序是硬约束"
+  },
+  {
+   "axis": "来源",
+   "normal": [
+    "无表",
+    "单表",
+    "多表",
+    "派生表"
+   ],
+   "boundary": [
+    "PARTITION 选择",
+    "FROM DUAL"
+   ],
+   "abnormal": [
+    "不存在的表",
+    "不存在的分区"
+   ],
+   "note": "FROM 细节见 JOIN 条目"
+  }
+ ],
+ "combinable": [
+  "可与 WITH、JOIN、子查询、窗口函数、锁定读、INTO、UNION/TABLE/VALUES 组合",
+  "可作为 INSERT ... SELECT、CREATE TABLE ... SELECT、CREATE VIEW 的来源"
+ ],
+ "exclusive": [
+  "FOR UPDATE 不能出现在 CREATE TABLE ... SELECT 的 SELECT 中",
+  "SQL_BUFFER_RESULT 不能用于子查询或 UNION 之后",
+  "HIGH_PRIORITY 不能用于 UNION 的后续 SELECT"
+ ],
+ "version_limits": [
+  "SQL_CALC_FOUND_ROWS 与 FOUND_ROWS() 自 8.0.17 起弃用（8.0.22 仍可用并产生 1287 警告）",
+  "SQL_CACHE 随查询缓存在 8.0 移除；SQL_NO_CACHE 保留但已弃用且无效果（1681 警告）",
+  "DISTINCT 可与 WITH ROLLUP 同用自 8.0.12 起；ROLLUP 与 ORDER BY 同用自 8.0.12 起",
+  "GROUP BY 列的 ASC/DESC 修饰自 8.0.13 起不再支持",
+  "INTO 位于语句末尾自 8.0.20 起支持并成为推荐位置；位于锁定子句之前自 8.0.20 起弃用",
+  "8.0.22 接受 SQL_BIG_RESULT/SQL_SMALL_RESULT；DISTINCT 与 WITH ROLLUP 自 8.0.12 起可同用",
+  "GROUPING SETS/CUBE 在 8.0.22 不支持（1064，见 GROUP BY 条目）"
+ ],
+ "exclusions": [
+  {
+   "feature": "不可见列（INVISIBLE 列）对 * 与 tbl_name.* 的隐藏语义",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/invisible-columns.html",
+   "note": "8.0.22 实测 CREATE TABLE ... INVISIBLE 为 1064 语法错（run select-skeleton seq 7）"
+  },
+  {
+   "feature": "INTERSECT / EXCEPT 出现在 SELECT 语法说明中",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/select.html",
+   "note": "select.html 正文写 “Beginning with MySQL 8.0.31, INTERSECT and EXCEPT operations are also supported”"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/D/select-skeleton.json",
+   "work/evidence/D2/core-select-join-table.json"
+  ],
+  "notes": "覆盖投影项、去重修饰符、优化选项与弃用警告、子句顺序负例、INTO 重复负例、不可见列负例；未覆盖 PARTITION 选择（见 JOIN 条目实测）、SQL_BIG_RESULT/SQL_SMALL_RESULT、HIGH_PRIORITY 并发效果 D2 补：SQL_BIG_RESULT/SQL_SMALL_RESULT、DISTINCT+ROLLUP、GROUP BY 序号/别名与 HAVING 别名歧义警告 1052 已实测。"
+ },
+ "omissions": [
+  "未展开：SQL_BIG_RESULT / SQL_SMALL_RESULT 对临时表与排序的影响",
+  "未展开：select_expr 中子查询的多行/多列错误（见 SCALAR SUBQUERY 条目）",
+  "未实测：SELECT ... INTO OUTFILE / DUMPFILE（见 SELECT INTO 条目，隔离实例以 --secure-file-priv=NULL 启动）"
+ ],
+ "next": [
+  "补 SQL_BIG_RESULT/SQL_SMALL_RESULT 与 EXPLAIN 的对照观察",
+  "补 select_expr 为窗口函数 OVER 的最小形式（见 SELECT WINDOW 条目）",
+  "补 PARTITION 选择在 SELECT 层的负例（未知分区 1735 已在 JOIN 实测中记录）",
+  "补 GROUPING SETS/CUBE 与 ROLLUP 的语法边界对照"
+ ],
+ "notes_for_integrator": "invisible-columns.html 已存在于 source/subpages.tsv（15.1.20.10），本条目把它作为 SELECT 的版本排除项引用；建议 15.2-TABLE 卡同步标注同一排除。select.html 与 join.html/select-into.html 均已在 source 中，无需补页面。",
+ "card": {
+  "form": "SELECT [ALL|DISTINCT|DISTINCTROW] [HIGH_PRIORITY] [STRAIGHT_JOIN] [SQL_*] select_expr[,...] [INTO ...] [FROM refs] [WHERE ...] [GROUP BY ... [WITH ROLLUP]] [HAVING ...] [WINDOW ...] [ORDER BY ...] [LIMIT ...] [INTO ...] [FOR UPDATE|FOR SHARE|LOCK IN SHARE MODE] [INTO ...]",
+  "aliases": "SELECT ALL|SELECT DISTINCT|DISTINCTROW",
+  "axes": "投影=常量|列|表达式|子查询|星号|限定星号|重复列名；去重=省略|ALL|DISTINCT|DISTINCTROW；优化选项=默认|STRAIGHT_JOIN|SQL_BUFFER_RESULT|SQL_NO_CACHE|SQL_CALC_FOUND_ROWS；子句顺序=规范顺序|HAVING前置|WINDOW后置；来源=无表|单表|多表|派生表",
+  "variants": "把 SELECT v 改成 DISTINCT、DISTINCTROW 与 ALL 并对照行数；把 SELECT id, * FROM t 换成 SELECT id, t.* FROM t 观察语法接受；给同一条语句加两个 INTO 与把 HAVING 提到 GROUP BY 之前作负例",
+  "check": "按列位置核对输出列名、值与重复次数，记录警告码（1681/1287）与错误码（1064/1054/1221/1234/3953）",
+  "limits": "子句顺序固定且 INTO 最多一次；非限定 * 不能与其他投影项混用；不可见列属 8.0.23；SQL_CALC_FOUND_ROWS 与 SQL_NO_CACHE 已弃用"
+ }
+}

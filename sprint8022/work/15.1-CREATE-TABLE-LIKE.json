@@ -1,0 +1,1007 @@
+{
+ "id": "15.1-CREATE-TABLE-LIKE",
+ "name": "CREATE TABLE LIKE",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.1.20.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-table-like.html",
+   "topic": "按源表定义建空表（复制列属性与索引）、使用与源表相同的存储格式版本、需要源表 SELECT 权限、只对基表有效（视图不行）、LOCK TABLES 生效期间不能执行、按当前 SQL mode 重新校验定义、保留生成列信息、保留表达式默认值、保留 CHECK 约束但约束名重新生成、不保留 DATA/INDEX DIRECTORY 与外键、源表是临时表时不保留 TEMPORARY、源表在 mysql/innodb_system/通用表空间时保留 TABLESPACE 属性、ENGINE_ATTRIBUTE/SECONDARY_ENGINE_ATTRIBUTE 全部应用到新表"
+  }
+ ],
+ "syntax": "CREATE [TEMPORARY] TABLE [IF NOT EXISTS] new_tbl {LIKE old_tbl_name | (LIKE old_tbl_name)}",
+ "optional_items": [
+  {
+   "item": "TEMPORARY",
+   "meaning": "目标表建为临时表（源表是临时表时不会自动继承）",
+   "range": "可选",
+   "version": "8.0.22",
+   "source": "15.1.20.3"
+  },
+  {
+   "item": "IF NOT EXISTS",
+   "meaning": "目标表已存在时不报错",
+   "range": "可选",
+   "version": "8.0.22",
+   "source": "15.1.20"
+  },
+  {
+   "item": "LIKE old_tbl_name",
+   "meaning": "源表，可带库名限定",
+   "range": "必填",
+   "version": "8.0.22",
+   "source": "15.1.20.3"
+  },
+  {
+   "item": "(LIKE old_tbl_name)",
+   "meaning": "带括号的等价写法",
+   "range": "可选写法",
+   "version": "8.0.22",
+   "source": "15.1.20"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE TABLE new LIKE src（结构与索引复制）",
+   "subject": "源表 src 与目标表 new1",
+   "preconditions": [
+    "需要源表 SELECT 权限",
+    "源表含列属性、默认值、生成列、各类索引、CHECK、外键与表选项"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE parent(id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB",
+    "INSERT INTO parent VALUES (1)",
+    "CREATE TABLE src(...含 AUTO_INCREMENT、注释、字符集、表达式默认值、ON UPDATE、生成列、前缀/唯一/表达式/不可见/降序/FULLTEXT 索引、CHECK、外键)"
+   ],
+   "action": "CREATE TABLE new1 LIKE src",
+   "variations": [
+    {
+     "axis": "写法",
+     "replace": "CREATE TABLE new2 (LIKE src)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "命名",
+     "replace": "带库名限定 CREATE TABLE new4 LIKE d.src 与跨库 CREATE TABLE d2.new5 LIKE d.src",
+     "kind": "单因素"
+    },
+    {
+     "axis": "源表",
+     "replace": "MyISAM 源表（引擎与表选项是否保留）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE TABLE 的列定义、索引与表选项",
+    "information_schema.COLUMNS 的类型/可空/默认值/EXTRA/字符集/注释/生成表达式",
+    "STATISTICS 的索引种类、前缀、表达式、可见性、方向",
+    "TABLES 的引擎/排序规则/注释/CREATE_OPTIONS/ROW_FORMAT/AUTO_INCREMENT"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-table-like.json",
+     "seq": [
+      6,
+      7,
+      8,
+      13,
+      14,
+      15,
+      16,
+      20,
+      40,
+      41,
+      53,
+      54,
+      56,
+      57,
+      27,
+      28,
+      29
+     ],
+     "proves": "LIKE 复制了全部列属性（自增、注释、字符集与排序规则、表达式默认值、ON UPDATE、两个生成列）、全部索引（前缀、唯一、表达式、不可见、降序、FULLTEXT）以及表选项（引擎、排序规则、注释、ROW_FORMAT）；带括号写法、库名限定与跨库写法结果一致；MyISAM 源表的引擎与 DELAY_KEY_WRITE/ROW_FORMAT/COMMENT 都被保留"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-create-table-like.json",
+     "seq": [
+      6,
+      7,
+      8,
+      13,
+      14,
+      15,
+      16,
+      20,
+      40,
+      41,
+      53,
+      54,
+      56,
+      57,
+      27,
+      28,
+      29
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：LIKE 复制了全部列属性（自增、注释、字符集与排序规则、表达式默认值、ON UPDATE、两个生成列）、全部索引（前缀、唯一、表达式、不可见、降序、FULLTEXT）以及表选项（引擎、排序规则、注释、ROW_FORMAT）；带括号写法、库名限定与跨库写法结果一致；MyISAM 源表的引擎与 DELAY_KEY_WRITE/ROW_FORMAT/COMMENT 都被保留"
+    }
+   ],
+   "unknown": [
+    "DATA DIRECTORY / INDEX DIRECTORY 不被保留的分支未测（需要受控目录）"
+   ],
+   "branch_id": "15.1-CREATE-TABLE-LIKE#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-table-like.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-table-like.json",
+      "seq": 13
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-table-like.json",
+      "seq": 13
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CREATE TABLE new LIKE src（结构与索引复制）；动作：CREATE TABLE new1 LIKE src"
+    ]
+   }
+  },
+  {
+   "form": "约束与外键：CHECK 保留但改名，外键不保留",
+   "subject": "new1 的约束集合",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "SELECT CONSTRAINT_NAME, CONSTRAINT_TYPE, ENFORCED FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='new1'",
+   "variations": [
+    {
+     "axis": "约束",
+     "replace": "CHECK_CONSTRAINTS 中的约束名与表达式",
+     "kind": "单因素"
+    },
+    {
+     "axis": "约束",
+     "replace": "KEY_COLUMN_USAGE 中的外键引用",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行为",
+     "replace": "向 new1 写入违反 CHECK 的行 / 写入不存在的父键值",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "新表的 CHECK 约束名是否重新生成",
+    "CHECK 是否仍然生效",
+    "外键是否被复制、写入不存在的父键是否被拒绝"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-table-like.json",
+     "seq": [
+      9,
+      10,
+      11,
+      17,
+      18,
+      19,
+      25,
+      26
+     ],
+     "proves": "源表的 chk_c 在新表中变成 new1_chk_1（表达式相同、ENFORCED=YES）；外键不被复制（KEY_COLUMN_USAGE 为 0 行）；新表违反 CHECK 报 3819，而写入不存在的父键值 999 可以成功"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-create-table-like.json",
+     "seq": [
+      9,
+      10,
+      11,
+      13,
+      17,
+      18,
+      19,
+      25,
+      26
+     ],
+     "proves": "R1 独立隔离实例自包含复测：同序号步骤设置显式 expect_errno/expect_rows 并全部匹配；原判据：源表 CHECK 在新表中改名、外键不复制、CHECK 仍生效、写入不存在父键可成功。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-CREATE-TABLE-LIKE#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "新表 new1 的 TABLE_CONSTRAINTS 期望行显示 CHECK 名重新生成为 new1_chk_1、ENFORCED=YES，源表 chk_c 不直接保留（期望行匹配）",
+     "CHECK_CONSTRAINTS 期望行显示新表 CHECK 表达式与源表相同",
+     "KEY_COLUMN_USAGE 计数期望行 [[0]] 证明新表不复制外键",
+     "新表违反 CHECK 的 INSERT 报 3819",
+     "新表写入不存在的父键值 999 成功（expect_errno=0）"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-table-like.json",
+      "seq": 17
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-table-like.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-table-like.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-table-like.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-table-like.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-table-like.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-table-like.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-table-like.json",
+      "seq": 26
+     }
+    ],
+    "basis": "R1 隔离实例复测 repl-create-table-like 第 13 步 CREATE TABLE new1 LIKE src 显式 expect_errno=0，第 17 步即 action 查询并以显式期望行断言；18/19 期望行证明 CHECK 改名与外键不复制，25/26 显式 errno 证明新表约束与父键检查行为。",
+    "reviewed": "r2-highfreq-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "数据与自增起点",
+   "subject": "new1 的行数与自增起始值",
+   "preconditions": [
+    "同 B1",
+    "源表已有一行"
+   ],
+   "setup": [
+    "INSERT INTO src(id,b,c) VALUES (1,'hello',5)"
+   ],
+   "action": "SELECT COUNT(*) FROM new1",
+   "variations": [
+    {
+     "axis": "数据",
+     "replace": "源表插入一行后新表是否仍为空",
+     "kind": "单因素"
+    },
+    {
+     "axis": "自增",
+     "replace": "源表 AUTO_INCREMENT=50，新表首行 id 是 1 还是 50",
+     "kind": "边界"
+    },
+    {
+     "axis": "生成列",
+     "replace": "向新表插入后生成列是否照常计算",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "新表是否为空",
+    "新表 AUTO_INCREMENT 起始值",
+    "插入后生成列的值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-table-like.json",
+     "seq": [
+      12,
+      21,
+      22,
+      23,
+      24,
+      20
+     ],
+     "proves": "源表有 1 行时新表仍为 0 行；新表 TABLES.AUTO_INCREMENT 为 1（源表表选项 50 未被继承）；向新表插入后生成列 gv=1、gs=14 照常计算"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-CREATE-TABLE-LIKE#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-table-like.json",
+      "seq": 21
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-table-like.json",
+      "seq": 21
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "数据与自增起点；动作：SELECT COUNT(*) FROM new1"
+    ]
+   }
+  },
+  {
+   "form": "源表形态：视图、临时表、分区表、系统表空间表",
+   "subject": "v_src / t_src / p_src / ts_src 作为源表",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "CREATE VIEW v_src AS SELECT id FROM src",
+    "CREATE TEMPORARY TABLE t_src(a INT)",
+    "CREATE TABLE p_src(a INT) PARTITION BY HASH(a) PARTITIONS 2",
+    "CREATE TABLE ts_src(a INT) ENGINE=InnoDB TABLESPACE=innodb_system"
+   ],
+   "action": "CREATE TABLE v_new LIKE v_src",
+   "variations": [
+    {
+     "axis": "源表",
+     "replace": "临时表源表：CREATE TABLE t_new LIKE t_src",
+     "kind": "单因素"
+    },
+    {
+     "axis": "源表",
+     "replace": "分区表源表：CREATE TABLE p_new LIKE p_src",
+     "kind": "单因素"
+    },
+    {
+     "axis": "源表",
+     "replace": "系统表空间源表：CREATE TABLE ts_new LIKE ts_src",
+     "kind": "单因素"
+    },
+    {
+     "axis": "目标",
+     "replace": "CREATE TEMPORARY TABLE t_new2 LIKE src（源表含 FULLTEXT 索引）",
+     "kind": "负例（1796）"
+    }
+   ],
+   "observe": [
+    "视图作为源表的 errno",
+    "临时表源表是否保留 TEMPORARY",
+    "分区是否被复制",
+    "TABLESPACE 属性是否被保留",
+    "临时目标表遇到 FULLTEXT 索引的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-table-like.json",
+     "seq": [
+      35,
+      36,
+      30,
+      31,
+      32,
+      49,
+      50,
+      51,
+      52,
+      45,
+      46,
+      47,
+      48,
+      33,
+      34
+     ],
+     "proves": "视图作为源表报 1347；临时表源表不保留 TEMPORARY（目标是普通表）；分区定义被复制（p_new 有 2 个分区）；系统表空间源表的 TABLESPACE 属性被保留（SHOW CREATE TABLE 与 INNODB_TABLES.SPACE_TYPE=System）；临时目标表复制含 FULLTEXT 索引的源表报 1796"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-create-table-like.json",
+     "seq": [
+      35,
+      36,
+      30,
+      31,
+      32,
+      49,
+      50,
+      51,
+      52,
+      45,
+      46,
+      47,
+      48,
+      33,
+      34
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：视图作为源表报 1347；临时表源表不保留 TEMPORARY（目标是普通表）；分区定义被复制（p_new 有 2 个分区）；系统表空间源表的 TABLESPACE 属性被保留（SHOW CREATE TABLE 与 INNODB_TABLES.SPACE_TYPE=System）；临时目标表复制含 FULLTEXT 索引的源表报 1796"
+    }
+   ],
+   "unknown": [
+    "手册未明确说明 LIKE 是否复制分区定义，实测复制；源表在通用表空间的情形已由 B2 验证保留 TABLESPACE 且临时表目标报 1478"
+   ],
+   "branch_id": "15.1-CREATE-TABLE-LIKE#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-table-like.json",
+      "seq": 36
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-table-like.json",
+      "seq": 36
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-create-table-like.json",
+      "seq": 36
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "源表形态：视图、临时表、分区表、系统表空间表；动作：CREATE TABLE v_new LIKE v_src"
+    ]
+   }
+  },
+  {
+   "form": "负例：目标已存在、源表不存在、LOCK TABLES",
+   "subject": "new1 重名、no_such_table、LOCK TABLES 期间的 LIKE",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "LOCK TABLES src READ"
+   ],
+   "action": "CREATE TABLE new1 LIKE src",
+   "variations": [
+    {
+     "axis": "存在性",
+     "replace": "带 IF NOT EXISTS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "源表",
+     "replace": "CREATE TABLE x_new LIKE no_such_table",
+     "kind": "负例（1146）"
+    },
+    {
+     "axis": "锁",
+     "replace": "LOCK TABLES src READ 期间 CREATE TABLE new3 LIKE src",
+     "kind": "负例（1100）"
+    }
+   ],
+   "observe": [
+    "重名的 errno 与 IF NOT EXISTS 的警告",
+    "源表不存在的 errno",
+    "LOCK TABLES 期间的 errno 与解锁后是否恢复"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-table-like.json",
+     "seq": [
+      38,
+      39,
+      37,
+      42,
+      43,
+      44
+     ],
+     "proves": "目标已存在报 1050，IF NOT EXISTS 只给 Note 1050；源表不存在报 1146；LOCK TABLES src READ 期间 CREATE TABLE new3 LIKE src 报 1100（表未被锁定），解锁后恢复正常"
+    }
+   ],
+   "unknown": [
+    "手册称 LOCK TABLES 生效期间不能执行 CREATE TABLE ... LIKE，实测报的是 1100（表未锁定）而非语法或命令级拒绝；错误码差异需复核"
+   ],
+   "branch_id": "15.1-CREATE-TABLE-LIKE#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-table-like.json",
+      "seq": 38
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-table-like.json",
+      "seq": 38
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "负例：目标已存在、源表不存在、LOCK TABLES；动作：CREATE TABLE new1 LIKE src"
+    ]
+   }
+  },
+  {
+   "form": "SQL mode 差异导致定义无效",
+   "subject": "源表定义与当前 SQL mode",
+   "preconditions": [
+    "源表在某种 SQL mode 下创建，当前 mode 不同"
+   ],
+   "setup": [
+    "在严格模式建表后切换到非严格模式（或相反）"
+   ],
+   "action": "CREATE TABLE new_mode LIKE src",
+   "variations": [
+    {
+     "axis": "模式",
+     "replace": "源表含依赖 SQL mode 的定义（如零日期默认值）",
+     "kind": "候选"
+    },
+    {
+     "axis": "模式",
+     "replace": "切换 sql_mode 后再 LIKE",
+     "kind": "候选"
+    }
+   ],
+   "observe": [
+    "LIKE 是否按当前 mode 重新校验并失败",
+    "失败时的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/core-ddl.json",
+     "seq": [
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55
+     ],
+     "proves": "在 sql_mode='' 下创建 DATE DEFAULT '0000-00-00' 的源表 src_mode 成功；切换到 STRICT_ALL_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE 后 CREATE TABLE dst_mode LIKE src_mode 报 1067 Invalid default value for 'd'，SHOW TABLES 无 dst_mode 残留"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+     "seq": [
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：在 sql_mode='' 下创建 DATE DEFAULT '0000-00-00' 的源表 src_mode 成功；切换到 STRICT_ALL_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE 后 CREATE TABLE dst_mode LIKE src_mode 报 1067 Invalid default value for 'd'，SHOW TABLES 无 dst_mode 残留"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-CREATE-TABLE-LIKE#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "sql_mode='' 下源表 src_mode(d DATE DEFAULT '0000-00-00') 创建成功（expect_errno=0）",
+     "切换到 STRICT_ALL_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE 后 CREATE TABLE dst_mode LIKE src_mode 报 1067（显式 expect_errno=1067 匹配）",
+     "失败后 SHOW TABLES LIKE dst_mode 返回空（显式期望行 []），无残留"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 53
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 50
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 51
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 53
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 54
+     }
+    ],
+    "basis": "分支已引用的 R1 隔离实例复测 repl-core-ddl 对目标 LIKE 步骤 53 设置显式 expect_errno=1067 并匹配；51 以显式期望行证明源表定义，54 以期望空行证明失败后无 dst_mode 残留。",
+    "reviewed": "r2-highfreq-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "通用表空间源表：LIKE 保留 TABLESPACE 属性、临时表形态被拒",
+   "subject": "ts_like 中的 src_ts、普通目标 dst_ts 与临时目标 tmp_ts",
+   "preconditions": [
+    "InnoDB",
+    "通用表空间 ts_like 已创建"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLESPACE ts_like ADD DATAFILE 'ts_like.ibd' ENGINE=InnoDB",
+    "CREATE TABLE src_ts(a INT) TABLESPACE=ts_like"
+   ],
+   "action": "CREATE TABLE dst_ts LIKE src_ts",
+   "variations": [
+    {
+     "axis": "目标类型",
+     "replace": "CREATE TEMPORARY TABLE tmp_ts LIKE src_ts",
+     "kind": "负例（1478）"
+    },
+    {
+     "axis": "直接表选项",
+     "replace": "CREATE TEMPORARY TABLE tmp_ts2(a INT) TABLESPACE=ts_like",
+     "kind": "负例（1478）"
+    },
+    {
+     "axis": "观察",
+     "replace": "SHOW CREATE TABLE dst_ts 是否含 TABLESPACE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE TABLE 中的 TABLESPACE 子句",
+    "目标表所在表空间",
+    "临时表目标是否被拒绝及残留"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/core-ddl.json",
+     "seq": [
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62
+     ],
+     "proves": "CREATE TABLE dst_ts LIKE src_ts 成功后 SHOW CREATE TABLE dst_ts 含 /*!50100 TABLESPACE ts_like */，说明保留通用表空间属性；同一源表的 CREATE TEMPORARY TABLE tmp_ts LIKE src_ts 报 1478 且无残留；直接 TABLESPACE=ts_like 的临时表也报 1478"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+     "seq": [
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：CREATE TABLE dst_ts LIKE src_ts 成功后 SHOW CREATE TABLE dst_ts 含 /*!50100 TABLESPACE ts_like */，说明保留通用表空间属性；同一源表的 CREATE TEMPORARY TABLE tmp_ts LIKE src_ts 报 1478 且无残留；直接 TABLESPACE=ts_like 的临时表也报 1478"
+    }
+   ],
+   "unknown": [
+    "DATA DIRECTORY / INDEX DIRECTORY 不保留仍需要受控目录验证",
+    "mysql 表空间源表未测"
+   ],
+   "branch_id": "15.1-CREATE-TABLE-LIKE#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B2/core-ddl.json",
+      "seq": 58
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 58
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 58
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "通用表空间源表：LIKE 保留 TABLESPACE 属性、临时表形态被拒；动作：CREATE TABLE dst_ts LIKE src_ts"
+    ]
+   }
+  },
+  {
+   "form": "CREATE TABLE [IF NOT EXISTS] new LIKE src / (LIKE src) / 跨库 / OR REPLACE",
+   "subject": "表 d.n1/n2、d2.n3 与源表 d.src",
+   "preconditions": [
+    "源表含主键、普通索引与 1 行数据",
+    "记录 COLUMNS/STATISTICS"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE DATABASE d2",
+    "CREATE TABLE src(a INT PRIMARY KEY, b VARCHAR(10), KEY kb(b)) ENGINE=InnoDB",
+    "INSERT INTO src VALUES (1,'x')"
+   ],
+   "action": "CREATE TABLE n1 LIKE src",
+   "variations": [
+    {
+     "axis": "写法",
+     "replace": "CREATE TABLE n2 (LIKE src)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "库",
+     "replace": "CREATE TABLE d2.n3 LIKE d.src",
+     "kind": "单因素"
+    },
+    {
+     "axis": "已存在",
+     "replace": "CREATE TABLE IF NOT EXISTS n1 LIKE src",
+     "kind": "单因素"
+    },
+    {
+     "axis": "已存在",
+     "replace": "CREATE TABLE n1 LIKE src（不带 IF NOT EXISTS）",
+     "kind": "负例（1050）"
+    },
+    {
+     "axis": "不支持的语法",
+     "replace": "CREATE OR REPLACE TABLE n1 LIKE src",
+     "kind": "非法候选（1064）"
+    },
+    {
+     "axis": "源表缺失",
+     "replace": "CREATE TABLE IF NOT EXISTS n4 LIKE nosuchsrc",
+     "kind": "负例（1146）"
+    }
+   ],
+   "observe": [
+    "新表行数与索引复制",
+    "COLUMNS 列数",
+    "跨库目标表是否存在",
+    "1050/1064/1146 错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-ddl/create-table-like-new.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+     ],
+     "proves": "R1 显式断言：LIKE 建出空表且复制 kb 索引；括号写法 2 列；跨库建表成功；IF NOT EXISTS 已存在时列数不变；无 IF NOT EXISTS 报 1050；OR REPLACE 报 1064；源表缺失报 1146"
+    }
+   ],
+   "unknown": [
+    "DATA DIRECTORY/INDEX DIRECTORY 不保留与 mysql 表空间源表未在本分支展开"
+   ],
+   "citation": "behavior",
+   "branch_id": "15.1-CREATE-TABLE-LIKE#B8",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/create-table-like-new.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/create-table-like-new.json",
+      "seq": 15
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/create-table-like-new.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/create-table-like-new.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/create-table-like-new.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/create-table-like-new.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/create-table-like-new.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/create-table-like-new.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/create-table-like-new.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/create-table-like-new.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/create-table-like-new.json",
+      "seq": 17
+     }
+    ],
+    "basis": "R1 create-table-like-new #6-#17：成功建表及 COUNT/列/索引读回；IF NOT EXISTS 0；重复无 IF NOT EXISTS 1050；OR REPLACE 1064；缺源 1146。",
+    "reviewed": "r5-ambiguous-review",
+    "source": "review",
+    "target_facts": [
+     "src 有 a INT PRIMARY KEY、b VARCHAR(10)、KEY kb(b) 和 1 行；CREATE TABLE n1 LIKE src 创建空表（0 行）、复制 2 列与索引 kb（#6-#8）",
+     "CREATE TABLE n2 (LIKE src) 复制 2 列（#9-#10）；CREATE TABLE d2.n3 LIKE d.src 跨库建表（#11-#12）；CREATE TABLE IF NOT EXISTS n1 LIKE src 在 n1 已存在时返回 0（#13-#14）",
+     "已存在时 CREATE TABLE n1 LIKE src 报 1050（#15）；8.0.22 不支持 CREATE OR REPLACE TABLE ... LIKE，报 1064（#16）；CREATE TABLE IF NOT EXISTS n4 LIKE 不存在的源表报 1146（#17）"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "源表形态",
+   "normal": [
+    "普通基表",
+    "带库名限定",
+    "跨库"
+   ],
+   "boundary": [
+    "临时表",
+    "分区表",
+    "系统表空间表"
+   ],
+   "abnormal": [
+    "视图（1347）",
+    "不存在的表（1146）"
+   ],
+   "note": "只对基表有效"
+  },
+  {
+   "axis": "保留内容",
+   "normal": [
+    "列属性",
+    "索引",
+    "表选项",
+    "生成列",
+    "表达式默认值",
+    "CHECK（改名）"
+   ],
+   "boundary": [
+    "TABLESPACE 属性",
+    "分区定义"
+   ],
+   "abnormal": [
+    "外键不保留",
+    "DATA/INDEX DIRECTORY 不保留",
+    "TEMPORARY 不保留",
+    "AUTO_INCREMENT 起始值不保留"
+   ],
+   "note": "逐项用 information_schema 对照"
+  },
+  {
+   "axis": "目标形态",
+   "normal": [
+    "普通表",
+    "带括号写法"
+   ],
+   "boundary": [
+    "TEMPORARY 目标表"
+   ],
+   "abnormal": [
+    "临时目标表 + 源表 FULLTEXT（1796）",
+    "目标已存在（1050）"
+   ],
+   "note": "IF NOT EXISTS 只给 Note 1050"
+  },
+  {
+   "axis": "会话",
+   "normal": [
+    "无锁"
+   ],
+   "boundary": [
+    "LOCK TABLES 期间（1100）"
+   ],
+   "abnormal": [
+    "SQL mode 与源表创建时不同（候选）"
+   ],
+   "note": "LIKE 会按当前 mode 重新校验定义"
+  },
+  {
+   "axis": "数据",
+   "normal": [
+    "目标表为空"
+   ],
+   "boundary": [
+    "源表有数据时目标仍为空"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "LIKE 不复制数据"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE TABLE ... SELECT 对照（结构与数据）",
+  "可与 SHOW CREATE TABLE、information_schema.COLUMNS/STATISTICS/TABLE_CONSTRAINTS/CHECK_CONSTRAINTS/KEY_COLUMN_USAGE/PARTITIONS 对照",
+  "可与 CREATE TEMPORARY TABLE ... LIKE 组合"
+ ],
+ "exclusive": [
+  "只对基表有效，不能用于视图",
+  "LOCK TABLES 生效期间不能执行（实测报 1100）",
+  "不复制外键与 DATA/INDEX DIRECTORY",
+  "源表是临时表时不继承 TEMPORARY"
+ ],
+ "version_limits": [
+  "手册未标注 8.0.23+ 专属语法项",
+  "使用与源表相同的表存储格式版本",
+  "需要源表 SELECT 权限",
+  "CHECK 约束被保留但约束名重新生成"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/B/create-table-like.json",
+   "work/evidence/B2/core-ddl.json"
+  ],
+  "notes": "覆盖结构/索引/表选项/生成列/表达式默认值/CHECK 的保留与外键、TEMPORARY、DATA DIRECTORY、AUTO_INCREMENT 起始值的不保留，以及视图、临时表、分区表、系统表空间源表与 LOCK TABLES 负例；SQL mode 差异分支未测 B2 新增：SQL mode 改变后 LIKE 报 1067 无残留；通用表空间源表保留 TABLESPACE，临时表目标报 1478。"
+ },
+ "omissions": [
+  "DATA/INDEX DIRECTORY 不保留未测（需受控目录）",
+  "ENGINE_ATTRIBUTE 的应用未单独验证"
+ ],
+ "next": [
+  "补 DATA DIRECTORY / INDEX DIRECTORY 不保留（需受控目录）",
+  "补 mysql 表空间源表",
+  "补 ENGINE_ATTRIBUTE 应用分支"
+ ],
+ "notes_for_integrator": "两点需复核：① 手册未说明 LIKE 是否复制分区定义，实测 p_new 保留了 PARTITION BY HASH PARTITIONS 2；② 手册称 LOCK TABLES 生效期间不能执行 CREATE TABLE ... LIKE，实测报 1100（表未锁定）而非命令级拒绝 B2 补充：SQL mode 严格化后 LIKE 报 1067 且无残留；通用表空间的源表经 LIKE 保留 TABLESPACE，临时表目标报 1478。",
+ "card": {
+  "form": "CREATE [TEMPORARY] TABLE [IF NOT EXISTS] 新表 {LIKE 源表 | (LIKE 源表)}",
+  "aliases": "-",
+  "axes": "源表=普通基表|带库名限定|跨库|临时表|分区表|系统表空间表|视图|不存在；目标=普通|临时|带括号写法|已存在；保留=列属性|索引|表选项|生成列|表达式默认值|CHECK|外键|DATA DIRECTORY|TEMPORARY|AUTO_INCREMENT 起始值|分区；会话=无锁|LOCK TABLES 期间|SQL mode 不同；源表补充=通用表空间表|mysql 表空间表；SQL mode=相同|严格化后不同",
+  "variants": "对照 LIKE 与显式重建的列、索引与表选项；复制前后向源表插入数据观察目标是否仍为空；把源表换成视图、临时表、分区表与系统表空间表对照；把目标换成 TEMPORARY 或已存在的表对照错误码；在 sql_mode='' 下建零日期默认源表后切严格模式再 LIKE 对照 1067；通用表空间源表 LIKE 后看 SHOW CREATE TABLE 的 TABLESPACE；临时表目标对照 1478",
+  "check": "检查 SHOW CREATE TABLE、information_schema.COLUMNS/STATISTICS/TABLE_CONSTRAINTS/CHECK_CONSTRAINTS/KEY_COLUMN_USAGE/PARTITIONS、行数、外键保留情况与约束是否仍然生效；新增核对 SQL mode 严格化后 LIKE 的 1067 与无残留、通用表空间源表的 TABLESPACE 保留、临时表目标 1478",
+  "limits": "只对基表有效；需要源表 SELECT 权限；不复制数据、外键、DATA/INDEX DIRECTORY 与 TEMPORARY；CHECK 约束保留但改名；源表在系统表空间时保留 TABLESPACE 属性；LOCK TABLES 期间不可执行；SQL mode 不同可能导致 LIKE 失败；系统/通用表空间源表保留 TABLESPACE 属性；用 TEMPORARY 目标从通用表空间源表 LIKE 报 1478"
+ }
+}

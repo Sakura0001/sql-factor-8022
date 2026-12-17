@@ -1,0 +1,767 @@
+{
+ "id": "13-LINESTRING",
+ "name": "LINESTRING",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "13.4.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-type-overview.html",
+   "topic": "七种空间类型与 GEOMETRY/GEOMETRYCOLLECTION 的“任意类型”语义、列级 SRID 属性、SRID 约束与空间索引可用性的关系、InnoDB 支持笛卡尔与地理 SRS 而 MyISAM 只支持笛卡尔 SRS"
+  },
+  {
+   "section": "13.4.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/opengis-geometry-model.html",
+   "topic": "OpenGIS 几何模型：点、线、面与集合的层次结构"
+  },
+  {
+   "section": "13.4.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-data-formats.html",
+   "topic": "WKT 与 WKB 格式；内部存储格式为 4 字节 SRID 加 WKB；WKB 类型码 1..7"
+  },
+  {
+   "section": "13.4.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/geometry-well-formedness-validity.html",
+   "topic": "语法良构与几何有效的区别：良构检查会报错，几何无效值可存取，需用 ST_IsValid() 自行检查"
+  },
+  {
+   "section": "13.4.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-reference-systems.html",
+   "topic": "SRID 0 为默认的无单位笛卡尔平面；SRS 定义存放在 information_schema.ST_SPATIAL_REFERENCE_SYSTEMS"
+  },
+  {
+   "section": "13.4.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/populating-spatial-columns.html",
+   "topic": "用 ST_GeomFromText 与类型专用函数把 WKT 写入空间列，用 ST_GeomFromWKB 写入 WKB"
+  },
+  {
+   "section": "13.4.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/fetching-spatial-data.html",
+   "topic": "ST_AsText()/ST_AsBinary() 把内部格式转成 WKT/WKB"
+  },
+  {
+   "section": "13.4.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/creating-spatial-indexes.html",
+   "topic": "SPATIAL INDEX 要求列 NOT NULL；建议同时声明 SRID，否则优化器无法使用"
+  },
+  {
+   "section": "14.16.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-wkt-functions.html",
+   "topic": "WKT 构造函数、srid 与 options 参数、axis-order 选项（lat-long/long-lat/srid-defined）、NULL 参数返回 NULL"
+  },
+  {
+   "section": "14.16.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-wkb-functions.html",
+   "topic": "WKB 构造函数"
+  },
+  {
+   "section": "14.16.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-format-conversion-functions.html",
+   "topic": "ST_AsText/ST_AsWKT/ST_AsBinary/ST_AsWKB/ST_SwapXY 与 axis-order 选项；MULTIPOINT 输出带括号；GEOMETRYCOLLECTION EMPTY 标准写法"
+  },
+  {
+   "section": "14.16.7.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-general-property-functions.html",
+   "topic": "ST_Dimension/ST_Envelope/ST_GeometryType/ST_IsEmpty/ST_IsSimple/ST_SRID/ST_IsValid"
+  },
+  {
+   "section": "13.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/data-type-defaults.html",
+   "topic": "GEOMETRY 只能使用表达式默认值，字面量默认值被拒"
+  },
+  {
+   "section": "14.16.12",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-aggregate-functions.html",
+   "topic": "ST_Collect() 空间聚合函数，滚动 8.0 手册标注 added in MySQL 8.0.24（8.0.22 报 1305）"
+  },
+  {
+   "section": "14.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/cast-functions.html",
+   "topic": "空间类型之间的 CAST/CONVERT 自 8.0.24 起支持；8.0.22 报 1064"
+  }
+ ],
+ "syntax": "LINESTRING [SRID srid]。只接受线几何；写入其它类型报 1416。良构性要求至少两个点，LINESTRING(0 0) 报 3037；不支持 LINESTRING EMPTY 与带 Z/M 坐标的 WKT。读回可用 ST_NumPoints()（对非线几何返回 NULL）、ST_IsClosed()、ST_StartPoint()/ST_EndPoint()、ST_Length()、ST_IsSimple()。",
+ "optional_items": [
+  {
+   "item": "SRID n",
+   "meaning": "列级空间参考系统约束",
+   "range": "列只能存该 SRID 的值，不匹配报 3643；不存在的 SRID 报 3548；SRID 0 被接受",
+   "version": "8.0.22",
+   "source": "13.4.1"
+  },
+  {
+   "item": "NOT NULL",
+   "meaning": "列可空性，空间索引的前提",
+   "range": "写 NULL 到 NOT NULL 空间列报 3673（不是 1048）；SPATIAL INDEX 的列必须 NOT NULL，否则报 1252",
+   "version": "8.0.22",
+   "source": "13.4.10"
+  },
+  {
+   "item": "DEFAULT (expr)",
+   "meaning": "表达式默认值",
+   "range": "DEFAULT (ST_GeomFromText('POINT(1 1)')) 可用；字面量 DEFAULT 'POINT(1 1)' 报 1101",
+   "version": "8.0.13 起",
+   "source": "13.6"
+  },
+  {
+   "item": "SPATIAL INDEX",
+   "meaning": "R-tree 空间索引",
+   "range": "列必须 NOT NULL；给空间列写普通 KEY 也会被建成 SPATIAL；前缀索引报 1089；UNIQUE/PRIMARY 报 3728",
+   "version": "8.0.22",
+   "source": "13.4.10 / 15.1.15"
+  },
+  {
+   "item": "CHARACTER SET / COLLATE",
+   "meaning": "不适用",
+   "range": "空间列的 CHARACTER_SET_NAME 与 COLLATION_NAME 在 information_schema 中为 NULL",
+   "version": "8.0.22",
+   "source": "13.4.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "LINESTRING",
+   "subject": "表 t_linestring 的列 g",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t_linestring(g LINESTRING) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t_linestring VALUES (ST_GeomFromText('LINESTRING(0 0,10 10,20 25,50 60)')); SELECT ST_AsText(g), HEX(ST_AsWKB(g)), ST_SRID(g), ST_GeometryType(g), ST_Dimension(g) FROM t_linestring",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "ST_LineStringFromText('LINESTRING(0 0,1 1,2 2)')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "POINT / LINESTRING(0 0) 单点 / LINESTRING EMPTY / 带 Z 坐标",
+     "kind": "负例"
+    },
+    {
+     "axis": "读回",
+     "replace": "ST_NumPoints / ST_IsClosed / ST_StartPoint / ST_EndPoint / ST_Length / ST_IsSimple",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "读回 ST_AsText 与写入 WKT 一致（逗号后无多余空格），ST_GeometryType='LINESTRING'、ST_Dimension=1",
+    "写入 POINT 报 1416；单点 LINESTRING、LINESTRING EMPTY、带 Z 坐标都报 3037",
+    "ST_NumPoints 返回点数；对 POINT 与 MULTILINESTRING 返回 NULL",
+    "ST_IsClosed 对首尾相同返回 1；ST_IsSimple 对自相交线返回 0"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/spatial.json",
+     "seq": [
+      5,
+      16,
+      32,
+      43,
+      86,
+      97,
+      106
+     ],
+     "proves": "LINESTRING 列元数据为 linestring；读回 ST_AsText/ST_GeometryType/ST_Dimension；ST_LineStringFromText 可用；写入 POINT 报 1416；单点 LINESTRING、LINESTRING EMPTY、带 Z 坐标都报 3037"
+    },
+    {
+     "run": "work/evidence/S1/spatial-extra.json",
+     "seq": [
+      3,
+      4,
+      29,
+      32,
+      33,
+      37,
+      38
+     ],
+     "proves": "ST_NPoints 在 8.0.22 不存在（1305），ST_NumPoints 返回 3；ST_IsClosed 对闭合线返回 1；ST_StartPoint/ST_EndPoint 返回首尾点；ST_Length 对 LINESTRING(0 0,3 4) 返回 5.0；ST_IsSimple 对自相交线返回 0"
+    },
+    {
+     "run": "work/evidence/S1/spatial-extra2.json",
+     "seq": [
+      12,
+      13,
+      15
+     ],
+     "proves": "ST_NumPoints 对 POINT 与 MULTILINESTRING 都返回 NULL；ST_GeometryType 对 LINESTRING 返回 'LINESTRING'"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/spatial-rest.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "R2 复测：LINESTRING 写入 'LINESTRING(0 0,10 10,20 25,50 60)' 后 ST_AsText 一致、ST_SRID=0、ST_GeometryType=LINESTRING、ST_Dimension=1，WKB 73 字节且前缀 010200000004000000；ST_NumPoints=4，对 POINT/MULTILINESTRING 返回 NULL；ST_IsClosed 首尾相同为 1、否为 0；ST_IsSimple 自相交为 0；写 POINT 报 1416；单点/EMPTY/带 Z 的 WKT 报 3037"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-LINESTRING#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "LINESTRING 写入 'LINESTRING(0 0,10 10,20 25,50 60)' 后 ST_AsText 一致、ST_SRID=0、ST_GeometryType=LINESTRING、ST_Dimension=1，WKB 73 字节且前缀 010200000004000000；ST_NumPoints=4，对 POINT/MULTILINESTRING 返回 NULL；ST_IsClosed 首尾相同为 1、否为 0；ST_IsSimple 自相交为 0；写 POINT 报 1416；单点/EMPTY/带 Z 的 WKT 报 3037"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/spatial.json",
+      "seq": 16
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 21
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 24
+     }
+    ],
+    "basis": "R2/types-rest/spatial-rest.json 第14-17步 expect 证明写入、读回、WKB 与点数，第18-21步 expect 证明类型错误 1416 与单点/EMPTY/带 Z 的 3037，第22-24步 expect 证明 NumPoints/IsClosed/IsSimple 行为；旧 S1 第16步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LINESTRING 的空间索引与类型约束",
+   "subject": "表 ls/t_linestring 的列 g",
+   "preconditions": [
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE ls(g LINESTRING NOT NULL SRID 0, SPATIAL INDEX(g)) ENGINE=InnoDB"
+   ],
+   "action": "CREATE TABLE ls(g LINESTRING NOT NULL SRID 0, SPATIAL INDEX(g)) ENGINE=InnoDB; INSERT INTO ls VALUES (ST_GeomFromText('LINESTRING(0 0,1 1)')); INSERT INTO ls VALUES (ST_GeomFromText('POINT(1 1)'))",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "LINESTRING NOT NULL SRID 0 + SPATIAL INDEX",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "向 LINESTRING 列写 POINT",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "SPATIAL INDEX 前缀 / UNIQUE KEY",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "可空列上的 SPATIAL INDEX",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "LINESTRING NOT NULL SRID 0 的空间索引可建可写",
+    "向 LINESTRING 列写 POINT 报 1416",
+    "空间索引前缀报 1089，UNIQUE KEY 报 3728",
+    "可空列上建空间索引报 1252"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/spatial-extra2.json",
+     "seq": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      26
+     ],
+     "proves": "LINESTRING NOT NULL SRID 0 加 SPATIAL INDEX 可建可写；写入 POINT 报 1416；SPATIAL 前缀索引报 1089、UNIQUE KEY 报 3728"
+    },
+    {
+     "run": "work/evidence/S1/spatial.json",
+     "seq": [
+      70,
+      71,
+      72,
+      73
+     ],
+     "proves": "可空空间列上建 SPATIAL INDEX 报 1252；NOT NULL 列可建；无 SRID 列可建但优化器不使用"
+    }
+   ],
+   "unknown": [
+    "LINESTRING 列在 MyISAM 上的空间索引未测"
+   ],
+   "branch_id": "13-LINESTRING#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/spatial-extra2.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/S1/spatial-extra2.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/S1/spatial-extra2.json",
+      "seq": 21
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/S1/spatial-extra2.json",
+      "seq": 21
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "LINESTRING 的空间索引与类型约束；动作：CREATE TABLE ls(g LINESTRING NOT NULL SRID 0, SPATIAL INDEX(g)) ENGINE=InnoDB; INSERT INTO ls VALUES (ST_GeomFromText('LINESTRING(0 0,1 1)')); INSERT INTO ls VALUES (ST_GeomFromText('POINT(1 1)'))"
+    ]
+   }
+  },
+  {
+   "form": "LINESTRING 的 SRID 与默认值",
+   "subject": "表 t_srid/gd/gn 的列 g/p",
+   "preconditions": [
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE t_srid(g GEOMETRY SRID 4326, p POINT NOT NULL SRID 4326) ENGINE=InnoDB",
+    "CREATE TABLE gd(g GEOMETRY DEFAULT (ST_GeomFromText('POINT(1 1)'))) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t_srid (g,p) VALUES (ST_GeomFromText('POINT(1 1)',4326), ST_GeomFromText('POINT(1 1)',4326)); SELECT ST_AsText(g), ST_SRID(g) FROM t_srid",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "向 SRID 4326 列写 SRID 0 的值",
+     "kind": "负例"
+    },
+    {
+     "axis": "默认值",
+     "replace": "表达式默认值与字面量默认值",
+     "kind": "单因素"
+    },
+    {
+     "axis": "可空性",
+     "replace": "NOT NULL 空间列写 NULL",
+     "kind": "负例"
+    },
+    {
+     "axis": "读回",
+     "replace": "ST_AsText 带 axis-order 选项",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SRID 不匹配报 3643；不存在的 SRID 报 3548",
+    "表达式默认值可建，字面量默认值报 1101",
+    "NOT NULL 空间列写 NULL 报 3673",
+    "ST_AsText 的 axis-order 选项会交换坐标"
+   ],
+   "status": "verified",
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/S1/spatial.json",
+      "seq": 119,
+      "role": "target",
+      "expected": "expect_errno=1048（旧预期把普通 NOT NULL 列的 1048 套用于空间列）",
+      "actual": "errno=3673；message=\"Column 'g' cannot be null\"",
+      "disposition": "expected_errno_corrected",
+      "basis": "原始第118步建 GEOMETRY NOT NULL 表 gn，第119步写 NULL 实际 errno=3673；旧 expected_errno=1048 与实测矛盾；分支 observe 原文“NOT NULL 空间列写 NULL 报 3673”正确。原始步骤使用 GEOMETRY 列，R1 对 LINESTRING NOT NULL 列单独复测：第8步建表成功、第9步写 NULL 显式 expect_errno=3673 通过。",
+      "recheck": {
+       "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+       "seq": [
+        8,
+        9
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "evidence": [
+    {
+     "run": "work/evidence/S1/spatial.json",
+     "seq": [
+      11,
+      13,
+      52,
+      53,
+      54,
+      55,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119
+     ],
+     "proves": "列级 SRID 以 /*!80003 SRID 4326 */ 保存；SRID 不匹配报 3643、不存在的 SRID 报 3548；axis-order 选项影响 ST_GeomFromText 与 ST_AsText；表达式默认值可用、字面量默认值报 1101；NOT NULL 空间列写 NULL 报 3673"
+    },
+    {
+     "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+     "seq": [
+      8,
+      9
+     ],
+     "proves": "独立复测显式断言：LINESTRING NOT NULL 列写 NULL 报 3673（expect_errno=3673），与原始第119步 GEOMETRY NOT NULL 列的 errno=3673 同类，旧 expect_errno=1048 已纠正。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-LINESTRING#B3",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/spatial.json",
+      "seq": 119
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+      "seq": 9
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "LINESTRING 的 SRID 与默认值；动作：INSERT INTO t_srid (g,p) VALUES (ST_GeomFromText('POINT(1 1)',4326), ST_GeomFromText('POINT(1 1)',4326)); SELECT ST_AsText(g), ST_SRID(g) FROM t_srid"
+    ]
+   }
+  },
+  {
+   "form": "LINESTRING：8.0.22 可用的空间函数与 ST_Collect 缺失",
+   "subject": "无需表；函数存在性探测",
+   "preconditions": [
+    "8.0.22 隔离实例；滚动 8.0 手册在 14.16.12 标注 ST_Collect 为 8.0.24 新增"
+   ],
+   "setup": [],
+   "action": "SELECT ST_Validate(NULL)",
+   "variations": [
+    {
+     "axis": "函数",
+     "replace": "SELECT ST_Simplify(NULL,1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "函数",
+     "replace": "SELECT ST_Transform(NULL,3857)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "函数",
+     "replace": "SELECT ST_Collect(NULL)",
+     "kind": "负例"
+    },
+    {
+     "axis": "函数",
+     "replace": "SELECT ST_IsValid(NULL)、ST_Area(NULL)、ST_AsGeoJSON(NULL)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ST_Validate/ST_Simplify/ST_Transform 在 8.0.22 已存在（返回 NULL 或结果，不报 1305）",
+    "ST_Collect 在 8.0.22 不存在，报 1305 FUNCTION ... does not exist"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/spatial-deep.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7
+     ],
+     "proves": "seq 4 ST_Validate(NULL) 可用；seq 5 ST_Simplify(NULL,1) 可用；seq 6 ST_Collect(NULL) 报 1305（FUNCTION d.ST_Collect does not exist）；seq 7 ST_Transform(NULL,3857) 可用；seq 8-10 ST_IsValid/ST_Area/ST_AsGeoJSON 均可用"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-LINESTRING#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "LINESTRING：空间类型之间的 CAST 在 8.0.22 不支持（8.0.24 新增）",
+   "subject": "CAST 表达式；不同空间类型间转换",
+   "preconditions": [
+    "8.0.22 隔离实例；滚动手册 14.10 标注 spatial_type CAST 自 8.0.24 起支持"
+   ],
+   "setup": [],
+   "action": "SELECT CAST(ST_GeomFromText('LINESTRING(0 0,1 1)') AS POLYGON)",
+   "variations": [
+    {
+     "axis": "目标类型",
+     "replace": "换另一组空间类型（如 POINT→POINT、LINESTRING→POLYGON、MULTIPOINT→POINT）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "8.0.22 对所有空间类型 CAST 均报 1064 语法错误（CAST 尚不接受空间类型作为目标）",
+    "8.0.24 起才支持部分空间类型间转换"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/misc-deep.json",
+     "seq": [
+      44
+     ],
+     "proves": "misc-deep seq 42-46：CAST(POINT AS MULTIPOINT/POINT)、CAST(LINESTRING AS POLYGON)、CAST(POLYGON AS MULTIPOLYGON)、CAST(MULTIPOINT AS POINT) 在 8.0.22 全部报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-LINESTRING#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "LINESTRING 的闭合判断与 MyISAM 空间索引",
+   "subject": "LINESTRING/MULTILINESTRING WKT 值（无需表）与 MyISAM 表 my_linestring",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "MyISAM 支持 SRID 0；InnoDB 支持 SRID 0 与地理 SRID"
+   ],
+   "setup": [
+    "沿用前述各类型的几何值"
+   ],
+   "action": "SELECT ST_IsClosed(ST_GeomFromText('MULTILINESTRING((0 0,1 1,0 0),(2 2,3 3,2 2))')), ST_IsClosed(ST_GeomFromText('MULTILINESTRING((0 0,1 1,0 0),(2 2,3 3,2 4))')), ST_IsClosed(ST_GeomFromText('LINESTRING(0 0,1 1,0 0)'))",
+   "variations": [
+    {
+     "axis": "引擎",
+     "replace": "把同类型列在 MyISAM（SRID 0）与 InnoDB（SRID 4326）上各建 SPATIAL INDEX",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "对应几何/索引操作的结果如证据记录"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/spatial-deep.json",
+     "seq": [
+      16,
+      28
+     ],
+     "proves": "seq 16：闭合 MULTILINESTRING 返回 1、含未闭合成员返回 0、闭合 LINESTRING 返回 1；seq 28：LINESTRING NOT NULL SRID 0 在 MyISAM 上建 SPATIAL INDEX 成功"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-LINESTRING#B6",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "LINESTRING",
+    "LINESTRING SRID 0",
+    "NOT NULL",
+    "SPATIAL INDEX"
+   ],
+   "boundary": [
+    "DEFAULT (expr)"
+   ],
+   "abnormal": [
+    "SPATIAL 前缀索引",
+    "UNIQUE KEY",
+    "字面量默认值"
+   ],
+   "note": "空间列不接受 CHARACTER SET/COLLATE"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "ST_GeomFromText",
+    "ST_LineStringFromText",
+    "ST_GeomFromWKB",
+    "NULL"
+   ],
+   "boundary": [
+    "闭合线与自相交线",
+    "不同 SRID 的值"
+   ],
+   "abnormal": [
+    "POINT/MULTIPOINT 写入",
+    "单点 LINESTRING",
+    "LINESTRING EMPTY",
+    "带 Z/M 坐标",
+    "非法 WKT"
+   ],
+   "note": "单点线与空线都报 3037"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "ST_AsText",
+    "ST_AsWKB/HEX",
+    "ST_SRID",
+    "ST_GeometryType",
+    "ST_Dimension",
+    "ST_IsEmpty"
+   ],
+   "boundary": [
+    "ST_NumPoints",
+    "ST_IsClosed",
+    "ST_StartPoint/ST_EndPoint",
+    "ST_Length",
+    "ST_IsSimple"
+   ],
+   "abnormal": [
+    "对非线几何调用 ST_NumPoints"
+   ],
+   "note": "ST_NumPoints 只对线几何有定义，其它返回 NULL"
+  },
+  {
+   "axis": "语境",
+   "normal": [
+    "InnoDB",
+    "严格模式",
+    "SPATIAL INDEX"
+   ],
+   "boundary": [
+    "SRID 受限列"
+   ],
+   "abnormal": [
+    "NOT NULL 列写 NULL",
+    "可空列上建空间索引"
+   ],
+   "note": "NOT NULL 违例报 3673，空间索引要求 NOT NULL"
+  }
+ ],
+ "combinable": [
+  "可与 SRID 属性、NOT NULL、SPATIAL INDEX、表达式默认值、生成列组合",
+  "可与 GEOMETRY 列互相 ALTER",
+  "可与 BLOB 列并存分别存内部格式与 WKB"
+ ],
+ "exclusive": [
+  "LINESTRING 只接受线几何，其它类型写入报 1416",
+  "单点线不是良构几何，报 3037",
+  "ST_NumPoints 只对线几何有定义，对其它类型返回 NULL"
+ ],
+ "version_limits": [
+  "8.0.22：LINESTRING 至少两个点（单点报 3037）；不支持 LINESTRING EMPTY 与 Z/M 坐标",
+  "8.0.22：ST_NPoints 函数不存在（1305），点数用 ST_NumPoints",
+  "8.0.22：axis-order 选项可用",
+  "8.0.13 起只能使用表达式默认值",
+  "axis-order 选项（8.0.14 起）：8.0.22 已包含并实测可用，不作为排除项",
+  "8.0.22 实测 ST_Validate/ST_Simplify/ST_Transform 已存在；ST_Collect 为 8.0.24 新增（8.0.22 报 1305）；空间类型 CAST 为 8.0.24 新增（8.0.22 报 1064）",
+  "MyISAM 仅支持笛卡尔 SRS 的空间索引；InnoDB 支持笛卡尔与地理 SRID（13.4.1）"
+ ],
+ "exclusions": [
+  {
+   "feature": "CAST/CONVERT 在空间类型之间转换（8.0.24 起支持部分组合）",
+   "introduced": "8.0.24",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/cast-functions.html",
+   "note": "8.0.22 对所有空间类型 CAST 目标报 1064（misc-deep.json seq 42-46）"
+  },
+  {
+   "feature": "ST_Collect()（标量与聚合两种用法）",
+   "introduced": "8.0.24",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/spatial-aggregate-functions.html",
+   "note": "8.0.22 实测 1305（spatial-deep.json seq 6）；14.16.12 标注 added in MySQL 8.0.24"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S1/spatial.json",
+   "work/evidence/S1/spatial-extra.json",
+   "work/evidence/S1/spatial-extra2.json",
+   "work/evidence/A/spatial-deep.json",
+   "work/evidence/A/misc-deep.json"
+  ],
+  "notes": "已实测：读回属性与 WKB、ST_LineStringFromText、类型不匹配 1416、单点线/空线/三维坐标 3037、ST_NumPoints 及其适用范围、ST_IsClosed/ST_StartPoint/ST_EndPoint/ST_Length/ST_IsSimple、空间索引与前缀/唯一负例、SRID 约束、默认值与可空性。手册 14.16.3 的“不良构几何返回 NULL”与实测 3037 不一致。 深化：新增 spatial-deep/misc-deep：函数可用性、ST_Collect 缺失、空间类型 CAST 1064（8.0.24 新增）、MyISAM 空间索引、其他几何/索引行为。"
+ },
+ "omissions": [
+  "未测：超长线（点数上限）的边界"
+ ],
+ "next": [
+  "补测线点数上限"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：13.4.2、13.4.3、13.4.4、13.4.5、13.4.7、13.4.8、13.4.10、14.16.3、14.16.4、14.16.6、14.16.7.1、13.6。 深化：新增 LINESTRING 的版本边界与空间函数/索引分支；exclusions 补充 8.0.24 空间 CAST 与 ST_Collect。",
+ "card": {
+  "form": "LINESTRING [SRID n]",
+  "aliases": "-",
+  "axes": "声明=LINESTRING|LINESTRING SRID 0|NOT NULL|SPATIAL INDEX|DEFAULT表达式；输入=ST_GeomFromText|ST_LineStringFromText|ST_GeomFromWKB|NULL|POINT写入|单点线|LINESTRING EMPTY|带Z坐标；读回=ST_AsText|ST_AsWKB与HEX|ST_SRID|ST_GeometryType|ST_NumPoints|ST_IsClosed|ST_StartPoint与ST_EndPoint|ST_Length|ST_IsSimple；语境=InnoDB|严格模式|空间索引|生成列",
+  "variants": "写入四点线与闭合线对照 ST_IsClosed 与 ST_NumPoints；写入单点线、LINESTRING EMPTY、带 Z 坐标的线与 POINT 观察 3037 与 1416；对 POINT 与 MULTILINESTRING 调用 ST_NumPoints 观察返回 NULL；把列声明成 NOT NULL SRID 0 加 SPATIAL INDEX 后写入点与线对照 1416；探测 ST_Validate/ST_Simplify/ST_Transform/ST_Collect 的存在性；对空间类型做 CAST 观察 1064；在 MyISAM 上建 SRID 0 空间索引并在 InnoDB 上建 SRID 4326 空间索引对照",
+  "check": "核对 COLUMN_TYPE 与 SRS_ID、ST_AsText/ST_GeometryType/ST_Dimension、ST_NumPoints/ST_IsClosed/ST_IsSimple/ST_Length、HEX(ST_AsWKB(g))、警告与错误码（1416/3037/3643/3548/3559/3673/1252/1089/3728/1101/1305）",
+  "limits": "只接受线几何；至少两个点；不支持空几何与 Z/M 坐标；ST_NumPoints 只对线几何有定义；SPATIAL INDEX 要求 NOT NULL；只能写表达式默认值；8.0.22 已存在 ST_Validate/ST_Simplify/ST_Transform；ST_Collect 与空间类型 CAST 均为 8.0.24 新增（8.0.22 分别报 1305/1064）；MyISAM 仅支持 SRID 0 空间索引，地理 SRID 需 InnoDB"
+ }
+}

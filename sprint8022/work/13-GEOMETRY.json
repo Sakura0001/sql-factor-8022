@@ -1,0 +1,1015 @@
+{
+ "id": "13-GEOMETRY",
+ "name": "GEOMETRY",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "13.4.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-type-overview.html",
+   "topic": "七种空间类型与 GEOMETRY/GEOMETRYCOLLECTION 的“任意类型”语义、列级 SRID 属性、SRID 约束与空间索引可用性的关系、InnoDB 支持笛卡尔与地理 SRS 而 MyISAM 只支持笛卡尔 SRS"
+  },
+  {
+   "section": "13.4.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/opengis-geometry-model.html",
+   "topic": "OpenGIS 几何模型：点、线、面与集合的层次结构"
+  },
+  {
+   "section": "13.4.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-data-formats.html",
+   "topic": "WKT 与 WKB 格式；内部存储格式为 4 字节 SRID 加 WKB；WKB 类型码 1..7"
+  },
+  {
+   "section": "13.4.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/geometry-well-formedness-validity.html",
+   "topic": "语法良构与几何有效的区别：良构检查会报错，几何无效值可存取，需用 ST_IsValid() 自行检查"
+  },
+  {
+   "section": "13.4.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-reference-systems.html",
+   "topic": "SRID 0 为默认的无单位笛卡尔平面；SRS 定义存放在 information_schema.ST_SPATIAL_REFERENCE_SYSTEMS"
+  },
+  {
+   "section": "13.4.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/populating-spatial-columns.html",
+   "topic": "用 ST_GeomFromText 与类型专用函数把 WKT 写入空间列，用 ST_GeomFromWKB 写入 WKB"
+  },
+  {
+   "section": "13.4.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/fetching-spatial-data.html",
+   "topic": "ST_AsText()/ST_AsBinary() 把内部格式转成 WKT/WKB"
+  },
+  {
+   "section": "13.4.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/creating-spatial-indexes.html",
+   "topic": "SPATIAL INDEX 要求列 NOT NULL；建议同时声明 SRID，否则优化器无法使用"
+  },
+  {
+   "section": "14.16.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-wkt-functions.html",
+   "topic": "WKT 构造函数、srid 与 options 参数、axis-order 选项（lat-long/long-lat/srid-defined）、NULL 参数返回 NULL"
+  },
+  {
+   "section": "14.16.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-wkb-functions.html",
+   "topic": "WKB 构造函数"
+  },
+  {
+   "section": "14.16.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-format-conversion-functions.html",
+   "topic": "ST_AsText/ST_AsWKT/ST_AsBinary/ST_AsWKB/ST_SwapXY 与 axis-order 选项；MULTIPOINT 输出带括号；GEOMETRYCOLLECTION EMPTY 标准写法"
+  },
+  {
+   "section": "14.16.7.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-general-property-functions.html",
+   "topic": "ST_Dimension/ST_Envelope/ST_GeometryType/ST_IsEmpty/ST_IsSimple/ST_SRID/ST_IsValid"
+  },
+  {
+   "section": "13.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/data-type-defaults.html",
+   "topic": "GEOMETRY 只能使用表达式默认值，字面量默认值被拒"
+  },
+  {
+   "section": "14.16.12",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-aggregate-functions.html",
+   "topic": "ST_Collect() 空间聚合函数，滚动 8.0 手册标注 added in MySQL 8.0.24（8.0.22 报 1305）"
+  },
+  {
+   "section": "14.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/cast-functions.html",
+   "topic": "空间类型之间的 CAST/CONVERT 自 8.0.24 起支持；8.0.22 报 1064"
+  }
+ ],
+ "syntax": "GEOMETRY [SRID srid]。可存放任意几何类型的值（POINT、LINESTRING、POLYGON、MULTIPOINT、MULTILINESTRING、MULTIPOLYGON、GEOMETRYCOLLECTION）。内部存储为 4 字节 SRID 加 WKB（实测 POINT(1 1) 的 OCTET_LENGTH 为 25，而 ST_AsWKB 为 21）。不接受 CHARACTER SET/COLLATE；只能写表达式默认值。空间列只支持二维坐标，带 Z 或 M 的 WKT 报 3037。",
+ "optional_items": [
+  {
+   "item": "SRID n",
+   "meaning": "列级空间参考系统约束",
+   "range": "列只能存该 SRID 的值，不匹配报 3643；不存在的 SRID 报 3548；SRID 0 被接受",
+   "version": "8.0.22",
+   "source": "13.4.1"
+  },
+  {
+   "item": "NOT NULL",
+   "meaning": "列可空性，空间索引的前提",
+   "range": "写 NULL 到 NOT NULL 空间列报 3673（不是 1048）；SPATIAL INDEX 的列必须 NOT NULL，否则报 1252",
+   "version": "8.0.22",
+   "source": "13.4.10"
+  },
+  {
+   "item": "DEFAULT (expr)",
+   "meaning": "表达式默认值",
+   "range": "DEFAULT (ST_GeomFromText('POINT(1 1)')) 可用；字面量 DEFAULT 'POINT(1 1)' 报 1101",
+   "version": "8.0.13 起",
+   "source": "13.6"
+  },
+  {
+   "item": "SPATIAL INDEX",
+   "meaning": "R-tree 空间索引",
+   "range": "列必须 NOT NULL；给空间列写普通 KEY 也会被建成 SPATIAL；前缀索引报 1089；UNIQUE/PRIMARY 报 3728",
+   "version": "8.0.22",
+   "source": "13.4.10 / 15.1.15"
+  },
+  {
+   "item": "CHARACTER SET / COLLATE",
+   "meaning": "不适用",
+   "range": "空间列的 CHARACTER_SET_NAME 与 COLLATION_NAME 在 information_schema 中为 NULL",
+   "version": "8.0.22",
+   "source": "13.4.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "GEOMETRY",
+   "subject": "表 t_geometry 的列 g",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t_geometry(g GEOMETRY) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t_geometry VALUES (ST_GeomFromText('POINT(1 2)')); SELECT ST_AsText(g), HEX(ST_AsWKB(g)), ST_SRID(g), ST_GeometryType(g), ST_Dimension(g), ST_IsEmpty(g) FROM t_geometry",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "同列再写入 POINT(9 9) 与 GEOMETRYCOLLECTION(POINT(1 1))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "GEOMETRY SRID 4326 / GEOMETRY SRID 0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "直接 SELECT g 原始字节与 HEX(g)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "同一列可混合存放不同几何类型，ST_GeometryType 分别返回 POINT 与 GEOMCOLLECTION",
+    "无 SRID 属性的列不是 SRID 受限列，可同时存 SRID 0 与 SRID 4326 的值",
+    "ST_AsWKB 返回 21 字节 WKB，HEX(g) 是 4 字节 SRID 前缀加同一 WKB",
+    "直接 SELECT g 返回原始字节"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/spatial.json",
+     "seq": [
+      3,
+      12,
+      14,
+      22,
+      45,
+      48,
+      49,
+      59,
+      60,
+      120,
+      121,
+      122,
+      123
+     ],
+     "proves": "GEOMETRY 列元数据为 geometry、无字符集、SRS_ID 为 NULL；同列可存 POINT 与 GEOMETRYCOLLECTION 且 ST_GeometryType 分别返回 POINT 与 GEOMCOLLECTION；无 SRID 列可混存 SRID 0 与 4326；HEX(g) 为 4 字节 SRID 加 WKB，OCTET_LENGTH 为 25 而 ST_AsWKB 为 21；CAST 几何为 CHAR 得到 WKT"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-GEOMETRY#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "GEOMETRY SRID n 的列级约束",
+   "subject": "表 t_srid/t_srid0/t_badsrid 的列 g",
+   "preconditions": [
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE t_srid(g GEOMETRY SRID 4326, p POINT NOT NULL SRID 4326) ENGINE=InnoDB",
+    "CREATE TABLE t_srid0(g GEOMETRY SRID 0) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t_srid (g,p) VALUES (ST_GeomFromText('POINT(1 1)',4326), ST_GeomFromText('POINT(1 1)',4326)); SELECT ST_AsText(g), ST_SRID(g) FROM t_srid",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "写入 SRID 0 的值到 SRID 4326 列",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "GEOMETRY SRID 999999999",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "GEOMETRY SRID 0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "MyISAM 表声明地理 SRS",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "SRID 不匹配报 3643 并指出几何与列的 SRID",
+    "不存在的 SRID 报 3548",
+    "SRID 0 列可写入默认 SRID 0 的值",
+    "MyISAM 表声明地理 SRS 报 1178，笛卡尔 SRS 可建"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/spatial.json",
+     "seq": [
+      11,
+      13,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58
+     ],
+     "proves": "SHOW CREATE TABLE 以 /*!80003 SRID 4326 */ 形式保存列 SRID；ST_GeomFromText 默认 SRID 为 0、带 srid 参数为 4326；SRID 不匹配报 3643；不存在的 SRID 报 3548；SRID 0 列可写"
+    },
+    {
+     "run": "work/evidence/S1/spatial-extra.json",
+     "seq": [
+      50,
+      51,
+      52,
+      53
+     ],
+     "proves": "MyISAM 表声明地理 SRS 报 1178，笛卡尔 SRID 0 表可建可写"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/spatial-rest.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "R2 复测：GEOMETRY SRID 4326 列写入 SRID 4326 几何成功并读回 ST_AsText/ST_SRID=4326；SRID 不匹配（0）报 3643；CREATE ... SRID 999999999 报 3548；SRID 0 列可写入默认 SRID 0 几何；MyISAM 声明地理 SRS(SRID 4326) 报 1178，SRID 0 可建表"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-GEOMETRY#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "GEOMETRY SRID 4326 列写入 SRID 4326 几何成功并读回 ST_AsText/ST_SRID=4326；SRID 不匹配（0）报 3643；CREATE ... SRID 999999999 报 3548；SRID 0 列可写入默认 SRID 0 几何；MyISAM 声明地理 SRS(SRID 4326) 报 1178，SRID 0 可建表"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/spatial.json",
+      "seq": 52
+     },
+     {
+      "run": "work/evidence/S1/spatial.json",
+      "seq": 54
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 12
+     }
+    ],
+    "basis": "R2/types-rest/spatial-rest.json 第4-5步 expect 证明匹配 SRID 写入与读回，第6步 expect_errno=3643 证明 SRID 不匹配，第7步 expect_errno=3548 证明不存在 SRID，第8-10步 expect 证明 SRID 0 列可写，第11-12步 expect 证明 MyISAM 地理/笛卡尔 SRS 差异；旧 S1 第52/54步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "GEOMETRY 的空间索引前置条件",
+   "subject": "表 si1/si3/si4/gp/gu 的列 g",
+   "preconditions": [
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE si1(g GEOMETRY NOT NULL SRID 4326, SPATIAL INDEX(g)) ENGINE=InnoDB",
+    "CREATE TABLE si3(g GEOMETRY NOT NULL, SPATIAL INDEX(g)) ENGINE=InnoDB",
+    "CREATE TABLE si4(g GEOMETRY NOT NULL, KEY(g)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO si1 VALUES (ST_GeomFromText('POINT(1 1)',4326)),(ST_GeomFromText('POINT(2 2)',4326)); EXPLAIN SELECT g FROM si1 WHERE MBRContains(ST_GeomFromText('POLYGON((0 0,3 0,3 3,0 3,0 0))',4326), g)",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "可空列上建 SPATIAL INDEX",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "无 SRID 列上建 SPATIAL INDEX（可建但优化器不用）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "给空间列写普通 KEY(g)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "SPATIAL INDEX(g(10)) 前缀 / UNIQUE KEY(g)",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "已有空间索引时 ALTER 改列 SRID",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "可空列上建 SPATIAL INDEX 报 1252",
+    "无 SRID 列上 SPATIAL INDEX 可建，但 EXPLAIN 为 type=ALL（优化器不使用），且列可混存不同 SRID",
+    "普通 KEY(g) 建成后 STATISTICS.INDEX_TYPE 仍报 SPATIAL",
+    "前缀索引报 1089；UNIQUE KEY(g) 报 3728",
+    "有空间索引时改列 SRID 报 3644；先 DROP INDEX 再改则因存量数据 SRID 不符报 3643"
+   ],
+   "status": "verified",
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/S1/spatial-extra.json",
+      "seq": 61,
+      "role": "control",
+      "expected": "expect_errno=3644（沿用“有空间索引时改列 SRID 报 3644”的预期）",
+      "actual": "errno=3643；message 指示几何 SRID 4326 与列目标 SRID 0 不匹配",
+      "disposition": "expected_errno_corrected",
+      "basis": "原 run 第59步已执行 ALTER TABLE si DROP INDEX g；第60步与第61步都在已无空间索引的 si 上执行 ALTER TABLE si MODIFY g GEOMETRY NOT NULL SRID 0，因存量数据 SRID 4326 与目标 SRID 0 不符报 3643，第61步是重复对照而非 3644 目标。3644 只在仍有空间索引时出现：spatial.json 第81步对带 SPATIAL INDEX 的 si3 改 SRID 实际 3644。分支 observe 原文“有空间索引时改列 SRID 报 3644；先 DROP INDEX 再改则因存量数据 SRID 不符报 3643”正确。R1 复测第12-18步：建带 SPATIAL INDEX 的 SRID 4326 表、DROP INDEX 后改 SRID 0 显式 expect_errno=3643 通过；另有空间索引的 si3 改 SRID 4326 显式 expect_errno=3644 通过。",
+      "recheck": {
+       "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+       "seq": [
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "evidence": [
+    {
+     "run": "work/evidence/S1/spatial.json",
+     "seq": [
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83
+     ],
+     "proves": "SPATIAL INDEX 要求 NOT NULL（1252）；无 SRID 列可建空间索引但 EXPLAIN 为 ALL 且可混存 SRID；普通 KEY(g) 的 INDEX_TYPE 报 SPATIAL；有空间索引时改 SRID 报 3644"
+    },
+    {
+     "run": "work/evidence/S1/spatial-extra.json",
+     "seq": [
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64
+     ],
+     "proves": "带 SRID 的 NOT NULL 空间索引表可写入且 SRID 不匹配报 3643、写 NULL 报 3673；DROP INDEX 后改列 SRID 因存量数据不符报 3643；内部格式 4 字节 SRID 加 WKB（25 对 21 字节）"
+    },
+    {
+     "run": "work/evidence/S1/spatial-extra2.json",
+     "seq": [
+      16,
+      17,
+      18,
+      22,
+      23,
+      26,
+      41,
+      42
+     ],
+     "proves": "POINT NOT NULL SRID 0 的空间索引可建可写；SPATIAL INDEX(g(10)) 报 1089；UNIQUE KEY(g) 报 3728 且表未创建；空间列的字符集与排序规则元数据为 NULL；SHOW CREATE TABLE 以 /*!80003 SRID 0 */ 保存 SRID"
+    },
+    {
+     "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "独立复测：GEOMETRY NOT NULL SRID 4326 带 SPATIAL INDEX 的列在 DROP INDEX 后 MODIFY 为 SRID 0 报 3643（expect_errno=3643），数据保持 POINT(1 1),4326；仍有 SPATIAL INDEX 的列 MODIFY SRID 报 3644（expect_errno=3644）。证实第61步的 3643 是索引删除后的对照结果，3644 需保留空间索引。"
+    }
+   ],
+   "unknown": [
+    "SPATIAL INDEX 在 MyISAM 上的行为未测"
+   ],
+   "branch_id": "13-GEOMETRY#B3",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/spatial.json",
+      "seq": 76
+     },
+     {
+      "run": "work/evidence/S1/spatial.json",
+      "seq": 77
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+      "seq": 18
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "GEOMETRY 的空间索引前置条件；动作：INSERT INTO si1 VALUES (ST_GeomFromText('POINT(1 1)',4326)),(ST_GeomFromText('POINT(2 2)',4326)); EXPLAIN SELECT g FROM si1 WHERE MBRContains(ST_GeomFromText('POLYGON((0 0,3 0,3 3,0 3,0 0))',4326), g)"
+    ]
+   }
+  },
+  {
+   "form": "GEOMETRY 的默认值、可空性与写入入口",
+   "subject": "表 gd/gd2/gn/gb 的列 g",
+   "preconditions": [
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE gd(g GEOMETRY DEFAULT (ST_GeomFromText('POINT(1 1)'))) ENGINE=InnoDB",
+    "CREATE TABLE gn(g GEOMETRY NOT NULL) ENGINE=InnoDB",
+    "CREATE TABLE gb(g GEOMETRY, b BLOB) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO gd () VALUES (); SELECT ST_AsText(g), ST_SRID(g) FROM gd",
+   "variations": [
+    {
+     "axis": "默认值",
+     "replace": "DEFAULT 'POINT(1 1)' 字面量",
+     "kind": "负例"
+    },
+    {
+     "axis": "可空性",
+     "replace": "NOT NULL 列写 NULL",
+     "kind": "负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "直接写入 WKB 字节串或 WKT 字符串",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "生成列 ST_X(g) 与按空间列分区",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "表达式默认值可建并写入 POINT(1 1)、SRID 0；字面量默认值报 1101",
+    "NOT NULL 空间列写 NULL 报 3673",
+    "直接写入 WKB 字节串或 WKT 字符串都报 1416，必须经 ST_GeomFromWKB/ST_GeomFromText",
+    "虚拟生成列 ST_X(g) 可用；按 GEOMETRY 列分区报 1178"
+   ],
+   "status": "verified",
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/S1/spatial.json",
+      "seq": 119,
+      "role": "target",
+      "expected": "expect_errno=1048（旧预期把普通 NOT NULL 列的 1048 套用于空间列）",
+      "actual": "errno=3673；message=\"Column 'g' cannot be null\"",
+      "disposition": "expected_errno_corrected",
+      "basis": "原始第118步建 GEOMETRY NOT NULL 表 gn，第119步写 NULL 实际 errno=3673；原始第57步（spatial-extra.json）对 GEOMETRY NOT NULL SRID 4326 的 si 列写 NULL 也实际 errno=3673。旧 expected_errno=1048 与实测矛盾；分支 observe 原文“NOT NULL 空间列写 NULL 报 3673”正确。R1 复测第3-5步：GEOMETRY NOT NULL 列写 NULL 显式 expect_errno=3673 通过、errno=3673，表保持 0 行。",
+      "recheck": {
+       "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+       "seq": [
+        3,
+        4,
+        5
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "evidence": [
+    {
+     "run": "work/evidence/S1/spatial.json",
+     "seq": [
+      114,
+      115,
+      116,
+      117,
+      118,
+      119
+     ],
+     "proves": "GEOMETRY 表达式默认值可建并生效（POINT(1 1)、SRID 0）；字面量默认值报 1101；NOT NULL 空间列写 NULL 报 3673"
+    },
+    {
+     "run": "work/evidence/S1/spatial-extra.json",
+     "seq": [
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71
+     ],
+     "proves": "直接写 WKB 字节串或 WKT 字符串到 GEOMETRY 列都报 1416；GEOMETRY 与 BLOB 存同一几何时长度分别为 25 与 21"
+    },
+    {
+     "run": "work/evidence/S1/spatial-extra2.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30,
+      33,
+      34
+     ],
+     "proves": "虚拟生成列 ST_X(g) 可用并读回 3.0；按 GEOMETRY 列做 KEY 分区报 1178；ST_AsText(g) 与字符串 'POINT(1 1)' 比较为真；ORDER BY g 可执行"
+    },
+    {
+     "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+     "seq": [
+      3,
+      4,
+      5
+     ],
+     "proves": "独立复测显式断言：GEOMETRY NOT NULL 列写 NULL 报 3673（expect_errno=3673），插入未生效（COUNT(*)=0），与原始第119步 errno=3673 一致，旧 expect_errno=1048 已纠正。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-GEOMETRY#B4",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/spatial.json",
+      "seq": 119
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+      "seq": 5
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "GEOMETRY 的默认值、可空性与写入入口；动作：INSERT INTO gd () VALUES (); SELECT ST_AsText(g), ST_SRID(g) FROM gd"
+    ]
+   }
+  },
+  {
+   "form": "GEOMETRY：8.0.22 可用的空间函数与 ST_Collect 缺失",
+   "subject": "无需表；函数存在性探测",
+   "preconditions": [
+    "8.0.22 隔离实例；滚动 8.0 手册在 14.16.12 标注 ST_Collect 为 8.0.24 新增"
+   ],
+   "setup": [],
+   "action": "SELECT ST_Validate(NULL)",
+   "variations": [
+    {
+     "axis": "函数",
+     "replace": "SELECT ST_Simplify(NULL,1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "函数",
+     "replace": "SELECT ST_Transform(NULL,3857)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "函数",
+     "replace": "SELECT ST_Collect(NULL)",
+     "kind": "负例"
+    },
+    {
+     "axis": "函数",
+     "replace": "SELECT ST_IsValid(NULL)、ST_Area(NULL)、ST_AsGeoJSON(NULL)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ST_Validate/ST_Simplify/ST_Transform 在 8.0.22 已存在（返回 NULL 或结果，不报 1305）",
+    "ST_Collect 在 8.0.22 不存在，报 1305 FUNCTION ... does not exist"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/spatial-deep.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7
+     ],
+     "proves": "seq 4 ST_Validate(NULL) 可用；seq 5 ST_Simplify(NULL,1) 可用；seq 6 ST_Collect(NULL) 报 1305（FUNCTION d.ST_Collect does not exist）；seq 7 ST_Transform(NULL,3857) 可用；seq 8-10 ST_IsValid/ST_Area/ST_AsGeoJSON 均可用"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-GEOMETRY#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "GEOMETRY：空间类型之间的 CAST 在 8.0.22 不支持（8.0.24 新增）",
+   "subject": "CAST 表达式；不同空间类型间转换",
+   "preconditions": [
+    "8.0.22 隔离实例；滚动手册 14.10 标注 spatial_type CAST 自 8.0.24 起支持"
+   ],
+   "setup": [],
+   "action": "SELECT CAST(ST_GeomFromText('POINT(1 1)') AS MULTIPOINT)",
+   "variations": [
+    {
+     "axis": "目标类型",
+     "replace": "换另一组空间类型（如 POINT→POINT、LINESTRING→POLYGON、MULTIPOINT→POINT）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "8.0.22 对所有空间类型 CAST 均报 1064 语法错误（CAST 尚不接受空间类型作为目标）",
+    "8.0.24 起才支持部分空间类型间转换"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/misc-deep.json",
+     "seq": [
+      42,
+      43,
+      44,
+      45,
+      46
+     ],
+     "proves": "misc-deep seq 42-46：CAST(POINT AS MULTIPOINT/POINT)、CAST(LINESTRING AS POLYGON)、CAST(POLYGON AS MULTIPOLYGON)、CAST(MULTIPOINT AS POINT) 在 8.0.22 全部报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-GEOMETRY#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "GEOMETRY 的 MyISAM SRID 0 空间索引",
+   "subject": "MyISAM 表 my_geometry 的列 g（GEOMETRY NOT NULL SRID 0）及同批其它 7 种空间类型表",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "MyISAM 支持笛卡尔 SRID 0 的空间索引"
+   ],
+   "setup": [
+    "CREATE TABLE my_geometry(g GEOMETRY NOT NULL SRID 0, SPATIAL INDEX(g)) ENGINE=MyISAM"
+   ],
+   "action": "CREATE TABLE my_geometry(g GEOMETRY NOT NULL SRID 0, SPATIAL INDEX(g)) ENGINE=MyISAM",
+   "variations": [
+    {
+     "axis": "写入",
+     "replace": "INSERT INTO my_geometry VALUES (ST_GeomFromText('POINT(1 1)'))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "其他 7 种空间类型同样建 MyISAM SRID 0 空间索引",
+     "kind": "跨类型对照"
+    }
+   ],
+   "observe": [
+    "MyISAM 上 SRID 0 的 SPATIAL INDEX 可建",
+    "插入并可用 MBRContains 查询（POINT 表实测）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/spatial-deep.json",
+     "seq": [
+      26,
+      34,
+      35,
+      36
+     ],
+     "proves": "seq 26：MyISAM 表 GEOMETRY NOT NULL SRID 0 加 SPATIAL INDEX 建表成功；seq 27-33 进一步显示 8 种空间类型都能在 MyISAM 上建 SRID 0 空间索引；seq 34-36 在 MyISAM POINT 空间索引表插入并可用 MBRContains 查询"
+    },
+    {
+     "run": "work/evidence/A/spatial-deep.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33
+     ],
+     "proves": "spatial-deep seq 27-33：POINT/LINESTRING/POLYGON/MULTIPOINT/MULTILINESTRING/MULTIPOLYGON/GEOMETRYCOLLECTION 在 MyISAM 上以 NOT NULL SRID 0 + SPATIAL INDEX 全部建表成功"
+    }
+   ],
+   "unknown": [
+    "GEOMETRY 的 MyISAM 空间索引支持 SRID 0（笛卡尔）；地理 SRS 在 MyISAM 上不支持（既有 spatial-extra 证据 1178）"
+   ],
+   "branch_id": "13-GEOMETRY#B7",
+   "citation": "observed"
+  },
+  {
+   "form": "跨 SRID 的函数报错、ST_SRID(g, srid) 与地理 SRS 度量",
+   "subject": "GEOMETRY/POINT 值在地理 SRS 4326 与笛卡尔 SRID 0 下的函数结果",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "函数两参数 SRID 必须相同"
+   ],
+   "setup": [
+    "无需建表；使用 ST_GeomFromText 生成 0 与 4326 值"
+   ],
+   "action": "SELECT ST_Distance(ST_GeomFromText('POINT(0 0)'), ST_GeomFromText('POINT(1 1)',4326))",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "改为两个 SRID 0 的点计算 ST_Distance",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "改为两个 SRID 4326 的 1° 间隔点",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "跨 SRID 二元函数报 3033",
+    "同一 SRID 4326 下 ST_Length/ST_Area/ST_Distance 使用地理度量（约米/平方米）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/spatial-deep.json",
+     "seq": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "seq 19-20：ST_Distance/ST_Intersects 传入不同 SRID（0 与 4326）报 3033；seq 21：ST_SRID(g,4326) 可用并返回带 SRID 的内部几何；seq 22-25：SRID 4326 下 ST_Length/ST_Area/ST_IsValid/ST_Distance 返回地理度量（米/平方米）"
+    }
+   ],
+   "unknown": [
+    "ST_SRID 二元形式给几何附 SRID；单值函数需同一 SRID"
+   ],
+   "branch_id": "13-GEOMETRY#B8",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "GEOMETRY",
+    "GEOMETRY SRID 0",
+    "NOT NULL",
+    "DEFAULT (expr)"
+   ],
+   "boundary": [
+    "GEOMETRY SRID 4326",
+    "SRID 0 与地理 SRS"
+   ],
+   "abnormal": [
+    "不存在的 SRID",
+    "字面量默认值",
+    "可空列上的 SPATIAL INDEX",
+    "SPATIAL 前缀索引",
+    "UNIQUE KEY"
+   ],
+   "note": "空间列不接受 CHARACTER SET/COLLATE"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "ST_GeomFromText(WKT)",
+    "ST_GeomFromWKB(WKB)",
+    "类型专用构造函数",
+    "NULL"
+   ],
+   "boundary": [
+    "空 GEOMETRYCOLLECTION",
+    "不同 SRID 的值"
+   ],
+   "abnormal": [
+    "带 Z/M 坐标的 WKT",
+    "非法 WKT/WKB",
+    "直接写字节串或字符串"
+   ],
+   "note": "带 Z 的 WKT 报 3037，MySQL 空间类型是二维的"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "ST_AsText",
+    "ST_AsWKB/HEX",
+    "ST_SRID",
+    "ST_GeometryType",
+    "ST_Dimension",
+    "ST_IsEmpty",
+    "ST_IsValid"
+   ],
+   "boundary": [
+    "直接 SELECT 原始字节",
+    "HEX(g) 的 4 字节 SRID 前缀"
+   ],
+   "abnormal": [
+    "把内部格式当 WKB 使用"
+   ],
+   "note": "内部格式 = 4 字节 SRID + WKB"
+  },
+  {
+   "axis": "语境",
+   "normal": [
+    "InnoDB",
+    "严格模式",
+    "SPATIAL INDEX",
+    "生成列"
+   ],
+   "boundary": [
+    "无 SRID 列上的空间索引",
+    "MyISAM 笛卡尔 SRS"
+   ],
+   "abnormal": [
+    "MyISAM 地理 SRS",
+    "按空间列分区",
+    "NOT NULL 列写 NULL"
+   ],
+   "note": "无 SRID 列的空间索引可建但优化器不用"
+  }
+ ],
+ "combinable": [
+  "可与 SRID 属性、NOT NULL、SPATIAL INDEX、表达式默认值、生成列组合",
+  "可与 BLOB 列并存（一个存内部格式，一个存 WKB）",
+  "可与任意具体空间类型互相 ALTER"
+ ],
+ "exclusive": [
+  "GEOMETRY 可存任意类型，具体类型列只接受本类型，类型不匹配报 1416",
+  "空间列是二维的，不支持 Z/M 坐标",
+  "空间列的 NOT NULL 违例报 3673 而不是 1048"
+ ],
+ "version_limits": [
+  "8.0.22：列级 SRID 属性可用；不匹配报 3643、不存在的 SRID 报 3548",
+  "8.0.22：SPATIAL INDEX 要求列 NOT NULL（1252），前缀索引报 1089，UNIQUE/PRIMARY 报 3728",
+  "8.0.22：带 Z/M 坐标的 WKT 报 3037（空间类型为二维）",
+  "8.0.13 起 GEOMETRY 只能使用表达式默认值",
+  "8.0.14 起 axis-order 选项可用（lat-long / long-lat / srid-defined）",
+  "axis-order 选项与列级 SRID 属性（8.0.14 起）：8.0.22 已包含，实测可用，不作为排除项；本条只做记录",
+  "8.0.22 实测 ST_Validate/ST_Simplify/ST_Transform 已存在；ST_Collect 为 8.0.24 新增（8.0.22 报 1305）；空间类型 CAST 为 8.0.24 新增（8.0.22 报 1064）",
+  "MyISAM 仅支持笛卡尔 SRS 的空间索引；InnoDB 支持笛卡尔与地理 SRID（13.4.1）"
+ ],
+ "exclusions": [
+  {
+   "feature": "CAST/CONVERT 在空间类型之间转换（8.0.24 起支持部分组合）",
+   "introduced": "8.0.24",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/cast-functions.html",
+   "note": "8.0.22 对所有空间类型 CAST 目标报 1064（misc-deep.json seq 42-46）"
+  },
+  {
+   "feature": "ST_Collect()（标量与聚合两种用法）",
+   "introduced": "8.0.24",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/spatial-aggregate-functions.html",
+   "note": "8.0.22 实测 1305（spatial-deep.json seq 6）；14.16.12 标注 added in MySQL 8.0.24"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S1/spatial.json",
+   "work/evidence/S1/spatial-extra.json",
+   "work/evidence/S1/spatial-extra2.json",
+   "work/evidence/A/spatial-deep.json",
+   "work/evidence/A/misc-deep.json"
+  ],
+  "notes": "已实测：同列混存多类型、列级 SRID 约束（3643/3548）、空间索引前置条件（1252/1089/3728/3644）、无 SRID 列空间索引不可用、内部格式 4 字节 SRID 加 WKB、表达式默认值（1101）、NOT NULL 违例 3673、直接写字节串或字符串报 1416、生成列、按空间列分区报 1178。手册 14.16.3 写“参数不是良构几何时返回 NULL”，实测 ST_GeomFromText 对非法 WKT 抛 3037（spatial.json seq 84-90），与 13.4.4 的“导入函数对不良构几何报错”一致，与 14.16.3 的通用表述不一致。 深化：新增 spatial-deep/misc-deep：函数可用性、ST_Collect 缺失、空间类型 CAST 1064（8.0.24 新增）、MyISAM 空间索引、其他几何/索引行为。"
+ },
+ "omissions": [
+  "未测：空间列在 MEMORY/其它引擎上的行为、ST_GeomFromText 的 options 参数与 srid 参数组合的完整矩阵"
+ ],
+ "next": [
+  "补测空间列在 MEMORY/其他引擎上的行为",
+  "补测 ST_GeomFromText 的 options 与 srid 完整组合矩阵"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：13.4.2、13.4.3、13.4.4、13.4.5、13.4.7、13.4.8、13.4.10、14.16.3、14.16.4、14.16.6、14.16.7.1、13.6。 深化：新增 GEOMETRY 的版本边界与空间函数/索引分支；exclusions 补充 8.0.24 空间 CAST 与 ST_Collect。",
+ "card": {
+  "form": "GEOMETRY [SRID n]",
+  "aliases": "-",
+  "axes": "声明=GEOMETRY|GEOMETRY SRID 0|GEOMETRY SRID 4326|NOT NULL|DEFAULT表达式|SPATIAL INDEX；输入=ST_GeomFromText|ST_GeomFromWKB|类型专用函数|NULL|带Z坐标|非法WKT|直接写字节串；读回=ST_AsText|ST_AsWKB与HEX|ST_SRID|ST_GeometryType|ST_Dimension|ST_IsEmpty|直接读原始字节；语境=InnoDB|MyISAM|生成列|分区键|空间索引",
+  "variants": "在同一 GEOMETRY 列里先后写入 POINT 与 GEOMETRYCOLLECTION 观察 ST_GeometryType；把列声明加上 SRID 4326 后写入 SRID 0 与 SRID 4326 的值对照 3643；把列声明改成可空与 NOT NULL 后分别建 SPATIAL INDEX 对照 1252；把 SPATIAL INDEX 写成带前缀与 UNIQUE 形式对照 1089 与 3728；把 DEFAULT 写成表达式与字面量对照成功与 1101；探测 ST_Validate/ST_Simplify/ST_Transform/ST_Collect 的存在性；对空间类型做 CAST 观察 1064；在 MyISAM 上建 SRID 0 空间索引并在 InnoDB 上建 SRID 4326 空间索引对照",
+  "check": "核对 COLUMN_TYPE 与 SRS_ID、ST_AsText/ST_SRID/ST_GeometryType/ST_IsEmpty、HEX(g) 与 OCTET_LENGTH(g) 对比 OCTET_LENGTH(ST_AsWKB(g))、EXPLAIN 的 type 与 key、SHOW CREATE TABLE 的 SRID 注释、警告与错误码（1416/3037/3548/3643/3644/3673/1252/1089/3728/1101/1178）",
+  "limits": "可存任意几何类型；空间类型只支持二维坐标；列级 SRID 使列成为 SRID 受限列；SPATIAL INDEX 要求 NOT NULL 且需要 SRID 才能被优化器使用；只能写表达式默认值；空间列不接受 CHARACTER SET/COLLATE；NOT NULL 违例报 3673；8.0.22 已存在 ST_Validate/ST_Simplify/ST_Transform；ST_Collect 与空间类型 CAST 均为 8.0.24 新增（8.0.22 分别报 1305/1064）；MyISAM 仅支持 SRID 0 空间索引，地理 SRID 需 InnoDB"
+ }
+}

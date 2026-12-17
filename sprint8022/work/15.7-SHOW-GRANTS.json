@@ -1,0 +1,662 @@
+{
+ "id": "15.7-SHOW-GRANTS",
+ "name": "SHOW GRANTS",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.7.21",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-grants.html",
+   "topic": "SHOW GRANTS [FOR user_or_role [USING role [, role] ...]]；输出单列的 GRANT 语句列表；需要 mysql 库 SELECT 权限（当前用户除外）；主机省略默认 %；角色与权限分行；全局权限的三行拆分规则；部分回收的 REVOKE 行；强制角色的显示差异；匿名账户不可见规则"
+  },
+  {
+   "section": "8.2.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/account-names.html",
+   "topic": "账户名 user@host 的写法与主机省略默认 %"
+  },
+  {
+   "section": "8.2.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/role-names.html",
+   "topic": "角色名的写法；角色与账户在 SHOW GRANTS 中按同一语法命名"
+  }
+ ],
+ "syntax": "SHOW GRANTS [FOR user_or_role [USING role [, role] ...]]。user_or_role 可以是账户（'jeffrey'@'localhost'，主机省略时默认 '%'）或角色（'r1'，即 'r1'@'%'）。输出只有一列（列名为 Grants for <user>@<host>），每行是一条可重放权限分配的 GRANT（或部分回收时的 REVOKE）语句。USING 子句要求每个角色都已授予给该账户，作用是把这些角色带来的权限一并列出；USING 不能脱离 FOR 单独出现。显示当前用户有三种等价写法：SHOW GRANTS、SHOW GRANTS FOR CURRENT_USER、SHOW GRANTS FOR CURRENT_USER()。",
+ "optional_items": [
+  {
+   "item": "FOR user_or_role",
+   "meaning": "指定要查看的账户或角色",
+   "range": "'u'@'localhost'、'u'（默认 '%'）、u@'%'（裸标识符）、'r1'（角色）、CURRENT_USER / CURRENT_USER()；不存在的授权标识报 1141；大小写不同的账户名报 1141（账户名在 Unix 上区分大小写）",
+   "version": "8.0.22",
+   "source": "15.7.7.21"
+  },
+  {
+   "item": "USING role [, role] ...",
+   "meaning": "把指定角色（必须已授予该账户）的权限并入输出",
+   "range": "角色必须已授予该账户，否则报 3530；重复角色不产生重复行；角色自身的角色（嵌套）会被传递展开；USING 无 FOR 报 1064",
+   "version": "8.0.22",
+   "source": "15.7.7.21"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW GRANTS / SHOW GRANTS FOR CURRENT_USER / SHOW GRANTS FOR CURRENT_USER()",
+   "subject": "当前连接账户 root@localhost",
+   "preconditions": [
+    "隔离实例",
+    "以 root@localhost 连接"
+   ],
+   "setup": [
+    "（无）"
+   ],
+   "action": "SHOW GRANTS",
+   "variations": [
+    {
+     "axis": "主体",
+     "replace": "SHOW GRANTS FOR CURRENT_USER",
+     "kind": "单因素"
+    },
+    {
+     "axis": "主体",
+     "replace": "SHOW GRANTS FOR CURRENT_USER()",
+     "kind": "单因素"
+    },
+    {
+     "axis": "主体",
+     "replace": "SHOW GRANTS FOR 'root'@'localhost'（显式账户）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "主体",
+     "replace": "SHOW GRANTS FOR 'root'（省略主机，默认 %）",
+     "kind": "边界"
+    },
+    {
+     "axis": "主体",
+     "replace": "SHOW GRANTS FOR 'nosuch'@'localhost' / 'nosuch'（不存在）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "三种当前用户写法是否输出完全相同（实测相同）",
+    "列名是否为 Grants for root@localhost",
+    "全局权限是否拆成多行（静态权限一行、动态权限按是否带 GRANT OPTION 分行）",
+    "显式账户与当前用户在强制角色上的差异（见强制角色分支）",
+    "省略主机时是否按 '%' 解析并因账户不存在而报 1141"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-grants.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+     ],
+     "proves": "SHOW GRANTS、FOR CURRENT_USER、FOR CURRENT_USER()、FOR root@localhost、FOR 'root'@'localhost' 输出相同（静态权限一行 + 动态权限一行 + PROXY 一行）；FOR 'root'（省略主机）报 1141 There is no such grant defined for user 'root' on host '%'；不存在的账户同样报 1141"
+    }
+   ],
+   "unknown": [
+    "当前用户写法在强制角色（mandatory_roles）场景下的差异见独立分支；本分支未涉及"
+   ],
+   "branch_id": "15.7-SHOW-GRANTS#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW GRANTS FOR 'u3'@'localhost' [USING 'ra' [, 'rb']]",
+   "subject": "被授予角色但自身无库级权限的账户 u3",
+   "preconditions": [
+    "角色 ra 拥有 d.* 的 SELECT，rb 拥有 d.* 的 INSERT,UPDATE",
+    "ra、rb 均已授予 u3"
+   ],
+   "setup": [
+    "CREATE USER 'u3'@'localhost'",
+    "CREATE ROLE 'ra','rb'",
+    "GRANT SELECT ON d.* TO 'ra'",
+    "GRANT INSERT, UPDATE ON d.* TO 'rb'",
+    "GRANT 'ra','rb' TO 'u3'@'localhost'"
+   ],
+   "action": "SHOW GRANTS FOR 'u3'@'localhost'",
+   "variations": [
+    {
+     "axis": "角色",
+     "replace": "USING 'ra'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "角色",
+     "replace": "USING 'rb'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "角色",
+     "replace": "USING 'ra','rb' 与 USING 'rb','ra'（顺序）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "角色",
+     "replace": "USING 'ra','ra'（重复）",
+     "kind": "边界"
+    },
+    {
+     "axis": "角色",
+     "replace": "USING 'ra'@'%'（带主机）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "角色",
+     "replace": "USING 'nosuchrole' / USING 'r3'（未授予给 u3 的角色）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "角色",
+     "replace": "把 rb 再授予 ra（角色嵌套）后 USING 'ra'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法",
+     "replace": "SHOW GRANTS USING 'ra'（无 FOR）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "不带 USING 时只显示 USAGE 行与角色授予行",
+    "带 USING 时角色权限是否与账户自身权限合并到同一行",
+    "顺序、重复是否影响输出行",
+    "未授予的角色报什么错误（实测 3530）",
+    "USING 无 FOR 是否 1064",
+    "嵌套角色（rb 授予 ra）是否被传递展开"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-grants-roles.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+     ],
+     "proves": "不带 USING 只有 USAGE 行与 GRANT `ra`@`%`,`rb`@`%` 行；USING 'ra' 追加 GRANT SELECT ON `d`.*；USING 'rb' 追加 GRANT INSERT, UPDATE；USING 'ra','rb' 与 'rb','ra' 结果相同（合并为 SELECT, INSERT, UPDATE 一行）；重复 'ra','ra' 不产生重复行；'ra'@'%' 与 'ra' 等价；把 rb 授予 ra 后 USING 'ra' 展开出 SELECT, INSERT, UPDATE（嵌套角色传递）"
+    },
+    {
+     "run": "work/evidence/R5/show-grants.json",
+     "seq": [
+      25,
+      26,
+      31,
+      32
+     ],
+     "proves": "USING 未授予的角色报 3530（`nosuchrole`@`%` is not granted to `u1`@`localhost`；`r3` 同理）；SHOW GRANTS USING 'r1'（无 FOR）报 1064；SHOW GRANTS FOR CURRENT_USER USING 'r1' 在角色未授予当前用户时报 3530"
+    }
+   ],
+   "unknown": [
+    "USING 中角色数量上限与超长列表未测"
+   ],
+   "branch_id": "15.7-SHOW-GRANTS#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW GRANTS FOR 'u4'@'localhost'（静态权限 + 动态权限 + GRANT OPTION 混合）",
+   "subject": "同时持有静态权限、带/不带 GRANT OPTION 的动态权限的账户",
+   "preconditions": [
+    "u4 已创建"
+   ],
+   "setup": [
+    "CREATE USER 'u4'@'localhost'",
+    "GRANT BACKUP_ADMIN, CONNECTION_ADMIN ON *.* TO 'u4'@'localhost'",
+    "GRANT SYSTEM_VARIABLES_ADMIN ON *.* TO 'u4'@'localhost' WITH GRANT OPTION",
+    "GRANT SELECT, INSERT ON *.* TO 'u4'@'localhost'",
+    "GRANT UPDATE ON *.* TO 'u4'@'localhost' WITH GRANT OPTION"
+   ],
+   "action": "SHOW GRANTS FOR 'u4'@'localhost'",
+   "variations": [
+    {
+     "axis": "权限类型",
+     "replace": "只授予动态权限（不带 GRANT OPTION）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "授权写法",
+     "replace": "GRANT BACKUP_ADMIN TO 'u4'@'localhost'（动态权限不写 ON 子句）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "授权写法",
+     "replace": "GRANT CONNECTION_ADMIN TO 'u4'@'localhost' WITH GRANT OPTION（不写 ON 子句）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "授权写法",
+     "replace": "GRANT ALL PRIVILEGES ON *.* TO u5（全局 ALL）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "授权写法",
+     "replace": "GRANT ALL PRIVILEGES ON d.* TO u5（库级 ALL）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "代理",
+     "replace": "GRANT PROXY ON 'u1'@'localhost' TO u2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "GRANT SYSTEM_USER ON *.* 后 SHOW GRANTS FOR 'u_sys'@'localhost'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "全局权限是否按手册的三行规则拆分（静态权限一行、带 GRANT OPTION 的动态权限一行、不带 GRANT OPTION 的动态权限一行）",
+    "全局 ALL PRIVILEGES 是否展开为逐项静态权限 + 动态权限行",
+    "库级 ALL PRIVILEGES 是否保留 ALL PRIVILEGES 字样",
+    "PROXY 是否单独成行",
+    "动态权限不写 ON 子句时的错误码（实测被当成角色名，3523）",
+    "SYSTEM_USER 作为全局动态权限单独一行输出：GRANT SYSTEM_USER ON *.* TO `u_sys`@`localhost`"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-grants-roles.json",
+     "seq": [
+      23,
+      24,
+      25,
+      28,
+      30,
+      32
+     ],
+     "proves": "u4 输出三行：GRANT SELECT, INSERT, UPDATE ON *.* ... WITH GRANT OPTION（静态权限一行）、GRANT BACKUP_ADMIN,CONNECTION_ADMIN ON *.*（不带 GRANT OPTION 的动态权限）、GRANT SYSTEM_VARIABLES_ADMIN ON *.* ... WITH GRANT OPTION；GRANT 动态权限不写 ON 子句报 3523 Unknown authorization ID，带 WITH GRANT OPTION 时报 1064；GRANT ALL PRIVILEGES ON *.* 展开为逐项静态权限 + 一行动态权限；库级 ALL PRIVILEGES 保留 ALL PRIVILEGES 字样（带 WITH GRANT OPTION 时同行追加）"
+    },
+    {
+     "run": "work/evidence/R5/show-grants.json",
+     "seq": [
+      44
+     ],
+     "proves": "GRANT PROXY ON 'u1'@'localhost' TO u2 后，u2 的输出多出一行 GRANT PROXY ON 'u1'@'localhost' TO 'u2'@'%'"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch4.json",
+     "seq": [
+      140,
+      141,
+      142
+     ],
+     "proves": "u_sys 的 SHOW GRANTS 输出包含 GRANT SYSTEM_USER ON *.* 单独一行（动态权限）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-GRANTS#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "部分回收（partial_revokes）与强制角色（mandatory_roles）下的 SHOW GRANTS",
+   "subject": "u2（全局权限被部分回收）与 root（mandatory_roles 设为 r1）",
+   "preconditions": [
+    "SET PERSIST partial_revokes = ON（8.0.16+ 能力）",
+    "SET GLOBAL mandatory_roles = 'r1'"
+   ],
+   "setup": [
+    "SET PERSIST partial_revokes = ON",
+    "CREATE USER u2",
+    "GRANT SELECT, INSERT, DELETE ON *.* TO u2",
+    "REVOKE SELECT, INSERT ON mysql.* FROM u2",
+    "REVOKE DELETE ON world.* FROM u2",
+    "CREATE ROLE 'r1'",
+    "SET GLOBAL mandatory_roles = 'r1'"
+   ],
+   "action": "SHOW GRANTS FOR u2",
+   "variations": [
+    {
+     "axis": "主体",
+     "replace": "SHOW GRANTS（当前用户，含强制角色）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "主体",
+     "replace": "SHOW GRANTS FOR 'root'@'localhost'（显式账户，不含强制角色）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "主体",
+     "replace": "SHOW GRANTS FOR CURRENT_USER（不含强制角色）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "角色",
+     "replace": "SET DEFAULT ROLE 'r1' TO 'u1'@'localhost' 后再看 u1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "匿名",
+     "replace": "SHOW GRANTS FOR ''@'localhost'（匿名账户）",
+     "kind": "边界"
+    },
+    {
+     "axis": "匿名",
+     "replace": "SHOW GRANTS FOR ''@''",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "强制角色",
+     "replace": "SET GLOBAL mandatory_roles='`r_m1`@`%`,`r_m2`@`%`' 后分别执行 SHOW GRANTS、FOR CURRENT_USER、FOR 'root'@'localhost'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "强制角色",
+     "replace": "SET GLOBAL mandatory_roles 设为不存在的角色 `r_nosuch`@`%`",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "部分回收是否以 REVOKE 行呈现（实测 REVOKE SELECT, INSERT ON `mysql`.* FROM `u2`@`%`）",
+    "SHOW GRANTS（无 FOR）是否包含强制角色行，FOR user 与 FOR CURRENT_USER 是否不含",
+    "默认角色（SET DEFAULT ROLE）是否改变 SHOW GRANTS 输出（实测不改变）",
+    "匿名账户 ''@'localhost' 是否可显示；''@'' 是否 1141",
+    "匿名账户可被其他账户“借用”的权限是否出现在命名账户输出中（手册说不显示）",
+    "mandatory_roles 含两个角色时，SHOW GRANTS（无 FOR）末尾追加 GRANT `r_m1`@`%`,`r_m2`@`%` TO `root`@`localhost`",
+    "SHOW GRANTS FOR CURRENT_USER 与 FOR 'root'@'localhost' 都不含这两个强制角色（与手册说明一致）",
+    "SET GLOBAL mandatory_roles 设为不存在的角色成功（errno 0，无警告）；该配置下 SHOW GRANTS 的显示效果本轮未读回"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-grants.json",
+     "seq": [
+      42,
+      48,
+      49,
+      50,
+      46,
+      35,
+      36
+     ],
+     "proves": "partial_revokes=ON 时 u2 输出含 REVOKE SELECT, INSERT ON `mysql`.* 与 REVOKE DELETE ON `world`.* 两行；mandatory_roles='r1' 时 SHOW GRANTS（当前用户）多出 GRANT `r1`@`%` TO `root`@`localhost` 一行，而 SHOW GRANTS FOR 'root'@'localhost' 与 SHOW GRANTS FOR CURRENT_USER 都没有该行；SET DEFAULT ROLE 不改变 u1 的输出；匿名账户 ''@'localhost' 可正常显示，''@'' 报 1141"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch4.json",
+     "seq": [
+      131,
+      132,
+      133,
+      134,
+      135,
+      136,
+      137,
+      138,
+      139
+     ],
+     "proves": "mandatory_roles 含两个角色时仅 SHOW GRANTS（无 FOR）追加角色行，FOR CURRENT_USER 与 FOR user 不含；不存在的角色可被 SET GLOBAL 接受（errno 0）"
+    }
+   ],
+   "unknown": [
+    "mandatory_roles 中不存在的角色在登录/SHOW GRANTS 时的实际效果未读回"
+   ],
+   "branch_id": "15.7-SHOW-GRANTS#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "存储例程中的 SHOW GRANTS FOR CURRENT_USER（DEFINER / INVOKER 上下文）",
+   "subject": "SQL SECURITY DEFINER 与 INVOKER 两种过程内的当前用户",
+   "preconditions": [
+    "root 为 DEFINER 且也是调用者"
+   ],
+   "setup": [
+    "CREATE PROCEDURE d.show_my_grants() SQL SECURITY DEFINER BEGIN SHOW GRANTS FOR CURRENT_USER; END",
+    "CREATE PROCEDURE d.show_my_grants_inv() SQL SECURITY INVOKER BEGIN SHOW GRANTS FOR CURRENT_USER; END"
+   ],
+   "action": "CALL d.show_my_grants()",
+   "variations": [
+    {
+     "axis": "安全上下文",
+     "replace": "CALL d.show_my_grants_inv()（INVOKER）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "主体",
+     "replace": "改用 SHOW GRANTS（无 FOR）",
+     "kind": "候选"
+    },
+    {
+     "axis": "上下文",
+     "replace": "CALL d.w_ctx_def()（DEFINER=u_ctx、SQL SECURITY DEFINER、SHOW GRANTS FOR CURRENT_USER）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "上下文",
+     "replace": "CALL d.w_ctx_inv()（DEFINER=u_ctx、SQL SECURITY INVOKER、SHOW GRANTS FOR CURRENT_USER）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "DEFINER 上下文中是否显示 DEFINER 的权限（手册说明）",
+    "本轮 DEFINER 与 INVOKER 都是 root，输出相同，无法区分",
+    "DEFINER 上下文：返回 u_ctx 的授权（USAGE + SELECT ON d.* + 过程 EXECUTE）",
+    "INVOKER 上下文（由 root 调用）：返回 root 的授权（静态/动态权限与 PROXY 行）",
+    "证明 SHOW GRANTS FOR CURRENT_USER 在 DEFINER 过程内显示 DEFINER 的授权、在 INVOKER 过程内显示调用者授权"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-grants.json",
+     "seq": [
+      53,
+      54,
+      55,
+      56
+     ],
+     "proves": "DEFINER 与 INVOKER 过程内 SHOW GRANTS FOR CURRENT_USER 都能返回结果集，且因为 DEFINER 与调用者同为 root@localhost，两者输出完全一致"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch4.json",
+     "seq": [
+      123,
+      124,
+      125,
+      126,
+      127,
+      128,
+      129,
+      130
+     ],
+     "proves": "DEFINER 过程内显示 u_ctx 的授权，INVOKER 过程内显示调用者 root 的授权"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-GRANTS#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "权限分支：非当前用户账户查看他人授权 / 无 mysql 库 SELECT 权限",
+   "subject": "权限不足的账户",
+   "preconditions": [
+    "需要可切换连接账号的探针"
+   ],
+   "setup": [
+    "（本轮未执行）"
+   ],
+   "action": "SHOW GRANTS FOR 'u1'@'localhost'",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "以无 mysql 库 SELECT 权限的账户查看他人",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "以被授予 mysql.* SELECT 的账户查看他人",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "无 mysql 库 SELECT 的 DEFINER 账号执行 SHOW GRANTS FOR 'u_gen'@'localhost'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "GRANT SELECT ON mysql.* 的 DEFINER 账号执行同一语句",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误码（手册只说需要 mysql 库 SELECT 权限）",
+    "当前用户是否始终可看自己的授权",
+    "无 mysql 库 SELECT 权限时，查看他人授权报 1142 SELECT command denied to user 'u_g_no'@'localhost' for table 'user'",
+    "有 GRANT SELECT ON mysql.* 后成功返回 u_gen 的授权行（USAGE）",
+    "当前用户自身（SHOW GRANTS 无 FOR）即使无 mysql.* SELECT 也能显示自己的授权"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch4.json",
+     "seq": [
+      110,
+      111,
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119,
+      120,
+      121,
+      122
+     ],
+     "proves": "查看他人授权无 mysql SELECT 报 1142，有 mysql.* SELECT 成功；SHOW GRANTS 无 FOR 可显示自身授权"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-GRANTS#B6",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "主体",
+   "normal": [
+    "省略 FOR（当前用户）",
+    "FOR CURRENT_USER",
+    "FOR CURRENT_USER()",
+    "FOR 'u'@'h'"
+   ],
+   "boundary": [
+    "省略主机（默认 %）",
+    "裸标识符 u@'%'",
+    "角色名"
+   ],
+   "abnormal": [
+    "不存在的账户",
+    "大小写不同的账户名",
+    "u6@%（未加引号的 %）"
+   ],
+   "note": "不存在一律 1141；u6@% 报 1064"
+  },
+  {
+   "axis": "角色（USING）",
+   "normal": [
+    "USING 'ra'",
+    "USING 'ra','rb'"
+   ],
+   "boundary": [
+    "重复角色",
+    "角色带主机 'ra'@'%'",
+    "嵌套角色"
+   ],
+   "abnormal": [
+    "未授予的角色",
+    "USING 无 FOR"
+   ],
+   "note": "未授予 3530；无 FOR 1064"
+  },
+  {
+   "axis": "权限构成",
+   "normal": [
+    "仅库级权限",
+    "静态 + 动态"
+   ],
+   "boundary": [
+    "ALL PRIVILEGES（全局/库级）",
+    "PROXY",
+    "部分回收 REVOKE 行"
+   ],
+   "abnormal": [
+    "动态权限漏写 ON 子句（3523/1064）"
+   ],
+   "note": "全局权限按三行规则拆分"
+  },
+  {
+   "axis": "实例配置",
+   "normal": [
+    "默认",
+    "partial_revokes=ON"
+   ],
+   "boundary": [
+    "mandatory_roles 非空",
+    "SET DEFAULT ROLE"
+   ],
+   "abnormal": [
+    "mandatory_roles 含不存在的角色"
+   ],
+   "note": "强制角色只在无 FOR 的当前用户输出中出现"
+  }
+ ],
+ "combinable": [
+  "可与 SHOW CREATE USER 对照（非权限信息）",
+  "可与 mysql.user / mysql.db / mysql.role_edges 对照",
+  "可与 SHOW PRIVILEGES 对照（服务器支持的权限清单 vs 账户实际授权）"
+ ],
+ "exclusive": [
+  "SHOW GRANTS 不显示通过匿名账户可用的权限",
+  "SHOW GRANTS 不显示授予给其他账户但当前命名账户可用的权限",
+  "USING 必须依附 FOR"
+ ],
+ "version_limits": [
+  "8.0.22 实测：全局权限不再显示为 ALL PRIVILEGES，而是逐项展开（与手册 8.0 系列说明一致）",
+  "部分回收（partial_revokes）自 8.0.16 起可用，8.0.22 实测可产生 REVOKE 行",
+  "角色与 USING 子句自 8.0.0 起可用，8.0.22 实测行为与手册一致",
+  "8.0.22 实测：查看他人授权缺 mysql 库 SELECT 报 1142（table 'user'）；有 mysql.* SELECT 成功；SYSTEM_USER 作为动态权限单独成行；mandatory_roles 多角色仅 SHOW GRANTS（无 FOR）显示"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R5/show-grants.json",
+   "work/evidence/R5/show-grants-roles.json",
+   "work/evidence/G2/g2-batch4.json"
+  ],
+  "notes": "已实测：三种当前用户写法、1141/3530/1064/3523 错误码、USING 合并与嵌套展开、动态权限三行拆分、ALL PRIVILEGES 展开与库级保留、PROXY 行、部分回收 REVOKE 行、强制角色差异、匿名账户、DEFINER/INVOKER 过程内调用。未实测：权限分支（无 mysql SELECT 的账户）、DEFINER 与调用者不同的场景。手册与实测未发现分歧。 G4 新增：权限分支、DEFINER/INVOKER 上下文、mandatory_roles 多角色与不存在角色、SYSTEM_USER 输出。"
+ },
+ "omissions": [
+  "已实测（G4）：无 mysql SELECT 报 1142，有 mysql.* SELECT 成功；当前用户无 FOR 可看自身",
+  "已实测（G4）：DEFINER 过程显示 DEFINER 授权，INVOKER 过程显示调用者授权",
+  "已实测（G4）：多角色时仅无 FOR 显示；不存在的角色可被 SET GLOBAL 接受（效果未读回）",
+  "已实测（G4）：SYSTEM_USER 作为动态权限单独一行",
+  "超大角色列表"
+ ],
+ "next": [
+  "若探针支持多账号连接，补权限分支与 DEFINER 差异分支"
+ ],
+ "notes_for_integrator": "卡片原 axes 只有“主体/角色”两维，建议补“权限构成/实例配置”；原 check 写“检查结果列、可见范围与空结果”，实测该语句从不返回空结果集（要么有行、要么 1141/3530 报错），建议改为“检查列名与行数、错误码”。 G4 补充：权限分支（1142/mysql SELECT）、上下文差异、mandatory_roles 多角色、SYSTEM_USER 已实测；不存在的强制角色可被 SET GLOBAL 接受但未读回效果。",
+ "card": {
+  "form": "SHOW GRANTS [FOR 账户或角色 [USING 角色列表]]",
+  "aliases": "-",
+  "axes": "主体=当前用户|显式账户|角色|不存在；角色=省略|USING 单个|USING 多个|未授予；权限构成=库级|全局静态|动态权限|ALL PRIVILEGES|PROXY|部分回收；配置=默认|partial_revokes|mandatory_roles",
+  "variants": "把省略 FOR 改成 FOR CURRENT_USER 与显式账户并比较行数；给账户授予角色后加 USING 与不加 USING 比较；混合静态与动态权限并带 GRANT OPTION 观察分行；开启 partial_revokes 与 mandatory_roles 观察 REVOKE 行与角色行",
+  "check": "记录列名 Grants for <user>@<host>、每行 GRANT/REVOKE 文本、行数与错误码（1141/3530/1064/3523）",
+  "limits": "USING 需依附 FOR 且角色必须已授予该账户；省略主机默认 %；除当前用户外需 mysql 库 SELECT 权限；不显示匿名账户可借用的权限"
+ }
+}

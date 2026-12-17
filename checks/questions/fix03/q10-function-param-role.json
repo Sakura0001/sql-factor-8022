@@ -1,0 +1,39 @@
+{
+  "id": "q10",
+  "title": "通过函数参数角色反查输入因子，找回对应的原始 SQL 和预期",
+  "intent": "函数调用绑定（subject / function_call）没有原子因子等级，按实体本身检索；同一用例内的输入实体（input / column）与函数调用实体必须同时返回，并带回步骤的原始 SQL 与预期。",
+  "hit": {
+    "args": [
+      "--package", "F-str-substring",
+      "--entity-cond", "subject:function_call:^MID\\(b, -1\\)$",
+      "--entity-cond", "input:column:^t\\.b$",
+      "--case-cond", "fac.shared.column-type=lvl.shared.column-type.binary-5",
+      "--case-cond", "fac.shared.input-value=lvl.shared.input-value.a-zhong",
+      "--with-steps"
+    ],
+    "must_include": ["cas.F-str-substring.alias-mid-binary-5.0217"],
+    "expect_empty": false,
+    "entity_refs": [
+      {"role": "subject", "entity_ref": "MID(b, -1)"},
+      {"role": "input", "entity_ref": "t.b"}
+    ],
+    "step_facts": [
+      {"step_id_endswith": ".s03", "phase": "read", "rows_contains": "\"v\": \"00\"", "expected_contains": "\"v\": \"00\""}
+    ]
+  },
+  "miss": {
+    "args": [
+      "--package", "F-str-substring",
+      "--entity-cond", "subject:function_call:^MID\\(b, 1\\)$",
+      "--entity-cond", "input:column:^t\\.b$",
+      "--case-cond", "fac.shared.column-type=lvl.shared.column-type.binary-5",
+      "--case-cond", "fac.shared.input-value=lvl.shared.input-value.a-zhong"
+    ],
+    "must_exclude": ["cas.F-str-substring.alias-mid-binary-5.0217"],
+    "expect_empty": false
+  },
+  "reverse": {"case_ids": ["cas.F-str-substring.alias-mid-binary-5.0217"]},
+  "exclusion_basis": "把函数调用实体换成 MID(b, 1)（起点为正）后只返回 cas.F-str-substring.alias-mid-binary-5.0221，不含起点 -1 的 0217；实体条件按 role + entity_kind + entity_ref 正则匹配，不依赖因子等级。",
+  "cannot_conclude": "只能推出该用例记录的 SUBSTRING/MID 在 BINARY(5)、起点 -1、长度省略下的实测 HEX 与预期；不能推出函数参数位置的一般规则（参数位置级绑定属于第三批任务 24 的范围），也不能把列类型决定的单位规则推广到本库未测的列类型或字符集。",
+  "notes": "F-str-substring 的输入因子（fac.shared.input-value / fac.shared.column-type）只有用例级、没有绑定级，因此输入实体用 --entity-cond 定位、输入因子用 --case-cond 表达；参数位置级角色尚未进索引。"
+}

@@ -1,0 +1,16 @@
+{
+  "label": "R3 MULTILINESTRING 变化形态：成员分离/交叉/重复/闭合关系对 ST_IsSimple、ST_IsValid、ST_Length、ST_IsClosed 的影响",
+  "session": ["CREATE DATABASE d", "USE d"],
+  "steps": [
+    {"label": "create_table", "sql": "CREATE TABLE mls_rel(id INT AUTO_INCREMENT PRIMARY KEY, g MULTILINESTRING) ENGINE=InnoDB", "expect_errno": 0},
+    {"label": "insert_disjoint", "sql": "INSERT INTO mls_rel(g) VALUES (ST_GeomFromText('MULTILINESTRING((0 0,1 0),(2 0,3 0))'))", "expect_errno": 0},
+    {"label": "insert_crossing", "sql": "INSERT INTO mls_rel(g) VALUES (ST_GeomFromText('MULTILINESTRING((0 0,10 10),(0 10,10 0))'))", "expect_errno": 0},
+    {"label": "insert_duplicate", "sql": "INSERT INTO mls_rel(g) VALUES (ST_GeomFromText('MULTILINESTRING((0 0,1 1),(0 0,1 1))'))", "expect_errno": 0},
+    {"label": "insert_all_closed", "sql": "INSERT INTO mls_rel(g) VALUES (ST_GeomFromText('MULTILINESTRING((0 0,1 1,0 0),(2 2,3 3,2 2))'))", "expect_errno": 0},
+    {"label": "insert_mixed_closed", "sql": "INSERT INTO mls_rel(g) VALUES (ST_GeomFromText('MULTILINESTRING((0 0,1 1,0 0),(2 2,3 3,2 4))'))", "expect_errno": 0},
+    {"label": "read_relation_props", "sql": "SELECT id, ST_IsSimple(g), ST_IsValid(g), ROUND(ST_Length(g),6), ST_IsClosed(g) FROM mls_rel ORDER BY id", "expect_rows": [[1, 1, 1, 2.0, 0], [2, 0, 1, 28.284271, 0], [3, 0, 1, 2.828427, 0], [4, 0, 1, 5.656854, 1], [5, 0, 1, 5.656854, 0]]},
+    {"label": "isclosed_matrix", "sql": "SELECT ST_IsClosed(ST_GeomFromText('MULTILINESTRING((0 0,1 1,0 0),(2 2,3 3,2 2))')), ST_IsClosed(ST_GeomFromText('MULTILINESTRING((0 0,1 1,0 0),(2 2,3 3,2 4))')), ST_IsClosed(ST_GeomFromText('LINESTRING(0 0,1 1,0 0)'))", "expect_rows": [[1, 0, 1]]},
+    {"label": "geometryn_closed_members", "sql": "SELECT ST_AsText(ST_GeometryN(g,1)), ST_AsText(ST_GeometryN(g,2)) FROM mls_rel WHERE id=4", "expect_rows": [["LINESTRING(0 0,1 1,0 0)", "LINESTRING(2 2,3 3,2 2)"]]},
+    {"label": "reject_bad_member", "sql": "INSERT INTO mls_rel(g) VALUES (ST_GeomFromText('MULTILINESTRING((0 0,1 1),(2 2))'))", "expect_errno": 3037}
+  ]
+}

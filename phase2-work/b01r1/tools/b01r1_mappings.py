@@ -1,0 +1,198 @@
+"""B01R1 independent mappings: per-fact R6 applicability and E-review condition judgments."""
+T_R6_REUSE_SCOPE = (
+    "R6 分支只用于类型入口/检索与交叉核对；本卡可引用事实来自深库 verified claim。"
+    "只有模式、DDL、输入、前置行、操作、读回范围一致才可互证；R6 分支的输入/前置行/模式/对象组合与深库不同时，不能替换或借用深库结论。"
+)
+T_R6_FACT_MAP = {
+ 'T-INT': {
+  'declaration': {'branch_ids':['13-INT#B1','13-INT#B3','13-INT#B5'],'relation':'related','note':'R6 #B1/#B3/#B5 覆盖 INT/UNSIGNED/别名元数据；表/列与测试序列不同，仅类型入口交叉核对。'},
+  'out-of-range-strict': {'branch_ids':['13-INT#B1','13-INT#B2'],'relation':'related','note':'R6 #B1 有 -2147483649/2147483648 严格 1264；深库用独立表/序列，只作边界交叉；#B2 是非严格，不能并入严格结论。'},
+  'invalid-text': {'branch_ids':[],'relation':'none','note':'R6 13-INT 无非法文本 abc 分支；不能借 R6 其他分支。'},
+  'generated': {'branch_ids':[],'relation':'none','note':'R6 13-INT 无生成列分支。'},
+ },
+ 'T-DECIMAL': {
+  'declaration': {'branch_ids':['13-DECIMAL#B2','13-DECIMAL#B5'],'relation':'related','note':'R6 #B2 含 DECIMAL/M/65,30 与非法声明，#B5 是别名；表/列与序列不同，仅交叉核对。'},
+  'range-scale': {'branch_ids':['13-DECIMAL#B1'],'relation':'related','note':'R6 #B1 同 999.99/-999.99 边界，但还含舍入/聚合读回；深库只断言边界原样读回。'},
+  'out-of-range-strict': {'branch_ids':['13-DECIMAL#B1'],'relation':'related','note':'R6 #B1 用 1000 与 999.995，深库用 1000.00/-1000.00；同边界主题，输入集合不同。'},
+  'scale-padding': {'branch_ids':['13-DECIMAL#B1'],'relation':'related','note':'R6 #B1 读回固定两位小数；深库用 0/12 补零，条件/输入不同。'},
+  'generated': {'branch_ids':[],'relation':'none','note':'R6 13-DECIMAL 无生成列分支。'},
+ },
+ 'T-DATE': {
+  'declaration': {'branch_ids':['13-DATE#B1'],'relation':'related','note':'R6 #B1 覆盖 DATE 元数据；表/列与序列不同，仅交叉。'},
+  'range': {'branch_ids':['13-DATE#B1','13-DATE#B2'],'relation':'related','note':'R6 #B1 接受 1000/9999；#B2 显示 0999 可写（与手册下界冲突）。深库 range 只断言 1000/9999，冲突单列，不合并。'},
+  'invalid-date': {'branch_ids':['13-DATE#B2'],'relation':'related','note':'R6 #B2 用 10000/0000/2024-02-30，深库用 10000/2020-02-30；同 1292 主题，输入集合不同。'},
+  'generated': {'branch_ids':[],'relation':'none','note':'R6 13-DATE 无生成列分支。'},
+ },
+ 'T-DATETIME': {
+  'declaration': {'branch_ids':['13-DATETIME#B1'],'relation':'related','note':'R6 #B1 覆盖 DATETIME 元数据；表/列与序列不同，仅交叉。'},
+  'range': {'branch_ids':['13-DATETIME#B1'],'relation':'related','note':'R6 #B1 接受 1000/9999 并显示 0999 可写（与手册下界冲突）；深库 range 只断言 1000/9999，冲突单列。'},
+  'above-max': {'branch_ids':['13-DATETIME#B1'],'relation':'related','note':'R6 #B1 与深库都用 10000-01-01 严格 1292；表/序列不同，仅交叉。'},
+  'fraction': {'branch_ids':['13-DATETIME#B2'],'relation':'related','note':'R6 #B2 覆盖 fsp 舍入/截断；深库是 DATETIME(6) 原样保存 6 位小数，条件不同。'},
+  'generated': {'branch_ids':[],'relation':'none','note':'R6 13-DATETIME 无生成列分支。'},
+ },
+ 'T-TIMESTAMP': {
+  'declaration': {'branch_ids':['13-TIMESTAMP#B1'],'relation':'related','note':'R6 #B1 覆盖 TIMESTAMP 元数据/默认属性；深库声明只用 DATETIME/TIMESTAMP(6) 声明，表/列不同。'},
+  'range': {'branch_ids':['13-TIMESTAMP#B1'],'relation':'related','note':'R6 #B1 与深库都用 1970-01-01 00:00:01/2038-01-19 03:14:07；表/列/时区环境不同，仅交叉。'},
+  'above-max': {'branch_ids':['13-TIMESTAMP#B1','13-TIMESTAMP#B2'],'relation':'related','note':'R6 #B1 严格 1292，#B2 非严格落零；深库只断言严格 1292，不能把非严格并入。'},
+  'timezone': {'branch_ids':['13-TIMESTAMP#B3'],'relation':'related','note':'R6 #B3 覆盖 +00:00/+05:00 与 AT TIME ZONE；深库时区换算会话设置/读回序列不同。'},
+  'generated': {'branch_ids':[],'relation':'none','note':'R6 13-TIMESTAMP 无生成列分支。'},
+ },
+ 'T-CHAR': {
+  'declaration': {'branch_ids':['13-CHAR#B1','13-CHAR#B2','13-CHAR#B4','13-CHAR#B5','13-CHAR#B6'],'relation':'related','note':'R6 #B1/#B2 覆盖 CHAR 宽度，#B4 字符集/多字节，#B5 唯一/尾空格，#B6 ASCII/CAST；深库 declaration 是单一 DDL/元数据集合，条件范围不同。'},
+  'trailing-overflow': {'branch_ids':['13-CHAR#B3'],'relation':'related','note':'R6 #B3 用 abcde/abcde  等输入；深库用 A/A  /ABCDE，输入与表不同。'},
+  'comparison': {'branch_ids':['13-CHAR#B1','13-CHAR#B5','13-CHAR#B6'],'relation':'related','note':'R6 #B1 尾空格读回、#B5 唯一索引、#B6 二进制比较；深库 comparison 用 A/a/A  三行比较，操作组合不同。'},
+  'pad-full': {'branch_ids':['13-CHAR#B1'],'relation':'related','note':'R6 #B1 含 PAD_CHAR_TO_FULL_LENGTH 读回；深库独立测试会话模式切换，序列不同。'},
+  'charset-binary': {'branch_ids':['13-CHAR#B4'],'relation':'related','note':'R6 #B4 含 CHAR(4) CHARACTER SET binary→binary(4)；深库是 CHAR(10) CHARACTER SET binary→binary(10)，宽度不同。'},
+  'generated': {'branch_ids':[],'relation':'none','note':'R6 13-CHAR 无生成列分支。'},
+ },
+ 'T-BLOB': {
+  'declaration': {'branch_ids':['13-BLOB#B1','13-BLOB#B2'],'relation':'related','note':'R6 #B1 元数据/长度、#B2 档位映射；深库只 bare BLOB/BLOB NOT NULL，声明范围不同。'},
+  'content-length': {'branch_ids':['13-BLOB#B1','13-BLOB#B4','13-BLOB#7'],'relation':'related','note':'R6 #B1 大值长度/哈希、#B4 排序、#B7 转换；深库只 中 的 OCTET_LENGTH/CHAR_LENGTH/HEX，条件/输入不同。'},
+  'size-limit': {'branch_ids':['13-BLOB#B1'],'relation':'related','note':'R6 #B1 与深库都用 65535/65536 边界；R6 读回 MD5，深库读回长度/行数，且表/序列不同。'},
+  'index-prefix': {'branch_ids':['13-BLOB#B3','13-BLOB#B5'],'relation':'related','note':'R6 #B3 前缀/索引限制、#B5 行格式前缀；深库只验证 SUB_PART=4 的索引声明，范围更窄。'},
+  'generated': {'branch_ids':[],'relation':'none','note':'R6 13-BLOB 无生成列分支。'},
+ },
+ 'T-TEXT': {
+  'declaration': {'branch_ids':['13-TEXT#B1','13-TEXT#B2'],'relation':'related','note':'R6 #B1 元数据/长度、#B2 档位随字符集；深库只 TEXT/TEXT NOT NULL/latin1，声明范围不同。'},
+  'content-length': {'branch_ids':['13-TEXT#B1','13-TEXT#B7'],'relation':'related','note':'R6 #B1 大值/write 长度、#B7 TEXT/BLOB 对照；深库只 中 的 OCTET/CHAR/HEX，条件/输入不同。'},
+  'size-limit': {'branch_ids':['13-TEXT#B1'],'relation':'related','note':'R6 #B1 与深库都测 65535/65536；R6 用 ASCII/emoji 大值，深库只 65535/65536 字节，读回字段不同。'},
+  'index-prefix': {'branch_ids':['13-TEXT#B4'],'relation':'related','note':'R6 #B4 含前缀/FULLTEXT/默认值；深库只验证 SUB_PART=4，范围更窄。'},
+  'charset-binary': {'branch_ids':['13-TEXT#B7'],'relation':'related','note':'R6 #B7 是 TEXT/BLOB 字符集/长度/字节读回对照；深库是 TEXT CHARACTER SET binary→blob 的 DDL 归一化，条件不同。'},
+  'generated': {'branch_ids':[],'relation':'none','note':'R6 13-TEXT 无生成列分支。'},
+ },
+ 'T-JSON': {
+  'declaration': {'branch_ids':['13-JSON#B1'],'relation':'related','note':'R6 #B1 覆盖声明/写入/读回/默认值；深库 declaration 只 DDL/元数据，范围更窄。'},
+  'type-detection': {'branch_ids':['13-JSON#B1','13-JSON#B3'],'relation':'related','note':'R6 #B1 含 JSON_TYPE/VALID/IS NULL，#B3 含属性/搜索/比较；深库 type-detection 用独立 14 步 typed 输入集合，条件不同。'},
+  'invalid-json': {'branch_ids':['13-JSON#B1','13-JSON#B9'],'relation':'related','note':'R6 #B1 严格非法 JSON 3140/3141，#B9 严格/非严格标量/空串；深库只 3140 单项，不能把非严格结论并入。'},
+  'storage-extract': {'branch_ids':['13-JSON#B2','13-JSON#B3','13-JSON#B5'],'relation':'related','note':'R6 #B2 路径/->/->>、#B3 属性/搜索、#B5 部分更新；深库 storage-extract 是独立 3 步 JSON_EXTRACT/JSON_VALID/JSON_STORAGE_SIZE 序列，条件不同。'},
+  'restrictions': {'branch_ids':['13-JSON#B1','13-JSON#B4'],'relation':'related','note':'R6 #B1 有字面量 DEFAULT 1101 等限制，#B4 索引限制；深库只检查 JSON DEFAULT 被拒，范围更窄。'},
+  'generated': {'branch_ids':['13-JSON#B4'],'relation':'related','note':'R6 #B4 覆盖生成列/函数索引/多值索引；深库 generated 是 INT/BINARY 等通用生成列上下文的 JSON 结果/来源列，操作组合不同。'},
+ },
+}
+# E review items. scope: r6_condition = an observed R6 condition; deep_related = related deep comparison only.
+def ref(run,seqs): return [f'{run}#{s}' for s in seqs]
+E_ITEMS = {
+ 'B02':[
+  {'item':'BINARY(0) DDL and metadata','scope':'r6_condition','observation_refs':ref('work/evidence/A/binary.json',[7,10]),'verdict':'observed','match_type':'related','claim_ids':['clm.T-type-binary.deep-len-m0-empty-and-overlong'],'fact_ids':[],
+   'r6_condition':'CREATE TABLE bz(a BINARY(0)) ENGINE=InnoDB；information_schema 查询 b0/b4/b255/bz；列名 a、表名 bz、未显式 ROW_FORMAT。',
+   'deep_condition':'CREATE TABLE t (b BINARY(0)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC；元数据 binary(0)/0/0。',
+   'note':'同为 BINARY(0) 声明/元数据，但表名/列名、显式 ROW_FORMAT 与查询集合不同；保留相关/观察，不升级为同条件。'},
+  {'item':'empty X\'\' in mixed insert','scope':'r6_condition','observation_refs':ref('work/evidence/A/binary.json',[19,21]),'verdict':'observed','match_type':'related','claim_ids':['clm.T-type-binary.deep-len-m0-empty-and-overlong'],'fact_ids':[],
+   'r6_condition':"INSERT INTO bz VALUES (X''),(NULL) 混合写；读回两行：X'' 与 SQL NULL。",
+   'deep_condition':"空表单条 INSERT INTO t VALUES ('')；读回一行 X''。",
+   'note':"R6 混合写入空串+NULL 后两行，深库单行空串；行集与操作不同，保留相关/观察。"},
+  {'item':'NULL row in mixed insert','scope':'r6_condition','observation_refs':ref('work/evidence/A/binary.json',[19,21]),'verdict':'observed','match_type':'none','claim_ids':[],'fact_ids':[],
+   'r6_condition':"INSERT INTO bz VALUES (X''),(NULL)；读回 NULL 行（HEX NULL、OCTET_LENGTH NULL、IS NULL 1）。",
+   'deep_condition':'所选深库 claim 未包含 NULL 行。',
+   'note':'R6 观察 NULL 行；无同条件深库依据，保留观察。'},
+  {'item':'overlong lowercase a rejected 1406','scope':'r6_condition','observation_refs':ref('work/evidence/A/binary.json',[20]),'verdict':'observed','match_type':'related','claim_ids':['clm.T-type-binary.deep-len-m0-empty-and-overlong'],'fact_ids':[],
+   'r6_condition':"INSERT INTO bz VALUES ('a')，字节 0x61，严格模式报 1406；表内保留前两行。",
+   'deep_condition':"INSERT INTO t VALUES ('A')，字节 0x41，严格模式 data_too_long；空表仍 1 行（仅空串）。",
+   'note':"小写 a(61) 与大写 A(41) 不同字节；且前置行/读回不同，保留相关/观察。"}],
+ 'B04':[
+  {'item':'BINARY(255) metadata and boundary','scope':'r6_condition','observation_refs':ref('work/evidence/A/binary.json',[8,10]),'verdict':'citable','match_type':'same_condition_deep','claim_ids':['clm.T-type-binary.deep-len-boundary-255'],'fact_ids':[],
+   'r6_condition':'CREATE TABLE b255(a BINARY(255)) ENGINE=InnoDB；查询列元数据。',
+   'deep_condition':'CREATE TABLE t (b BINARY(255)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC；元数据 255/255，并写满 255 字节。',
+   'note':'声明/元数据条件 BINARY(255) 与 255/255 一致，可引用；R6 只观察元数据，不把深库写满 255 字节的结论扩展为 R6 已测写入。'}],
+ 'B05':[
+  {'item':'BINARY(256) rejected 1074','scope':'r6_condition','observation_refs':ref('work/evidence/A/binary.json',[9]),'verdict':'citable','match_type':'same_condition_deep','claim_ids':['clm.T-type-binary.deep-len-boundary-256-rejected'],'fact_ids':[],
+   'r6_condition':'CREATE TABLE b256(a BINARY(256)) ENGINE=InnoDB；errno 1074。',
+   'deep_condition':'CREATE TABLE t (b BINARY(256)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC；column_length 拒绝，不产生表。',
+   'note':'同为 BINARY(256) 越界拒绝；错误类别/码与不产生表一致，可引用。'}],
+ 'B06':[
+  {'item':'strict overlong write 1406','scope':'r6_condition','observation_refs':ref('work/evidence/A/binary.json',[14]),'verdict':'observed','match_type':'related','claim_ids':['clm.T-type-binary.deep-len-m4-overlong-strict'],'fact_ids':[],
+   'r6_condition':"实例默认 sql_mode=ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION；b4 写前 5 行（#13 COUNT=5）；INSERT INTO b4 VALUES (X'4142434445')；errno 1406；读回仍 5 行。",
+   'deep_condition':"sql_mode=STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION（无 ONLY_FULL_GROUP_BY）；空表；INSERT INTO t VALUES ('ABCDE')；data_too_long；0 行。",
+   'note':'完整 sql_mode（ONLY_FULL_GROUP_BY）、前置 5 行、字面量形式 X\'..\' vs \'ABCDE\' 均不同；不能标 same_condition_deep，保留相关/观察。'},
+  {'item':'empty-mode overlong truncation warning 1265','scope':'r6_condition','observation_refs':ref('work/evidence/A/binary.json',[15,16,17]),'verdict':'observed','match_type':'related','claim_ids':['clm.T-type-binary.deep-len-m4-overlong-loose'],'fact_ids':[],
+   'r6_condition':"先 SET SESSION sql_mode=''；b4 写前 5 行；INSERT INTO b4 VALUES (X'4142434445')；errno 0、warning 1265；读回 6 行（原 5 行 + 新截断 41424344）。",
+   'deep_condition':"sql_mode='NO_ENGINE_SUBSTITUTION'；空表；INSERT INTO t VALUES ('ABCDE')；warning 1265；读回 1 行 41424344。",
+   'note':"空模式 '' 与 NO_ENGINE_SUBSTITUTION 不同；前置行、字面量形式、读回行集均不同。保留相关/观察，深库 loose claim 只按自身条件检索。"}],
+ 'B10':[
+  {'item':'BINARY(4) byte order and short-literal comparison','scope':'r6_condition','observation_refs':ref('work/evidence/A/binary.json',[22,23])+ref('work/evidence/R4/binary/binary-facts.json',[12,13]),'verdict':'observed','match_type':'related','claim_ids':['clm.T-type-binary.deep-order-by-byte-order','clm.T-type-binary.deep-order-by-null-position'],'fact_ids':[],
+   'r6_condition':'b4 含 NULL/41000000/41424344/61000000/61200000 等行；ORDER BY 与 a=\'a\'/a>\'a\' 比较。',
+   'deep_condition':'深库 order-by-byte-order 用 X\'4100\'/X\'4142\'/X\'4200\'；order-by-null-position 用 X\'4142\'/NULL/X\'4100\'。',
+   'note':'行集/输入/短字面量比较不同，仅相近；保留观察。'}],
+ 'B11':[
+  {'item':'BINARY(3) unique a vs a\\0 -> 1062','scope':'r6_condition','observation_refs':ref('work/evidence/A/binary.json',[24,25,26,27]),'verdict':'citable','match_type':'same_condition_p2_fact','claim_ids':[],'fact_ids':['P2-X02.binary-unique'],
+   'r6_condition':"BINARY(3) UNIQUE KEY(a)，无独立主键；先写 'a'（610000），再写 'a\\0'（6100 补齐后同值）报 1062；表内 1 行 610000。",
+   'deep_condition':"A03 X02 BINARY(3) UNIQUE，带 id INT PRIMARY KEY；X'61' 成功、X'6100' 报 1062；随后 X'6120' 成功、重复 X'61' 报 1062；最终行 id=1,3。",
+   'note':"重复键的字节对照成立（61 补齐 610000、6100 冲突）；但 X02 额外有 id 主键、四步写入序列、字面量 X'61'/X'6100' 与 R6 'a'/'a\\0' 不同。仅按字节重复键对照引用，保留差异说明；R6 原 observed 等级保留。",
+   'caveats':['X02 额外 id INT PRIMARY KEY','X02 四步序列含 X\'6120\' 与重复 X\'61\'','字面量形式 X\'61\'/X\'6100\' vs \'a\'/\'a\\0\'']},
+  {'item':'deep BINARY(4) unique padding related','scope':'deep_related','observation_refs':ref('work/evidence/A/binary.json',[24,25,26,27]),'verdict':'observed','match_type':'related','claim_ids':['clm.T-type-binary.deep-unique-padding-collision'],'fact_ids':[],
+   'r6_condition':'R6 B11 是 BINARY(3) 唯一索引。',
+   'deep_condition':'深库 claim 是 BINARY(4) 唯一索引，先 A 后 X\'4100\' 冲突。',
+   'note':'宽度、输入、表结构不同，仅作相近条件，不影响 X02 字节对照。'}],
+ 'B12':[
+  {'item':'BINARY(4) ordinary index rows','scope':'r6_condition','observation_refs':ref('work/evidence/A/binary.json',[34,35,36]),'verdict':'observed','match_type':'related','claim_ids':['clm.T-type-binary.deep-idx-plain'],'fact_ids':[],
+   'r6_condition':'CREATE TABLE bi(a BINARY(4), KEY(a))；写 41000000/41200000 两行，按 a 读回。',
+   'deep_condition':'CREATE TABLE t (id INT PRIMARY KEY, b BINARY(4), KEY i(b))；写三行并按 b=X\'41000000\' 查询。',
+   'note':'表结构、行数、查询/输入不同，仅相近；保留观察。'}],
+ 'B13':[
+  {'item':'CAST AS CHAR/BINARY','scope':'r6_condition','observation_refs':ref('work/evidence/A/binary.json',[37])+ref('work/evidence/A/varbinary.json',[35])+ref('work/evidence/A/string-deep.json',[9,10]),'verdict':'observed','match_type':'none','claim_ids':[],'fact_ids':[],
+   'r6_condition':"BINARY/VARBINARY 列 CAST AS CHAR；CAST('ab' AS BINARY(4)/BINARY/CHAR(4))。",
+   'deep_condition':'所选 BINARY/VARBINARY 深库包无 CAST 同条件 claim。',
+   'note':'无同条件深库依据；保留观察。'}],
+ 'B14':[
+  {'item':'CHAR BYTE / CHAR(4) BINARY / CHARACTER SET binary mapping','scope':'r6_condition','observation_refs':ref('work/evidence/A/binary.json',[28,29,30,31,32,33]),'verdict':'observed','match_type':'related','claim_ids':['clm.T-type-char.declaration-forms','clm.T-type-char.charset-binary-normalization'],'fact_ids':[],
+   'r6_condition':'CHAR BYTE、CHAR(4) BINARY、CHAR(4) CHARACTER SET binary 的建表/元数据。',
+   'deep_condition':'T-type-char 有 CHAR(10) BINARY 与 CHAR(10) CHARACTER SET binary→binary(10) 的声明/归一化。',
+   'note':'宽度（4 vs 10）和 CHAR BYTE 别名不在深库同条件中，仅相近；保留观察。'}],
+ 'V02':[
+  {'item':'VARBINARY omitted M rejected 1064','scope':'r6_condition','observation_refs':ref('work/evidence/A/varbinary.json',[3]),'verdict':'citable','match_type':'same_condition_deep','claim_ids':['clm.T-type-varbinary.deep-len-omitted-rejected'],'fact_ids':[],
+   'r6_condition':'CREATE TABLE v0(a VARBINARY) ENGINE=InnoDB；errno 1064。',
+   'deep_condition':'CREATE TABLE t (b VARBINARY) ENGINE=InnoDB ROW_FORMAT=DYNAMIC；syntax 拒绝，不产生表。',
+   'note':'同为 VARBINARY 省略长度语法拒绝；可引用。'}],
+ 'V03':[
+  {'item':'VARBINARY(0) DDL and metadata','scope':'r6_condition','observation_refs':ref('work/evidence/A/varbinary.json',[5]),'verdict':'observed','match_type':'related','claim_ids':['clm.T-type-varbinary.deep-len-m0-empty-and-overlong'],'fact_ids':[],
+   'r6_condition':'CREATE TABLE vz(a VARBINARY(0)) ENGINE=InnoDB；表名 vz、列名 a、未显式 ROW_FORMAT。',
+   'deep_condition':'CREATE TABLE t (b VARBINARY(0)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC。',
+   'note':'同为 VARBINARY(0) 声明，但表名/列名与显式 ROW_FORMAT 不同；保留相关/观察。'},
+  {'item':'empty X\'\' in mixed insert','scope':'r6_condition','observation_refs':ref('work/evidence/A/varbinary.json',[17,19]),'verdict':'observed','match_type':'related','claim_ids':['clm.T-type-varbinary.deep-len-m0-empty-and-overlong'],'fact_ids':[],
+   'r6_condition':"INSERT INTO vz VALUES (X''),(NULL) 混合写；读回两行：X'' 与 SQL NULL。",
+   'deep_condition':"空表单条 INSERT INTO t VALUES ('')；读回一行 X''。",
+   'note':'R6 混合写+两行 vs 深库单行空串；条件不同，保留相关/观察。'},
+  {'item':'NULL row in mixed insert','scope':'r6_condition','observation_refs':ref('work/evidence/A/varbinary.json',[17,19]),'verdict':'observed','match_type':'none','claim_ids':[],'fact_ids':[],
+   'r6_condition':"INSERT INTO vz VALUES (X''),(NULL)；读回 NULL 行。",
+   'deep_condition':'所选深库 claim 未包含 NULL 行。',
+   'note':'无同条件深库依据；保留观察。'},
+  {'item':'overlong lowercase a rejected 1406','scope':'r6_condition','observation_refs':ref('work/evidence/A/varbinary.json',[18]),'verdict':'observed','match_type':'related','claim_ids':['clm.T-type-varbinary.deep-len-m0-empty-and-overlong'],'fact_ids':[],
+   'r6_condition':"INSERT INTO vz VALUES ('a')，字节 0x61，严格模式报 1406；表内保留前两行。",
+   'deep_condition':"INSERT INTO t VALUES ('A')，字节 0x41，严格模式 data_too_long；空表仍 1 行（仅空串）。",
+   'note':'小写 a(61) vs 大写 A(41)、前置行不同；保留相关/观察。'}],
+ 'V04':[
+  {'item':'VARBINARY(255) metadata','scope':'r6_condition','observation_refs':ref('work/evidence/A/varbinary.json',[6,8,36]),'verdict':'citable','match_type':'same_condition_deep','claim_ids':['clm.T-type-varbinary.declaration-forms'],'fact_ids':[],
+   'r6_condition':'CREATE TABLE v255(a VARBINARY(255)) ENGINE=InnoDB；查询元数据 255/255。',
+   'deep_condition':'A03 declaration-forms 含 VARBINARY(255) 声明与 255/255 元数据。',
+   'note':'VARBINARY(255) 声明/元数据一致，可引用。'}],
+ 'V05':[
+  {'item':'VARBINARY(65535) single-column row-size boundary','scope':'r6_condition','observation_refs':ref('work/evidence/A/varbinary.json',[7]),'verdict':'observed','match_type':'same_condition_observed','claim_ids':['clm.T-type-varbinary.deep-len-boundary-65535-single-column'],'fact_ids':[],
+   'r6_condition':'CREATE TABLE v65(a VARBINARY(65535)) ENGINE=InnoDB；errno 1118。',
+   'deep_condition':'VARBINARY(65535) 单列可空 InnoDB DYNAMIC 建表/写入，深库为 observed，无独立判据。',
+   'note':'同主题深库也是 observed；row size 受列/行格式影响，保留观察，不推广到其他组合。'}],
+ 'V06':[
+  {'item':'strict overlong write 1406','scope':'r6_condition','observation_refs':ref('work/evidence/A/varbinary.json',[12]),'verdict':'observed','match_type':'related','claim_ids':['clm.T-type-varbinary.deep-len-m4-overlong-strict'],'fact_ids':[],
+   'r6_condition':"实例默认 sql_mode=ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION；v4 写前 6 行；INSERT INTO v4 VALUES (X'4142434445')；errno 1406；读回仍 6 行。",
+   'deep_condition':"sql_mode=STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION（无 ONLY_FULL_GROUP_BY）；空表；INSERT INTO t VALUES ('ABCDE')；data_too_long；0 行。",
+   'note':"完整 sql_mode（ONLY_FULL_GROUP_BY）、前置 6 行、字面量 X'..' vs 'ABCDE' 不同；不能标同条件，保留相关/观察。"},
+  {'item':'empty-mode overlong truncation warning 1265','scope':'r6_condition','observation_refs':ref('work/evidence/A/varbinary.json',[13,14,15]),'verdict':'observed','match_type':'related','claim_ids':['clm.T-type-varbinary.deep-len-m4-overlong-loose'],'fact_ids':[],
+   'r6_condition':"先 SET SESSION sql_mode=''；v4 写前 6 行；INSERT INTO v4 VALUES (X'4142434445')；errno 0、warning 1265；读回 7 行（原 6 行 + 新截断 41424344）。",
+   'deep_condition':"sql_mode='NO_ENGINE_SUBSTITUTION'；空表；INSERT INTO t VALUES ('ABCDE')；warning 1265；读回 1 行 41424344。",
+   'note':"空模式 '' vs NO_ENGINE_SUBSTITUTION；前置行、字面量形式、读回行集均不同。保留相关/观察。"}],
+ 'V10':[
+  {'item':'VARBINARY(10) prefix index KEY(a(4))','scope':'r6_condition','observation_refs':ref('work/evidence/A/varbinary.json',[28,29,30]),'verdict':'observed','match_type':'related','claim_ids':['clm.T-type-varbinary.deep-idx-prefix-subpart'],'fact_ids':[],
+   'r6_condition':'CREATE TABLE vi(a VARBINARY(10), KEY(a(4)))；写 41000000/41200000 两行。',
+   'deep_condition':'深库为 VARBINARY(4)、前缀长度 2，写 X\'41424344\'/X\'4142FFFF\'。',
+   'note':'列宽、前缀长度、输入/行数不同，仅相近；保留观察。'}],
+ 'V12':[
+  {'item':'VARBINARY attributes rejected; VARCHAR CHARACTER SET binary mapping','scope':'r6_condition','observation_refs':ref('work/evidence/A/varbinary.json',[31,32,33,34])+ref('work/evidence/A/varchar.json',[44,45]),'verdict':'observed','match_type':'related','claim_ids':['clm.T-type-char.charset-binary-normalization'],'fact_ids':[],
+   'r6_condition':'VARBINARY(4) CHARACTER SET utf8mb4/BINARY 报 1064；VARCHAR(4) CHARACTER SET binary→varbinary(4)。',
+   'deep_condition':'T-type-char 是 CHAR(10) CHARACTER SET binary→binary(10)。',
+   'note':'类型/宽度不同（VARCHAR(4)/CHAR(10)），VARBINARY 属性拒绝无同条件深库；保留相关/观察。'}],
+ 'V15':[
+  {'item':'LONG VARBINARY alias metadata','scope':'r6_condition','observation_refs':ref('work/evidence/A/string-deep.json',[11,12]),'verdict':'observed','match_type':'none','claim_ids':[],'fact_ids':[],
+   'r6_condition':'LONG VARCHAR / LONG VARBINARY / LONG 建表与元数据映射。',
+   'deep_condition':'所选深库包无 LONG VARBINARY 别名同条件 claim。',
+   'note':'无同条件深库依据；保留观察。'}],
+}
+E_TYPE={'B02':'BINARY','B04':'BINARY','B05':'BINARY','B06':'BINARY','B10':'BINARY','B11':'BINARY','B12':'BINARY','B13':'BINARY/VARBINARY','B14':'BINARY','V02':'VARBINARY','V03':'VARBINARY','V04':'VARBINARY','V05':'VARBINARY','V06':'VARBINARY','V10':'VARBINARY','V12':'VARBINARY','V15':'VARBINARY'}

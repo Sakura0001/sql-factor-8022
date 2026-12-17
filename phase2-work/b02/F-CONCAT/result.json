@@ -1,0 +1,247 @@
+{
+  "task_id": "F-CONCAT",
+  "wave": "B",
+  "status": "done",
+  "target": "8.0.22",
+  "dependencies": [
+    "S02"
+  ],
+  "sources": [
+    "phase2-work/b02/logs/preserved.json",
+    "phase2-work/b02/logs/command-results.json",
+    "phase2-work/b02/logs/inspect-b02.json",
+    "phase2-work/b02/logs/clean-artifacts/output__p2__b02-checks.json",
+    "phase2-work/b02/logs/clean-artifacts/output__p2__b02-negative.json",
+    "phase2-work/candidate-b02/sprint8022/phase2/records.jsonl",
+    "phase2-work/candidate-b02/sprint8022/phase2/fact-bindings.json",
+    "phase2-work/candidate-b02/sprint8022/phase2/evidence/specs/p2-b02-functions.json",
+    "phase2-work/candidate-b02/sprint8022/phase2/evidence/runs/p2-b02-functions-a.json",
+    "phase2-work/candidate-b02/sprint8022/phase2/evidence/runs/p2-b02-functions-b.json",
+    "sprint8022/work/13-VARBINARY.json",
+    "sprint8022/work/13-VARCHAR.json"
+  ],
+  "changes": [
+    "B02 新增 F-CONCAT：空串与 NULL 同位置、二进制参数与结果类型、表列；3 个行为事实，8.0.22 双跑。"
+  ],
+  "evidence": {
+    "record_id": "P2-F-CONCAT",
+    "citation": "behavior",
+    "citable": true,
+    "manual": {
+      "url": "https://dev.mysql.com/doc/refman/8.0/en/string-functions.html",
+      "section": "14.8 String Functions and Operators: CONCAT()",
+      "version": "8.0.22",
+      "note": "任意参数 NULL→NULL；含二进制串时结果二进制；数值转非二进制字符串；8.0.22 适用。"
+    },
+    "syntax": "CONCAT(str1, str2, ...)",
+    "objects": [
+      "VARCHAR(5)",
+      "VARBINARY(5)",
+      "string/binary literals"
+    ],
+    "inputs": [
+      "'A'",
+      "'B'",
+      "''",
+      "NULL",
+      "1",
+      "2",
+      "X'41'",
+      "X'42'"
+    ],
+    "facts": [
+      {
+        "fact_id": "P2-F-CONCAT.empty-null",
+        "statement": "CONCAT('A','B')='AB'、CONCAT('','A')='A'、CONCAT('A','')='A'、CONCAT(1,2)='12'；任一参数为 NULL 时结果为 NULL：CONCAT('A',NULL)、CONCAT(NULL,'A')、CONCAT('A',NULL,'B') 均为 NULL；CONCAT('A','') 不是 NULL。",
+        "conditions": {
+          "session": "utf8mb4",
+          "sql_mode": "STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION",
+          "inputs": "string/NULL/number literals"
+        },
+        "citation": "behavior",
+        "evidence": [
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-a.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175257Z-51c860",
+            "step_labels": [
+              "concat.basic",
+              "concat.null"
+            ],
+            "seqs": [
+              10,
+              11
+            ],
+            "role": "run-a"
+          },
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-b.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175300Z-488b56",
+            "step_labels": [
+              "concat.basic",
+              "concat.null"
+            ],
+            "seqs": [
+              10,
+              11
+            ],
+            "role": "run-b"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-F-CONCAT.binary-type",
+        "statement": "参数含二进制串时结果为二进制串：HEX(CONCAT(X'41',X'42'))='4142'、CHARSET=COLLATION='binary'；HEX(CONCAT(X'41','B'))='4142'、CHARSET='binary'。",
+        "conditions": {
+          "session": "utf8mb4",
+          "sql_mode": "STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION",
+          "inputs": "X'41', X'42', 'B'"
+        },
+        "citation": "behavior",
+        "evidence": [
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-a.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175257Z-51c860",
+            "step_labels": [
+              "concat.binary"
+            ],
+            "seqs": [
+              12
+            ],
+            "role": "run-a"
+          },
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-b.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175300Z-488b56",
+            "step_labels": [
+              "concat.binary"
+            ],
+            "seqs": [
+              12
+            ],
+            "role": "run-b"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-F-CONCAT.table-columns",
+        "statement": "表列 a VARCHAR(5)、b VARBINARY(5)：行 1 ('A',X'42') 的 CONCAT 字节为 '4142'、非 NULL；行 2 (NULL,X'42') 为 NULL；行 3 ('',X'4100') 的字节为 '4100'、非 NULL。",
+        "conditions": {
+          "session": "utf8mb4",
+          "sql_mode": "STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION",
+          "table": "t_concat(id INT, a VARCHAR(5), b VARBINARY(5))",
+          "rows": "3 行"
+        },
+        "citation": "behavior",
+        "evidence": [
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-a.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175257Z-51c860",
+            "step_labels": [
+              "concat.ddl",
+              "concat.seed",
+              "concat.table"
+            ],
+            "seqs": [
+              13,
+              14,
+              15
+            ],
+            "role": "run-a"
+          },
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-b.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175300Z-488b56",
+            "step_labels": [
+              "concat.ddl",
+              "concat.seed",
+              "concat.table"
+            ],
+            "seqs": [
+              13,
+              14,
+              15
+            ],
+            "role": "run-b"
+          }
+        ],
+        "citable": true
+      }
+    ],
+    "spec": "phase2/evidence/specs/p2-b02-functions.json",
+    "runs": [
+      "phase2/evidence/runs/p2-b02-functions-a.json",
+      "phase2/evidence/runs/p2-b02-functions-b.json"
+    ],
+    "run_ids": {
+      "p2-b02-functions-a": "probe-20261216T175257Z-51c860",
+      "p2-b02-functions-b": "probe-20261216T175300Z-488b56"
+    }
+  },
+  "acceptance": {
+    "facts_checked": 3,
+    "at_least_3_facts": true,
+    "table_clause_fact_ids": [
+      "P2-F-CONCAT.table-columns"
+    ],
+    "double_runs": {
+      "p2-b02-functions-a": "probe-20261216T175257Z-51c860",
+      "p2-b02-functions-b": "probe-20261216T175300Z-488b56"
+    },
+    "manual_version": "8.0.22",
+    "q_notes": []
+  },
+  "verification": [
+    {
+      "id": "clean.lookup.F-CONCAT",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B lookup.py F-CONCAT --proof",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"mysql\": \"8.0.22\", \"rule\": \"候选值与变化方向未逐项验证。基础样例 sample_steps 与深化证据 evidence 分开；evidence 只支持对应 SQL 在记录条件下的结果；未命中不代表不支持。字符集/排序规则按名查询来自实际 8.0.22 构建库存与 R5 逐字符集实测。\", \"count\": 1, \"offset\": 0, \"next\": null, \"excluded\": [], \"items\": [{\"id\": \"P2-F-CONCAT\", \"name\": \"CONCAT\", \"category\": \"函数\", \"aliases\": [\"CONCAT\", \"F-CONCAT\", \"P2-F-CONCAT.empty-null\", \"P2-F-CONCAT.binary-type\", \"P2-F-CONCAT.table-columns\"], \"kind\": \"function\", \"sample_seq\": [], \"alias_seq\": {}, \"phase2\": {\"schema\": \"p2-b02-record/1\", \"id\": \"P2-F-CONCAT\", \"kind\": \"function\", \"name\": \"CONCAT\", \"aliases\": [\"CONCAT\", \"F-CONCAT\", \"P2-F-CONCAT.empty-null\", \"P2-F-CONCAT.binary-type\", \"P2-F-CONCAT.table-columns\"], \"category\": \"函数\", \"target\": \"8.0.22\", \"build\": \"e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c\", \"citation\": \"behavior\", \"status\": \"verified\", \"citable\": true, \"manual\": {\"url\": \"https://dev.mysql.com/doc/refman/8.0/en/string-functions.html\", \"section\": \"14.8 String Functions and Operators: CONCAT()\", \"version\": \"8.0.22\", \"note\": \"任意参数 NULL→NULL；含二进制串时结果二进制；数值转非二进制字符串；8.0.22 适用。\"}, \"syntax\": \"CONCAT(str1, str2, ...)\", \"objects\": [\"VARCHAR(5)\", \"VARBINARY(5)\", \"string/binary literals\"], \"inputs\": [\"'A'\", \""
+    },
+    {
+      "id": "clean.p2_b02_checks",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_b02_checks.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"status\": \"PASS\", \"records\": {\"total\": 54, \"b02\": 14, \"old\": 40}, \"facts\": {\"total\": 168, \"b02\": 47, \"function\": 39, \"c00\": 8, \"old\": 121}, \"cards\": {\"F-HEX\": {\"record\": \"P2-F-HEX\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-CONCAT\": {\"record\": \"P2-F-CONCAT\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-TRIM\": {\"record\": \"P2-F-TRIM\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-CAST\": {\"record\": \"P2-F-CAST\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-COALESCE\": {\"record\": \"P2-F-COALESCE\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-IFNULL\": {\"record\": \"P2-F-IFNULL\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-ROUND\": {\"record\": \"P2-F-ROUND\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-DATE_ADD\": {\"record\": \"P2-F-DATE_ADD\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-JSON_EXTRACT\":"
+    },
+    {
+      "id": "clean.p2_b02_negative",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_b02_negative.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "PASS: 4/4 B02 injections rejected"
+    },
+    {
+      "id": "clean.p2_reverse_validation",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_reverse_validation.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"checked_steps\": 27443, \"branch_ref_mismatch_steps\": 0, \"factor_ref_mismatch_steps\": 0, \"binding_manifest_mismatches\": 0, \"missing_branch_steps\": 0, \"p2_records_checked\": 54, \"p2_record_errors\": 0, \"p2_claims_checked\": 87, \"p2_claim_errors\": 0, \"p2_binding_coverage_errors\": 0, \"p2_evidence_pairs\": 7, \"p2_evidence_steps\": 554, \"evidence_pair_mismatches\": 0, \"package_digest\": \"5d44ea65159d3d40092e1fe63da86bd6228bd84f84eb1f9e5f32a409ecac1233\"}"
+    },
+    {
+      "id": "clean.r6_audit",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/r6_audit.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"branches\": 1646, \"citation\": {\"observed\": 777, \"behavior\": 669, \"candidate\": 119, \"restricted\": 12, \"pending\": 69}, \"status\": {\"verified\": 1476, \"observed\": 51, \"candidate\": 119}, \"runs\": 636, \"steps\": 27443, \"registries\": {\"r1\": 108, \"r2\": 50, \"r3\": 26, \"r4\": 31, \"r5\": 2}, \"baseline_files\": 419, \"baseline_changed\": [], \"factor_citation\": {\"behavior\": 22, \"observed\": 19}, \"charsets\": 41, \"collations\": 272, \"reverse_steps_checked\": 27443, \"reverse_branch_ref_mismatches\": 0, \"reverse_factor_ref_mismatches\": 0, \"binding_manifest_mismatches\": 0, \"missing_branch_steps\": 0, \"p2_records_checked\": 54, \"p2_record_errors\": 0, \"p2_claims_checked\": 87, \"p2_claim_errors\": 0, \"p2_binding_coverage_errors\": 0, \"p2_evidence_pairs\": 7, \"p2_evidence_steps\": 554, \"evidence_pair_mismatches\": 0, \"validation_package_digest\": \"5d44ea65159d3d40092e1fe63da86bd6228bd84f84eb1f9e5f32a409ecac1233\", \"package_digest\": \"5d44ea65159d3d40092e1fe63da86bd6228bd84f84eb1f9e5f32a409ecac1233\"}"
+    }
+  ],
+  "untested_reasons": [
+    "未覆盖 >3 参数、长串、其他字符集/排序规则、CONCAT_WS 与数值格式化细节。"
+  ]
+}

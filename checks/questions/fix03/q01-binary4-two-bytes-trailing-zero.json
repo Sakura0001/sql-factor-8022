@@ -1,0 +1,60 @@
+{
+  "id": "q01",
+  "title": "BINARY(4) 输入两字节、尾零、严格模式的 INSERT，排除真正的内部零",
+  "intent": "同一输入实体上同时成立「n=2」「零字节在尾部」，用例级同时成立「INSERT」「严格模式」「BINARY(4)」；并显式排除带真正内嵌零的输入绑定。",
+  "hit": {
+    "args": [
+      "--case-cond", "fac.T-type-binary.atom-operation=lvl.T-type-binary.atom-operation.insert",
+      "--case-cond", "fac.shared.session-sql-mode=lvl.shared.session-sql-mode.strict",
+      "--case-cond", "fac.T-type-binary.atom-decl-length=lvl.T-type-binary.atom-decl-length.m4",
+      "--binding-cond", "input:fac.T-type-binary.atom-input-length=lvl.T-type-binary.atom-input-length.n2",
+      "--binding-cond", "input:fac.T-type-binary.atom-zero-byte-position=lvl.T-type-binary.atom-zero-byte-position.trailing",
+      "--same-binding",
+      "--not-binding-cond", "input:fac.T-type-binary.atom-zero-byte-position=lvl.T-type-binary.atom-zero-byte-position.embedded",
+      "--not-binding-cond", "input:fac.T-type-binary.atom-input-value-type=lvl.T-type-binary.atom-input-value-type.embedded-zero",
+      "--with-steps"
+    ],
+    "must_include": ["cas.T-type-binary.unique-padding-collision.1040"],
+    "must_exclude": [
+      "cas.T-type-binary.input-embedded-zero-real.1952",
+      "cas.T-type-binary.input-embedded-zero.1014"
+    ],
+    "expect_empty": false,
+    "binding_sets": [
+      {
+        "name": "两字节尾零输入实体",
+        "factors": [
+          ["fac.T-type-binary.atom-input-length", "lvl.T-type-binary.atom-input-length.n2"],
+          ["fac.T-type-binary.atom-zero-byte-position", "lvl.T-type-binary.atom-zero-byte-position.trailing"]
+        ]
+      }
+    ],
+    "present": [
+      {"factor_id": "fac.T-type-binary.atom-zero-byte-position", "level_id": "lvl.T-type-binary.atom-zero-byte-position.trailing", "binding_role": "input"}
+    ],
+    "absent": [
+      {"factor_id": "fac.T-type-binary.atom-zero-byte-position", "level_id": "lvl.T-type-binary.atom-zero-byte-position.embedded", "binding_role": "input"},
+      {"factor_id": "fac.T-type-binary.atom-input-value-type", "level_id": "lvl.T-type-binary.atom-input-value-type.embedded-zero", "binding_role": "input"}
+    ],
+    "step_facts": [
+      {"step_id_endswith": ".s04", "phase": "write", "errno": 1062}
+    ]
+  },
+  "miss": {
+    "args": [
+      "--case-cond", "fac.T-type-binary.atom-operation=lvl.T-type-binary.atom-operation.insert",
+      "--case-cond", "fac.shared.session-sql-mode=lvl.shared.session-sql-mode.strict",
+      "--case-cond", "fac.T-type-binary.atom-decl-length=lvl.T-type-binary.atom-decl-length.m4",
+      "--binding-cond", "input:fac.T-type-binary.atom-input-length=lvl.T-type-binary.atom-input-length.n2",
+      "--binding-cond", "input:fac.T-type-binary.atom-zero-byte-position=lvl.T-type-binary.atom-zero-byte-position.embedded",
+      "--same-binding"
+    ],
+    "must_exclude": ["cas.T-type-binary.unique-padding-collision.1040"],
+    "expect_empty": true,
+    "empty_reason_contains": "没有任何用例/绑定"
+  },
+  "reverse": {"case_ids": ["cas.T-type-binary.unique-padding-collision.1040"]},
+  "exclusion_basis": "尾零条件与内嵌零条件互斥：把 zero-byte-position 换成 embedded 后，同一查询在绑定级没有任何候选（gap.empty_reason 指出该条件零候选）；同时 --not-binding-cond 保证命中的用例里不存在任何带内嵌零的输入绑定（用 coverage 逐条复核为 0）。",
+  "cannot_conclude": "该例的第二次 INSERT 被唯一键拒绝（errno 1062），因此只能推出「严格模式下 BINARY(4) 接受 2 字节尾零输入并补齐为 41000000，写入本身不因长度被拒」；不能推出补齐值与任意其它值比较的通用规则，不能推出非严格模式行为，也不能推出内嵌零在唯一键上的行为（该组合在本库未覆盖）。",
+  "notes": "真正的内部零（X'0041' 等）由 cas.T-type-binary.input-embedded-zero-real.1952 覆盖，其输入绑定带 zero-byte-position=embedded；本查询不得返回它。"
+}

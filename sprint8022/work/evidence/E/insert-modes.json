@@ -1,0 +1,689 @@
+{
+ "label": "INSERT 与 sql_mode：严格模式与非严格模式下 NULL 入 NOT NULL、越界、超长、尾部非数字、非法日期、类型转换的对照",
+ "run_id": "probe-20261215T101154Z-785d1c",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-goi_rp_y/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.6
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE nn(id INT NOT NULL, v INT NOT NULL) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.31
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, v INT NOT NULL DEFAULT 7, s VARCHAR(10) DEFAULT 'x') ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.56
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE d1(i INT, f FLOAT, dec1 DECIMAL(10,6), y YEAR) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.3
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE dt(d DATE) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.1
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "env-strict",
+   "sql": "SELECT @@sql_mode",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION"
+    ]
+   ],
+   "columns": [
+    "@@sql_mode"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "strict-null-single",
+   "sql": "INSERT INTO nn VALUES (1, NULL)",
+   "expect_errno": 1048,
+   "expect_rows": null,
+   "errno": 1048,
+   "message": "Column 'v' cannot be null",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1048,
+     "Column 'v' cannot be null"
+    ]
+   ],
+   "duration_ms": 2.19,
+   "errno_ok": true
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "strict-null-multi",
+   "sql": "INSERT INTO nn VALUES (2, NULL),(3, NULL)",
+   "expect_errno": 1048,
+   "expect_rows": null,
+   "errno": 1048,
+   "message": "Column 'v' cannot be null",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1048,
+     "Column 'v' cannot be null"
+    ]
+   ],
+   "duration_ms": 0.11,
+   "errno_ok": true
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "strict-missing-default",
+   "sql": "INSERT INTO nn(id) VALUES (9)",
+   "expect_errno": 1364,
+   "expect_rows": null,
+   "errno": 1364,
+   "message": "Field 'v' doesn't have a default value",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1364,
+     "Field 'v' doesn't have a default value"
+    ]
+   ],
+   "duration_ms": 0.13,
+   "errno_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "strict-out-of-range",
+   "sql": "INSERT INTO t(v) VALUES (99999999999999999999)",
+   "expect_errno": 1264,
+   "expect_rows": null,
+   "errno": 1264,
+   "message": "Out of range value for column 'v' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1264,
+     "Out of range value for column 'v' at row 1"
+    ],
+    [
+     "Error",
+     1264,
+     "Out of range value for column 'v' at row 1"
+    ]
+   ],
+   "duration_ms": 0.32,
+   "errno_ok": true
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "strict-too-long",
+   "sql": "INSERT INTO t(s) VALUES (REPEAT('a', 20))",
+   "expect_errno": 1406,
+   "expect_rows": null,
+   "errno": 1406,
+   "message": "Data too long for column 's' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1406,
+     "Data too long for column 's' at row 1"
+    ]
+   ],
+   "duration_ms": 0.1,
+   "errno_ok": true
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "strict-trailing-text",
+   "sql": "INSERT INTO t(v) VALUES ('10.34 a')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1265,
+   "message": "Data truncated for column 'v' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1265,
+     "Data truncated for column 'v' at row 1"
+    ]
+   ],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "strict-bad-date",
+   "sql": "INSERT INTO dt VALUES ('2021-02-30')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1292,
+   "message": "Incorrect date value: '2021-02-30' for column 'd' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1292,
+     "Incorrect date value: '2021-02-30' for column 'd' at row 1"
+    ]
+   ],
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "strict-type-conversion",
+   "sql": "INSERT INTO d1 VALUES ('1999.0e-2','1999.0e-2','1999.0e-2','1999.0e-2')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "rows-strict",
+   "sql": "SELECT (SELECT COUNT(*) FROM nn), (SELECT COUNT(*) FROM t), (SELECT COUNT(*) FROM dt), (SELECT COUNT(*) FROM d1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0,
+     0,
+     0,
+     1
+    ]
+   ],
+   "columns": [
+    "(SELECT COUNT(*) FROM nn)",
+    "(SELECT COUNT(*) FROM t)",
+    "(SELECT COUNT(*) FROM dt)",
+    "(SELECT COUNT(*) FROM d1)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.61
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "set-nonstrict",
+   "sql": "SET SESSION sql_mode=''",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "env-nonstrict",
+   "sql": "SELECT @@sql_mode",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     ""
+    ]
+   ],
+   "columns": [
+    "@@sql_mode"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "nonstrict-null-single",
+   "sql": "INSERT INTO nn VALUES (1, NULL)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1048,
+   "message": "Column 'v' cannot be null",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1048,
+     "Column 'v' cannot be null"
+    ]
+   ],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "nonstrict-null-multi",
+   "sql": "INSERT INTO nn VALUES (2, NULL),(3, NULL)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     1048,
+     "Column 'v' cannot be null"
+    ]
+   ],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "nonstrict-missing-default",
+   "sql": "INSERT INTO nn(id) VALUES (9)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     1364,
+     "Field 'v' doesn't have a default value"
+    ]
+   ],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "nn-rows",
+   "sql": "SELECT id, v FROM nn ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     2,
+     0
+    ],
+    [
+     3,
+     0
+    ],
+    [
+     9,
+     0
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "nonstrict-out-of-range",
+   "sql": "INSERT INTO t(v) VALUES (99999999999999999999)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     1264,
+     "Out of range value for column 'v' at row 1"
+    ],
+    [
+     "Warning",
+     1264,
+     "Out of range value for column 'v' at row 1"
+    ]
+   ],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "nonstrict-too-long",
+   "sql": "INSERT INTO t(s) VALUES (REPEAT('a', 20))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     1265,
+     "Data truncated for column 's' at row 1"
+    ]
+   ],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "nonstrict-trailing-text",
+   "sql": "INSERT INTO t(v) VALUES ('10.34 a')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     1265,
+     "Data truncated for column 'v' at row 1"
+    ]
+   ],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "t-rows",
+   "sql": "SELECT id, v, s, CHAR_LENGTH(s) FROM t ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     1,
+     2147483647,
+     "x",
+     1
+    ],
+    [
+     2,
+     7,
+     "aaaaaaaaaa",
+     10
+    ],
+    [
+     3,
+     10,
+     "x",
+     1
+    ]
+   ],
+   "columns": [
+    "id",
+    "v",
+    "s",
+    "CHAR_LENGTH(s)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "nonstrict-bad-date",
+   "sql": "INSERT INTO dt VALUES ('2021-02-30')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     1264,
+     "Out of range value for column 'd' at row 1"
+    ]
+   ],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "dt-rows",
+   "sql": "SELECT d FROM dt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "0000-00-00"
+    ]
+   ],
+   "columns": [
+    "d"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "nonstrict-type-conversion",
+   "sql": "INSERT INTO d1 VALUES ('1999.0e-2','1999.0e-2','1999.0e-2','1999.0e-2')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "d1-rows",
+   "sql": "SELECT i, f, dec1, y FROM d1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     20,
+     19.99,
+     "19.990000",
+     2020
+    ],
+    [
+     20,
+     19.99,
+     "19.990000",
+     2020
+    ]
+   ],
+   "columns": [
+    "i",
+    "f",
+    "dec1",
+    "y"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "restore-strict",
+   "sql": "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "env-restored",
+   "sql": "SELECT @@sql_mode",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION"
+    ]
+   ],
+   "columns": [
+    "@@sql_mode"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.08
+  }
+ ]
+}

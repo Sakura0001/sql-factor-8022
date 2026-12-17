@@ -1,0 +1,974 @@
+{
+ "label": "S2-DROP-TRIGGER：schema 限定、IF EXISTS、删除后元数据、DROP TABLE 级联、多触发器、隐式提交、大小写",
+ "run_id": "probe-20261215T102214Z-94d50d",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-o5wqgyds/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "create-t",
+   "sql": "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, a INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.95
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "create-trg",
+   "sql": "CREATE TRIGGER trg1 BEFORE INSERT ON t FOR EACH ROW SET NEW.a = NEW.a + 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.79
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "is-trg-before",
+   "sql": "SELECT TRIGGER_SCHEMA, TRIGGER_NAME, EVENT_MANIPULATION, ACTION_TIMING, EVENT_OBJECT_TABLE FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA IN ('d','d2')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "d",
+     "trg1",
+     "INSERT",
+     "BEFORE",
+     "t"
+    ]
+   ],
+   "columns": [
+    "TRIGGER_SCHEMA",
+    "TRIGGER_NAME",
+    "EVENT_MANIPULATION",
+    "ACTION_TIMING",
+    "EVENT_OBJECT_TABLE"
+   ],
+   "warnings": [],
+   "duration_ms": 1.25
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "show-triggers-before",
+   "sql": "SHOW TRIGGERS FROM d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "trg1",
+     "INSERT",
+     "t",
+     "SET NEW.a = NEW.a + 1",
+     "BEFORE",
+     "2026-12-15 10:22:14.040000",
+     "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+     "root@localhost",
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Trigger",
+    "Event",
+    "Table",
+    "Statement",
+    "Timing",
+    "Created",
+    "sql_mode",
+    "Definer",
+    "character_set_client",
+    "collation_connection",
+    "Database Collation"
+   ],
+   "warnings": [],
+   "duration_ms": 0.55
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "fire-trg",
+   "sql": "INSERT INTO t(a) VALUES (10)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.49
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "fire-result",
+   "sql": "SELECT id, a FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     11
+    ]
+   ],
+   "columns": [
+    "id",
+    "a"
+   ],
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "show-create-trg",
+   "sql": "SHOW CREATE TRIGGER d.trg1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "trg1",
+     "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+     "CREATE DEFINER=`root`@`localhost` TRIGGER `trg1` BEFORE INSERT ON `t` FOR EACH ROW SET NEW.a = NEW.a + 1",
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci",
+     "2026-12-15 18:22:14.040000"
+    ]
+   ],
+   "columns": [
+    "Trigger",
+    "sql_mode",
+    "SQL Original Statement",
+    "character_set_client",
+    "collation_connection",
+    "Database Collation",
+    "Created"
+   ],
+   "warnings": [],
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "drop-trg-default-schema",
+   "sql": "DROP TRIGGER trg1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.65
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "is-trg-after",
+   "sql": "SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "show-create-after-drop",
+   "sql": "SHOW CREATE TRIGGER d.trg1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1360,
+   "message": "Trigger does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1360,
+     "Trigger does not exist"
+    ]
+   ],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "drop-nonexistent",
+   "sql": "DROP TRIGGER trg1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1360,
+   "message": "Trigger does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1360,
+     "Trigger does not exist"
+    ]
+   ],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "drop-nonexistent-if-exists",
+   "sql": "DROP TRIGGER IF EXISTS trg1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [
+    [
+     "Note",
+     1360,
+     "Trigger does not exist"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "drop-nonexistent-if-exists-2",
+   "sql": "DROP TRIGGER IF EXISTS trg1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [
+    [
+     "Note",
+     1360,
+     "Trigger does not exist"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "create-trg-again",
+   "sql": "CREATE TRIGGER trg1 BEFORE INSERT ON t FOR EACH ROW SET NEW.a = NEW.a + 100",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.63
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "drop-qualified-same-schema",
+   "sql": "DROP TRIGGER d.trg1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.65
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "create-two-triggers",
+   "sql": "CREATE TRIGGER trg_a BEFORE INSERT ON t FOR EACH ROW SET NEW.a = NEW.a + 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.49
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "create-two-triggers-follows",
+   "sql": "CREATE TRIGGER trg_b BEFORE INSERT ON t FOR EACH ROW FOLLOWS trg_a SET NEW.a = NEW.a * 10",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.59
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "multi-trg-order",
+   "sql": "INSERT INTO t(a) VALUES (1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "multi-trg-result",
+   "sql": "SELECT a FROM t ORDER BY id DESC LIMIT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     20
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "drop-first-of-two",
+   "sql": "DROP TRIGGER trg_a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.58
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "multi-trg-after-drop",
+   "sql": "INSERT INTO t(a) VALUES (1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "multi-trg-after-result",
+   "sql": "SELECT a FROM t ORDER BY id DESC LIMIT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     10
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "drop-second-of-two",
+   "sql": "DROP TRIGGER trg_b",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "create-trg-in-d2",
+   "sql": "CREATE TRIGGER d2.trg_x BEFORE INSERT ON d2.t FOR EACH ROW SET NEW.a = 0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd2.t' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd2.t' doesn't exist"
+    ]
+   ],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "create-d2-t",
+   "sql": "CREATE TABLE d2.t(id INT PRIMARY KEY, a INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.47
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "create-trg-in-d2-2",
+   "sql": "CREATE TRIGGER d2.trg_x BEFORE INSERT ON d2.t FOR EACH ROW SET NEW.a = 0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.57
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "drop-unqualified-other-schema",
+   "sql": "DROP TRIGGER trg_x",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1360,
+   "message": "Trigger does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1360,
+     "Trigger does not exist"
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "drop-qualified-other-schema",
+   "sql": "DROP TRIGGER d2.trg_x",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.5
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "drop-qualified-wrong-schema",
+   "sql": "DROP TRIGGER d.trg_x",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1360,
+   "message": "Trigger does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1360,
+     "Trigger does not exist"
+    ]
+   ],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "create-trg-case",
+   "sql": "CREATE TRIGGER TrgCase BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.46
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "drop-trg-other-case",
+   "sql": "DROP TRIGGER trgcase",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.48
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "drop-trg-if-exists-other-case",
+   "sql": "DROP TRIGGER IF EXISTS TRGCASE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [
+    [
+     "Note",
+     1360,
+     "Trigger does not exist"
+    ]
+   ],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "drop-table-cascade-create",
+   "sql": "CREATE TABLE t2(id INT PRIMARY KEY, a INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.16
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "create-trg-on-t2",
+   "sql": "CREATE TRIGGER trg_t2 BEFORE INSERT ON t2 FOR EACH ROW SET NEW.a = 5",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.53
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "drop-table-t2",
+   "sql": "DROP TABLE t2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.17
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "trg-after-drop-table",
+   "sql": "SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_NAME='trg_t2'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.37
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "drop-trg-after-table-drop",
+   "sql": "DROP TRIGGER trg_t2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1360,
+   "message": "Trigger does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1360,
+     "Trigger does not exist"
+    ]
+   ],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "drop-trg-if-exists-after-table-drop",
+   "sql": "DROP TRIGGER IF EXISTS trg_t2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [
+    [
+     "Note",
+     1360,
+     "Trigger does not exist"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "implicit-commit-setup",
+   "sql": "CREATE TRIGGER trg_tx BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 7",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.46
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "begin-tx",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.06
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "insert-in-tx",
+   "sql": "INSERT INTO t(a) VALUES (100)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "drop-trg-in-tx",
+   "sql": "DROP TRIGGER trg_tx",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "rollback",
+   "sql": "ROLLBACK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.06
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "rows-after-rollback",
+   "sql": "SELECT COUNT(*) FROM t WHERE a=100",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "trg-after-rollback",
+   "sql": "SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_NAME='trg_tx'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "drop-trigger-on-view",
+   "sql": "CREATE VIEW v AS SELECT * FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "drop-trigger-on-view",
+   "sql": "DROP TRIGGER v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1360,
+   "message": "Trigger does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1360,
+     "Trigger does not exist"
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "drop-trigger-empty-name",
+   "sql": "DROP TRIGGER",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1"
+    ]
+   ],
+   "duration_ms": 0.06
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "final-triggers",
+   "sql": "SELECT TRIGGER_SCHEMA, TRIGGER_NAME, EVENT_OBJECT_TABLE FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA IN ('d','d2')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "TRIGGER_SCHEMA",
+    "TRIGGER_NAME",
+    "EVENT_OBJECT_TABLE"
+   ],
+   "warnings": [],
+   "duration_ms": 0.26
+  }
+ ]
+}

@@ -1,0 +1,420 @@
+{
+ "id": "15.1-ALTER-INSTANCE",
+ "name": "ALTER INSTANCE",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.1.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/alter-instance.html",
+   "topic": "ALTER INSTANCE 的五个动作、版本标注、权限与 binlog 行为"
+  }
+ ],
+ "syntax": "ALTER INSTANCE instance_action；instance_action: {ENABLE|DISABLE} INNODB REDO_LOG | ROTATE INNODB MASTER KEY | ROTATE BINLOG MASTER KEY | RELOAD TLS [FOR CHANNEL {mysql_main|mysql_admin}] [NO ROLLBACK ON ERROR] | RELOAD KEYRING。8.0.22 可确认存在的动作：{ENABLE|DISABLE} INNODB REDO_LOG（8.0.21 引入）、RELOAD TLS 与其 FOR CHANNEL 子句（FOR CHANNEL 自 8.0.21 可用）、ROTATE INNODB MASTER KEY、ROTATE BINLOG MASTER KEY；RELOAD KEYRING 自 8.0.24 才有，8.0.22 不支持。",
+ "optional_items": [
+  {
+   "item": "{ENABLE|DISABLE} INNODB REDO_LOG",
+   "meaning": "开关 InnoDB redo 日志",
+   "range": "8.0.21 引入；需要独占备份锁；不写 binlog；仅用于向新实例灌数据，关闭后意外停机会丢数据并损坏实例",
+   "version": "8.0.21（8.0.22 可用）",
+   "source": "15.1.5"
+  },
+  {
+   "item": "ROTATE INNODB MASTER KEY",
+   "meaning": "轮换 InnoDB 表空间加密主密钥",
+   "range": "需 ENCRYPTION_KEY_ADMIN 或 SUPER；需安装并配置 keyring 插件；支持并发 DML，但不能与 CREATE/ALTER TABLE ... ENCRYPTION 并发；写 binlog",
+   "version": "8.0.22",
+   "source": "15.1.5"
+  },
+  {
+   "item": "ROTATE BINLOG MASTER KEY",
+   "meaning": "轮换 binlog 加密主密钥",
+   "range": "需 BINLOG_ENCRYPTION_ADMIN 或 SUPER；binlog_encryption=OFF 时不可用；需 keyring；不写 binlog、不在副本执行",
+   "version": "8.0.22",
+   "source": "15.1.5"
+  },
+  {
+   "item": "RELOAD TLS [FOR CHANNEL {mysql_main|mysql_admin}] [NO ROLLBACK ON ERROR]",
+   "meaning": "按当前系统变量重配 TLS 上下文",
+   "range": "需 CONNECTION_ADMIN；默认作用于主连接接口，FOR CHANNEL 自 8.0.21 可用；默认失败即回滚，加 NO ROLLBACK ON ERROR 时改为告警并对新连接禁用加密；不写 binlog",
+   "version": "FOR CHANNEL 自 8.0.21；RELOAD TLS 与 NO ROLLBACK ON ERROR 手册未标注引入版本（见 unknown）",
+   "source": "15.1.5"
+  },
+  {
+   "item": "RELOAD KEYRING",
+   "meaning": "让已安装的 keyring 组件重读配置并重新初始化",
+   "range": "需 ENCRYPTION_KEY_ADMIN；不写 binlog",
+   "version": "8.0.24（8.0.22 不支持）",
+   "source": "15.1.5"
+  }
+ ],
+ "branches": [
+  {
+   "form": "ALTER INSTANCE ROTATE INNODB MASTER KEY",
+   "subject": "实例级 InnoDB 加密主密钥",
+   "preconditions": [
+    "实例已安装并配置 keyring 插件",
+    "执行者有 ENCRYPTION_KEY_ADMIN 或 SUPER"
+   ],
+   "setup": [
+    "安装 keyring 插件（本次未做）",
+    "建一张 ENCRYPTION='Y' 的 InnoDB 表"
+   ],
+   "action": "ALTER INSTANCE ROTATE INNODB MASTER KEY",
+   "variations": [
+    {
+     "axis": "密钥来源",
+     "replace": "实例未装 keyring 时执行，观察报错",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "并发",
+     "replace": "与 CREATE TABLE ... ENCRYPTION 并发执行",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "复制",
+     "replace": "观察是否写 binlog 并在副本执行",
+     "kind": "单因素候选"
+    }
+   ],
+   "observe": [
+    "错误码与消息",
+    "加密表是否仍可读写",
+    "该语句是否被写入 binlog（手册：写入）"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/alter-table-instance-gates.json",
+     "seq": [
+      41
+     ],
+     "proves": "seq 41 在未装 keyring 的隔离实例上执行 ALTER INSTANCE ROTATE INNODB MASTER KEY 报 3185 Can't find master key from keyring；仅证明无 keyring 时的错误，未证明装有 keyring 时的轮换语义"
+    }
+   ],
+   "unknown": [
+    "装有 keyring 插件时的密钥轮换、并发 DDL 与 binlog 写入未测；本 run 只验证无 keyring 报错 3185"
+   ],
+   "branch_id": "15.1-ALTER-INSTANCE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER INSTANCE ROTATE BINLOG MASTER KEY",
+   "subject": "实例级 binlog 加密主密钥",
+   "preconditions": [
+    "binlog_encryption=ON",
+    "已安装 keyring",
+    "执行者有 BINLOG_ENCRYPTION_ADMIN 或 SUPER"
+   ],
+   "setup": [
+    "SET GLOBAL binlog_encryption=ON",
+    "安装 keyring 插件（本次未做）"
+   ],
+   "action": "ALTER INSTANCE ROTATE BINLOG MASTER KEY",
+   "variations": [
+    {
+     "axis": "开关",
+     "replace": "binlog_encryption=OFF 时执行",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "复制",
+     "replace": "观察是否在副本上执行（手册：不执行）",
+     "kind": "单因素候选"
+    }
+   ],
+   "observe": [
+    "错误码与消息",
+    "是否写 binlog（手册：不写）",
+    "轮换后旧的 binlog 文件是否仍可读"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "依赖 keyring 与 binlog 加密配置，未在隔离实例实测"
+   ],
+   "branch_id": "15.1-ALTER-INSTANCE#B2",
+   "citation": "candidate"
+  },
+  {
+   "form": "ALTER INSTANCE RELOAD TLS",
+   "subject": "主连接接口的 TLS 上下文",
+   "preconditions": [
+    "执行者有 CONNECTION_ADMIN",
+    "记录当前 TLS 相关系统变量与 performance_schema.tls_channel_status"
+   ],
+   "setup": [
+    "SHOW VARIABLES LIKE 'ssl%'",
+    "SELECT * FROM performance_schema.tls_channel_status"
+   ],
+   "action": "ALTER INSTANCE RELOAD TLS",
+   "variations": [
+    {
+     "axis": "通道",
+     "replace": "ALTER INSTANCE RELOAD TLS FOR CHANNEL mysql_admin",
+     "kind": "单因素"
+    },
+    {
+     "axis": "失败处理",
+     "replace": "加 NO ROLLBACK ON ERROR，并先把 TLS 变量改成无法创建上下文的值",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "配置",
+     "replace": "改 ssl_cert/ssl_key 指向新文件后重载",
+     "kind": "单因素候选"
+    }
+   ],
+   "observe": [
+    "错误码与告警",
+    "performance_schema.tls_channel_status 是否更新",
+    "失败时是否回滚保留旧上下文；加 NO ROLLBACK ON ERROR 时是否只告警并对新连接禁用加密",
+    "新连接是否使用新证书"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/alter-table-instance-gates.json",
+     "seq": [
+      40
+     ],
+     "proves": "seq 40 在默认实例配置上执行 ALTER INSTANCE RELOAD TLS 成功（errno=0）；未验证 TLS 上下文实际重载与证书更新"
+    }
+   ],
+   "unknown": [
+    "需要 TLS 证书文件与连接验证，超出一次性隔离实例范围"
+   ],
+   "branch_id": "15.1-ALTER-INSTANCE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER INSTANCE DISABLE INNODB REDO_LOG",
+   "subject": "InnoDB redo 日志开关",
+   "preconditions": [
+    "仅用于向新实例灌数据",
+    "执行者需相应权限",
+    "需要独占备份锁"
+   ],
+   "setup": [
+    "在全新实例上准备导入数据"
+   ],
+   "action": "ALTER INSTANCE DISABLE INNODB REDO_LOG",
+   "variations": [
+    {
+     "axis": "方向",
+     "replace": "ALTER INSTANCE ENABLE INNODB REDO_LOG",
+     "kind": "单因素"
+    },
+    {
+     "axis": "并发",
+     "replace": "两个 ALTER INSTANCE 同时执行，观察备份锁排队",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "风险",
+     "replace": "关闭 redo 后强制停机再启动",
+     "kind": "负例候选（会丢数据并可能损坏实例）"
+    }
+   ],
+   "observe": [
+    "错误码与权限报错",
+    "Innodb_redo_log_enabled 状态变量",
+    "并发 ALTER INSTANCE 是否被备份锁串行化",
+    "关闭 redo 期间意外停机后的恢复结果"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/alter-table-instance-gates.json",
+     "seq": [
+      47,
+      48
+     ],
+     "proves": "seq 47 与 seq 48 分别执行 DISABLE/ENABLE INNODB REDO_LOG 均成功（errno=0）；未验证关闭期间的恢复风险与状态变量"
+    }
+   ],
+   "unknown": [
+    "关闭 redo 后的强制停机/崩溃恢复行为未测（有数据损坏风险，按 BRIEF 不执行）",
+    "Innodb_redo_log_enabled 状态变量值未在本 run 读取"
+   ],
+   "branch_id": "15.1-ALTER-INSTANCE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER INSTANCE RELOAD KEYRING",
+   "subject": "keyring 组件配置重载",
+   "preconditions": [
+    "已安装 keyring 组件",
+    "执行者有 ENCRYPTION_KEY_ADMIN"
+   ],
+   "setup": [
+    "安装 keyring 组件（本次未做）",
+    "修改组件配置文件"
+   ],
+   "action": "ALTER INSTANCE RELOAD KEYRING",
+   "variations": [
+    {
+     "axis": "版本",
+     "replace": "在 8.0.22 上执行，观察是否报语法/未知动作错误",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "组件",
+     "replace": "更换 manifest 中指定的 keyring 组件后再执行",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "8.0.22 是否直接拒绝该动作",
+    "配置是否生效",
+    "是否写 binlog（手册：不写）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/alter-table-instance-gates.json",
+     "seq": [
+      39
+     ],
+     "proves": "seq 39 在 MySQL 8.0.22 上执行 ALTER INSTANCE RELOAD KEYRING 报 1064 语法错误，证明 8.0.22 不支持该动作（与手册 8.0.24 才加入一致）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-INSTANCE#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "动作",
+   "normal": [
+    "ROTATE INNODB MASTER KEY",
+    "ROTATE BINLOG MASTER KEY",
+    "RELOAD TLS",
+    "ENABLE/DISABLE INNODB REDO_LOG"
+   ],
+   "boundary": [
+    "RELOAD TLS FOR CHANNEL mysql_admin",
+    "NO ROLLBACK ON ERROR"
+   ],
+   "abnormal": [
+    "RELOAD KEYRING（8.0.22 不支持）",
+    "未装 keyring 时轮换密钥"
+   ],
+   "note": "动作集合随版本变化，需逐条核对版本标注"
+  },
+  {
+   "axis": "依赖环境",
+   "normal": [
+    "已装 keyring 插件",
+    "binlog_encryption=ON",
+    "TLS 证书就绪"
+   ],
+   "boundary": [
+    "binlog_encryption=OFF",
+    "无 keyring"
+   ],
+   "abnormal": [
+    "缺少对应权限"
+   ],
+   "note": "全部动作都依赖实例级配置"
+  },
+  {
+   "axis": "binlog/复制",
+   "normal": [
+    "ROTATE INNODB MASTER KEY 写 binlog"
+   ],
+   "boundary": [
+    "其余动作不写 binlog"
+   ],
+   "abnormal": [
+    "副本上执行"
+   ],
+   "note": "决定是否需要逐台执行"
+  },
+  {
+   "axis": "并发",
+   "normal": [
+    "与 DML 并发"
+   ],
+   "boundary": [
+    "与 CREATE/ALTER TABLE ... ENCRYPTION 互斥",
+    "ENABLE/DISABLE REDO_LOG 需独占备份锁"
+   ],
+   "abnormal": [
+    "多个 ALTER INSTANCE 同时执行"
+   ],
+   "note": "锁行为是稳定性测试重点"
+  },
+  {
+   "axis": "变更后状态",
+   "normal": [
+    "新上下文/新密钥对后续连接生效"
+   ],
+   "boundary": [
+    "失败时回滚保留旧上下文"
+   ],
+   "abnormal": [
+    "NO ROLLBACK ON ERROR 下降级为告警并禁用加密"
+   ],
+   "note": "失败语义分两种"
+  }
+ ],
+ "combinable": [
+  "可与 InnoDB 表空间加密、binlog 加密、TLS 连接测试组合",
+  "可与 performance_schema.tls_channel_status、Innodb_redo_log_enabled 等状态变量组合"
+ ],
+ "exclusive": [
+  "RELOAD KEYRING 只能重配当前已安装的 keyring 组件，不能切换组件",
+  "RELOAD TLS 不写 binlog、不可复制",
+  "ROTATE BINLOG MASTER KEY 在 binlog_encryption=OFF 时不可用",
+  "ENABLE/DISABLE INNODB REDO_LOG 与其它 ALTER INSTANCE 通过备份锁互斥"
+ ],
+ "version_limits": [
+  "{ENABLE|DISABLE} INNODB REDO_LOG 自 MySQL 8.0.21 引入，8.0.22 可用",
+  "RELOAD TLS 的 FOR CHANNEL 子句自 MySQL 8.0.21 可用",
+  "ALTER INSTANCE RELOAD KEYRING 自 MySQL 8.0.24 加入，8.0.22 不支持",
+  "关闭 redo 日志后意外停机会造成数据丢失与实例损坏，只应用于向新实例灌数据",
+  "RELOAD TLS 反复执行且 CRL 文件很大时，进程常驻内存可能增长",
+  "8.0.22 实测 RELOAD KEYRING 报 1064；RELOAD TLS 在默认配置下成功；DISABLE/ENABLE INNODB REDO_LOG 在隔离实例上均成功"
+ ],
+ "exclusions": [
+  {
+   "feature": "ALTER INSTANCE RELOAD KEYRING",
+   "introduced": "8.0.24",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/alter-instance.html",
+   "note": "手册明确该动作 8.0.24 加入，8.0.22 不得作为因子"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/C2/alter-table-instance-gates.json"
+  ],
+  "notes": "C2 新增：默认无 keyring 实例上 ROTATE INNODB MASTER KEY 报 3185；RELOAD TLS 成功（语义未证）；DISABLE/ENABLE INNODB REDO_LOG 均成功（未测崩溃恢复）；RELOAD KEYRING 在 8.0.22 报 1064（版本排除确认）。ROTATE BINLOG MASTER KEY 与含 keyring 的完整语义仍未测。"
+ },
+ "omissions": [
+  "未实测任何动作",
+  "未展开：各动作的权限报错与错误码",
+  "未展开：RELOAD TLS / NO ROLLBACK ON ERROR 的引入版本（手册未标注）",
+  "含 keyring 的密钥轮换与 binlog 加密开关未测",
+  "关闭 redo 后崩溃恢复未测（风险）"
+ ],
+ "next": [
+  "在带 keyring 的隔离实例上验证两个 ROTATE 动作与 binlog 行为",
+  "确认 RELOAD TLS 与 NO ROLLBACK ON ERROR 在 8.0.22 是否可用（查 8.0.22 发行说明或直接执行）",
+  "在带 keyring 插件的实例补测 ROTATE INNODB/BINLOG MASTER KEY 与 RELOAD KEYRING 的语义",
+  "补测 RELOAD TLS 修改证书/失败回滚路径"
+ ],
+ "notes_for_integrator": "需要复核：RELOAD TLS 与 NO ROLLBACK ON ERROR 子句的引入版本在滚动手册中未标注，建议用 8.0.22 归档手册或发行说明确认 C2 将 RELOAD KEYRING 标为 verified（8.0.22 报 1064）；ROTATE INNODB MASTER KEY / RELOAD TLS / REDO_LOG 标为 observed（仅执行结果）。",
+ "card": {
+  "form": "ALTER INSTANCE 动作",
+  "aliases": "-",
+  "axes": "动作=ENABLE/DISABLE INNODB REDO_LOG|ROTATE INNODB MASTER KEY|ROTATE BINLOG MASTER KEY|RELOAD TLS|RELOAD KEYRING；通道=mysql_main|mysql_admin；失败处理=默认回滚|NO ROLLBACK ON ERROR；依赖=keyring|binlog_encryption|TLS 证书",
+  "variants": "同一动作在缺少 keyring 或 binlog_encryption=OFF 时执行观察报错；RELOAD TLS 加与不加 NO ROLLBACK ON ERROR 对照；两个 ALTER INSTANCE 并发观察备份锁",
+  "check": "记录错误码、状态变量、performance_schema.tls_channel_status 与 binlog 是否写入",
+  "limits": "RELOAD KEYRING 自 8.0.24 起才有，8.0.22 不支持；REDO_LOG 动作自 8.0.21 起可用；关闭 redo 有实例损坏风险"
+ }
+}

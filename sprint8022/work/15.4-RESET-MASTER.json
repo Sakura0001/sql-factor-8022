@@ -1,0 +1,385 @@
+{
+ "id": "15.4-RESET-MASTER",
+ "name": "RESET MASTER",
+ "category": "复制",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.4.1.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/reset-master.html",
+   "topic": "RESET MASTER [TO binary_log_file_index_number]；需 RELOAD 权限；binlog 启用时删除所有二进制日志并重置索引，新建 .000001 空日志；TO 指定新起始编号（1..2000000000）；GTID 启用时重置 GTID 执行历史（gtid_purged/gtid_executed 清空、mysql.gtid_executed 清空），即使副本关闭 binlog 也可用；与 PURGE 的区别（删除全部 vs 保留编号；运行中副本使用不保证安全）；错误索引值不纠正会导致服务器无法重启；手册注明该语句在更新版本被 RESET BINARY LOGS AND GTIDS 取代"
+  },
+  {
+   "section": "15.4.1.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/purge-binary-logs.html",
+   "topic": "PURGE BINARY LOGS 与 RESET MASTER 区别"
+  },
+  {
+   "section": "7.4.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/binary-log.html",
+   "topic": "二进制日志文件与索引"
+  }
+ ],
+ "syntax": "RESET MASTER [TO binary_log_file_index_number]；TO 后为整数索引号，8.0.22 实测范围为 1..2000000000。",
+ "optional_items": [
+  {
+   "item": "TO binary_log_file_index_number",
+   "meaning": "重置后二进制日志索引从指定编号开始，而非默认 1",
+   "range": "8.0.22 实测支持；0 报 3567，'abc' 1064",
+   "version": "8.0.22",
+   "source": "15.4.1.2"
+  },
+  {
+   "item": "RELOAD 权限",
+   "meaning": "执行 RESET MASTER 需要 RELOAD",
+   "range": "未用受限账户测试",
+   "version": "8.0.22",
+   "source": "15.4.1.2"
+  },
+  {
+   "item": "binlog 关闭",
+   "meaning": "无二进制日志可删时语句仍返回成功（本实例验证）",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.4.1.2"
+  },
+  {
+   "item": "GTID 重置",
+   "meaning": "gtid_mode=ON 时清空 gtid_purged/gtid_executed 与 mysql.gtid_executed",
+   "range": "未启用 GTID 验证",
+   "version": "8.0.22",
+   "source": "15.4.1.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "RESET MASTER",
+   "subject": "清空二进制日志并重置索引",
+   "preconditions": [
+    "RELOAD 权限",
+    "本实例 binlog 关闭"
+   ],
+   "setup": [],
+   "action": "RESET MASTER",
+   "variations": [
+    {
+     "axis": "binlog 关闭",
+     "replace": "8.0.22 实测返回成功（无日志可删）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "binlog 启用",
+     "replace": "删除全部日志、索引清空并新建 .000001；未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "GTID 启用",
+     "replace": "清空 GTID 执行历史；未执行",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "语句成功",
+    "SHOW BINARY LOGS 在 binlog 关闭时报 1381"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      114,
+      119
+     ],
+     "proves": "binlog 未启用实例上 RESET MASTER 返回成功；随后 SHOW BINARY LOGS 报 1381（无 binlog）"
+    },
+    {
+     "run": "work/evidence/G1/admin.json",
+     "seq": [
+      117
+     ],
+     "proves": "同一环境 RESET MASTER 成功"
+    }
+   ],
+   "unknown": [
+    "binlog 启用时日志删除与索引重建未验证",
+    "GTID 重置未验证"
+   ],
+   "branch_id": "15.4-RESET-MASTER#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "RESET MASTER TO n",
+   "subject": "指定新日志索引号",
+   "preconditions": [
+    "RELOAD 权限",
+    "8.0.22 支持 TO 子句"
+   ],
+   "setup": [],
+   "action": "RESET MASTER TO 1234",
+   "variations": [
+    {
+     "axis": "TO 1",
+     "replace": "RESET MASTER TO 1 成功",
+     "kind": "单因素"
+    },
+    {
+     "axis": "TO 0",
+     "replace": "报 3567，范围 1..2000000000",
+     "kind": "负例"
+    },
+    {
+     "axis": "TO 字符串",
+     "replace": "RESET MASTER TO 'abc' 报 1064",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "TO 子句在 8.0.22 被接受并成功",
+    "越界值 3567 错误提示范围",
+    "字符串 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      115,
+      116,
+      117,
+      118
+     ],
+     "proves": "RESET MASTER TO 1234 与 TO 1 成功；TO 0 报 3567（范围 1..2000000000）；TO 'abc' 报 1064"
+    }
+   ],
+   "unknown": [
+    "binlog 启用时实际新文件名/索引变化未验证"
+   ],
+   "branch_id": "15.4-RESET-MASTER#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "RESET MASTER 与 PURGE BINARY LOGS 的区别",
+   "subject": "语义对比",
+   "preconditions": [
+    "binlog 启用且有多个日志"
+   ],
+   "setup": [],
+   "action": "RESET MASTER vs PURGE BINARY LOGS",
+   "variations": [
+    {
+     "axis": "RESET MASTER",
+     "replace": "删除全部日志并把编号重置为 1（或 TO 值）",
+     "kind": "未执行"
+    },
+    {
+     "axis": "PURGE",
+     "replace": "只删指定之前日志，不重置编号",
+     "kind": "未执行"
+    },
+    {
+     "axis": "运行中副本",
+     "replace": "RESET MASTER 行为未定义，不应用于运行中的副本；PURGE 可安全使用",
+     "kind": "文档"
+    }
+   ],
+   "observe": [
+    "SHOW BINARY LOGS 文件编号与数量",
+    "副本复制状态"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 无 binlog/副本，未验证实际差异"
+   ],
+   "branch_id": "15.4-RESET-MASTER#B3",
+   "citation": "candidate"
+  },
+  {
+   "form": "RESET MASTER 权限/GTID/错误索引后果",
+   "subject": "环境与风险",
+   "preconditions": [
+    "RELOAD 权限；GTID 环境；TO 越界值可能影响重启"
+   ],
+   "setup": [],
+   "action": "RESET MASTER（权限/GTID/越界场景）",
+   "variations": [
+    {
+     "axis": "权限不足",
+     "replace": "未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "GTID 重置",
+     "replace": "未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "TO 越界未纠正",
+     "replace": "文档：可能导致服务器无法重启；未执行",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "权限错误与 gtid_* 变量变化"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "权限、GTID、越界后重启行为均未测"
+   ],
+   "branch_id": "15.4-RESET-MASTER#B4",
+   "citation": "candidate"
+  },
+  {
+   "form": "RESET MASTER 在恢复环境/后续版本的角色",
+   "subject": "版本",
+   "preconditions": [
+    "8.0.22 使用 RESET MASTER；8.4 手册以 RESET BINARY LOGS AND GTIDS 取代"
+   ],
+   "setup": [],
+   "action": "RESET MASTER",
+   "variations": [
+    {
+     "axis": "8.0.22",
+     "replace": "RESET MASTER [TO n] 可用（已实测）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "8.4",
+     "replace": "RESET BINARY LOGS AND GTIDS 取代 RESET MASTER（8.0.22 不可用）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "语句可用性"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未在 8.0.22 测试 RESET BINARY LOGS AND GTIDS（预期 1064）"
+   ],
+   "branch_id": "15.4-RESET-MASTER#B5",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "TO 子句",
+   "normal": [
+    "省略",
+    "TO 1",
+    "TO 1234"
+   ],
+   "boundary": [
+    "TO 2000000000（手册上界）"
+   ],
+   "abnormal": [
+    "TO 0（3567）",
+    "TO 'abc'（1064）",
+    "TO 越界未纠正"
+   ],
+   "note": "TO 在 8.0.22 可用，范围 1..2000000000"
+  },
+  {
+   "axis": "binlog 状态",
+   "normal": [
+    "binlog 关闭（无效果成功）"
+   ],
+   "boundary": [
+    "binlog 启用（删除全部并重建）"
+   ],
+   "abnormal": [
+    "副本运行中（未定义）"
+   ],
+   "note": "实际删除未测"
+  },
+  {
+   "axis": "GTID",
+   "normal": [
+    "gtid_mode=OFF"
+   ],
+   "boundary": [
+    "gtid_mode=ON（清除执行历史）"
+   ],
+   "abnormal": [],
+   "note": "未测"
+  },
+  {
+   "axis": "权限",
+   "normal": [
+    "root"
+   ],
+   "boundary": [
+    "RELOAD 权限"
+   ],
+   "abnormal": [
+    "无权限（未测）"
+   ],
+   "note": "权限分支未测"
+  },
+  {
+   "axis": "版本",
+   "normal": [
+    "8.0.22 RESET MASTER [TO n]"
+   ],
+   "boundary": [
+    "8.4 被 RESET BINARY LOGS AND GTIDS 取代"
+   ],
+   "abnormal": [],
+   "note": "8.0.22 不应用 8.4 语法"
+  }
+ ],
+ "combinable": [
+  "与 PURGE BINARY LOGS、SHOW BINARY LOGS、SHOW MASTER STATUS、GTID 变量（gtid_purged/gtid_executed）、mysql.gtid_executed、副本配置组合",
+  "与 mysqldump/主从搭建流程配合"
+ ],
+ "exclusive": [
+  "TO 只能是指定范围整数",
+  "binlog 关闭时 RESET MASTER 仍成功但无实际效果",
+  "RESET MASTER 不应在运行中副本上使用",
+  "RESET MASTER 与 RESET REPLICA 作用不同（后者不重置 GTID 历史）"
+ ],
+ "version_limits": [
+  "8.0.22 实测 RESET MASTER 与 RESET MASTER TO n 均可用；TO 范围 1..2000000000（0 报 3567）",
+  "手册提示更新版本（8.4）以 RESET BINARY LOGS AND GTIDS 取代 RESET MASTER；8.0.22 使用 RESET MASTER",
+  "手册未给出 8.0.23+ 新增 RESET MASTER 语法；无其他排除项"
+ ],
+ "exclusions": [
+  {
+   "feature": "RESET BINARY LOGS AND GTIDS",
+   "introduced": "8.4（8.0.22 无）",
+   "source": "reset-master.html",
+   "note": "8.0 手册注明 RESET MASTER 在更新版本被该语句取代；8.0.22 应使用 RESET MASTER"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/tools.json",
+   "work/evidence/G1/admin.json"
+  ],
+  "notes": "已验证 binlog 关闭时 RESET MASTER 成功、TO 子句范围/类型错误；实际日志删除、GTID 重置、权限、副本影响未测"
+ },
+ "omissions": [
+  "未在启用 binlog 的实例验证实际删除与 .000001 新建",
+  "未验证 TO 后的日志文件名",
+  "未验证 GTID 清空",
+  "未验证 RELOAD 权限不足",
+  "未验证 PURGE 与 RESET MASTER 的实际差异"
+ ],
+ "next": [
+  "在启用 binlog 的隔离实例验证 RESET MASTER 与 TO n",
+  "开启 GTID 验证 gtid_executed/gtid_purged 清空",
+  "用受限账户验证 RELOAD 权限",
+  "确认 8.0.22 是否支持 LOCK INSTANCE FOR BACKUP 与 RESET MASTER 交互"
+ ],
+ "notes_for_integrator": "①8.0.22 支持 RESET MASTER TO n（实测 TO 1234/1 成功，0 报 3567，范围 1..2000000000）——不要把 TO 当 8.0.23+ 功能排除；②binlog 关闭时 RESET MASTER 仍返回成功；③手册提示 8.4 用 RESET BINARY LOGS AND GTIDS 取代，8.0.22 不适用该语法；④实际删除/GTID 效果未测。",
+ "card": {
+  "form": "RESET MASTER [TO binary_log_file_index_number]",
+  "aliases": "-",
+  "axes": "TO 子句=省略|TO 1|TO 1234|TO 0|TO 字符串；binlog 状态=关闭|启用|副本运行中；GTID=OFF|ON；权限=root|RELOAD 权限；版本=8.0.22 RESET MASTER|8.4 RESET BINARY LOGS AND GTIDS",
+  "variants": "把 RESET MASTER 改为 RESET MASTER TO n，观察成功与范围错误 3567；把 TO 值改为 0 或字符串；在 binlog 启用环境观察日志删除与重建；开启 GTID 观察执行历史清空；对比 PURGE BINARY LOGS 的文件编号差异",
+  "check": "SHOW BINARY LOGS/MASTER STATUS、binlog 文件编号（.000001 或 TO 值）、gtid_purged/gtid_executed、mysql.gtid_executed、错误 3567/1064",
+  "limits": "需 RELOAD 权限；TO 范围 1..2000000000；binlog 关闭时仍成功但无效果；运行中副本行为未定义；8.4 被 RESET BINARY LOGS AND GTIDS 取代"
+ }
+}

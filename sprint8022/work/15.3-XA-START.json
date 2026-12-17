@@ -1,0 +1,684 @@
+{
+ "id": "15.3-XA-START",
+ "name": "XA START",
+ "category": "事务与锁",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.3.8.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/xa-statements.html",
+   "topic": "XA {START|BEGIN} xid [JOIN|RESUME] 语法、xid 三段组成与长度限制、gtrid/bqual 书写形式、formatID、唯一性要求"
+  },
+  {
+   "section": "15.3.8.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/xa-states.html",
+   "topic": "XA START 使事务进入 ACTIVE 状态；ACTIVE 状态禁止隐式提交语句；8.0.28 及之前 XA 与本地事务在同一连接内互斥"
+  },
+  {
+   "section": "15.3.8.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/xa-restrictions.html",
+   "topic": "XA 仅支持 InnoDB；JOIN/RESUME 被识别但无效果（手册表述）；bqual 必须不同的实现限制"
+  }
+ ],
+ "syntax": "XA {START | BEGIN} xid [JOIN | RESUME]；xid: gtrid [, bqual [, formatID ]]；gtrid 与 bqual 为字符串字面量、十六进制串或位值，各不超过 64 字节（不是字符）；bqual 省略时为 ''，formatID 省略时为 1，formatID 为无符号整数；同一 gtrid 下的各分支 bqual 必须不同；XA START 后事务处于 ACTIVE 状态",
+ "optional_items": [
+  {
+   "item": "BEGIN",
+   "meaning": "XA START 的同义写法",
+   "range": "等价",
+   "version": "8.0.22",
+   "source": "15.3.8.1"
+  },
+  {
+   "item": "JOIN",
+   "meaning": "手册称被识别但无效果",
+   "range": "8.0.22 实测报 1398 XAER_INVAL",
+   "version": "8.0.22",
+   "source": "15.3.8.1"
+  },
+  {
+   "item": "RESUME",
+   "meaning": "手册称被识别但无效果",
+   "range": "8.0.22 实测报 1398 XAER_INVAL",
+   "version": "8.0.22",
+   "source": "15.3.8.1"
+  },
+  {
+   "item": "bqual",
+   "meaning": "分支限定符，同一全局事务内各分支必须不同",
+   "range": "≤64 字节，省略为 ''；65 字节报 1064",
+   "version": "8.0.22",
+   "source": "15.3.8.1"
+  },
+  {
+   "item": "formatID",
+   "meaning": "标识 gtrid/bqual 格式的无符号整数",
+   "range": "省略为 1；4294967295 可用；负数报 1064",
+   "version": "8.0.22",
+   "source": "15.3.8.1"
+  },
+  {
+   "item": "gtrid 书写形式",
+   "meaning": "引号字符串、十六进制串（X'..' / 0x..）、位值（b'..'）",
+   "range": "≤64 字节；65 字节报 1064；建议用十六进制避免字符集问题",
+   "version": "8.0.22",
+   "source": "15.3.8.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "XA START 'x1'",
+   "subject": "c1 的 XA 分支 x1，表 d.t 的写入",
+   "preconditions": [
+    "d.t 为 InnoDB",
+    "c1 无活动事务"
+   ],
+   "setup": [
+    "CREATE TABLE t(a INT) ENGINE=InnoDB"
+   ],
+   "action": "XA START 'x1'",
+   "variations": [
+    {
+     "axis": "写法",
+     "replace": "XA BEGIN 'x4'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "流程",
+     "replace": "XA START 后走完整两阶段（END → PREPARE → COMMIT）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "流程",
+     "replace": "XA START 后走单阶段（END → COMMIT ONE PHASE）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "XA START 是否成功",
+    "写入是否在 COMMIT 后可见",
+    "XA RECOVER 是否在 PREPARE 后列出该分支",
+    "ONE PHASE 后 XA RECOVER 是否为空"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "XA START 'x1' 后完成 END/PREPARE，XA RECOVER 列出 [1,2,0,'x1']，CONVERT XID 给出 0x7831，COMMIT 后行可见"
+    },
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "单阶段路径（END 后 COMMIT ONE PHASE）成功且 XA RECOVER 为空"
+    },
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      34,
+      35,
+      36
+     ],
+     "proves": "XA BEGIN 别名可用"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-XA-START#B1",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/xa-basic.json",
+      "seq": 6
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "XA START 'x1'"
+    ]
+   }
+  },
+  {
+   "form": "XA START 'g1','b1',7（三段 xid 与书写形式）",
+   "subject": "xid 的 gtrid / bqual / formatID 组成",
+   "preconditions": [
+    "c1 无活动事务"
+   ],
+   "setup": [],
+   "action": "XA START 'g1','b1',7",
+   "variations": [
+    {
+     "axis": "书写形式",
+     "replace": "XA START X'7831'（十六进制 gtrid）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "书写形式",
+     "replace": "XA START b'01111000'（位值 gtrid）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "长度",
+     "replace": "bqual 取 64 字节",
+     "kind": "边界"
+    },
+    {
+     "axis": "formatID",
+     "replace": "formatID 取 4294967295",
+     "kind": "边界"
+    },
+    {
+     "axis": "分支",
+     "replace": "两个会话用同一 gtrid、不同 bqual 分别 XA START/END/PREPARE，XA RECOVER 同时列出两分支",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "XA RECOVER 的 formatID / gtrid_length / bqual_length / data 四列",
+    "十六进制与位值 gtrid 在 data 列的呈现",
+    "长 bqual 是否被接受"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "三段 xid 在 XA RECOVER 中显示 formatID=7、gtrid_length=2、bqual_length=2、data='g1b1'"
+    },
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      84,
+      85,
+      86,
+      87,
+      88
+     ],
+     "proves": "十六进制 gtrid X'7839' 被接受并在 XA RECOVER 中显示为 'x9'"
+    },
+    {
+     "run": "work/evidence/F1/xa-xid-forms.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "可打印十六进制 gtrid 在 RECOVER/CONVERT XID 中分别为 'x1' 与 0x7831；位值 gtrid 显示为 'x'（长度 1）；64 字节 bqual 被接受（bqual_length=64）"
+    },
+    {
+     "run": "work/evidence/F1/xa-formatid-max.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "proves": "formatID 取 4294967295 可用，XA RECOVER 显示 formatID=4294967295"
+    },
+    {
+     "run": "work/evidence/F2/xa-supp.json",
+     "seq": [
+      8,
+      9,
+      10,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "c1 与 c2 分别用 XA START 'gx','bx',7 与 'gx','by',7 准备分支，XA RECOVER 同时返回两行 [7,2,2,'gxby'] 与 [7,2,2,'gxbx']，证明同一 gtrid 下不同 bqual 的分支可并存且数据拼接格式"
+    }
+   ],
+   "unknown": [
+    "含非打印字节的 gtrid 在 XA RECOVER 原始输出中的呈现见 XA RECOVER 条目"
+   ],
+   "branch_id": "15.3-XA-START#B2",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/xa-basic.json",
+      "seq": 14
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "XA START 'g1','b1',7（三段 xid 与书写形式）"
+    ]
+   }
+  },
+  {
+   "form": "XA START xid JOIN / RESUME",
+   "subject": "JOIN 与 RESUME 子句",
+   "preconditions": [
+    "分别在新 xid 与已有 ACTIVE 分支上尝试"
+   ],
+   "setup": [
+    "XA START 'y2'",
+    "INSERT INTO t VALUES (3)"
+   ],
+   "action": "XA START 'y2' JOIN",
+   "variations": [
+    {
+     "axis": "子句",
+     "replace": "XA START 'y2' RESUME",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "在已有 ACTIVE 分支上执行 XA START ... JOIN",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "不带子句的 XA START 'y2'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "是否报 1398 XAER_INVAL",
+    "失败后是否留下未开始的分支（后续 XA END 报 1399 NON-EXISTING）",
+    "不带子句是否正常"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-recover2.json",
+     "seq": [
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "新 xid 上 XA START ... JOIN 与 RESUME 均报 1398 XAER_INVAL，不带子句则正常开始并可 END/ROLLBACK"
+    },
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      27,
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "JOIN 失败后该 xid 不存在（后续 XA END 报 1399 NON-EXISTING、XA ROLLBACK 报 1397），其间的 INSERT 落在自动提交事务里"
+    },
+    {
+     "run": "work/evidence/F1/xa-recover2.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "proves": "在 ACTIVE 分支上执行 XA END ... SUSPEND 与 XA START ... RESUME 均报 1398，之后正常 XA END/PREPARE/ROLLBACK 仍可完成"
+    }
+   ],
+   "unknown": [
+    "手册称 JOIN/RESUME 被识别但无效果，8.0.22 实测为 1398；是否在更高小版本改为无效果需复核"
+   ],
+   "branch_id": "15.3-XA-START#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "XA START 与会话/事务状态的冲突",
+   "subject": "同一连接上的 XA 分支、本地事务与已有 PREPARED 分支",
+   "preconditions": [
+    "c1 处于不同状态：无事务、已有 ACTIVE 分支、已有 PREPARED 分支、本地事务中"
+   ],
+   "setup": [
+    "XA START 'x5'"
+   ],
+   "action": "XA START 'x5'",
+   "variations": [
+    {
+     "axis": "状态",
+     "replace": "已有 ACTIVE 分支时再次 XA START 同 xid",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "本地事务中执行 XA START",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "持有 PREPARED 分支时执行 XA START",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "XA ACTIVE 时执行 START TRANSACTION",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "同一 xid 已被另一会话 PREPARED 时再 XA START 同名 xid",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "错误码与错误信息中的状态名（ACTIVE/PREPARED）",
+    "本地事务互斥是否报 1400 XAER_OUTSIDE",
+    "冲突后原事务是否仍然有效"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      40,
+      41,
+      42,
+      43
+     ],
+     "proves": "已有 ACTIVE 分支时再次 XA START 同 xid 报 1399（ACTIVE 状态），原分支仍可 END/ROLLBACK"
+    },
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67
+     ],
+     "proves": "本地事务中 XA START 报 1400 XAER_OUTSIDE；XA ACTIVE 时 START TRANSACTION 报 1399"
+    },
+    {
+     "run": "work/evidence/F1/xa-states.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "持有 PREPARED 分支时 XA PREPARE、XA END、XA START 同 xid 均报 1399（PREPARED 状态）"
+    },
+    {
+     "run": "work/evidence/F1/xa-recover2.json",
+     "seq": [
+      35,
+      36
+     ],
+     "proves": "持有 PREPARED 分支时既不能开始新 XA 分支也不能执行普通 INSERT（均报 1399）"
+    },
+    {
+     "run": "work/evidence/F2/xa-supp.json",
+     "seq": [
+      20
+     ],
+     "proves": "c2 已 PREPARED 分支 'gx','by',7 后，c1 再执行 XA START 'gx','by',7 报 1399 XAER_RMFAIL: ... global transaction is in the PREPARED state"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-XA-START#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "XA START 的长度与取值边界（负例）",
+   "subject": "gtrid/bqual 长度与 formatID 取值",
+   "preconditions": [
+    "c1 无活动事务"
+   ],
+   "setup": [],
+   "action": "XA START 'aaaa...(65 字节)'",
+   "variations": [
+    {
+     "axis": "长度",
+     "replace": "gtrid 取 64 字节（可接受）",
+     "kind": "边界"
+    },
+    {
+     "axis": "长度",
+     "replace": "bqual 取 65 字节",
+     "kind": "负例"
+    },
+    {
+     "axis": "formatID",
+     "replace": "formatID 取 -1",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "是否报 1064（解析层）而非语义错误",
+    "64 字节是否被接受",
+    "负 formatID 是否报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      68,
+      69,
+      70,
+      71
+     ],
+     "proves": "64 字节 gtrid 可完成 START/END/ROLLBACK，65 字节 gtrid 报 1064"
+    },
+    {
+     "run": "work/evidence/F1/xa-recover.json",
+     "seq": [
+      41,
+      42
+     ],
+     "proves": "formatID 取 -1 与 bqual 取 65 字节均报 1064（解析层错误）"
+    }
+   ],
+   "unknown": [
+    "超长 xid 在更高版本是否改为语义错误码未核对"
+   ],
+   "branch_id": "15.3-XA-START#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "xid 组成",
+   "normal": [
+    "仅 gtrid",
+    "gtrid+bqual",
+    "gtrid+bqual+formatID"
+   ],
+   "boundary": [
+    "formatID=4294967295",
+    "bqual=64 字节"
+   ],
+   "abnormal": [
+    "gtrid 65 字节（1064）",
+    "bqual 65 字节（1064）",
+    "formatID 为负（1064）"
+   ],
+   "note": "长度上限按字节计，不按字符"
+  },
+  {
+   "axis": "gtrid 书写形式",
+   "normal": [
+    "引号字符串",
+    "十六进制串 X'..'"
+   ],
+   "boundary": [
+    "位值 b'..'",
+    "含非打印字节的十六进制串"
+   ],
+   "abnormal": [
+    "未加引号的标识符形式"
+   ],
+   "note": "手册建议用十六进制避免解析时的字符集问题"
+  },
+  {
+   "axis": "子句",
+   "normal": [
+    "无子句",
+    "XA BEGIN 别名"
+   ],
+   "boundary": [
+    "JOIN",
+    "RESUME"
+   ],
+   "abnormal": [
+    "在 8.0.22 上使用 JOIN/RESUME（1398）"
+   ],
+   "note": "手册称 JOIN/RESUME 无效果，实测报 1398"
+  },
+  {
+   "axis": "会话与事务状态",
+   "normal": [
+    "无事务时开始",
+    "无 XA 分支时开始"
+   ],
+   "boundary": [
+    "已有 ACTIVE 分支",
+    "持有 PREPARED 分支"
+   ],
+   "abnormal": [
+    "本地事务中开始（1400）",
+    "持有 PREPARED 时开始（1399）"
+   ],
+   "note": "8.0.22 同一连接内 XA 与本地事务互斥"
+  },
+  {
+   "axis": "后续流程",
+   "normal": [
+    "两阶段（END→PREPARE→COMMIT）",
+    "单阶段（END→COMMIT ONE PHASE）"
+   ],
+   "boundary": [
+    "END 后直接 ROLLBACK"
+   ],
+   "abnormal": [
+    "ACTIVE 下直接 PREPARE/COMMIT/ROLLBACK（1399）"
+   ],
+   "note": "状态机由 XA END/XA PREPARE/XA COMMIT/XA ROLLBACK 条目覆盖"
+  }
+ ],
+ "combinable": [
+  "可与 SAVEPOINT / ROLLBACK TO SAVEPOINT 组合（XA 事务内保存点可用）",
+  "可与 InnoDB 表的 DML 组合",
+  "可与 SET TRANSACTION 设置的隔离级别配合（未测）"
+ ],
+ "exclusive": [
+  "同一连接内不能与本地事务并存（1400）",
+  "同一连接同一时刻只能持有一个 XA 分支",
+  "ACTIVE 状态下不能执行隐式提交语句（1399）",
+  "不能用于非 InnoDB 引擎的两阶段语义（非事务表写入无法回滚）"
+ ],
+ "version_limits": [
+  "15.3.8.1 手册未标注 XA START 在 8.0.23 及之后有新增语法项；本条目按 8.0.22 实测",
+  "8.0.22 实测 XA START ... JOIN/RESUME 报 1398 XAER_INVAL，与手册“被识别但无效果”的表述不一致",
+  "8.0.28 及之前同一连接内 XA 事务与本地事务互斥（手册 15.3.8.2）",
+  "gtrid/bqual 各不超过 64 字节；超长在 8.0.22 表现为 1064 解析错误"
+ ],
+ "exclusions": [
+  {
+   "feature": "xa_detach_on_prepare 系统变量与 detached XA 事务（XA PREPARE 后事务与会话分离，可由其他连接提交）",
+   "introduced": "8.0.29",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/xa-states.html",
+   "note": "8.0.22 实例无该变量（实测 SELECT @@xa_detach_on_prepare 报 1193，见 work/evidence/F1/_selfcheck.json seq 4）"
+  },
+  {
+   "feature": "XA START/XA BEGIN/XA END/XA COMMIT/XA ROLLBACK 不再受 --replicate-do-db / --replicate-ignore-db 过滤",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/xa-statements.html",
+   "note": "8.0.22 仍按默认数据库过滤，本轮未实测复制过滤"
+  },
+  {
+   "feature": "XA 事务对意外停止的 binlog 韧性（XA PREPARE 作为两阶段提交实现）",
+   "introduced": "8.0.30",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/xa-restrictions.html",
+   "note": "8.0.22 之前 XA PREPARE/COMMIT/ROLLBACK 中途意外停止可能导致 binlog 与实例不一致"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F1/xa-basic.json",
+   "work/evidence/F1/xa-recover2.json",
+   "work/evidence/F1/xa-states.json",
+   "work/evidence/F1/xa-xid-forms.json",
+   "work/evidence/F1/xa-formatid-max.json",
+   "work/evidence/F1/xa-recover.json",
+   "work/evidence/F1/_selfcheck.json",
+   "work/evidence/F2/xa-supp.json",
+   "work/evidence/F2/xa-supp3.json"
+  ],
+  "notes": "覆盖最小流程、三段 xid、书写形式、JOIN/RESUME、状态冲突与长度边界；xa-recover.json 是一次被 ACTIVE 分支污染的运行，仅引用其中两条解析层负例（seq 41/42）"
+ },
+ "omissions": [
+  "未测：含非打印字节的 gtrid 在 XA RECOVER 原始输出中的呈现（见 XA RECOVER 条目）",
+  "未测：XA 事务中的隔离级别设置",
+  "未测：XA 事务与 binlog/GTID 的交互",
+  "未测：同一 gtrid 下 bqual 重复的冲突"
+ ],
+ "next": [
+  "补同一 gtrid 下重复 bqual 的冲突实测",
+  "补 XA 分支与 binlog 的关系（需开启 binlog 的实例）",
+  "复核 JOIN/RESUME 在更高小版本的行为"
+ ],
+ "notes_for_integrator": "需要复核：手册称 JOIN/RESUME 被识别但无效果，8.0.22 实测报 1398 XAER_INVAL（run xa-recover2.json seq 19/20、xa-basic.json seq 27/37）；xa-recover.json 整体不可作为行为证据（c1 长期停留在 ACTIVE 状态），仅 seq 41/42 的解析层负例可用；F2 补充同一 gtrid 多分支并存与重复 xid XA START 1399（xa-supp seq 19/20）",
+ "card": {
+  "form": "XA {START|BEGIN} xid [JOIN|RESUME]",
+  "aliases": "XA BEGIN",
+  "axes": "xid 组成=仅 gtrid|gtrid+bqual|gtrid+bqual+formatID；gtrid 形式=引号字符串|十六进制串|位值|含非打印字节；子句=无|JOIN|RESUME；会话状态=无事务|已有 ACTIVE 分支|持有 PREPARED 分支|本地事务中；长度与取值=gtrid 64 字节|bqual 64 字节|formatID 上界|超长与负值",
+  "variants": "把 xid 由单段改为三段并改用十六进制与位值书写，观察 XA RECOVER 的四列输出；把子句由无改为 JOIN 与 RESUME，观察是否报 1398；在本地事务中、已有 ACTIVE 分支或持有 PREPARED 分支时执行 XA START，观察 1400 与 1399；把 gtrid/bqual 改到 65 字节、formatID 改为负数，观察 1064",
+  "check": "XA START 是否成功、XA RECOVER 的 formatID/gtrid_length/bqual_length/data、错误码 1398/1399/1400/1064 及错误信息中的状态名、后续 XA END 是否报 NON-EXISTING",
+  "limits": "gtrid 与 bqual 各不超过 64 字节（超长报 1064）；formatID 为无符号整数；8.0.22 上 JOIN/RESUME 报 1398；同一连接内 XA 与本地事务互斥（1400）；同一连接同时只能持有一个分支；ACTIVE 状态禁止隐式提交语句"
+ }
+}

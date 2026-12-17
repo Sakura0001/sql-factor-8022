@@ -1,0 +1,510 @@
+{
+ "id": "15.7-SHOW-CREATE-PROCEDURE",
+ "name": "SHOW CREATE PROCEDURE",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.7.7.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-create-procedure.html",
+   "topic": "SHOW CREATE PROCEDURE proc_name 是 MySQL 扩展，返回可重建该存储过程的精确文本；使用条件：必须是该例程的 DEFINER，或有 SHOW_ROUTINE 权限，或全局 SELECT 权限，或在包含该例程的范围上有 CREATE ROUTINE / ALTER ROUTINE / EXECUTE 权限；只有 CREATE ROUTINE / ALTER ROUTINE / EXECUTE 时 Create Procedure 字段为 NULL；输出含 Procedure、sql_mode、Create Procedure、character_set_client、collation_connection、Database Collation"
+  },
+  {
+   "section": "15.7.7.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-create-function.html",
+   "topic": "SHOW CREATE FUNCTION 与本语句同构，用于存储函数"
+  },
+  {
+   "section": "15.1.17",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-procedure.html",
+   "topic": "存储过程的参数方向（IN/OUT/INOUT）、特征与复合语句主体"
+  }
+ ],
+ "syntax": "SHOW CREATE PROCEDURE proc_name。过程名可写成 db.proc；不接受 IF NOT EXISTS、LIKE、WHERE、多名称（实测 1064）。过程名不区分大小写。",
+ "optional_items": [
+  {
+   "item": "proc_name",
+   "meaning": "存储过程名，可带库名限定",
+   "range": "不带库名时在当前默认库查找；库不存在、函数名、不存在的过程都报 1305 PROCEDURE x does not exist",
+   "version": "8.0.22",
+   "source": "15.7.7.9"
+  },
+  {
+   "item": "sql_mode 列",
+   "meaning": "创建过程时的会话 sql_mode",
+   "range": "ANSI_QUOTES 下创建的过程，sql_mode 列为 ANSI_QUOTES 且文本里标识符用双引号",
+   "version": "8.0.22",
+   "source": "15.7.7.9"
+  },
+  {
+   "item": "character_set_client / collation_connection / Database Collation",
+   "meaning": "创建时会话字符集、排序规则与所属库排序规则",
+   "range": "latin1 会话下创建的过程显示 latin1 / latin1_swedish_ci；Database Collation 仍是库排序规则",
+   "version": "8.0.22",
+   "source": "15.7.7.9"
+  },
+  {
+   "item": "特征行",
+   "meaning": "输出文本里的例程特征",
+   "range": "顺序固定为 数据访问特征 → SQL SECURITY → COMMENT，每行 4 空格缩进，与 CREATE 时的书写顺序无关",
+   "version": "8.0.22",
+   "source": "15.7.7.9"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW CREATE PROCEDURE p_min",
+   "subject": "无参单语句过程 p_min（SELECT 1）",
+   "preconditions": [
+    "过程已创建；记录 @@sql_mode 与会话字符集"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE PROCEDURE d.p_min() SELECT 1"
+   ],
+   "action": "SHOW CREATE PROCEDURE p_min",
+   "variations": [
+    {
+     "axis": "参数",
+     "replace": "SHOW CREATE PROCEDURE p_par（IN/OUT/INOUT 三个参数）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "特征",
+     "replace": "SHOW CREATE PROCEDURE p_ch（COMMENT + MODIFIES SQL DATA + SQL SECURITY INVOKER）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "主体",
+     "replace": "SHOW CREATE PROCEDURE p_blk（DECLARE + IF 复合语句）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限定",
+     "replace": "SHOW CREATE PROCEDURE d.p_min",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称大小写",
+     "replace": "SHOW CREATE PROCEDURE P_MIN",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "SHOW CREATE PROCEDURE nosuch / nosuchdb.p_min / f_min（函数名）",
+     "kind": "边界"
+    },
+    {
+     "axis": "子句",
+     "replace": "IF NOT EXISTS / LIKE / WHERE / 两个名称 / d.p_min.p_par / 不写名称",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "生命周期",
+     "replace": "DROP PROCEDURE p_drop 后再执行 SHOW CREATE PROCEDURE p_drop",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "输出 6 列：Procedure、sql_mode、Create Procedure、character_set_client、collation_connection、Database Collation",
+    "最小形式文本为 CREATE DEFINER=`root`@`localhost` PROCEDURE `p_min`()\\nSELECT 1",
+    "参数方向原样保留：PROCEDURE `p_par`(IN a INT, OUT b INT, INOUT c INT)",
+    "特征行按固定顺序输出并缩进 4 空格：MODIFIES SQL DATA → SQL SECURITY INVOKER → COMMENT 'pc'",
+    "复合语句主体保留 BEGIN ... END 与内部语句",
+    "过程名不区分大小写（P_MIN 命中，Procedure 列回显 p_min）",
+    "不存在、库不存在、函数名都报 1305；IF NOT EXISTS / LIKE / WHERE / 多名称 / 三段名 / 无名称报 1064",
+    "DROP PROCEDURE 之后 SHOW CREATE PROCEDURE 报 1305 PROCEDURE p_drop does not exist"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-create-routine.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41
+     ],
+     "proves": "6 个输出列与最小形式文本；参数与特征行的输出顺序；复合主体；P_MIN 命中；1305 的三种情形；1064 的六种写法"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch3.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "DROP PROCEDURE 后 SHOW CREATE PROCEDURE 报 1305"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-CREATE-PROCEDURE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "创建时会话字符集 / sql_mode / DEFINER 不同的过程，再 SHOW CREATE PROCEDURE",
+   "subject": "p_cs（latin1 会话）、p_sm（ANSI_QUOTES 会话）、p_def（DEFINER=u7）",
+   "preconditions": [
+    "创建前用 SET 改会话字符集或 sql_mode，创建后改回"
+   ],
+   "setup": [
+    "SET character_set_client=latin1, collation_connection=latin1_swedish_ci",
+    "CREATE PROCEDURE d.p_cs() SELECT 'x'",
+    "SET SESSION sql_mode='ANSI_QUOTES'",
+    "CREATE PROCEDURE d.p_sm() SELECT 1",
+    "CREATE USER 'u7'@'localhost'",
+    "CREATE DEFINER='u7'@'localhost' PROCEDURE d.p_def() SELECT 1"
+   ],
+   "action": "SHOW CREATE PROCEDURE p_cs",
+   "variations": [
+    {
+     "axis": "会话",
+     "replace": "SHOW CREATE PROCEDURE p_sm（ANSI_QUOTES）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "定义者",
+     "replace": "SHOW CREATE PROCEDURE p_def（DEFINER=u7）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SHOW PROCEDURE STATUS WHERE Db = 'd'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "p_cs：character_set_client=latin1、collation_connection=latin1_swedish_ci，Database Collation 仍为 utf8mb4_0900_ai_ci",
+    "p_sm：sql_mode 列为 ANSI_QUOTES，文本为 CREATE DEFINER=\"root\"@\"localhost\" PROCEDURE \"p_sm\"()\\nSELECT 1",
+    "p_def：文本里 DEFINER=`u7`@`localhost`",
+    "SHOW PROCEDURE STATUS 的 11 列里同样能看到 Definer、Security_type、Comment 与三个字符集列"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-create-routine.json",
+     "seq": [
+      25,
+      26,
+      27,
+      29,
+      30,
+      31,
+      33,
+      34,
+      35,
+      60
+     ],
+     "proves": "latin1 会话与 ANSI_QUOTES 会话创建的过程在输出中的 sql_mode/字符集列与文本引用形式；DEFINER=u7；SHOW PROCEDURE STATUS 的列与取值"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-CREATE-PROCEDURE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "CALL d.p_show_u8() / p_show_u9() / p_show_u10()（DEFINER 为不同权限账号的 SQL SECURITY DEFINER 过程内执行 SHOW CREATE PROCEDURE d.p_min）",
+   "subject": "仅 EXECUTE、EXECUTE+例程级 EXECUTE、有 SHOW_ROUTINE 三种账号",
+   "preconditions": [
+    "u8：EXECUTE ON d.* 与 EXECUTE ON PROCEDURE d.p_min；u9：SHOW_ROUTINE ON *.* 与 EXECUTE ON d.*；u10：仅 EXECUTE ON d.*"
+   ],
+   "setup": [
+    "CREATE USER 'u8'@'localhost'",
+    "GRANT EXECUTE ON PROCEDURE d.p_min TO 'u8'@'localhost'",
+    "GRANT EXECUTE ON d.* TO 'u8'@'localhost'",
+    "CREATE DEFINER='u8'@'localhost' PROCEDURE d.p_show_u8() SQL SECURITY DEFINER SHOW CREATE PROCEDURE d.p_min",
+    "CREATE USER 'u9'@'localhost'",
+    "GRANT SHOW_ROUTINE ON *.* TO 'u9'@'localhost'",
+    "GRANT EXECUTE ON d.* TO 'u9'@'localhost'",
+    "CREATE DEFINER='u9'@'localhost' PROCEDURE d.p_show_u9() SQL SECURITY DEFINER SHOW CREATE PROCEDURE d.p_min",
+    "CREATE USER 'u10'@'localhost'",
+    "GRANT EXECUTE ON d.* TO 'u10'@'localhost'",
+    "CREATE DEFINER='u10'@'localhost' PROCEDURE d.p_show_u10() SQL SECURITY DEFINER SHOW CREATE PROCEDURE d.p_min"
+   ],
+   "action": "CALL d.p_show_u10()",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "CALL d.p_show_u8()（例程级 EXECUTE）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "CALL d.p_show_u9()（SHOW_ROUTINE）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "root 直接执行 SHOW CREATE PROCEDURE d.p_min",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "GRANT SHOW_ROUTINE ON *.* 的 DEFINER 过程内 SHOW CREATE PROCEDURE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "GRANT SELECT ON *.*（全局 SELECT）的 DEFINER 过程",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "GRANT CREATE ROUTINE ON d.* 的 DEFINER 过程",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "GRANT ALTER ROUTINE ON d.* 的 DEFINER 过程",
+     "kind": "单因素"
+    },
+    {
+     "axis": "身份",
+     "replace": "u_def 是 f_def 的 DEFINER（查看函数；过程侧同一规则）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "u8 与 u10：语句成功、6 列齐全，但 Create Procedure 列为 NULL（与手册一致）",
+    "u9：返回完整定义文本",
+    "root：返回完整定义文本",
+    "三种账号的 SHOW GRANTS 分别只有 USAGE + EXECUTE（+ 例程级 EXECUTE）与 SHOW_ROUTINE",
+    "SHOW_ROUTINE 与全局 SELECT：过程定义文本完整返回（CALL 的第 2 个结果集）",
+    "只有 CREATE ROUTINE 或 ALTER ROUTINE：语句成功，Create Procedure 列为 NULL",
+    "被查看例程的 DEFINER 本人返回完整定义；函数与过程的权限放行规则一致",
+    "补齐手册列出的放行条件（DEFINER/SHOW_ROUTINE/全局 SELECT/CREATE ROUTINE/ALTER ROUTINE/EXECUTE）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-create-routine.json",
+     "seq": [
+      45,
+      46,
+      50,
+      51,
+      54,
+      55,
+      56,
+      57,
+      58
+     ],
+     "proves": "三种账号下 Create Procedure 列分别为 NULL / 完整文本 / 完整文本；root 输出完整文本；授权清单"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch3.json",
+     "seq": [
+      21,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71
+     ],
+     "proves": "多语句过程的第 2 个结果集验证：SHOW_ROUTINE/全局 SELECT/例程 DEFINER 返回完整过程定义，CREATE ROUTINE 与 ALTER ROUTINE 只有 NULL 定义"
+    }
+   ],
+   "unknown": [
+    "未测：完全没有权限的账号（probe 只能以 root 连接；无 EXECUTE 的定义者无法通过 CALL 触发）"
+   ],
+   "branch_id": "15.7-SHOW-CREATE-PROCEDURE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW CREATE PROCEDURE 与 information_schema.ROUTINES / SHOW PROCEDURE STATUS 对照",
+   "subject": "库 d 中全部过程的元数据",
+   "preconditions": [
+    "库 d 中已有 p_min、p_par、p_ch、p_blk、p_cs、p_sm、p_def 等过程"
+   ],
+   "setup": [],
+   "action": "SELECT ROUTINE_NAME, ROUTINE_TYPE, DEFINER, SQL_MODE, CHARACTER_SET_CLIENT, COLLATION_CONNECTION, DATABASE_COLLATION, SQL_DATA_ACCESS, SECURITY_TYPE, ROUTINE_COMMENT FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='d' ORDER BY ROUTINE_NAME",
+   "variations": [
+    {
+     "axis": "对照",
+     "replace": "SHOW PROCEDURE STATUS WHERE Db = 'd'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SHOW CREATE PROCEDURE p_ch（取同一过程定义文本）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ROUTINES 的 ROUTINE_TYPE=PROCEDURE、SECURITY_TYPE（DEFINER/INVOKER）、SQL_DATA_ACCESS、ROUTINE_COMMENT 与 SHOW CREATE 文本里的特征对应",
+    "8.0.22 的 SHOW PROCEDURE STATUS 输出 11 列：Db、Name、Type、Definer、Modified、Created、Security_type、Comment、character_set_client、collation_connection、Database Collation",
+    "只有 SHOW CREATE PROCEDURE 给出带 DEFINER 与特征行的可回放文本"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-create-routine.json",
+     "seq": [
+      16,
+      59,
+      60
+     ],
+     "proves": "p_ch 的定义文本与 ROUTINES / SHOW PROCEDURE STATUS 的对应字段"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-CREATE-PROCEDURE#B4",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "对象",
+   "normal": [
+    "当前库过程",
+    "限定名 d.p"
+   ],
+   "boundary": [
+    "大写过程名",
+    "函数名"
+   ],
+   "abnormal": [
+    "不存在（1305）",
+    "库不存在（1305）"
+   ],
+   "note": "过程名不区分大小写，与事件名不同"
+  },
+  {
+   "axis": "定义",
+   "normal": [
+    "无参单语句",
+    "IN/OUT/INOUT 参数",
+    "复合语句主体"
+   ],
+   "boundary": [
+    "特征组合 COMMENT + 数据访问 + SQL SECURITY"
+   ],
+   "abnormal": [
+    "-"
+   ],
+   "note": "特征行输出顺序固定并缩进 4 空格"
+  },
+  {
+   "axis": "创建时会话",
+   "normal": [
+    "默认 utf8mb4 / 默认 sql_mode"
+   ],
+   "boundary": [
+    "latin1 会话",
+    "ANSI_QUOTES 会话"
+   ],
+   "abnormal": [
+    "-"
+   ],
+   "note": "sql_mode 与字符集三列记录创建时的会话值"
+  },
+  {
+   "axis": "权限",
+   "normal": [
+    "DEFINER 本人",
+    "SHOW_ROUTINE",
+    "全局 SELECT"
+   ],
+   "boundary": [
+    "仅 EXECUTE（定义列 NULL）",
+    "例程级 EXECUTE（定义列 NULL）"
+   ],
+   "abnormal": [
+    "无任何权限"
+   ],
+   "note": "NULL 与报错要分开断言"
+  },
+  {
+   "axis": "子句",
+   "normal": [
+    "无"
+   ],
+   "boundary": [
+    "-"
+   ],
+   "abnormal": [
+    "IF NOT EXISTS / LIKE / WHERE / 多名称 / 三段名 / 无名称（1064）"
+   ],
+   "note": "该语句只有一个过程名参数"
+  }
+ ],
+ "combinable": [
+  "与 CREATE PROCEDURE / ALTER PROCEDURE / DROP PROCEDURE 组合核对定义与特征",
+  "与 SHOW CREATE FUNCTION 对照（同构 6 列，列名与定义列名不同）",
+  "与 information_schema.ROUTINES、SHOW PROCEDURE STATUS 对照元数据",
+  "与 DEFINER 存储过程组合验证权限分支"
+ ],
+ "exclusive": [
+  "只有 EXECUTE 等权限时语句成功但定义列为 NULL，不能把“成功”当作“拿到定义”",
+  "过程名与函数名互不可见；库不存在报 1305 而不是 1049",
+  "事件名区分大小写而过程名不区分，不能把两者的大小写规则混用"
+ ],
+ "version_limits": [
+  "8.0.22 实测输出 6 列；SHOW PROCEDURE STATUS 输出 11 列（含 character_set_client / collation_connection / Database Collation）",
+  "8.0.22 实测特征行输出顺序为 数据访问 → SQL SECURITY → COMMENT，与 CREATE 时的书写顺序无关",
+  "8.0.22 实测 SHOW CREATE PROCEDURE 不接受 IF NOT EXISTS（CREATE PROCEDURE 的 IF NOT EXISTS 是 8.0.29 能力）",
+  "8.0.22 实测 SHOW CREATE PROCEDURE 的放行条件：DEFINER、SHOW_ROUTINE、全局 SELECT、作用域含例程的 CREATE ROUTINE/ALTER ROUTINE/EXECUTE；仅 CREATE/ALTER ROUTINE/EXECUTE 时 Create Procedure 列为 NULL；DROP 后报 1305"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R4/show-create-routine.json",
+   "work/evidence/G2/g2-batch3.json"
+  ],
+  "notes": "已实测：6 个输出列、三种定义形态（参数/特征/复合主体）、大小写、1305 与 1064 矩阵、latin1 与 ANSI_QUOTES 会话、DEFINER、三种权限账号下定义列为 NULL 或完整文本、与 ROUTINES / SHOW PROCEDURE STATUS 对照。未实测：CREATE ROUTINE / ALTER ROUTINE-only 账号、无任何权限的账号。 G3 新增：过程 DROP 后 1305；CREATE ROUTINE/ALTER ROUTINE/全局 SELECT/SHOW_ROUTINE/DEFINER 权限矩阵。"
+ },
+ "omissions": [
+  "已实测（G3）：CREATE ROUTINE/ALTER ROUTINE-only 时定义列为 NULL",
+  "仍未实测（root-only 探针无法构造零权限视角）",
+  "已实测（G3）：DROP 后报 1305 PROCEDURE does not exist"
+ ],
+ "next": [
+  "补测 CREATE ROUTINE / ALTER ROUTINE-only 与无权限账号",
+  "补测 DROP PROCEDURE 之后的 1305"
+ ],
+ "notes_for_integrator": "手册页面 show-create-procedure.html / show-create-function.html 已用；提示：过程名不区分大小写、事件名区分大小写，这一差异已在两个条目里分别记录。 G3 补充：过程权限矩阵补齐（CREATE ROUTINE/ALTER ROUTINE 为 NULL 定义，全局 SELECT/SHOW_ROUTINE/DEFINER 完整）；DROP 后 1305 已实测。",
+ "card": {
+  "form": "SHOW CREATE PROCEDURE proc_name",
+  "aliases": "-",
+  "axes": "对象=当前库过程|限定名|不存在|函数名|库不存在|大写名；定义=单语句|IN/OUT/INOUT 参数|复合主体|特征组合；会话=默认|latin1|ANSI_QUOTES；权限=DEFINER|SHOW_ROUTINE|仅 EXECUTE|无；子句=无|IF NOT EXISTS|LIKE|WHERE|多名称",
+  "variants": "同一过程比较带参数与带特征的输出文本；把过程名换成函数名与不存在名比较 1305；换 latin1 与 ANSI_QUOTES 会话各建一个过程比较 sql_mode 与字符集列；用仅 EXECUTE 与 SHOW_ROUTINE 账号比较定义列是否为 NULL",
+  "check": "核对 6 个输出列名与顺序、Create Procedure 文本中的 DEFINER/参数/特征行顺序、sql_mode 与字符集三列、错误码 1305/1064、定义列是否为 NULL",
+  "limits": "权限分支用 DEFINER 过程间接验证；CREATE/ALTER ROUTINE-only 与无权限账号未测"
+ }
+}

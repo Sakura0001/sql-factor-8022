@@ -1,0 +1,560 @@
+{
+ "id": "15.7-SHOW-FUNCTION-STATUS",
+ "name": "SHOW FUNCTION STATUS",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.7.20",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-function-status.html",
+   "topic": "SHOW FUNCTION STATUS [LIKE 'pattern' | WHERE expr]，细节见 15.7.7.28"
+  },
+  {
+   "section": "15.7.7.28",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-procedure-status.html",
+   "topic": "输出列 Db/Name/Type/Definer/Modified/Created/Security_type/Comment/character_set_client/collation_connection/Database Collation 的含义；权限要求；LIKE 与 WHERE 的含义"
+  },
+  {
+   "section": "28.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/extended-show.html",
+   "topic": "SHOW 的 WHERE 扩展：WHERE 引用的是 SHOW 输出列名，保留字列名要加反引号"
+  }
+ ],
+ "syntax": "SHOW FUNCTION STATUS [LIKE 'pattern' | WHERE expr]。返回当前服务器上所有库（不是当前默认库）的存储函数特征，没有 FROM/IN 库限定子句。LIKE 按函数名（Name 列）匹配，_ 与 % 是通配符，反斜杠转义；WHERE 引用 SHOW 输出的列名。LIKE 与 WHERE 互斥，不能同时出现。",
+ "optional_items": [
+  {
+   "item": "LIKE 'pattern'",
+   "meaning": "按 Name 列做模式匹配",
+   "range": "'f%'、'f\\_x'（转义下划线）、'f_x'（下划线当通配符）；匹配按 Name 列的排序规则（实测 utf8mb4_0900_ai_ci 下大小写不敏感）",
+   "version": "8.0.22",
+   "source": "15.7.7.28 / 28.8"
+  },
+  {
+   "item": "WHERE expr",
+   "meaning": "按 SHOW 输出列名做一般条件过滤",
+   "range": "可用列：Db、Name、Type、Definer、Modified、Created、Security_type、Comment、character_set_client、collation_connection、`Database Collation`；用 information_schema 的列名（如 Routine_type）报 1054",
+   "version": "8.0.22",
+   "source": "28.8"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW FUNCTION STATUS（无过滤）",
+   "subject": "实例上全部存储函数（含 sys 库例程）",
+   "preconditions": [
+    "隔离实例",
+    "已创建 d.f1、d.f2、d2.g1 等函数"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "CREATE DATABASE d2",
+    "USE d",
+    "CREATE FUNCTION f1(x INT) RETURNS INT DETERMINISTIC RETURN x+1",
+    "CREATE FUNCTION f2(x INT) RETURNS INT DETERMINISTIC SQL SECURITY INVOKER COMMENT 'fn comment' RETURN x*2",
+    "CREATE FUNCTION d2.g1(x INT) RETURNS INT DETERMINISTIC RETURN x-1"
+   ],
+   "action": "SHOW FUNCTION STATUS",
+   "variations": [
+    {
+     "axis": "默认库",
+     "replace": "USE mysql 之后再执行（结果集应不变，因为没有库限定子句）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "库限定",
+     "replace": "SHOW FUNCTION STATUS FROM d / IN d",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "LIKE",
+     "replace": "SHOW FUNCTION STATUS LIKE 'f%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "WHERE",
+     "replace": "SHOW FUNCTION STATUS WHERE Db='d'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "8.0.22 的输出列名与列数（实测 11 列，含 character_set_client / collation_connection / `Database Collation`）",
+    "是否跨所有库返回（含 sys 库 mysql.sys 定义的函数），与当前默认库无关",
+    "行的排序（实测按 Db、Name 排序）",
+    "FROM / IN 库限定是否被接受"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/routines-code-status.json",
+     "seq": [
+      24,
+      49,
+      36,
+      37
+     ],
+     "proves": "无过滤时返回 28 行、11 列（Db, Name, Type, Definer, Modified, Created, Security_type, Comment, character_set_client, collation_connection, Database Collation），包含 d、d2 与 sys 库的函数；USE mysql 后结果集相同（没有库限定）；加 FROM d 或 IN d 均报 1064"
+    }
+   ],
+   "unknown": [
+    "行排序规则手册未说明，实测为 Db、Name 升序（仅在本次数据下观察）"
+   ],
+   "branch_id": "15.7-SHOW-FUNCTION-STATUS#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW FUNCTION STATUS LIKE 'f%' / LIKE 'f\\_x' / LIKE 'f_x'",
+   "subject": "Name 列的模式匹配与通配符转义",
+   "preconditions": [
+    "存在 f1、f2、fAx、f_x、f space 五个 d 库函数"
+   ],
+   "setup": [
+    "CREATE FUNCTION `f_x`() RETURNS INT DETERMINISTIC RETURN 1",
+    "CREATE FUNCTION `fAx`() RETURNS INT DETERMINISTIC RETURN 3",
+    "CREATE FUNCTION `f space`() RETURNS INT DETERMINISTIC RETURN 2"
+   ],
+   "action": "SHOW FUNCTION STATUS LIKE 'f%'",
+   "variations": [
+    {
+     "axis": "通配符",
+     "replace": "LIKE 'f_x'（下划线作为单字符通配符）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "转义",
+     "replace": "LIKE 'f\\_x'（反斜杠转义下划线）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "大小写",
+     "replace": "LIKE 'F%'（大写模式）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空集",
+     "replace": "LIKE 'nosuch%'（无匹配）",
+     "kind": "边界"
+    },
+    {
+     "axis": "组合",
+     "replace": "LIKE 'f%' WHERE Db='d'（LIKE 与 WHERE 同现）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "数据库排序规则",
+     "replace": "在 utf8mb4_bin 库创建函数 zzbin 后 SHOW FUNCTION STATUS LIKE 'ZZBIN' 与 LIKE 'zzbin'",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "'f%' 命中 9 行（含 sys 库的 format_* 等函数），'f_x' 命中 fAx 与 f_x 两行，'f\\_x' 只命中 f_x 一行",
+    "'F%' 与 'f%' 结果相同（大小写不敏感，取决于 Name 列排序规则）",
+    "无匹配时是空结果集而不是错误",
+    "LIKE 与 WHERE 同现是否报 1064",
+    "即使函数的 Database Collation 为 utf8mb4_bin，LIKE 'ZZBIN' 仍命中 zzbin（与 LIKE 'zzbin' 相同）",
+    "说明 LIKE 按 Name 列的独立排序规则做大小写不敏感匹配，不受所属库排序规则影响"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/routines-code-status.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28,
+      29,
+      39
+     ],
+     "proves": "LIKE 'f%' 返回 9 行；LIKE 'f_x' 返回 fAx 与 f_x 两行（下划线是通配符）；LIKE 'f\\_x' 只返回 f_x 一行；LIKE 'F%' 与 'f%' 同样 9 行；LIKE 'nosuch%' 返回空结果集 errno 0；LIKE 与 WHERE 同现报 1064"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch4.json",
+     "seq": [
+      75,
+      76,
+      77
+     ],
+     "proves": "utf8mb4_bin 库中的函数 zzbin 在 LIKE 'ZZBIN' 与 LIKE 'zzbin' 下都命中"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-FUNCTION-STATUS#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW FUNCTION STATUS WHERE <列> = ...（含错误列名与 Routine_type 对照）",
+   "subject": "WHERE 扩展引用的列名集合",
+   "preconditions": [
+    "存在 DEFINER 与 INVOKER 两种 Security_type 的函数"
+   ],
+   "setup": [
+    "CREATE FUNCTION f2(...) SQL SECURITY INVOKER ...",
+    "CREATE FUNCTION f1(...) （默认 DEFINER）"
+   ],
+   "action": "SHOW FUNCTION STATUS WHERE Db='d'",
+   "variations": [
+    {
+     "axis": "列名",
+     "replace": "WHERE Name='f1'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列名",
+     "replace": "WHERE Type='FUNCTION'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列名",
+     "replace": "WHERE Security_type='INVOKER'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列名",
+     "replace": "WHERE Routine_type='FUNCTION'（information_schema 列名）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "列名",
+     "replace": "WHERE no_such_col=1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "结果",
+     "replace": "WHERE 1=0（空结果集）",
+     "kind": "边界"
+    },
+    {
+     "axis": "含空格列名",
+     "replace": "SHOW FUNCTION STATUS WHERE `Database Collation`='utf8mb4_0900_ai_ci' AND Db='d'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "WHERE 是否接受 SHOW 列名 Type（接受）与 information_schema 列名 Routine_type（拒绝）",
+    "未知列名的错误码（实测 1054）",
+    "空结果集与错误的区别",
+    "`Database Collation` 可用反引号在 WHERE 中引用，并能与 Db 条件 AND 组合（G2 实测返回 d 库 3 个函数）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/routines-code-status.json",
+     "seq": [
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      38
+     ],
+     "proves": "WHERE Db='d' 返回 d 库 5 个函数；WHERE Name='f1' 返回 1 行；WHERE Type='FUNCTION' 返回全部 28 行；WHERE Security_type='INVOKER' 返回 23 行（含 sys 库 INVOKER 函数）；WHERE Routine_type='FUNCTION' 报 1054；WHERE no_such_col=1 报 1054；WHERE 1=0 返回空结果集"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch4.json",
+     "seq": [
+      74
+     ],
+     "proves": "WHERE `Database Collation`='utf8mb4_0900_ai_ci' AND Db='d' 可用"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-FUNCTION-STATUS#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER FUNCTION 之后 / DROP FUNCTION 之后的 SHOW FUNCTION STATUS",
+   "subject": "Modified、Created、Comment 三列随 DDL 的变化",
+   "preconditions": [
+    "f1 已创建"
+   ],
+   "setup": [
+    "CREATE FUNCTION f1(x INT) RETURNS INT DETERMINISTIC RETURN x+1"
+   ],
+   "action": "SHOW FUNCTION STATUS LIKE 'f1'",
+   "variations": [
+    {
+     "axis": "对象状态",
+     "replace": "ALTER FUNCTION f1 COMMENT 'changed' 之后再看",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象状态",
+     "replace": "DROP FUNCTION f1 之后再看",
+     "kind": "边界"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT ... FROM information_schema.ROUTINES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "时间差",
+     "replace": "CREATE 后 SELECT SLEEP(1.2) 再 ALTER FUNCTION f_mod COMMENT 'changed'，比较 Modified 与 Created",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ALTER 后 Comment 列是否更新（实测由空变为 'changed'）",
+    "Modified 是否晚于 Created（本轮 ALTER 与 CREATE 在同一秒内，未能区分）",
+    "DROP 后是否变为空结果集",
+    "information_schema.ROUTINES 的 SECURITY_TYPE / CHARACTER_SET_CLIENT / COLLATION_CONNECTION / DATABASE_COLLATION 与 SHOW 列是否一致",
+    "G2 与 R5 补充均实测：ALTER 后 Modified 晚于 Created（本运行 02:59:23 vs 02:59:22），Comment 同步更新",
+    "已有 R5 routines-status-extra.json 也记录了 Modified/Created 1 秒差与 WHERE Modified>Created 过滤生效"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/routines-code-status.json",
+     "seq": [
+      45,
+      46,
+      51,
+      52,
+      47
+     ],
+     "proves": "ALTER FUNCTION f1 COMMENT 'changed' 后 SHOW FUNCTION STATUS LIKE 'f1' 的 Comment 变为 'changed'；DROP FUNCTION f1 后同名查询返回空结果集；information_schema.ROUTINES 中 d 库 5 个函数的 SECURITY_TYPE / 字符集三列与 SHOW 输出对应"
+    },
+    {
+     "run": "work/evidence/R5/routines-status-extra.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      10,
+      11,
+      12,
+      13,
+      24,
+      25,
+      26,
+      35
+     ],
+     "proves": "sleep 后 ALTER 使 Modified 晚于 Created；WHERE Modified>Created 命中被修改函数；`Database Collation` 与 character_set_client 可用于 WHERE"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch4.json",
+     "seq": [
+      78,
+      79,
+      80
+     ],
+     "proves": "CREATE 后 sleep 1.2 再 ALTER，SHOW FUNCTION STATUS 的 Modified=02:59:23 晚于 Created=02:59:22，Comment 变为 changed"
+    }
+   ],
+   "unknown": [
+    "未核对其它构建/小版本上的行排序稳定性"
+   ],
+   "branch_id": "15.7-SHOW-FUNCTION-STATUS#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "CALL 包装过程（DEFINER 为不同权限账号）内执行 SHOW FUNCTION STATUS LIKE 'f1'",
+   "subject": "不同权限范围内可见的存储函数行",
+   "preconditions": [
+    "u_fs_sr: SHOW_ROUTINE ON *.*；u_fs_gs: SELECT ON *.*；u_fs_cr: CREATE ROUTINE ON d.*；u_fs_ar: ALTER ROUTINE ON d.*；u_fs_ex: EXECUTE ON FUNCTION d.f1；u_fs_none: 无任何函数对象权限",
+    "每个包装过程 DEFINER 对应用户，SQL SECURITY DEFINER，root 调用"
+   ],
+   "setup": [
+    "CREATE FUNCTION f1(x INT) RETURNS INT DETERMINISTIC RETURN x+1",
+    "为每个用户 CREATE DEFINER=uX PROCEDURE w_X() SQL SECURITY DEFINER SHOW FUNCTION STATUS LIKE 'f1' 并 GRANT EXECUTE ON PROCEDURE w_X TO uX"
+   ],
+   "action": "CALL d.w_fs_sr()",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "SHOW_ROUTINE ON *.*",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "SELECT ON *.*（全局 SELECT）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "CREATE ROUTINE ON d.*",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "ALTER ROUTINE ON d.*",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "EXECUTE ON FUNCTION d.f1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "无任何函数对象权限（只有包装过程 EXECUTE）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "SHOW_ROUTINE、全局 SELECT、CREATE ROUTINE、ALTER ROUTINE、EXECUTE ON FUNCTION d.f1 五种权限均返回 f1 行（11 列完整）",
+    "完全没有对象权限的 u_fs_none 返回空结果集（0 行），errno=0，不报权限错误",
+    "说明 SHOW FUNCTION STATUS 按调用者对例程的权限过滤行，而不是整体拒绝；手册列出的权限条件与行为一致"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch4.json",
+     "seq": [
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95,
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109
+     ],
+     "proves": "五种被允许权限的账号都能看到 f1 行；无任何对象权限的账号得到 0 行空结果集（errno 0）"
+    }
+   ],
+   "unknown": [
+    "未单独测试例程 DEFINER 本人的 SHOW FUNCTION STATUS（同类规则见 SHOW CREATE PROCEDURE 的 DEFINER 证据）"
+   ],
+   "branch_id": "15.7-SHOW-FUNCTION-STATUS#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "过滤方式",
+   "normal": [
+    "省略",
+    "LIKE",
+    "WHERE"
+   ],
+   "boundary": [
+    "LIKE 模式无匹配",
+    "WHERE 1=0"
+   ],
+   "abnormal": [
+    "LIKE 与 WHERE 同现",
+    "FROM/IN 库限定",
+    "未知列名"
+   ],
+   "note": "LIKE 与 WHERE 互斥；没有库限定子句"
+  },
+  {
+   "axis": "模式内容",
+   "normal": [
+    "'f%'",
+    "'%1'",
+    "'f_x'"
+   ],
+   "boundary": [
+    "'f\\_x' 转义",
+    "大小写不同的模式"
+   ],
+   "abnormal": [
+    "未闭合引号",
+    "空模式 ''"
+   ],
+   "note": "匹配按 Name 列排序规则"
+  },
+  {
+   "axis": "WHERE 列",
+   "normal": [
+    "Db",
+    "Name",
+    "Type",
+    "Security_type",
+    "Comment"
+   ],
+   "boundary": [
+    "`Database Collation`（含空格列名）",
+    "Modified/Created 时间比较"
+   ],
+   "abnormal": [
+    "Routine_type（information_schema 名）",
+    "no_such_col"
+   ],
+   "note": "WHERE 用 SHOW 列名而非 information_schema 列名"
+  },
+  {
+   "axis": "对象状态",
+   "normal": [
+    "已创建",
+    "刚 ALTER"
+   ],
+   "boundary": [
+    "刚 DROP"
+   ],
+   "abnormal": [
+    "无权限访问的他人例程"
+   ],
+   "note": "权限分支本轮未测"
+  }
+ ],
+ "combinable": [
+  "可与 SHOW PROCEDURE STATUS 配对（同列集合，Type 列取值不同）",
+  "可与 information_schema.ROUTINES 对照",
+  "可与 SHOW CREATE FUNCTION 对照（定义文本 vs 元数据）"
+ ],
+ "exclusive": [
+  "与 SHOW PROCEDURE STATUS 互斥：两者各自只列一种 Routine_type（实测 WHERE Type='FUNCTION' 在 PROCEDURE 版本返回空）",
+  "LIKE 与 WHERE 不能同现"
+ ],
+ "version_limits": [
+  "8.0.22 实测 SHOW FUNCTION STATUS 输出 11 列，含 character_set_client、collation_connection、`Database Collation`；滚动手册 15.7.7.28 的示例与之相同，未见 8.0.23+ 才有的列",
+  "手册 15.7.7.28 要求：必须是例程 DEFINER 本人，或有 SHOW_ROUTINE 权限，或有全局 SELECT 权限，或在包含该例程的作用域上有 CREATE ROUTINE / ALTER ROUTINE / EXECUTE 权限",
+  "8.0.22 实测：LIKE 的大小写不敏感不受函数所属库排序规则影响（utf8mb4_bin 库中 LIKE 'ZZBIN' 也命中 zzbin）；无对象权限时 SHOW FUNCTION STATUS 返回空结果集而非报错"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R5/routines-code-status.json",
+   "work/evidence/R5/routines-status-extra.json",
+   "work/evidence/G2/g2-batch4.json"
+  ],
+  "notes": "已实测：列集合与列数、跨库返回（含 sys）、LIKE 通配符与转义、大小写不敏感、WHERE 用 SHOW 列名、1054/1064 错误码、ALTER/DROP 后的变化。未实测：权限分支（probe 只能 root 连接）、Modified 与 Created 的时间差。手册与实测在本条目上没有发现分歧。 G4/R5 extra 新增：权限过滤（无权限空集）、LIKE 不受库排序规则影响、Database Collation WHERE、Modified/Created 时间差。"
+ },
+ "omissions": [
+  "已实测（G4）：SHOW_ROUTINE/全局 SELECT/CREATE ROUTINE/ALTER ROUTINE/EXECUTE ON FUNCTION 可见，无权限为空结果集",
+  "已实测（G4/R5 extra）：sleep 后 ALTER，Modified 晚于 Created",
+  "已实测（G4）：`Database Collation` 可在 WHERE 中使用",
+  "已实测（G4）：utf8mb4_bin 库中 LIKE 仍大小写不敏感"
+ ],
+ "next": [
+  "补一条带 SLEEP 间隔的 CREATE→ALTER 序列，验证 Modified 是否更新",
+  "若探针支持切换账号，补权限分支"
+ ],
+ "notes_for_integrator": "卡片原 check 写“区分空结果与 NULL”，实测该语句空结果集 errno 0、无 NULL 行；建议改为“区分空结果集与错误码”。 G4 补充：R5/routines-status-extra.json 此前未列入本卡 runs，现已补入；权限过滤为按行过滤（无权限返回空集），LIKE 与库排序规则无关。",
+ "card": {
+  "form": "SHOW FUNCTION STATUS [LIKE 模式 或 WHERE 条件]",
+  "aliases": "-",
+  "axes": "过滤=省略|LIKE|WHERE；模式=前缀|转义下划线|通配下划线|无匹配；WHERE列=Db|Name|Type|Security_type|未知列；对象状态=已创建|已ALTER|已DROP",
+  "variants": "把省略改为 LIKE 'f%'、LIKE 'f_x' 与 LIKE 'f\\_x' 比较命中行；把 LIKE 换成 WHERE 并分别用 SHOW 列名与 information_schema 列名；ALTER 或 DROP 之后重查同一行",
+  "check": "记录 11 个输出列名、命中行数、是否跨库返回、错误码（1054/1064）与空结果集",
+  "limits": "没有 FROM/IN 库限定；LIKE 与 WHERE 互斥；WHERE 只能用 SHOW 列名；需 DEFINER 本人、SHOW_ROUTINE、全局 SELECT 或相应例程权限"
+ }
+}

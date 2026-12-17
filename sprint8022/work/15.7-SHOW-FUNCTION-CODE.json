@@ -1,0 +1,410 @@
+{
+ "id": "15.7-SHOW-FUNCTION-CODE",
+ "name": "SHOW FUNCTION CODE",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.7.19",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-function-code.html",
+   "topic": "SHOW FUNCTION CODE func_name 的语法骨架；正文只有一句“与 SHOW PROCEDURE CODE 类似”，细节要看 15.7.7.27"
+  },
+  {
+   "section": "15.7.7.27",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-procedure-code.html",
+   "topic": "仅在带调试支持（--with-debug）构建的服务器上可用；输出两列 Pos/Instruction；权限要求（DEFINER 本人、SHOW_ROUTINE 或全局 SELECT）"
+  }
+ ],
+ "syntax": "SHOW FUNCTION CODE func_name。func_name 可写成 db.func_name 或带反引号的标识符；语句没有 LIKE / WHERE / FROM 等任何可选子句。正常可用时返回两列 Pos（从 0 开始的指令序号）与 Instruction（内部表示的指令或仅存储例程处理器认识的伪指令），每行对应例程的一条“指令”。权限要求：必须是例程的 DEFINER 本人，或拥有 SHOW_ROUTINE 权限，或拥有全局 SELECT 权限。",
+ "optional_items": [
+  {
+   "item": "func_name",
+   "meaning": "目标存储函数名",
+   "range": "普通标识符、db.func_name 限定形式、反引号包裹的含空格/特殊字符名称；省略则语法错误",
+   "version": "8.0.22",
+   "source": "15.7.7.19 / 15.7.7.27"
+  },
+  {
+   "item": "（无其它可选子句）",
+   "meaning": "该语句不接受 LIKE、WHERE、FROM、IN、LIMIT、ORDER BY",
+   "range": "实测附加 LIKE 报 1064",
+   "version": "8.0.22",
+   "source": "15.7.7.19"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW FUNCTION CODE f1（已存在的函数）",
+   "subject": "当前库 d 中已创建的函数 f1(x INT) RETURNS INT DETERMINISTIC",
+   "preconditions": [
+    "隔离实例",
+    "CREATE FUNCTION f1(x INT) RETURNS INT DETERMINISTIC RETURN x+1 已成功"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE FUNCTION f1(x INT) RETURNS INT DETERMINISTIC RETURN x+1"
+   ],
+   "action": "SHOW FUNCTION CODE f1",
+   "variations": [
+    {
+     "axis": "名称",
+     "replace": "SHOW FUNCTION CODE d.f1（库限定）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称",
+     "replace": "SHOW FUNCTION CODE `f space`（反引号含空格名）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象类型",
+     "replace": "SHOW FUNCTION CODE p1（把过程名当函数名）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "存在性",
+     "replace": "SHOW FUNCTION CODE nosuch（不存在的函数）",
+     "kind": "边界"
+    },
+    {
+     "axis": "存在性",
+     "replace": "DROP FUNCTION f1 之后再执行 SHOW FUNCTION CODE f1",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "8.0.22 官方发行版（非调试构建）是否返回结果集",
+    "错误码与错误文本是否随名称形式/对象存在性变化",
+    "若可用，结果集列是否为 Pos / Instruction",
+    "实测结果：8.0.22 官方非调试构建上，已存在函数 f1、d.f1、反引号函数名、过程名 p1、不存在的函数、已 DROP 的函数一律报 1289 The 'SHOW PROCEDURE|FUNCTION CODE' feature is disabled",
+    "1289 先于对象存在性/类型检查，名称形式不影响错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/routines-code-status.json",
+     "seq": [
+      12,
+      13,
+      15,
+      16,
+      14,
+      53
+     ],
+     "proves": "8.0.22 非调试构建上 SHOW FUNCTION CODE 对已存在函数、库限定名、反引号名、过程名、不存在的名、已删除的函数一律返回 errno 1289 “The 'SHOW PROCEDURE|FUNCTION CODE' feature is disabled; you need MySQL built with '--with-debug' to have it working”，没有任何结果集；即错误在对象存在性检查之前发生"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch4.json",
+     "seq": [
+      47,
+      48,
+      49
+     ],
+     "proves": "已 DROP 的函数同样报 1289（先于存在性检查）"
+    }
+   ],
+   "unknown": [
+    "调试构建（--with-debug）下的 Pos/Instruction 输出无法在本工具链中验证"
+   ],
+   "branch_id": "15.7-SHOW-FUNCTION-CODE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW FUNCTION CODE（缺参数）/ SHOW FUNCTION CODE f1 LIKE 'x'（多余子句）",
+   "subject": "语句自身的语法边界",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE FUNCTION f1(x INT) RETURNS INT DETERMINISTIC RETURN x+1"
+   ],
+   "action": "SHOW FUNCTION CODE",
+   "variations": [
+    {
+     "axis": "语法",
+     "replace": "SHOW FUNCTION CODE f1 LIKE 'x'",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "SHOW FUNCTION CODE f1 WHERE 1=1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "SHOW FUNCTION CODE f1 FROM d",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "多余子句",
+     "replace": "SHOW FUNCTION CODE f1 WHERE 1=1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "多余子句",
+     "replace": "SHOW FUNCTION CODE f1 FROM d",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "缺参数与多余子句是否都是 1064 语法错误",
+    "错误文本中 near 后面的片段",
+    "WHERE 与 FROM 子句都报 1064 语法错误（与 LIKE 同类，解析层拒绝）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/routines-code-status.json",
+     "seq": [
+      17,
+      18
+     ],
+     "proves": "缺函数名报 1064（near ''）；在函数名后附加 LIKE 'x' 报 1064（near \"LIKE 'x'\"）"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch4.json",
+     "seq": [
+      45,
+      46
+     ],
+     "proves": "SHOW FUNCTION CODE f1 WHERE 1=1 与 FROM d 均报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-FUNCTION-CODE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW FUNCTION CODE 的权限分支（DEFINER 本人 / SHOW_ROUTINE / 全局 SELECT / 无权限）",
+   "subject": "非 DEFINER 账户访问他人函数",
+   "preconditions": [
+    "需要一个非 root 账户",
+    "probe.py 只能以 root 连接，无法切换会话账号"
+   ],
+   "setup": [
+    "（本轮未执行）"
+   ],
+   "action": "SHOW FUNCTION CODE f1",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "以另一账户（无 SHOW_ROUTINE、无全局 SELECT）执行",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "以被授予 SHOW_ROUTINE 的账户执行",
+     "kind": "候选"
+    },
+    {
+     "axis": "构建",
+     "replace": "调试构建服务器上执行",
+     "kind": "候选"
+    }
+   ],
+   "observe": [
+    "无权限时是 1142/1044 之类的权限错误，还是与 1289 相同",
+    "调试构建下 Pos/Instruction 的行数与内容"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "已实测（G4）：在非调试 8.0.22 上所有权限形态都先报 1289，权限差异不可观察；调试构建下的权限判定与 Pos/Instruction 仍未测"
+   ],
+   "branch_id": "15.7-SHOW-FUNCTION-CODE#B3",
+   "citation": "candidate"
+  },
+  {
+   "form": "非调试构建上 SHOW FUNCTION CODE 的错误优先级：1289 先于权限与对象检查",
+   "subject": "不同权限账号、不同对象状态的 SHOW FUNCTION CODE",
+   "preconditions": [
+    "8.0.22 官方发行版（--with-debug 未启用）",
+    "probe 只能以 root 连接，用 SQL SECURITY DEFINER 包装过程模拟不同权限"
+   ],
+   "setup": [
+    "CREATE USER u_code_sr; GRANT SHOW_ROUTINE ON *.* TO u_code_sr",
+    "CREATE USER u_code_gs; GRANT SELECT ON *.* TO u_code_gs",
+    "CREATE USER u_code_cr; GRANT CREATE ROUTINE ON d.* TO u_code_cr",
+    "CREATE USER u_code_def; CREATE DEFINER=u_code_def FUNCTION f_def ...",
+    "CREATE USER u_code_none（无函数对象权限）",
+    "分别 CREATE DEFINER=uX PROCEDURE w_X() SQL SECURITY DEFINER SHOW FUNCTION CODE d.f1（或 f_def），并 GRANT EXECUTE ON PROCEDURE w_X TO uX"
+   ],
+   "action": "SHOW FUNCTION CODE f1",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "以 SHOW_ROUTINE 账号的 DEFINER 过程执行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "以全局 SELECT 账号的 DEFINER 过程执行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "以只有 CREATE ROUTINE ON d.* 的 DEFINER 过程执行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "以函数 DEFINER 本人的过程执行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "以无任何对象权限（只有包装过程 EXECUTE）的 DEFINER 过程执行",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "五种权限形态全部报 1289（feature disabled），未出现 1142/1227 权限错误",
+    "包括无任何函数对象权限的 u_code_none 也得到 1289，证明非调试构建的 1289 检查先于权限检查",
+    "手册列出的权限要求（DEFINER/SHOW_ROUTINE/全局 SELECT）在非调试构建上无法通过错误码区分"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch4.json",
+     "seq": [
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73
+     ],
+     "proves": "SHOW_ROUTINE、全局 SELECT、CREATE ROUTINE、函数 DEFINER、无权限五种账号调用包装过程执行 SHOW FUNCTION CODE 全部得到 1289，1289 先于权限检查"
+    }
+   ],
+   "unknown": [
+    "调试构建下的权限判定与 Pos/Instruction 输出仍无法在本工具链验证"
+   ],
+   "branch_id": "15.7-SHOW-FUNCTION-CODE#B4",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "名称形式",
+   "normal": [
+    "f1",
+    "d.f1",
+    "`f space`"
+   ],
+   "boundary": [
+    "大小写不同的名字",
+    "含反引号转义的名字"
+   ],
+   "abnormal": [
+    "缺参数",
+    "不存在的名字",
+    "过程名"
+   ],
+   "note": "8.0.22 实测这些形式全部落在同一个 1289 上"
+  },
+  {
+   "axis": "对象存在性",
+   "normal": [
+    "已创建"
+   ],
+   "boundary": [
+    "刚被 DROP"
+   ],
+   "abnormal": [
+    "从未创建",
+    "名字指向另一个库"
+   ],
+   "note": "非调试构建下存在性不影响错误码"
+  },
+  {
+   "axis": "服务器构建",
+   "normal": [
+    "官方发行版（非调试）"
+   ],
+   "boundary": [
+    "自编译带 --with-debug"
+   ],
+   "abnormal": [
+    "未知构建"
+   ],
+   "note": "本工具链只有官方 8.0.22 发行版"
+  },
+  {
+   "axis": "权限",
+   "normal": [
+    "DEFINER 本人",
+    "SHOW_ROUTINE",
+    "全局 SELECT"
+   ],
+   "boundary": [
+    "库级 SELECT"
+   ],
+   "abnormal": [
+    "无任何相关权限"
+   ],
+   "note": "手册 15.7.7.27 的三种许可；本轮未实测"
+  }
+ ],
+ "combinable": [
+  "可与 SHOW PROCEDURE CODE 对照（同一错误文本、同一构建开关）",
+  "可与 SHOW CREATE FUNCTION 对照（后者在非调试构建上可用）"
+ ],
+ "exclusive": [
+  "与 SHOW CREATE FUNCTION 不同：后者返回可读的 DDL 文本，不需要调试构建",
+  "与 information_schema.ROUTINES 不同：后者不暴露内部指令"
+ ],
+ "version_limits": [
+  "8.0.22 官方发行版（mysql-8.0.22-macos10.15-x86_64）不是调试构建，SHOW FUNCTION CODE 恒返回 1289，无法在本工具链取得 Pos/Instruction 输出",
+  "手册 15.7.7.27 明确该语句是 MySQL 扩展且只在带调试支持的构建上可用",
+  "8.0.22 实测：非调试构建的 1289（feature disabled）先于权限检查与对象存在性检查；WHERE/FROM 子句为 1064"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R5/routines-code-status.json",
+   "work/evidence/G2/g2-batch4.json"
+  ],
+  "notes": "已实测：非调试构建的 1289 行为、名称形式与存在性不影响错误、缺参与多余子句的 1064。未实测：权限分支、调试构建输出。手册未给出版本差异说明，8.0.22 与滚动手册在此条目上没有需要排除的 8.0.23+ 能力。 G4 新增：非调试构建上 1289 先于权限/对象检查（5 种权限形态）；WHERE/FROM 1064。"
+ },
+ "omissions": [
+  "已实测（G4）：用 DEFINER 过程覆盖 SHOW_ROUTINE/全局 SELECT/CREATE ROUTINE/函数 DEFINER/无权限，非调试构建全部先报 1289",
+  "仍未测：需要 --with-debug 构建",
+  "已实测（G4）：WHERE/FROM 报 1064"
+ ],
+ "next": [
+  "若将来有调试构建或可切换账号的探针，补 1289 之外的权限错误码与结果集结构"
+ ],
+ "notes_for_integrator": "卡片原 limits 写“依赖调试构建，普通发行版单列可用性”，与实测一致；建议在知识库里把“8.0.22 发行版恒 1289”写成硬结论而非可选性。 G4 补充：非调试构建 1289 先于权限与对象检查，权限分支无法在官方发行版区分；WHERE/FROM 已确认 1064。",
+ "card": {
+  "form": "SHOW FUNCTION CODE 函数名",
+  "aliases": "-",
+  "axes": "名称=普通|库限定|反引号|不存在；对象=已创建|已删除|实为过程；构建=非调试|调试；语法=完整|缺参数|多余子句",
+  "variants": "把函数名换成库限定或反引号形式并比较错误码；对已删除或不存在的函数执行；省略函数名或附加 LIKE 观察语法错误",
+  "check": "记录错误码与文本、是否产生结果集、结果集列是否为 Pos 与 Instruction",
+  "limits": "仅调试构建可用；8.0.22 官方发行版实测恒报 1289；无 LIKE/WHERE/FROM 子句；需要 DEFINER 本人、SHOW_ROUTINE 或全局 SELECT"
+ }
+}

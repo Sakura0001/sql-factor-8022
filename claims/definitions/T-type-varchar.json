@@ -1,0 +1,1136 @@
+{
+  "package": "T-type-varchar",
+  "claims": [
+    {
+      "claim_id": "clm.T-type-varchar.declaration-forms",
+      "statement": "VARCHAR 在 8.0.22 上必须带长度：省略长度的 VARCHAR 建表被拒绝并报 1064（syntax）；VARCHAR(0) 与 VARCHAR(255) 被接受，COLUMN_TYPE 分别为 varchar(0) 与 varchar(255)；CHARACTER VARYING(10) 与 NVARCHAR(10) 被接受并归一化为 varchar(10)；VARCHAR(10) CHARACTER SET latin1 被接受且 CHARACTER_SET_NAME 为 latin1；VARCHAR(65536) 被拒绝并报 1074（column_length）。",
+      "conditions": {
+        "type": "VARCHAR"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：VARCHAR(M) 的 M 范围与同义词；s02 的行断言与 s01 的错误类别判据直接验证声明结果。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_id": "scn.T-type-varchar.declaration"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-varchar.declaration": [
+                "lvl.T-type-varchar.declaration.m0",
+                "lvl.T-type-varchar.declaration.m255",
+                "lvl.T-type-varchar.declaration.charset-latin1",
+                "lvl.T-type-varchar.declaration.char-varying",
+                "lvl.T-type-varchar.declaration.nvarchar"
+              ]
+            },
+            "scenario_id": "scn.T-type-varchar.declaration"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b "
+            },
+            {
+              "step": "s02",
+              "expect_phase": "observe",
+              "sql_contains": "information_schema.COLUMNS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "五种声明的建表语句被接受（s01），元数据行断言各自的 COLUMN_TYPE 与字符集（s02）"
+        },
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-varchar.declaration": [
+                "lvl.T-type-varchar.declaration.bare"
+              ]
+            },
+            "scenario_id": "scn.T-type-varchar.declaration"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b VARCHAR)",
+              "criterion_keys": [
+                "error_class"
+              ],
+              "actual_errno": 1064
+            }
+          ],
+          "note": "省略长度的 VARCHAR 建表被拒绝：判据为 syntax，实测错误号 1064（s01）"
+        },
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-varchar.declaration": [
+                "lvl.T-type-varchar.declaration.m65536"
+              ]
+            },
+            "scenario_id": "scn.T-type-varchar.declaration"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b VARCHAR(65536)",
+              "criterion_keys": [
+                "error_class"
+              ],
+              "actual_errno": 1074
+            }
+          ],
+          "note": "VARCHAR(65536) 建表被拒绝：判据为 column_length，实测错误号 1074（s01）"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.trailing-space-and-overflow",
+      "statement": "VARCHAR(4) 在 8.0.22 上：写入 'A   ' 后回读为 'A   '（保留尾随空格）；严格模式下写入 'ABCDE' 被拒绝并报 1406（data_too_long），表保持为空；非严格模式下写入 'ABCDE' 成功并产生告警 1265，回读为 'ABCD'。",
+      "conditions": {
+        "type": "VARCHAR(4)"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：VARCHAR 保留尾随空格；严格/非严格模式的超长处理。s02 的错误类别/告警判据与 s03 的行断言直接验证。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_id": "scn.T-type-varchar.value-boundary"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-varchar.value": [
+                "lvl.T-type-varchar.value.trailing-spaces"
+              ]
+            },
+            "scenario_id": "scn.T-type-varchar.value-boundary"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT b FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "写入 'A   ' 成功（s02），回读行断言为 'A   '（s03）"
+        },
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-varchar.value": [
+                "lvl.T-type-varchar.value.over-strict"
+              ]
+            },
+            "scenario_id": "scn.T-type-varchar.value-boundary"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "criterion_keys": [
+                "error_class"
+              ],
+              "actual_errno": 1406
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT b FROM t",
+              "criterion_keys": [
+                "rows_count"
+              ]
+            }
+          ],
+          "note": "严格模式写入 'ABCDE' 被拒绝，判据 data_too_long，实测 1406（s02）；回查表为空（s03）"
+        },
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-varchar.value": [
+                "lvl.T-type-varchar.value.over-loose"
+              ]
+            },
+            "scenario_id": "scn.T-type-varchar.value-boundary"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES",
+              "criterion_keys": [
+                "warning_subset"
+              ]
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT b FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "非严格模式写入 'ABCDE' 成功并告警 1265（s02），回读行断言为 'ABCD'（s03）"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.length-functions",
+      "statement": "utf8mb4 的 VARCHAR(4) 列写入 '中' 后，OCTET_LENGTH 为 3、CHAR_LENGTH 为 1、HEX 为 E4B8AD。",
+      "conditions": {
+        "type": "VARCHAR(4)",
+        "charset": "utf8mb4"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "utf8mb4 编码下 '中' 为 3 字节 1 字符；步骤 s03 的行断言直接验证三个函数的结果。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_id": "scn.T-type-varchar.special-length-functions"
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-varchar.special-length-functions"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT OCTET_LENGTH(b), CHAR_LENGTH(b), HEX(b) FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "写入 '中' 成功（s02）；长度与 HEX 的行断言为 3 / 1 / E4B8AD（s03）"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.max-length",
+      "statement": "VARCHAR(65535) 在 utf8mb4 默认字符集下建表被拒绝，报 1074（column_length）。",
+      "conditions": {
+        "type": "VARCHAR(65535)",
+        "charset": "utf8mb4"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "65535 ÷ 4 = 16383 为 utf8mb4 下单列可用字符数上限（手册）；步骤 s01 断言 error_class=column_length 且实测错误号为 1074（错误信息中的 max 值不作为判据）。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_id": "scn.T-type-varchar.declaration"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-varchar.declaration": [
+                "lvl.T-type-varchar.declaration.m65535"
+              ]
+            },
+            "scenario_id": "scn.T-type-varchar.declaration"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b VARCHAR(65535)",
+              "criterion_keys": [
+                "error_class"
+              ],
+              "actual_errno": 1074
+            }
+          ],
+          "note": "VARCHAR(65535) 建表被拒绝：判据为 column_length，实测错误号 1074（s01）"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.no-pad-comparison",
+      "statement": "VARCHAR(4) 在默认排序规则 utf8mb4_0900_ai_ci 下：写入 'A'、'A   '、'a' 三行后，SELECT id FROM t WHERE b = 'A' ORDER BY id 只返回 id 1 与 3（尾随空格参与比较，大小写不敏感）。",
+      "conditions": {
+        "type": "VARCHAR(4)",
+        "collation": "utf8mb4_0900_ai_ci"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "information_schema.COLLATIONS 中 utf8mb4_0900_ai_ci 的 PAD_ATTRIBUTE 为 NO PAD；步骤 s03 的行断言直接验证比较结果。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_id": "scn.T-type-varchar.compare"
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-varchar.compare"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT id FROM t WHERE b = 'A'",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "三行写入成功（s02）；等值查询的行断言只返回 id 1 与 3（s03）"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.short-values-roundtrip",
+      "statement": "VARCHAR(4) 列在严格模式下写入 'A'、''、'ABCD' 与 '中' 均成功（语句未报错），回读分别为 'A'、''、'ABCD' 与 '中'。",
+      "conditions": {
+        "type": "VARCHAR(4)",
+        "declaration": "VARCHAR(4)（可空）",
+        "sql_mode": "STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+        "inputs": "'A' / '' / 'ABCD' / '中'",
+        "charset": "utf8mb4",
+        "collation": "utf8mb4_0900_ai_ci",
+        "connection_charset": "utf8mb4（@@character_set_client / @@character_set_connection）"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册 13.3.1 The CHAR and VARCHAR Types：不超过 M 个字符的字符串可写入 VARCHAR(M)，VARCHAR 保留尾随空格；这四个输入都不含尾随空格，回读应与写入相同。步骤 s03 的行断言直接验证回读值。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_id": "scn.T-type-varchar.value-boundary"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-varchar.value": [
+                "lvl.T-type-varchar.value.letter",
+                "lvl.T-type-varchar.value.empty",
+                "lvl.T-type-varchar.value.exact",
+                "lvl.T-type-varchar.value.multibyte"
+              ]
+            },
+            "scenario_id": "scn.T-type-varchar.value-boundary"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT b FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "四个取值写入成功（s02，判据只验证语句未报错）；回读行断言分别为 'A'、''、'ABCD' 与 '中'（s03）"
+        }
+      ],
+      "notes": [
+        "只覆盖这四个具体输入，不是一般子句：不得据此推出「任意不超过 M 个字符的输入都原样回读」。",
+        "反例：同包 trailing-space-and-overflow 显示严格模式写入 'ABCDE' 的实测结果已由该用例另行记录、非严格模式截断为 'ABCD'。",
+        "'中' 的回读只支持当前连接字符集（utf8mb4）下的结果；同包 length-functions 结论已验证 '中' 的 OCTET_LENGTH=3 / CHAR_LENGTH=1 / HEX=E4B8AD，本结论不重复断言字节内容。"
+      ],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.context-generated-columns",
+      "statement": "VARCHAR 可作为 VIRTUAL 与 STORED 生成列的结果类型，也可作为生成列表达式的来源列：这三种声明均被接受，源列写入成功，且 information_schema.COLUMNS 中存在对应的生成列（结果类型场景下 EXTRA 含 GENERATED）。本结论不涉及生成列的具体取值。",
+      "conditions": {
+        "type": "VARCHAR",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "contexts": "生成列结果类型（VIRTUAL/STORED）与生成列表达式来源列"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：生成列的结果类型可以是任意数据类型，生成列表达式可引用同表其他列；步骤 s03 的行断言验证生成列确实出现在 information_schema.COLUMNS 中。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-varchar.context-generated-virtual-target",
+          "scn.T-type-varchar.context-generated-stored-target",
+          "scn.T-type-varchar.context-generated-source"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-varchar.context-generated-virtual-target"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "GENERATED ALWAYS AS"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t(b)"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "observe",
+              "sql_contains": "information_schema.COLUMNS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "VIRTUAL 生成列：声明被接受、源列写入成功、生成列存在且 EXTRA 含 GENERATED"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.T-type-varchar.context-generated-stored-target"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "GENERATED ALWAYS AS"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t(b)"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "observe",
+              "sql_contains": "information_schema.COLUMNS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "STORED 生成列：声明被接受、源列写入成功、生成列存在且 EXTRA 含 GENERATED"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.T-type-varchar.context-generated-source"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "GENERATED ALWAYS AS"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t(b)"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "observe",
+              "sql_contains": "information_schema.COLUMNS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "以 b 为来源列的生成列：声明被接受、源列写入成功、生成列存在"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.context-trigger-new",
+      "statement": "VARCHAR 列可在 BEFORE INSERT 触发器中通过 NEW.b 读取：触发器定义与插入均被接受，触发器内读到的 NEW.b 非 NULL（@seen IS NULL 为 0）。本结论不涉及读到的具体值。",
+      "conditions": {
+        "type": "VARCHAR",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "BEFORE INSERT 触发器读取 NEW.b"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：触发器可通过 NEW 引用普通列；s04 的行断言验证读到的值非 NULL。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-varchar.context-trigger-new-old"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-varchar.context-trigger-new-old"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TRIGGER"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t(b)"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "@seen IS NULL",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "触发器定义与插入被接受；s04 断言触发器读到的 NEW.b 非 NULL"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.context-view-column",
+      "statement": "VARCHAR 列可作为视图列：基表与视图声明均被接受。视图列的类型元数据本轮没有独立判据，不在本结论范围内。",
+      "conditions": {
+        "type": "VARCHAR",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "视图列"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：视图列沿用基表列类型；本结论只覆盖声明被接受。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-varchar.context-view-column"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-varchar.context-view-column"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "define",
+              "sql_contains": "CREATE VIEW v"
+            }
+          ],
+          "note": "基表与视图声明被接受"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.context-temporary-table",
+      "statement": "VARCHAR 列可用于临时表：声明被接受，写入一行后 COUNT(*) 为 1。",
+      "conditions": {
+        "type": "VARCHAR",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "临时表"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：临时表支持与普通表相同的列类型；s03 的行断言验证写入的行数。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-varchar.context-temporary-table"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-varchar.context-temporary-table"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TEMPORARY TABLE"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO tt"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "COUNT(*)",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "临时表声明被接受、写入成功、COUNT(*) 为 1"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.context-routine-parameter",
+      "statement": "VARCHAR 可作为存储过程参数类型：过程声明被接受（不涉及参数传递与计算行为）。",
+      "conditions": {
+        "type": "VARCHAR",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "存储过程参数"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：存储过程参数可使用任意数据类型；本结论只覆盖声明被接受。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-varchar.context-routine-parameter"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-varchar.context-routine-parameter"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE PROCEDURE"
+            }
+          ],
+          "note": "过程声明被接受"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.context-prepare-binding",
+      "statement": "VARCHAR 列可通过 SQL 级 PREPARE/EXECUTE 绑定写入：执行后 COUNT(*) 为 1。",
+      "conditions": {
+        "type": "VARCHAR",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "SQL 级 PREPARE/EXECUTE"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：SQL 级预处理可用 USING 绑定用户变量；s05 的行断言验证写入的行数。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-varchar.context-prepare-binding"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-varchar.context-prepare-binding"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "define",
+              "sql_contains": "PREPARE s FROM"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "write",
+              "sql_contains": "EXECUTE s USING"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "read",
+              "sql_contains": "COUNT(*)",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "预处理语句准备成功、绑定执行成功、COUNT(*) 为 1"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.context-default-and-key",
+      "statement": "VARCHAR 列可使用 DEFAULT 字面量：CREATE TABLE t (b VARCHAR(4) DEFAULT …) 声明被接受。主键、唯一索引、外键与分区键的适用性见各自的独立结论。",
+      "conditions": {
+        "type": "VARCHAR",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "DEFAULT 字面量"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：普通标量类型可使用 DEFAULT 字面量；本结论只覆盖声明被接受。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-varchar.context-default-literal"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-varchar.context-default-literal"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "DEFAULT"
+            }
+          ],
+          "note": "默认值声明被接受"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.context-primary-key",
+      "statement": "VARCHAR 列可作为主键：CREATE TABLE t (b VARCHAR(4) NOT NULL PRIMARY KEY) 声明被接受。",
+      "conditions": {
+        "type": "VARCHAR",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "主键"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：主键需要 NOT NULL 且可完整索引；本结论只覆盖声明被接受。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-varchar.context-primary-key"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-varchar.context-primary-key"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PRIMARY KEY"
+            }
+          ],
+          "note": "主键声明被接受"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.context-index-plain",
+      "statement": "VARCHAR 列可直接作为普通二级索引列：声明被接受、写入成功，且 information_schema.STATISTICS 中存在该索引。",
+      "conditions": {
+        "type": "VARCHAR",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "普通索引"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：该类型可直接作为索引列；s03 的行断言验证索引确实建立。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-varchar.context-index-plain"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-varchar.context-index-plain"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "KEY i(b)"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t(b)"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "observe",
+              "sql_contains": "information_schema.STATISTICS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "索引声明被接受、写入成功、索引存在于元数据中"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.context-index-unique",
+      "statement": "VARCHAR 列可作为唯一索引列：CREATE TABLE t (b VARCHAR(4), UNIQUE KEY u(b)) 声明被接受。",
+      "conditions": {
+        "type": "VARCHAR",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "唯一索引"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：唯一索引的列类型限制与普通索引一致；本结论只覆盖声明被接受。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-varchar.context-index-unique"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-varchar.context-index-unique"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "UNIQUE KEY u(b)"
+            }
+          ],
+          "note": "唯一索引声明被接受"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.context-index-prefix",
+      "statement": "VARCHAR 列可使用前缀长度 2 的索引：声明被接受，information_schema.STATISTICS.SUB_PART 记录为 2。",
+      "conditions": {
+        "type": "VARCHAR",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "前缀索引",
+        "prefix": 2
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：字符串与 BLOB/TEXT 可使用前缀索引；s02 的行断言验证 SUB_PART。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-varchar.context-index-prefix"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-varchar.context-index-prefix"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "KEY i(b("
+            },
+            {
+              "step": "s02",
+              "expect_phase": "observe",
+              "sql_contains": "SUB_PART",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "前缀索引声明被接受，SUB_PART 记录前缀长度"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.context-foreign-key",
+      "statement": "VARCHAR 列可作为外键列：父表（带唯一索引）与子表外键声明均被接受。本结论只覆盖声明被接受，不涉及外键约束的写入与级联行为。",
+      "conditions": {
+        "type": "VARCHAR",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "外键"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：外键要求两端类型一致且父表有索引；本结论只覆盖声明被接受。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-varchar.context-foreign-key"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-varchar.context-foreign-key"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE p"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "define",
+              "sql_contains": "FOREIGN KEY"
+            }
+          ],
+          "note": "父表与子表外键声明均被接受"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.context-partition-key",
+      "statement": "VARCHAR 列可作为 KEY 分区键：CREATE TABLE t (b VARCHAR(4)) ENGINE=InnoDB PARTITION BY KEY(b) PARTITIONS 2 声明被接受。",
+      "conditions": {
+        "type": "VARCHAR",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "context": "KEY 分区键"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：KEY 分区要求分区键列可索引；本结论只覆盖声明被接受。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-varchar.context-partition-key"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-varchar.context-partition-key"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "PARTITION BY KEY"
+            }
+          ],
+          "note": "分区表声明被接受"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.context-auto-increment",
+      "statement": "声明 b VARCHAR(4) NOT NULL AUTO_INCREMENT PRIMARY KEY 在 8.0.22 上被拒绝，错误号 1063（Incorrect column specifier for column 'b'）。本结论只覆盖这一条带 PRIMARY KEY 的声明；自增列缺键时是另一条规则（整数类型实测为 1075），不在本样本范围内。",
+      "conditions": {
+        "type": "VARCHAR",
+        "context": "AUTO_INCREMENT",
+        "declaration": "VARCHAR(4) NOT NULL AUTO_INCREMENT PRIMARY KEY",
+        "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+        "errno": 1063
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "MySQL 8.0 手册 13.1.20.3 CREATE TABLE：AUTO_INCREMENT 仅适用于整数或浮点列；8.0.22 实测错误号为 1063（ER_WRONG_FIELD_SPEC）。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-varchar.context-auto-increment"
+        ]
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_ids": [
+              "scn.T-type-varchar.context-auto-increment"
+            ]
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "AUTO_INCREMENT",
+              "actual_errno": 1063
+            }
+          ],
+          "note": "s01：自增声明被拒绝，错误号 1063"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-varchar.context-observed",
+      "statement": "VARCHAR 在以下上下文中的实际行为已实测记录，但本库没有可独立推出的判据：表达式默认值。",
+      "conditions": {
+        "type": "VARCHAR",
+        "contexts": "default-expression"
+      },
+      "status": "observed",
+      "independent_criterion": false,
+      "criterion_note": "这些上下文的行为没有可独立推出的判据，只记录实测表现。",
+      "conflict_basis": null,
+      "assertion_scope": null,
+      "select": {
+        "scenario_ids": [
+          "scn.T-type-varchar.context-default-expression"
+        ]
+      },
+      "evidence": [],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    }
+  ]
+}

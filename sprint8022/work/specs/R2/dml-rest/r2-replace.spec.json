@@ -1,0 +1,18 @@
+{
+ "label": "R2 DML rest: 15.2-REPLACE#B2 SET self-reference, #B7 generated column and partition",
+ "session": ["CREATE DATABASE d", "USE d"],
+ "steps": [
+  {"label": "create-dv", "sql": "CREATE TABLE dv(id INT PRIMARY KEY, v INT DEFAULT 5) ENGINE=InnoDB"},
+  {"label": "b2-target-replace-set-self-ref", "sql": "REPLACE INTO dv SET id=1, v=v+1", "expect_errno": 0},
+  {"label": "b2-readback-dv", "sql": "SELECT id, v FROM dv", "expect_rows": [[1, 6]]},
+  {"label": "b7-create-g", "sql": "CREATE TABLE g(id INT PRIMARY KEY, v INT, gc INT AS (v*2) STORED) ENGINE=InnoDB"},
+  {"label": "b7-target-generated-default", "sql": "REPLACE INTO g(id,v,gc) VALUES (1,5,DEFAULT)", "expect_errno": 0},
+  {"label": "b7-readback-g", "sql": "SELECT id, v, gc FROM g", "expect_rows": [[1, 5, 10]]},
+  {"label": "b7-generated-explicit", "sql": "REPLACE INTO g(id,v,gc) VALUES (1,5,99)", "expect_errno": 3105},
+  {"label": "b7-create-pt", "sql": "CREATE TABLE pt(id INT, v INT) ENGINE=InnoDB PARTITION BY RANGE(id) (PARTITION p0 VALUES LESS THAN (3), PARTITION p1 VALUES LESS THAN (6))"},
+  {"label": "b7-partition-ok", "sql": "REPLACE INTO pt PARTITION (p0) VALUES (1,1)", "expect_errno": 0},
+  {"label": "b7-readback-pt", "sql": "SELECT id, v FROM pt", "expect_rows": [[1, 1]]},
+  {"label": "b7-partition-mismatch", "sql": "REPLACE INTO pt PARTITION (p0) VALUES (5,5)", "expect_errno": 1748},
+  {"label": "b7-readback-pt-after", "sql": "SELECT id, v FROM pt", "expect_rows": [[1, 1]]}
+ ]
+}

@@ -1,0 +1,576 @@
+{
+ "label": "R2 types-rest 复核：FLOAT(p) 跨 24 切换、FLOAT(M,D) 与 DOUBLE(M,D) 弃用语法及舍入",
+ "run_id": "probe-20261216T045527Z-ad9b43",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-qzgjhqbf/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.96
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "double_md_create",
+   "sql": "CREATE TABLE md(a DOUBLE(10,2)) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Warning",
+     1681,
+     "Specifying number of digits for floating point data types is deprecated and will be removed in a future release."
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 3.75,
+   "errno_ok": true
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "double_md_show",
+   "sql": "SHOW CREATE TABLE md",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "md",
+     "CREATE TABLE `md` (\n  `a` double(10,2) DEFAULT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "md",
+     "CREATE TABLE `md` (\n  `a` double(10,2) DEFAULT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 3.19,
+   "rows_ok": true
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "double_md_ins",
+   "sql": "INSERT INTO md VALUES (12345.678),(99999999.99)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 0.55,
+   "errno_ok": true
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "double_md_read",
+   "sql": "SELECT a, CAST(a AS CHAR) FROM md ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     12345.68,
+     "12345.68"
+    ],
+    [
+     99999999.99,
+     "99999999.99"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     12345.68,
+     "12345.68"
+    ],
+    [
+     99999999.99,
+     "99999999.99"
+    ]
+   ],
+   "columns": [
+    "a",
+    "CAST(a AS CHAR)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.51,
+   "rows_ok": true
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "double_md_over",
+   "sql": "INSERT INTO md VALUES (100000000)",
+   "expect_errno": 1264,
+   "expect_rows": null,
+   "errno": 1264,
+   "message": "Out of range value for column 'a' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1264,
+     "Out of range value for column 'a' at row 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.32,
+   "errno_ok": true
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "floatp_create24",
+   "sql": "CREATE TABLE f24(a FLOAT(24)) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.62,
+   "errno_ok": true
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "floatp_create25",
+   "sql": "CREATE TABLE f25(a FLOAT(25)) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.28,
+   "errno_ok": true
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "floatp_create53",
+   "sql": "CREATE TABLE f53(a FLOAT(53)) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.76,
+   "errno_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "floatp_create0",
+   "sql": "CREATE TABLE fp0(a FLOAT(0)) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.75,
+   "errno_ok": true
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "floatp_meta",
+   "sql": "SELECT TABLE_NAME, COLUMN_TYPE, DATA_TYPE FROM information_schema.COLUMNS WHERE table_schema=DATABASE() AND table_name IN ('f24','f25','f53','fp0') ORDER BY table_name",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "f24",
+     "float",
+     "float"
+    ],
+    [
+     "f25",
+     "double",
+     "double"
+    ],
+    [
+     "f53",
+     "double",
+     "double"
+    ],
+    [
+     "fp0",
+     "float",
+     "float"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": [
+    [
+     "f24",
+     "float",
+     "float"
+    ],
+    [
+     "f25",
+     "double",
+     "double"
+    ],
+    [
+     "f53",
+     "double",
+     "double"
+    ],
+    [
+     "fp0",
+     "float",
+     "float"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "COLUMN_TYPE",
+    "DATA_TYPE"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.85,
+   "rows_ok": true
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "floatp_create54",
+   "sql": "CREATE TABLE f54(a FLOAT(54)) ENGINE=InnoDB",
+   "expect_errno": 1063,
+   "expect_rows": null,
+   "errno": 1063,
+   "message": "Incorrect column specifier for column 'a'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1063,
+     "Incorrect column specifier for column 'a'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.22,
+   "errno_ok": true
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "floatp_ins25",
+   "sql": "INSERT INTO f25 VALUES (16777216),(16777217)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 0.57,
+   "errno_ok": true
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "floatp_read25",
+   "sql": "SELECT a, CAST(a AS CHAR) FROM f25 ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     16777216.0,
+     "16777216"
+    ],
+    [
+     16777217.0,
+     "16777217"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     16777216.0,
+     "16777216"
+    ],
+    [
+     16777217.0,
+     "16777217"
+    ]
+   ],
+   "columns": [
+    "a",
+    "CAST(a AS CHAR)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.25,
+   "rows_ok": true
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "float_md_create",
+   "sql": "CREATE TABLE fmd(a FLOAT(7,4)) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Warning",
+     1681,
+     "Specifying number of digits for floating point data types is deprecated and will be removed in a future release."
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 1.68,
+   "errno_ok": true
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "float_md_show",
+   "sql": "SHOW CREATE TABLE fmd",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "fmd",
+     "CREATE TABLE `fmd` (\n  `a` float(7,4) DEFAULT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "fmd",
+     "CREATE TABLE `fmd` (\n  `a` float(7,4) DEFAULT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.39,
+   "rows_ok": true
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "float_md_ins",
+   "sql": "INSERT INTO fmd VALUES (999.00009),(999.99994),(-999.9999)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 3,
+   "duration_ms": 0.33,
+   "errno_ok": true
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "float_md_read",
+   "sql": "SELECT a, CAST(a AS CHAR) FROM fmd ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     -999.9999,
+     "-999.9999"
+    ],
+    [
+     999.0001,
+     "999.0001"
+    ],
+    [
+     999.9999,
+     "999.9999"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     -999.9999,
+     "-999.9999"
+    ],
+    [
+     999.0001,
+     "999.0001"
+    ],
+    [
+     999.9999,
+     "999.9999"
+    ]
+   ],
+   "columns": [
+    "a",
+    "CAST(a AS CHAR)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.24,
+   "rows_ok": true
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "float_md_bad",
+   "sql": "CREATE TABLE fbad(a FLOAT(4,7)) ENGINE=InnoDB",
+   "expect_errno": 1427,
+   "expect_rows": null,
+   "errno": 1427,
+   "message": "For float(M,D), double(M,D) or decimal(M,D), M must be >= D (column 'a').",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Warning",
+     1681,
+     "Specifying number of digits for floating point data types is deprecated and will be removed in a future release."
+    ],
+    [
+     "Error",
+     1427,
+     "For float(M,D), double(M,D) or decimal(M,D), M must be >= D (column 'a')."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.21,
+   "errno_ok": true
+  }
+ ]
+}

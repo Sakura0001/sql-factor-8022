@@ -1,0 +1,490 @@
+{
+ "id": "15.7-LOAD-INDEX-INTO-CACHE",
+ "name": "LOAD INDEX INTO CACHE",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.8.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/load-index.html",
+   "topic": "LOAD INDEX INTO CACHE tbl_index_list [, tbl_index_list] ...；tbl_index_list: tbl_name [PARTITION (partition_list)] [{INDEX|KEY} (index_name [, ...])] [IGNORE LEAVES]；把表索引预加载到 CACHE INDEX 指定的缓存或默认 key cache；仅适用于 MyISAM 表（含分区表，但 MySQL 8.0 仅 InnoDB/NDB 支持原生分区）；IGNORE LEAVES 只预加载非叶节点且要求表所有索引块大小相同；实现会预加载表的全部索引（指定单个索引无实际区分）；分区语法 PARTITION(ALL) 与省略等价"
+  },
+  {
+   "section": "15.7.8.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/cache-index.html",
+   "topic": "CACHE INDEX 为 MyISAM 表指定 key cache"
+  },
+  {
+   "section": "26.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/partitioning-overview.html",
+   "topic": "MySQL 8.0 分区支持：仅 InnoDB 与 NDB（MyISAM 不支持原生分区）"
+  }
+ ],
+ "syntax": "LOAD INDEX INTO CACHE tbl_index_list [, tbl_index_list] ...；tbl_index_list: tbl_name [PARTITION (partition_name [, partition_name] ... | ALL)] [{INDEX | KEY} (index_name [, index_name] ...)] [IGNORE LEAVES]。仅 MyISAM。",
+ "optional_items": [
+  {
+   "item": "多个 tbl_index_list",
+   "meaning": "一次预加载多个表",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.8.5"
+  },
+  {
+   "item": "PARTITION (partition_list | ALL)",
+   "meaning": "为 MyISAM 分区表预加载指定/全部分区的索引",
+   "range": "8.0.22 中 MyISAM 无法建分区表（1178），InnoDB 分区表可解析但返回不支持 preload_keys 的 note",
+   "version": "8.0.22",
+   "source": "15.7.8.5"
+  },
+  {
+   "item": "{INDEX | KEY} (index_name [, ...])",
+   "meaning": "指定要预加载的索引名；文档指出实现会预加载全部索引",
+   "range": "8.0.22 实测 KEY/INDEX 与空列表均可",
+   "version": "8.0.22",
+   "source": "15.7.8.5"
+  },
+  {
+   "item": "IGNORE LEAVES",
+   "meaning": "只预加载非叶节点；要求表所有索引块大小相同",
+   "range": "8.0.22 实测 MyISAM 单索引成功",
+   "version": "8.0.22",
+   "source": "15.7.8.5"
+  },
+  {
+   "item": "输出列 Table/Op/Msg_type/Msg_text",
+   "meaning": "每表/索引一行结果；Msg_type 可为 status/note/Error，Msg_text 为 OK/Operation failed/错误信息",
+   "range": "表/键不存在时语句本身 errno=0，错误体现在结果行",
+   "version": "8.0.22",
+   "source": "15.7.8.5"
+  }
+ ],
+ "branches": [
+  {
+   "form": "LOAD INDEX INTO CACHE tbl_name",
+   "subject": "MyISAM 索引预加载",
+   "preconditions": [
+    "表为 MyISAM",
+    "root 连接"
+   ],
+   "setup": [
+    "CREATE TABLE d.m1(a INT, KEY k(a)) ENGINE=MyISAM",
+    "CREATE TABLE d.m2(a INT, KEY k(a)) ENGINE=MyISAM"
+   ],
+   "action": "LOAD INDEX INTO CACHE m1",
+   "variations": [
+    {
+     "axis": "IGNORE LEAVES",
+     "replace": "LOAD INDEX INTO CACHE m1 IGNORE LEAVES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "指定索引",
+     "replace": "LOAD INDEX INTO CACHE m1 KEY (k) / m1 INDEX (k)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空索引列表",
+     "replace": "LOAD INDEX INTO CACHE m1 KEY () 成功",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多表",
+     "replace": "LOAD INDEX INTO CACHE m1, m2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "库限定",
+     "replace": "LOAD INDEX INTO CACHE d.m1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "无索引 MyISAM 表",
+     "replace": "LOAD INDEX INTO CACHE t2（成功）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "结果行 Table=d.m1, Op=preload_keys, Msg_type=status, Msg_text=OK",
+    "多表返回多行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/flush2.json",
+     "seq": [
+      50,
+      51,
+      52,
+      53,
+      55,
+      56,
+      68
+     ],
+     "proves": "MyISAM 表的 LOAD INDEX INTO CACHE 返回 status OK；IGNORE LEAVES、KEY/INDEX、空列表、多表、库限定均成功"
+    },
+    {
+     "run": "work/evidence/G1/admin.json",
+     "seq": [
+      107
+     ],
+     "proves": "无索引的 MyISAM 表也返回 OK"
+    }
+   ],
+   "unknown": [
+    "未验证索引是否真正进入 key cache（无直接观测手段）"
+   ],
+   "branch_id": "15.7-LOAD-INDEX-INTO-CACHE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "LOAD INDEX INTO CACHE 不存在的表/键",
+   "subject": "错误结果行（语句不报 SQL 错误）",
+   "preconditions": [
+    "表或索引名不存在"
+   ],
+   "setup": [
+    "CREATE TABLE d.m1(a INT, KEY k(a)) ENGINE=MyISAM"
+   ],
+   "action": "LOAD INDEX INTO CACHE m1 KEY (nosuch)",
+   "variations": [
+    {
+     "axis": "不存在的键",
+     "replace": "结果两行：Error Key 'nosuch' doesn't exist in table 'm1' + status Operation failed；语句 errno=0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不存在的表",
+     "replace": "LOAD INDEX INTO CACHE nosuchtable：Error Table 'd.nosuchtable' doesn't exist + Operation failed；errno=0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不存在的分区表",
+     "replace": "LOAD INDEX INTO CACHE pm PARTITION (p0)：Error Table 'd.pm' doesn't exist + Operation failed",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误体现在结果集而非 SQL errno",
+    "结果第二行 status Operation failed"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/flush2.json",
+     "seq": [
+      54,
+      57,
+      66
+     ],
+     "proves": "不存在的键/表/分区表均返回 Error 结果行与 status Operation failed，语句本身 errno=0"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-LOAD-INDEX-INTO-CACHE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "非 MyISAM 引擎（InnoDB/分区 InnoDB）",
+   "subject": "引擎限制",
+   "preconditions": [
+    "InnoDB 表（含分区）"
+   ],
+   "setup": [
+    "CREATE TABLE d.t1(a INT) ENGINE=InnoDB",
+    "CREATE TABLE d.ipm(a INT, KEY k(a)) ENGINE=InnoDB PARTITION BY HASH(a) PARTITIONS 2"
+   ],
+   "action": "LOAD INDEX INTO CACHE t1",
+   "variations": [
+    {
+     "axis": "分区 InnoDB",
+     "replace": "LOAD INDEX INTO CACHE ipm / ipm PARTITION (p0) / PARTITION (ALL) 均返回 note doesn't support preload_keys",
+     "kind": "单因素"
+    },
+    {
+     "axis": "混合引擎多表",
+     "replace": "LOAD INDEX INTO CACHE m1, ipm：m1 OK，ipm note",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "InnoDB 返回 Msg_type=note，不报 SQL 错误"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/flush2.json",
+     "seq": [
+      55,
+      58,
+      59,
+      60,
+      61,
+      62
+     ],
+     "proves": "InnoDB 普通/分区表及 PARTITION 子句均返回 note 'The storage engine for the table doesn't support preload_keys'；混合多表逐表给出 status/note"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-LOAD-INDEX-INTO-CACHE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "LOAD INDEX INTO CACHE ... PARTITION",
+   "subject": "分区子句与 MyISAM 分区不可用",
+   "preconditions": [
+    "分区子句只对分区表有效",
+    "MySQL 8.0 仅 InnoDB/NDB 支持原生分区，MyISAM 建分区表失败"
+   ],
+   "setup": [
+    "CREATE TABLE d.m1(a INT, KEY k(a)) ENGINE=MyISAM",
+    "CREATE TABLE d.ipm(a INT, KEY k(a)) ENGINE=InnoDB PARTITION BY HASH(a) PARTITIONS 2"
+   ],
+   "action": "LOAD INDEX INTO CACHE m1 PARTITION (p0)",
+   "variations": [
+    {
+     "axis": "非分区 MyISAM",
+     "replace": "对 m1 用 PARTITION (p0)/(ALL)/(nosuch) 均返回 Error 'Partition management on a not partitioned table is not possible' + Operation failed",
+     "kind": "单因素"
+    },
+    {
+     "axis": "MyISAM 分区表",
+     "replace": "CREATE TABLE ... ENGINE=MyISAM PARTITION BY HASH ... 在 8.0.22 报 1178 The storage engine for the table doesn't support native partitioning",
+     "kind": "版本/引擎边界"
+    },
+    {
+     "axis": "InnoDB 分区表",
+     "replace": "PARTITION 语法解析成功但返回不支持 preload_keys 的 note",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "分区子句语法与错误输出",
+    "8.0.22 无法构造真正可用的 MyISAM 分区预加载场景"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/flush2.json",
+     "seq": [
+      8,
+      63,
+      64,
+      65
+     ],
+     "proves": "InnoDB 分区表创建成功；对非分区 MyISAM 使用 PARTITION 返回 Error 'Partition management on a not partitioned table is not possible'"
+    },
+    {
+     "run": "work/evidence/G1/admin.json",
+     "seq": [
+      11
+     ],
+     "proves": "CREATE TABLE ... ENGINE=MyISAM PARTITION BY HASH 在 8.0.22 报 1178，MyISAM 不支持原生分区"
+    }
+   ],
+   "unknown": [
+    "手册所述 MyISAM 分区表预加载在 8.0.22 无法构造有效正例（MyISAM 不支持原生分区）"
+   ],
+   "branch_id": "15.7-LOAD-INDEX-INTO-CACHE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "语法边界：缺表名/重复表",
+   "subject": "语法错误",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "USE d"
+   ],
+   "action": "LOAD INDEX INTO CACHE",
+   "variations": [
+    {
+     "axis": "缺表名",
+     "replace": "报 1064",
+     "kind": "负例"
+    },
+    {
+     "axis": "重复表",
+     "replace": "LOAD INDEX INTO CACHE m1 IGNORE LEAVES, m1 报 1066 Not unique table/alias: 'm1'",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "1064/1066"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/flush2.json",
+     "seq": [
+      67,
+      69
+     ],
+     "proves": "缺表名报 1064；同一表在逗号列表重复出现报 1066 Not unique table/alias"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-LOAD-INDEX-INTO-CACHE#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "CACHE INDEX 配合与权限",
+   "subject": "前置/环境",
+   "preconditions": [
+    "可先用 CACHE INDEX 为表指定 key cache；权限模型"
+   ],
+   "setup": [],
+   "action": "LOAD INDEX INTO CACHE（配合 CACHE INDEX）",
+   "variations": [
+    {
+     "axis": "指定缓存",
+     "replace": "CACHE INDEX m1 IN cache1 后 LOAD INDEX INTO CACHE m1（未执行）",
+     "kind": "未执行"
+    },
+    {
+     "axis": "默认缓存",
+     "replace": "未指定缓存时进入默认 key cache（本批即此情况）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限不足",
+     "replace": "未测",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "索引进入哪个 key cache、权限错误码"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "本批未创建命名 key cache 做 CACHE INDEX 配合验证；权限分支未测"
+   ],
+   "branch_id": "15.7-LOAD-INDEX-INTO-CACHE#B6",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "引擎",
+   "normal": [
+    "MyISAM",
+    "InnoDB（note）"
+   ],
+   "boundary": [
+    "无索引 MyISAM",
+    "分区 InnoDB"
+   ],
+   "abnormal": [
+    "MyISAM 分区表无法创建（1178）"
+   ],
+   "note": "仅 MyISAM 实际预加载"
+  },
+  {
+   "axis": "表/索引存在性",
+   "normal": [
+    "存在表与索引"
+   ],
+   "boundary": [
+    "不存在表名/索引名（结果行 Error，errno=0）"
+   ],
+   "abnormal": [
+    "缺表名（1064）",
+    "重复表（1066）"
+   ],
+   "note": "错误体现在结果集"
+  },
+  {
+   "axis": "索引指定",
+   "normal": [
+    "省略",
+    "KEY (k)",
+    "INDEX (k)"
+   ],
+   "boundary": [
+    "KEY () 空列表"
+   ],
+   "abnormal": [
+    "不存在的索引名（结果行 Error）"
+   ],
+   "note": "实现预加载全部索引"
+  },
+  {
+   "axis": "选项",
+   "normal": [
+    "无",
+    "IGNORE LEAVES"
+   ],
+   "boundary": [
+    "PARTITION (p0/p1/ALL)",
+    "多表"
+   ],
+   "abnormal": [
+    "对非分区表用 PARTITION（结果行 Error）"
+   ],
+   "note": "IGNORE LEAVES 需统一块大小"
+  },
+  {
+   "axis": "版本",
+   "normal": [
+    "8.0.22 语法"
+   ],
+   "boundary": [
+    "MySQL 8.0 仅 InnoDB/NDB 支持原生分区，手册中 MyISAM 分区表场景不可用"
+   ],
+   "abnormal": [],
+   "note": "重要版本/引擎限制"
+  }
+ ],
+ "combinable": [
+  "与 CACHE INDEX、SHOW STATUS LIKE 'Key_blocks_%' 等 key cache 状态、MyISAM 表组合",
+  "与 partition 子句、多表列表组合"
+ ],
+ "exclusive": [
+  "只对 MyISAM 有效，InnoDB 只返回 note",
+  "错误情况返回结果行而非 SQL 错误（errno=0）",
+  "缺表名 1064、重复表 1066",
+  "MySQL 8.0 中 MyISAM 不能建分区表，故手册的 MyISAM 分区预加载无法在 8.0.22 构造"
+ ],
+ "version_limits": [
+  "8.0.22 实测：MyISAM 预加载、IGNORE LEAVES、KEY/INDEX、多表、错误结果行、InnoDB note、PARTITION 语法解析均符合手册",
+  "MySQL 8.0 仅 InnoDB 与 NDB 支持原生分区；8.0.22 实测 MyISAM 分区表创建报 1178，因此手册中引用 MyISAM 分区表（LOAD INDEX ... PARTITION 正例）在 8.0.22 不可构造",
+  "手册该页仍描述 MyISAM 分区表，属滚动/历史文本；按 8.0.22 环境判定不可用"
+ ],
+ "exclusions": [
+  {
+   "feature": "MyISAM 分区表（LOAD INDEX INTO CACHE ... PARTITION 的正例前提）",
+   "introduced": "MySQL 8.0 起仅 InnoDB/NDB 支持原生分区（MyISAM 分区支持被移除）",
+   "source": "load-index.html / MySQL 8.0 Partitioning",
+   "note": "8.0.22 实测 CREATE TABLE ... ENGINE=MyISAM PARTITION BY ... 报 1178；手册 LOAD INDEX 页仍提 MyISAM 分区表"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/flush2.json",
+   "work/evidence/G1/admin.json"
+  ],
+  "notes": "已验证 MyISAM 成功/错误结果行、IGNORE LEAVES、KEY/INDEX、多表、InnoDB note、PARTITION 语法与非分区报错、MyISAM 分区不可创建；未测实际 key cache 命中与 CACHE INDEX 配合、权限"
+ },
+ "omissions": [
+  "未验证索引确实进入 key cache（无直接观测）",
+  "未使用 CACHE INDEX 指定命名缓存",
+  "未验证 IGNORE LEAVES 块大小不一致时的失败",
+  "未测权限不足"
+ ],
+ "next": [
+  "用 CACHE INDEX 指定命名缓存后 LOAD INDEX 并查 Key_blocks 状态",
+  "构造块大小不一致的 MyISAM 表测试 IGNORE LEAVES 失败",
+  "用受限账户验证权限"
+ ],
+ "notes_for_integrator": "①LOAD INDEX INTO CACHE 的表/键不存在不是 SQL 错误（errno=0），而是结果集里的 Error + Operation failed，写断言要读 Msg_type/Msg_text；②InnoDB 表返回 note 不支持 preload_keys；③MySQL 8.0 仅 InnoDB/NDB 支持原生分区，8.0.22 中 MyISAM 分区表建表报 1178，手册的分区 MyISAM 正例无法构造，应作为版本/引擎限制记录；④PARTITION 子句在非分区表上报结果行错误。",
+ "card": {
+  "form": "LOAD INDEX INTO CACHE tbl_name [[INDEX|KEY] (index_name ...)] [IGNORE LEAVES] [PARTITION (...)]",
+  "aliases": "LOAD INDEX",
+  "axes": "引擎=MyISAM|InnoDB|分区 InnoDB|MyISAM 分区（不可建）；对象=存在表与索引|不存在的表|不存在的索引；索引指定=省略|KEY/INDEX|空列表；选项=IGNORE LEAVES|多表|PARTITION；错误=结果行 Error（errno=0）|缺表名 1064|重复表 1066",
+  "variants": "在 MyISAM 表执行基本、IGNORE LEAVES、KEY/INDEX、空列表、多表；改为不存在的表/键观察结果行 Error；改为 InnoDB 普通/分区表观察 note；加 PARTITION 到非分区 MyISAM 与 InnoDB 分区表观察结果；尝试建 MyISAM 分区表观察 1178；删除表名观察 1064、重复表观察 1066",
+  "check": "结果集 Table/Op/Msg_type/Msg_text、SQL errno（表/键错误仍为 0）、错误 1064/1066/1178、InnoDB note",
+  "limits": "仅 MyISAM 实际预加载；错误通过结果行表达；MyISAM 在 8.0 不支持原生分区；缺表名 1064、重复表 1066；IGNORE LEAVES 需统一块大小"
+ }
+}

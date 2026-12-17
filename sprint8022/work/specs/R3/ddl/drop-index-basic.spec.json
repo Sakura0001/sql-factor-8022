@@ -1,0 +1,25 @@
+{
+ "label": "R3 content DDL DROP INDEX basic: drop ordinary index, data unchanged, syntax/context negatives, object errors, PRIMARY quoting",
+ "connect": {"autocommit": true},
+ "steps": [
+  {"label": "setup.db", "sql": "CREATE DATABASE r3di1", "expect_errno": 0},
+  {"label": "setup.use", "sql": "USE r3di1", "expect_errno": 0},
+  {"label": "setup.table", "sql": "CREATE TABLE t(id INT PRIMARY KEY, a INT, b VARCHAR(20), c INT, KEY idx_a(a), UNIQUE KEY uq_b(b)) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "setup.rows", "sql": "INSERT INTO t VALUES (1,10,'x',100),(2,20,'y',200)", "expect_errno": 0},
+  {"label": "pre.statistics", "sql": "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='r3di1' AND TABLE_NAME='t' AND INDEX_NAME='idx_a'", "expect_errno": 0, "expect_rows": [[1]]},
+  {"label": "action.drop", "sql": "DROP INDEX idx_a ON t", "expect_errno": 0},
+  {"label": "post.statistics", "sql": "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='r3di1' AND TABLE_NAME='t' AND INDEX_NAME='idx_a'", "expect_errno": 0, "expect_rows": [[0]]},
+  {"label": "post.rows", "sql": "SELECT COUNT(*) FROM t", "expect_errno": 0, "expect_rows": [[2]]},
+  {"label": "post.other_index", "sql": "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='r3di1' AND TABLE_NAME='t' AND INDEX_NAME='uq_b'", "expect_errno": 0, "expect_rows": [[1]]},
+  {"label": "negative.missing_index", "sql": "DROP INDEX nosuch ON t", "expect_errno": 1091},
+  {"label": "negative.missing_table", "sql": "DROP INDEX idx_a ON nosuch", "expect_errno": 1146},
+  {"label": "setup.view", "sql": "CREATE VIEW v AS SELECT a FROM t", "expect_errno": 0},
+  {"label": "negative.view", "sql": "DROP INDEX idx_a ON v", "expect_errno": 1347},
+  {"label": "negative.omit_on", "sql": "DROP INDEX idx_a", "expect_errno": 1064},
+  {"label": "negative.if_exists", "sql": "DROP INDEX IF EXISTS idx_a ON t", "expect_errno": 1064},
+  {"label": "negative.primary_unquoted", "sql": "DROP INDEX PRIMARY ON t", "expect_errno": 1064},
+  {"label": "action.primary_quoted", "sql": "DROP INDEX `PRIMARY` ON t", "expect_errno": 0},
+  {"label": "post.primary_not_null", "sql": "SELECT IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='r3di1' AND TABLE_NAME='t' AND COLUMN_NAME='id'", "expect_errno": 0, "expect_rows": [["NO"]]},
+  {"label": "post.primary_gone", "sql": "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='r3di1' AND TABLE_NAME='t' AND INDEX_NAME='PRIMARY'", "expect_errno": 0, "expect_rows": [[0]]}
+ ]
+}

@@ -1,0 +1,712 @@
+{
+ "id": "15.1-CREATE-SPATIAL-REFERENCE-SYSTEM",
+ "name": "CREATE SPATIAL REFERENCE SYSTEM",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.1.19",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-spatial-reference-system.html",
+   "topic": "两种语句形态（CREATE OR REPLACE / CREATE [IF NOT EXISTS]）、srs_attribute 四项及顺序任意且不可重复、NAME 与 DEFINITION 必需、SRID 唯一性与保留区间、NAME 与 ORGANIZATION 不能为空或首尾空白、字符串不能含控制字符、各属性长度上限（NAME 80 / DEFINITION 4096 / ORGANIZATION 256 / DESCRIPTION 2048）、GEOGCS 必须含两个 AXIS 子句、定义不能含换行、投影方法与必需参数表、需要 SUPER 权限、通过 ST_SPATIAL_REFERENCE_SYSTEMS 与 ST_GEOMETRY_COLUMNS 观察"
+  }
+ ],
+ "syntax": "CREATE OR REPLACE SPATIAL REFERENCE SYSTEM srid srs_attribute ...；或 CREATE SPATIAL REFERENCE SYSTEM [IF NOT EXISTS] srid srs_attribute ...；srs_attribute: {NAME 'srs_name' | DEFINITION 'definition' | ORGANIZATION 'org_name' IDENTIFIED BY org_id | DESCRIPTION 'description'}；srid 与 org_id 为 32 位无符号整数；属性顺序任意但每个属性只能出现一次",
+ "optional_items": [
+  {
+   "item": "OR REPLACE",
+   "meaning": "替换同 SRID 的已有定义；若该 SRID 被某个表的列使用且定义发生变化则报错",
+   "range": "与 IF NOT EXISTS 互斥（两种语句形态）",
+   "version": "8.0.22",
+   "source": "15.1.19"
+  },
+  {
+   "item": "IF NOT EXISTS",
+   "meaning": "同 SRID 已存在时忽略新定义并给警告",
+   "range": "与 OR REPLACE 互斥",
+   "version": "8.0.22",
+   "source": "15.1.19"
+  },
+  {
+   "item": "NAME 'srs_name'",
+   "meaning": "SRS 名称，必填且全局唯一",
+   "range": "最长 80 字符；不能为空或首尾带空白",
+   "version": "8.0.22",
+   "source": "15.1.19"
+  },
+  {
+   "item": "DEFINITION 'definition'",
+   "meaning": "WKT 定义，必填；不能含换行；GEOGCS 必须含两个 AXIS 子句",
+   "range": "最长 4096 字符",
+   "version": "8.0.22",
+   "source": "15.1.19"
+  },
+  {
+   "item": "ORGANIZATION 'org_name' IDENTIFIED BY org_id",
+   "meaning": "组织名与组织内编号；组合必须唯一",
+   "range": "组织名最长 256 字符；org_id 为 32 位无符号整数",
+   "version": "8.0.22",
+   "source": "15.1.19"
+  },
+  {
+   "item": "DESCRIPTION 'description'",
+   "meaning": "描述",
+   "range": "最长 2048 字符",
+   "version": "8.0.22",
+   "source": "15.1.19"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE SPATIAL REFERENCE SYSTEM srid NAME '...' DEFINITION '<WKT>'（最小形式）",
+   "subject": "SRID 100000 的自定义 SRS",
+   "preconditions": [
+    "需要 SUPER 权限",
+    "使用自定义 SRID，避开系统保留区间",
+    "定义必须是单行 WKT"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "SELECT COUNT(*) FROM information_schema.ST_SPATIAL_REFERENCE_SYSTEMS"
+   ],
+   "action": "CREATE SPATIAL REFERENCE SYSTEM 100000 NAME 'test srs 100000' DEFINITION 'GEOGCS[...]'",
+   "variations": [
+    {
+     "axis": "属性",
+     "replace": "加 ORGANIZATION 'TESTORG' IDENTIFIED BY 100001 与 DESCRIPTION",
+     "kind": "单因素"
+    },
+    {
+     "axis": "属性顺序",
+     "replace": "DEFINITION / DESCRIPTION / NAME 顺序书写",
+     "kind": "单因素"
+    },
+    {
+     "axis": "SRID",
+     "replace": "4294967295（32 位无符号最大值）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "information_schema.ST_SPATIAL_REFERENCE_SYSTEMS 的 SRS_ID / SRS_NAME / ORGANIZATION / ORGANIZATION_COORDSYS_ID / DEFINITION / DESCRIPTION",
+    "属性顺序是否影响结果",
+    "定义文本是否原样保存"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-spatial-reference-system.json",
+     "seq": [
+      4,
+      5,
+      6,
+      12,
+      13,
+      16,
+      24,
+      25
+     ],
+     "proves": "最小形式创建成功并落入 ST_SPATIAL_REFERENCE_SYSTEMS；ORGANIZATION 与 DESCRIPTION 落到对应列；属性顺序任意；SRID 4294967295 可创建"
+    }
+   ],
+   "unknown": [
+    "投影方法与必需参数表（Table 15.7/15.8）未逐项验证"
+   ],
+   "branch_id": "15.1-CREATE-SPATIAL-REFERENCE-SYSTEM#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "存在性策略：重名 SRID、IF NOT EXISTS、OR REPLACE",
+   "subject": "SRID 100000 / 100001 / 100004",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE SPATIAL REFERENCE SYSTEM 100000 NAME 'dup' DEFINITION 'GEOGCS[...]'",
+   "variations": [
+    {
+     "axis": "策略",
+     "replace": "CREATE SPATIAL REFERENCE SYSTEM IF NOT EXISTS 100000 ...",
+     "kind": "单因素"
+    },
+    {
+     "axis": "策略",
+     "replace": "CREATE OR REPLACE SPATIAL REFERENCE SYSTEM 100000 ...",
+     "kind": "单因素"
+    },
+    {
+     "axis": "策略",
+     "replace": "OR REPLACE 与 IF NOT EXISTS 同时写",
+     "kind": "负例（1064）"
+    },
+    {
+     "axis": "唯一性",
+     "replace": "不同 SRID 但同名 NAME",
+     "kind": "负例（1062）"
+    },
+    {
+     "axis": "唯一性",
+     "replace": "不同 SRID 但相同 ORGANIZATION + IDENTIFIED BY",
+     "kind": "负例（1062）"
+    }
+   ],
+   "observe": [
+    "重名 SRID 的 errno",
+    "IF NOT EXISTS 的警告码与原定义是否保持不变",
+    "OR REPLACE 后名称是否被替换",
+    "NAME 与组织组合唯一性的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-spatial-reference-system.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      44,
+      14,
+      15
+     ],
+     "proves": "重名 SRID 报 3712；IF NOT EXISTS 给 Warning 3713 且原名称不变；OR REPLACE 成功替换名称；两者同时写报 1064；NAME 重复与组织组合重复都报 1062"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-CREATE-SPATIAL-REFERENCE-SYSTEM#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "IF NOT EXISTS 对已存在 SRID 100000 不替换原定义，读回 SRS_NAME=test srs 100000",
+     "OR REPLACE 后 SRID 100000 的 SRS_NAME 变为 replaced srs"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-spatial-reference-system.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/B/create-spatial-reference-system.json",
+      "seq": 10
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-spatial-reference-system.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/B/create-spatial-reference-system.json",
+      "seq": 11
+     }
+    ],
+    "basis": "B/create-spatial-reference-system.json#8 是目标 SRID 100000 的 IF NOT EXISTS，#9 读同一 SRID 的 SRS_NAME 显式 test srs 100000（原定义未变）；#10 OR REPLACE，#11 读同一 SRID 显式 replaced srs。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "OR REPLACE 与已被列引用的 SRID",
+   "subject": "SRID 100001 与表 geo_t.g",
+   "preconditions": [
+    "同 B1",
+    "先建带 SRID 属性的几何列"
+   ],
+   "setup": [
+    "CREATE TABLE geo_t(g GEOMETRY NOT NULL SRID 100001) ENGINE=InnoDB"
+   ],
+   "action": "CREATE OR REPLACE SPATIAL REFERENCE SYSTEM 100001 NAME 'replaced org srs' DEFINITION '<与原定义相同的 WKT>'",
+   "variations": [
+    {
+     "axis": "定义",
+     "replace": "OR REPLACE 时给出与原定义不同的 WKT",
+     "kind": "负例（3716）"
+    },
+    {
+     "axis": "删除",
+     "replace": "DROP SPATIAL REFERENCE SYSTEM 100001",
+     "kind": "负例（3716）"
+    },
+    {
+     "axis": "引用",
+     "replace": "对未被引用的 SRID 做 OR REPLACE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "定义不变只改 NAME 时是否成功",
+    "定义变化时是否报 3716",
+    "DROP 被引用 SRID 是否报 3716",
+    "information_schema.ST_GEOMETRY_COLUMNS 中的引用记录"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-spatial-reference-system.json",
+     "seq": [
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      47
+     ],
+     "proves": "列已引用该 SRID 时，OR REPLACE 保持 DEFINITION 不变只改 NAME 可以成功；DEFINITION 变化时报 3716 且定义保持原值；未被引用的 SRID 可自由替换；DROP 被引用 SRID 报 3716"
+    },
+    {
+     "run": "work/evidence/R2/ddl/create-spatial-reference-system.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "R2 隔离实例最小复测：列已引用 SRID 100001 时，OR REPLACE 保持 DEFINITION 不变只改 NAME 成功；DEFINITION 变化报 3716 且名称/定义保持原值；ST_GEOMETRY_COLUMNS 期望行确认引用；未引用 SRID 100004 可替换；DROP 被引用 SRID 报 3716。"
+    }
+   ],
+   "unknown": [
+    "手册称“SRID 被列使用时 OR REPLACE 一律报错”，实测在定义不变时可以通过；该细化差异需主模型复核"
+   ],
+   "branch_id": "15.1-CREATE-SPATIAL-REFERENCE-SYSTEM#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "列已引用 SRID 100001 时，OR REPLACE 保持 DEFINITION 不变仅改 NAME 创建成功（expect_errno=0）",
+     "DEFINITION 变化时 OR REPLACE 报 3716，且 SRS_NAME 保持原值（期望行匹配）",
+     "information_schema.ST_GEOMETRY_COLUMNS 记录 geo_t.g 引用 SRS_ID=100001（期望行匹配）",
+     "未被列引用的 SRID 100004 可自由 OR REPLACE，名称读回匹配",
+     "DROP 被列引用的 SRID 100001 报 3716"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/ddl/create-spatial-reference-system.json",
+      "seq": 6
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/ddl/create-spatial-reference-system.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-spatial-reference-system.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-spatial-reference-system.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-spatial-reference-system.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-spatial-reference-system.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-spatial-reference-system.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-spatial-reference-system.json",
+      "seq": 12
+     }
+    ],
+    "basis": "R2 新运行 create-spatial-reference-system 第 6 步为目标语句，显式 expect_errno=0；7/12 显式 3716，8/9/11 显式期望行证明名称保持、引用记录与未引用替换，10 显式 0。",
+    "reviewed": "r2-highfreq-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "SRID 取值范围与保留区间",
+   "subject": "SRID 0 / 100 / 4294967296 / -1",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE SPATIAL REFERENCE SYSTEM 0 NAME 'zero' DEFINITION 'GEOGCS[...]'",
+   "variations": [
+    {
+     "axis": "SRID",
+     "replace": "保留区间内的 100",
+     "kind": "边界（Warning 3715）"
+    },
+    {
+     "axis": "SRID",
+     "replace": "4294967296（超出 32 位无符号）",
+     "kind": "负例（1690）"
+    },
+    {
+     "axis": "SRID",
+     "replace": "-1",
+     "kind": "负例（1064）"
+    }
+   ],
+   "observe": [
+    "SRID 0 的 errno",
+    "保留区间是否只给警告仍可创建",
+    "越界与负数的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-spatial-reference-system.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      26
+     ],
+     "proves": "SRID 0 报 3714；保留区间内的 100 给 Warning 3715 且创建成功；4294967296 报 1690；负数报 1064"
+    }
+   ],
+   "unknown": [
+    "[60000000, 69999999] 与 [2000000000, 2147483647] 两个保留区间未单独验证"
+   ],
+   "branch_id": "15.1-CREATE-SPATIAL-REFERENCE-SYSTEM#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "属性负例：缺失、重复、空值、空白、长度、换行、非法 WKT",
+   "subject": "SRID 100005..100020",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE SPATIAL REFERENCE SYSTEM 100006 DEFINITION 'GEOGCS[...]'",
+   "variations": [
+    {
+     "axis": "缺失",
+     "replace": "缺 NAME / 缺 DEFINITION",
+     "kind": "负例（3708）"
+    },
+    {
+     "axis": "重复",
+     "replace": "NAME 写两次",
+     "kind": "负例（3709）"
+    },
+    {
+     "axis": "空值",
+     "replace": "NAME '' / NAME ' lead' / NAME 'trail '",
+     "kind": "负例（3710）"
+    },
+    {
+     "axis": "组织",
+     "replace": "ORGANIZATION ''",
+     "kind": "负例（3711）"
+    },
+    {
+     "axis": "长度",
+     "replace": "NAME 80/81 字符、DESCRIPTION 2048/2049 字符",
+     "kind": "边界（81 与 2049 报 3718）"
+    },
+    {
+     "axis": "定义",
+     "replace": "定义含换行 / 非法 WKT / GEOGCS 缺 AXIS 子句",
+     "kind": "负例（1525 / 3517 / 3517）"
+    }
+   ],
+   "observe": [
+    "各分支的 errno 与消息",
+    "边界值（80、2048）是否可创建",
+    "失败后 ST_SPATIAL_REFERENCE_SYSTEMS 中是否残留"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-spatial-reference-system.json",
+     "seq": [
+      17,
+      18,
+      19,
+      27,
+      28,
+      29,
+      35,
+      30,
+      31,
+      36,
+      37,
+      32,
+      33,
+      34,
+      48,
+      49
+     ],
+     "proves": "缺属性 3708、重复属性 3709、空或首尾空白名称 3710、空组织名 3711；NAME 80 字符与 DESCRIPTION 2048 字符可创建，81 与 2049 报 3718；定义含换行 1525、非法 WKT 与缺 AXIS 子句都报 3517；失败分支均无残留"
+    }
+   ],
+   "unknown": [
+    "DEFINITION 4096 与 ORGANIZATION 256 边界已由 B2 验证（4096/256 成功、4097/257 报 3718）",
+    "投影方法与必需参数表未逐项验证"
+   ],
+   "branch_id": "15.1-CREATE-SPATIAL-REFERENCE-SYSTEM#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-spatial-reference-system.json",
+      "seq": 18
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-spatial-reference-system.json",
+      "seq": 18
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "属性负例：缺失、重复、空值、空白、长度、换行、非法 WKT；动作：CREATE SPATIAL REFERENCE SYSTEM 100006 DEFINITION 'GEOGCS[...]'"
+    ]
+   }
+  },
+  {
+   "form": "自定义 SRS 与几何列的配合",
+   "subject": "geo_t.g 列与写入",
+   "preconditions": [
+    "同 B1",
+    "列声明 SRID 属性（8.0.13 起）"
+   ],
+   "setup": [
+    "CREATE TABLE geo_t(g GEOMETRY NOT NULL SRID 100001) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO geo_t(g) VALUES (ST_GeomFromText('POINT(1 1)',100001))",
+   "variations": [
+    {
+     "axis": "SRID",
+     "replace": "写入 SRID 不匹配的几何值",
+     "kind": "负例（3643）"
+    },
+    {
+     "axis": "列",
+     "replace": "列不声明 SRID 属性",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "匹配 SRID 的写入是否成功",
+    "不匹配时的 errno",
+    "ST_GEOMETRY_COLUMNS 是否记录该列"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-spatial-reference-system.json",
+     "seq": [
+      38,
+      45,
+      46,
+      42
+     ],
+     "proves": "SRID 匹配时写入成功；不匹配时报 3643；ST_GEOMETRY_COLUMNS 记录该列与 SRS_ID"
+    }
+   ],
+   "unknown": [
+    "自定义 SRS 上的空间索引与查询计划未测"
+   ],
+   "branch_id": "15.1-CREATE-SPATIAL-REFERENCE-SYSTEM#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "CREATE SPATIAL REFERENCE SYSTEM ... DEFINITION 4096 / ORGANIZATION 256 字符边界",
+   "subject": "SRID 100100..100103 的自定义 SRS",
+   "preconditions": [
+    "需要 SUPER 权限",
+    "WKT 为单行合法 GEOGCS 定义"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE SPATIAL REFERENCE SYSTEM 100100 NAME 'def 4096' DEFINITION 'GEOGCS[\"Test SRS\",DATUM[\"WGS 1984\",SPHEROID[\"WGS 84\",6378137,298.257223563]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.017453292519943278],AXIS[\"Lat\",NORTH],AXIS[\"Lon\",EAST]]                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      '",
+   "variations": [
+    {
+     "axis": "DEFINITION 长度",
+     "replace": "DEFINITION 补到 4097 字符",
+     "kind": "负例（3718）"
+    },
+    {
+     "axis": "ORGANIZATION 长度",
+     "replace": "ORGANIZATION 256 字符与 257 字符",
+     "kind": "边界（257 报 3718）"
+    }
+   ],
+   "observe": [
+    "创建 errno",
+    "INFORMATION_SCHEMA.ST_SPATIAL_REFERENCE_SYSTEMS 中的 SRS_ID/SRS_NAME/ORGANIZATION"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/admin-objects.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "DEFINITION 4096 字符创建成功、4097 字符报 3718（最大 4096）；ORGANIZATION 256 字符创建成功、257 字符报 3718（最大 256）；INFORMATION_SCHEMA 可查到 100100 与 100102 的名称/组织"
+    }
+   ],
+   "unknown": [
+    "DEFINITION 用多字节字符时的字符计数与 WKT 语义校验未测"
+   ],
+   "branch_id": "15.1-CREATE-SPATIAL-REFERENCE-SYSTEM#B7",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "策略",
+   "normal": [
+    "新建",
+    "IF NOT EXISTS",
+    "OR REPLACE"
+   ],
+   "boundary": [
+    "定义不变只改 NAME 的 OR REPLACE"
+   ],
+   "abnormal": [
+    "重名 SRID（3712）",
+    "OR REPLACE 与 IF NOT EXISTS 同写（1064）"
+   ],
+   "note": "两种语句形态互斥"
+  },
+  {
+   "axis": "SRID",
+   "normal": [
+    "自定义区间值"
+   ],
+   "boundary": [
+    "0（3714）",
+    "保留区间（Warning 3715）",
+    "4294967295"
+   ],
+   "abnormal": [
+    "4294967296（1690）",
+    "负数（1064）"
+   ],
+   "note": "保留区间 [0,32767]、[60000000,69999999]、[2000000000,2147483647]"
+  },
+  {
+   "axis": "属性",
+   "normal": [
+    "NAME+DEFINITION",
+    "加 ORGANIZATION/IDENTIFIED BY",
+    "加 DESCRIPTION"
+   ],
+   "boundary": [
+    "属性顺序任意",
+    "NAME 80 / DESCRIPTION 2048 字符"
+   ],
+   "abnormal": [
+    "缺属性（3708）",
+    "重复属性（3709）",
+    "空或首尾空白（3710/3711）",
+    "超长（3718）"
+   ],
+   "note": "NAME 与组织组合各自唯一"
+  },
+  {
+   "axis": "定义",
+   "normal": [
+    "含两个 AXIS 的 GEOGCS"
+   ],
+   "boundary": [
+    "AXIS 顺序决定经纬度顺序"
+   ],
+   "abnormal": [
+    "含换行（1525）",
+    "非法 WKT（3517）",
+    "GEOGCS 缺 AXIS（3517）"
+   ],
+   "note": "定义必须单行"
+  },
+  {
+   "axis": "引用关系",
+   "normal": [
+    "未被引用",
+    "被列引用"
+   ],
+   "boundary": [
+    "定义不变的 OR REPLACE"
+   ],
+   "abnormal": [
+    "定义变化的 OR REPLACE（3716）",
+    "DROP 被引用 SRID（3716）"
+   ],
+   "note": "用 ST_GEOMETRY_COLUMNS 定位引用列"
+  }
+ ],
+ "combinable": [
+  "可与 DROP SPATIAL REFERENCE SYSTEM、information_schema.ST_SPATIAL_REFERENCE_SYSTEMS / ST_GEOMETRY_COLUMNS 组合",
+  "可与几何列的 SRID 属性、空间索引、ST_GeomFromText 组合"
+ ],
+ "exclusive": [
+  "OR REPLACE 与 IF NOT EXISTS 互斥（语法层）",
+  "NAME 与 DEFINITION 必需",
+  "每个属性只能出现一次",
+  "SRID 0 不可用",
+  "定义不能含换行"
+ ],
+ "version_limits": [
+  "手册未标注 8.0.23+ 专属语法项",
+  "SRID 为 32 位无符号整数",
+  "NAME 80 / DEFINITION 4096 / ORGANIZATION 256 / DESCRIPTION 2048 字符上限",
+  "保留区间内创建只给警告",
+  "需要 SUPER 权限"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/B/create-spatial-reference-system.json",
+   "work/evidence/B2/admin-objects.json"
+  ],
+  "notes": "覆盖最小形式、属性组合与顺序、存在性三种策略、SRID 范围与保留区间、属性负例与长度边界、被列引用时的 OR REPLACE 与 DROP；DEFINITION 4096 与 ORGANIZATION 256 边界未测；投影方法表未逐项验证 B2 新增：DEFINITION 4096/4097 与 ORGANIZATION 256/257 长度边界。"
+ },
+ "omissions": [
+  "投影方法与必需参数表未逐项验证",
+  "自定义 SRS 上的空间索引未测",
+  "另两个保留区间未单独验证",
+  "多字节字符的长度计数与 WKT 细节校验未测"
+ ],
+ "next": [
+  "逐项验证投影方法表与必需参数",
+  "补自定义 SRS 上的空间索引与查询计划",
+  "补保留区间 [60000000,69999999]、[2000000000,2147483647]"
+ ],
+ "notes_for_integrator": "手册与实测的细化差异：15.1.19 称 SRID 被列使用时 OR REPLACE 一律报 3716，实测在 DEFINITION 不变、只改 NAME/其他属性时可以通过；建议在合并时保留该 unknown B2 补充：DEFINITION 4096 成功、4097 报 3718；ORGANIZATION 256 成功、257 报 3718。",
+ "card": {
+  "form": "CREATE [OR REPLACE] SPATIAL REFERENCE SYSTEM [IF NOT EXISTS] srid NAME 'n' DEFINITION '<WKT>' [ORGANIZATION 'o' IDENTIFIED BY id] [DESCRIPTION 'd']",
+  "aliases": "-",
+  "axes": "策略=新建|IF NOT EXISTS|OR REPLACE|重名 SRID；属性=NAME|DEFINITION|ORGANIZATION+ID|DESCRIPTION|缺失|重复；SRID=自定义|0|保留区间|32 位上限|越界|负数；定义=合法 WKT|含换行|非法 WKT|缺 AXIS；引用=未被引用|被列引用；长度=边界内|超上限；定义长度=4096 字符|4097 字符；组织长度=256 字符|257 字符",
+  "variants": "比较新 SRID 与重名保护；替换未引用与已被空间列引用的自定义定义（定义变与不变各一次）；把 SRID 换成 0、保留区间与越界值对照；把 NAME/DEFINITION/ORGANIZATION 换成空、首尾空白、超长与含换行对照错误码；DEFINITION 取 4096 与 4097 字符对照 3718；ORGANIZATION 取 256 与 257 字符对照 3718",
+  "check": "核对 information_schema.ST_SPATIAL_REFERENCE_SYSTEMS 的 SRID/名称/组织/定义/描述、ST_GEOMETRY_COLUMNS 的引用、警告码与错误码、失败后是否残留；新增核对 INFORMATION_SCHEMA.ST_SPATIAL_REFERENCE_SYSTEMS 中边界长度 SRS 的创建与 3718",
+  "limits": "OR REPLACE 与 IF NOT EXISTS 互斥；NAME 与 DEFINITION 必需且属性不可重复；SRID 0 不可用、保留区间只给警告；定义必须单行且 GEOGCS 需两个 AXIS；需要 SUPER 权限；DEFINITION 最大 4096 字符、ORGANIZATION 最大 256 字符，超出报 3718（8.0.22 实测）"
+ }
+}

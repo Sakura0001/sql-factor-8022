@@ -1,0 +1,836 @@
+{
+ "id": "13-VARBINARY",
+ "name": "VARBINARY",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 4,
+ "manual": [
+  {
+   "section": "13.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/string-type-syntax.html",
+   "topic": "字符串类型语法：CHAR/VARCHAR/BINARY/VARBINARY/BLOB/TEXT/ENUM/SET 的写法、字符长度与字节长度的区别、CHARACTER SET/COLLATE、CHARACTER SET binary 的转换、BINARY 属性自 8.0.17 起弃用、ASCII/UNICODE 自 8.0.28 起弃用"
+  },
+  {
+   "section": "13.3.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/char.html",
+   "topic": "CHAR 与 VARCHAR 的存储与读回差异、尾部空格处理、超长截断与严格模式、PAD_CHAR_TO_FULL_LENGTH、排序规则的 pad 属性"
+  },
+  {
+   "section": "13.3.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/binary-varbinary.html",
+   "topic": "BINARY/VARBINARY 的字节语义、0x00 补齐与不剥离、比较与唯一键、与 CHAR BINARY 的区别"
+  },
+  {
+   "section": "12.3.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/charset-column.html",
+   "topic": "列字符集与排序规则的推导规则"
+  },
+  {
+   "section": "12.8.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/charset-binary-collations.html",
+   "topic": "binary 字符集的 binary 排序规则与 _bin 排序规则的区别"
+  },
+  {
+   "section": "12.10.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/charset-unicode-sets.html",
+   "topic": "UCA 9.0.0 及以上排序规则的 NO PAD 属性"
+  },
+  {
+   "section": "28.3.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-collations-table.html",
+   "topic": "INFORMATION_SCHEMA.COLLATIONS 的 PAD_ATTRIBUTE 列"
+  },
+  {
+   "section": "10.4.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/column-count-limit.html",
+   "topic": "行大小上限 65535 字节与列数限制"
+  },
+  {
+   "section": "15.1.20.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/silent-column-changes.html",
+   "topic": "建表时 MySQL 可能静默改变列类型"
+  },
+  {
+   "section": "13.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/other-vendor-data-types.html",
+   "topic": "CHARACTER VARYING、LONG VARCHAR 等其他厂商类型映射"
+  },
+  {
+   "section": "7.1.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/sql-mode.html",
+   "topic": "PAD_CHAR_TO_FULL_LENGTH 与严格模式"
+  },
+  {
+   "section": "14.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/cast-functions.html",
+   "topic": "CAST(expr AS BINARY[(N)]) 在二进制字符串上的补齐语义"
+  }
+ ],
+ "syntax": "VARBINARY(M)；M 必填，为最大字节长度，范围 0..65535（受行大小 65535 字节限制）。列使用 binary 字符集与排序规则，比较与排序按字节数值。写入不补齐、读回不剥离，所有字节都参与比较、排序与 DISTINCT。VARCHAR(M) CHARACTER SET binary 会变成 VARBINARY(M)。",
+ "optional_items": [
+  {
+   "item": "(M)",
+   "meaning": "最大字节长度（必填）",
+   "range": "0..65535；省略报 1064；65535 在单列表中报 1118 行大小超限",
+   "version": "8.0.22",
+   "source": "13.3.1 / 13.3.3 / 10.4.7"
+  },
+  {
+   "item": "无 CHARACTER SET / COLLATE / BINARY 属性",
+   "meaning": "VARBINARY 不接受这些属性",
+   "range": "写 CHARACTER SET 或 BINARY 属性报 1064",
+   "version": "8.0.22",
+   "source": "13.3.3 / 实测"
+  },
+  {
+   "item": "DEFAULT / NOT NULL / 索引",
+   "meaning": "列级约束；索引前缀可选",
+   "range": "见 13.6、13.3.3",
+   "version": "8.0.22",
+   "source": "13.3.3 / 13.6"
+  }
+ ],
+ "branches": [
+  {
+   "form": "VARBINARY(4)",
+   "subject": "表 v4 的列 a",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "读回用 HEX(a) 与 OCTET_LENGTH(a)"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE v4(a VARBINARY(4)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO v4 VALUES (X'41'),('a '),('a\\0'),(X'41424344'),(X''),(NULL)",
+   "variations": [
+    {
+     "axis": "读回",
+     "replace": "OCTET_LENGTH(a) 与 LENGTH(a)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "a = 'a'、a = 'a '、a = 'a\\0'、a = 'a\\0\\0' 的比较",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类型",
+     "replace": "同一批输入写入 BINARY(4) 对照补齐",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "短值是否被补齐（不应补齐）",
+    "读回是否保留全部字节",
+    "空字节串与 NULL 的 COUNT 差",
+    "与短字面量比较的结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/varbinary.json",
+     "seq": [
+      4,
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "VARBINARY(4) 写入 X'41'、'a '、'a\\0'、X'41424344'、X''、NULL 后 HEX 分别为 41、6120、6100、41424344、空串，OCTET_LENGTH 与 LENGTH 都等于实际字节数（1/2/2/4/0），不补齐；COUNT(*)=6、COUNT(a)=5、a=X'' 的行数为 1"
+    },
+    {
+     "run": "work/evidence/A/binary.json",
+     "seq": [
+      11,
+      12
+     ],
+     "proves": "对照：同样的 X'41'、'a '、'a\\0' 写入 BINARY(4) 后 HEX 为 41000000、61200000、61000000，OCTET_LENGTH 恒为 4"
+    },
+    {
+     "run": "work/evidence/R1/A/binary-varbinary-formal.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "独立复测显式断言（VARBINARY(4) 对照）：写 X'41'、'a '、'a\\0'、X'41424344'、X''、NULL 后 HEX 为 41、6120、6100、41424344、空串、NULL，不补齐；HEX=6100 行 a='a\\0' 为 1、a='a\\0\\0' 为 0、a='a' 为 0；HEX=6120 行 a='a ' 为 1；NULL 行比较为 NULL。"
+    }
+   ],
+   "unknown": [
+    "VARBINARY 不补齐也不剥离，比较按实际字节精确匹配；与 BINARY(4) 的补齐行为不要互相外推"
+   ],
+   "branch_id": "13-VARBINARY#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "VARBINARY(4) 不补齐，HEX 41/6120/6100/41424344/空串与 NULL 读回",
+     "HEX=6100 对 a='a\\0' 为1、对 a='a\\0\\0' 为0、a='a' 为0；NULL 比较为 NULL"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/varbinary.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R1/A/binary-varbinary-formal.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R1/A/binary-varbinary-formal.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R1/A/binary-varbinary-formal.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R1/A/binary-varbinary-formal.json",
+      "seq": 15
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/A/binary-varbinary-formal.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R1/A/binary-varbinary-formal.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R1/A/binary-varbinary-formal.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R1/A/binary-varbinary-formal.json",
+      "seq": 15
+     }
+    ],
+    "basis": "R1-A 独立复测对 VARBINARY(4) 的比较、NULL 与长度有显式 expect_rows；与 BINARY 的补齐行为分开，不外推。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "VARBINARY 省略 M / VARBINARY(0) / VARBINARY(255) / VARBINARY(65535)",
+   "subject": "表 v0、vz、v255、v65 的列 a",
+   "preconditions": [
+    "同一实例内分别建表"
+   ],
+   "setup": [
+    "CREATE TABLE vz(a VARBINARY(0)) ENGINE=InnoDB",
+    "CREATE TABLE v255(a VARBINARY(255)) ENGINE=InnoDB"
+   ],
+   "action": "CREATE TABLE v65(a VARBINARY(65535)) ENGINE=InnoDB",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "VARBINARY（省略 M）",
+     "kind": "负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO vz VALUES (X''),(NULL)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO vz VALUES ('a')",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "省略 M 的错误码（1064）",
+    "VARBINARY(65535) 的错误码（1118 行大小）",
+    "VARBINARY(0) 可存的值",
+    "VARBINARY(255) 的元数据"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/varbinary.json",
+     "seq": [
+      3,
+      5,
+      6,
+      7,
+      8,
+      17,
+      18,
+      19,
+      36
+     ],
+     "proves": "省略 M 报 1064；VARBINARY(65535) 报 1118 Row size too large；VARBINARY(0) 只能存空字节串与 NULL，写入 'a' 报 1406；VARBINARY(255) 的 CHARACTER_MAXIMUM_LENGTH 与 CHARACTER_OCTET_LENGTH 都是 255"
+    }
+   ],
+   "unknown": [
+    "13.3.1 给出的 65535 上限是行大小约束下的理论值；实测单列 VARBINARY(65535) 直接报 1118，需要改用 BLOB 类类型"
+   ],
+   "branch_id": "13-VARBINARY#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "VARBINARY 超长（严格 / 非严格）",
+   "subject": "表 v4 的列 a",
+   "preconditions": [
+    "先默认严格模式，再 sql_mode=''"
+   ],
+   "setup": [
+    "CREATE TABLE v4(a VARBINARY(4)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO v4 VALUES (X'4142434445')",
+   "variations": [
+    {
+     "axis": "语境",
+     "replace": "sql_mode='' 后重放",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "写入恰好 4 字节",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "严格模式的错误码（1406）",
+    "非严格模式的警告码（1265）与截断结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/varbinary.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "严格模式下 5 字节写入 VARBINARY(4) 报 1406；非严格模式截断为 41424344 并给 1265 警告"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-VARBINARY#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "VARBINARY 的比较、排序、去重与唯一键",
+   "subject": "表 v4、vu 的列 a",
+   "preconditions": [
+    "记录 HEX 与比较结果"
+   ],
+   "setup": [
+    "CREATE TABLE vu(a VARBINARY(3), UNIQUE KEY(a)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO vu VALUES ('a'),('a\\0'),('a ')",
+   "variations": [
+    {
+     "axis": "读回",
+     "replace": "ORDER BY a 与 COUNT(DISTINCT a)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "a = X'41'、a = 'a'、a = 'a ' 的比较",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类型",
+     "replace": "同样三个值写入 BINARY(3) 唯一索引对照",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "三个值是否都被接受（不补齐则互不相同）",
+    "去重结果",
+    "排序顺序",
+    "与 BINARY 唯一键冲突的差异"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/varbinary.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "VARBINARY(3) 唯一索引上 'a'、'a\\0'、'a ' 三行都插入成功（HEX 61、6100、6120），与 BINARY(3) 的 1062 形成对照；COUNT(DISTINCT a)=5；排序为空串 < 41 < 41424344 < 6100 < 6120；a='a' 与 a='a ' 对 6100/6120 行的比较结果不同"
+    },
+    {
+     "run": "work/evidence/A/binary.json",
+     "seq": [
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "对照：BINARY(3) 唯一索引上 'a' 与 'a\\0' 冲突报 1062"
+    },
+    {
+     "run": "work/evidence/R1/A/binary-varbinary-formal.json",
+     "seq": [
+      12,
+      13
+     ],
+     "proves": "VARBINARY(4) 对照：同一批值中 HEX 6100 对 a='a\\0' 为 1、对 a='a\\0\\0' 为 0、对 a='a' 为 0；NULL 比较为 NULL。该结果不能从 BINARY 的右补行为外推。"
+    },
+    {
+     "run": "work/evidence/R2/types/varbinary-unique.json",
+     "seq": [
+      4,
+      5,
+      6
+     ],
+     "proves": "R2 独立复测：VARBINARY(3) 唯一索引接受 HEX 61、6100、6120 三行并显式读回；再写 a 报 1062，证明不补零使三值互不冲突。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-VARBINARY#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "VARBINARY(3) 唯一索引接受三行：'a'（HEX 61，长度 1）、'a\\0'（HEX 6100，长度 2）、'a '（HEX 6120，长度 2；第三项有尾空格）",
+     "三行均插入成功；再写入 'a'（HEX 61）报 1062 Duplicate entry 'a'"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/types/varbinary-unique.json",
+      "seq": 4
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types/varbinary-unique.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/types/varbinary-unique.json",
+      "seq": 6
+     }
+    ],
+    "basis": "R2 最小复测在真实 8.0.22 隔离实例上显式断言行集与 1062；保留旧 varbinary.json 与本轮 R1 比较证据。 R5 同步 S1 口径：用 HEX 61/6100/6120 与长度 1/2/2 表达，第三项尾空格明确。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "VARBINARY 不接受字符集属性；索引前缀与 CAST",
+   "subject": "表 cs、ba、vi 的列 a",
+   "preconditions": [
+    "同一实例内分别建表"
+   ],
+   "setup": [
+    "CREATE TABLE vi(a VARBINARY(10), KEY(a(4))) ENGINE=InnoDB"
+   ],
+   "action": "CREATE TABLE cs(a VARBINARY(4) CHARACTER SET utf8mb4) ENGINE=InnoDB",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "VARBINARY(4) BINARY",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "VARCHAR(4) CHARACTER SET binary（对照）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "HEX(CAST(a AS CHAR)) 与 HEX(a)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "在 VARBINARY(10) 上建 KEY(a(4)) 前缀索引",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "CHARACTER SET 与 BINARY 属性是否报 1064",
+    "VARCHAR CHARACTER SET binary 是否变成 VARBINARY",
+    "CAST 到 CHAR 是否改变字节",
+    "前缀索引排序"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/varbinary.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35
+     ],
+     "proves": "VARBINARY(4) CHARACTER SET utf8mb4 与 VARBINARY(4) BINARY 都报 1064 语法错误；VARBINARY(10) 上可建 KEY(a(4)) 前缀索引并按字节排序；HEX(CAST(a AS CHAR)) 与 HEX(a) 相同"
+    },
+    {
+     "run": "work/evidence/A/varchar.json",
+     "seq": [
+      44,
+      45
+     ],
+     "proves": "对照：VARCHAR(4) CHARACTER SET binary 变成 varbinary(4)"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-VARBINARY#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "VARBINARY 的 LOAD DATA、CAST AS BINARY 与 LONG VARBINARY 别名",
+   "subject": "表 lvb(a VARBINARY(16))、lg(b LONG VARBINARY)",
+   "preconditions": [
+    "server 端 LOAD DATA，文件 one.txt 内容 a\\n"
+   ],
+   "setup": [
+    "CREATE TABLE lvb(v VARBINARY(16))",
+    "CREATE TABLE lg(a LONG VARCHAR, b LONG VARBINARY, c LONG)"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/one.txt' INTO TABLE lvb",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "CREATE TABLE lg(b LONG VARBINARY) 后查 information_schema",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表达式",
+     "replace": "SELECT HEX(CAST('ab' AS BINARY(4))), OCTET_LENGTH(CAST('ab' AS BINARY(4))), OCTET_LENGTH(CAST('ab' AS BINARY))",
+     "kind": "边界"
+    },
+    {
+     "axis": "读回",
+     "replace": "SELECT HEX(v), OCTET_LENGTH(v) FROM lvb",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "LOAD 'a' 进 VARBINARY(16) 得 61、OCTET_LENGTH=1（不补齐）",
+    "LONG VARBINARY 映射为 mediumblob",
+    "CAST('ab' AS BINARY(4)) 得 4 字节、CAST('ab' AS BINARY) 得 2 字节"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/string-deep2.json",
+     "seq": [
+      31,
+      32,
+      33
+     ],
+     "proves": "seq 31 建 VARBINARY(16)；seq 32 LOAD one.txt；seq 33 HEX=61、OCTET_LENGTH=1；补充证据 string-deep seq 11-12 显示 LONG VARBINARY→mediumblob、seq 9 显示 CAST AS BINARY(4) 补齐到 4 字节"
+    },
+    {
+     "run": "work/evidence/A/string-deep.json",
+     "seq": [
+      9,
+      11,
+      12
+     ],
+     "proves": "string-deep seq 9：CAST('ab' AS BINARY(4)) 为 4 字节、CAST('ab' AS BINARY) 为 2 字节；seq 11-12：LONG VARBINARY 映射为 mediumblob"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-VARBINARY#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "VARBINARY(10) 全列普通索引 KEY(a)",
+   "subject": "表 vif 的列 a 与索引 a",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE vif(a VARBINARY(10), KEY(a)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO vif VALUES ('a'),('a\\0'),('a ')",
+   "variations": [
+    {
+     "axis": "元数据",
+     "replace": "查 information_schema.statistics 的 SUB_PART",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "ORDER BY a 按字节排序",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "全列普通索引 KEY(a) 可建且 SUB_PART=NULL（全列而非前缀）、NON_UNIQUE=1",
+    "'a'、'a\\0'、'a ' 三行均可插入，读回 HEX 为 61、6100、6120"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/binary/varbinary-facts.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "R4 新运行建 vif(a VARBINARY(10), KEY(a))，写入三行；第 15 步显式 expect_rows 读回 61、6100、6120；第 16 步显式断言 statistics 中 COLUMN_NAME=a、SUB_PART=NULL、NON_UNIQUE=1。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-VARBINARY#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "VARBINARY(10) 全列普通索引 KEY(a) 可建，statistics.SUB_PART=NULL（非前缀）",
+     "'a'、'a\\0'、'a ' 三行均可插入，读回 HEX 61/6100/6120"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R4/binary/varbinary-facts.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R4/binary/varbinary-facts.json",
+      "seq": 16
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R4/binary/varbinary-facts.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R4/binary/varbinary-facts.json",
+      "seq": 16
+     }
+    ],
+    "basis": "R4 隔离 8.0.22 新运行对同一表 vif 的全列索引元数据与读回都有显式 expect_rows；旧候选 V11 未测，KEY(a(4)) 前缀索引 A/varbinary.json#28-30 是不同条件，不能互替。",
+    "reviewed": "R4-binary",
+    "source": "review"
+   }
+  },
+  {
+   "form": "VARBINARY 生成列 VIRTUAL 与 STORED",
+   "subject": "表 gvv、gvs 的列 a 与生成列 g",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE gvv(a VARBINARY(4), g VARBINARY(4) GENERATED ALWAYS AS (a) VIRTUAL) ENGINE=InnoDB",
+    "CREATE TABLE gvs(a VARBINARY(4), g VARBINARY(4) GENERATED ALWAYS AS (a) STORED) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO gvv(a) VALUES ('a')",
+   "variations": [
+    {
+     "axis": "生成列存储",
+     "replace": "同一写入到 STORED 表 gvs",
+     "kind": "单因素"
+    },
+    {
+     "axis": "元数据",
+     "replace": "查 information_schema.columns 的 EXTRA 与 GENERATION_EXPRESSION",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "VIRTUAL 生成列 g 读回 HEX=61、OCTET_LENGTH=1",
+    "STORED 生成列 g 读回 HEX=61、OCTET_LENGTH=1",
+    "EXTRA 区分 VIRTUAL GENERATED 与 STORED GENERATED，GENERATION_EXPRESSION=`a`"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/binary/varbinary-facts.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "R4 新运行分别建 VIRTUAL 表 gvv 与 STORED 表 gvs，写入 ('a')；第 21/22 步显式 expect_rows 读回两表均为 HEX(a)=61、HEX(g)=61、OCTET_LENGTH(g)=1；第 23 步显式断言 EXTRA 为 VIRTUAL GENERATED / STORED GENERATED 且 GENERATION_EXPRESSION=`a`。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-VARBINARY#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "VARBINARY(4) 的 VIRTUAL 生成列 g 读回 HEX=61、长度 1",
+     "VARBINARY(4) 的 STORED 生成列 g 读回 HEX=61、长度 1",
+     "information_schema 的 EXTRA 区分 VIRTUAL GENERATED 与 STORED GENERATED"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R4/binary/varbinary-facts.json",
+      "seq": 21
+     },
+     {
+      "run": "work/evidence/R4/binary/varbinary-facts.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R4/binary/varbinary-facts.json",
+      "seq": 23
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R4/binary/varbinary-facts.json",
+      "seq": 21
+     },
+     {
+      "run": "work/evidence/R4/binary/varbinary-facts.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R4/binary/varbinary-facts.json",
+      "seq": 23
+     }
+    ],
+    "basis": "R4 隔离 8.0.22 新运行对 VIRTUAL 与 STORED 两表分别有显式 expect_rows，并用 information_schema 的 EXTRA 区分；旧候选 V16 的 work omissions 只说明未测，不能由 combinable 代替实测。",
+    "reviewed": "R4-binary",
+    "source": "review"
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "VARBINARY(4)",
+    "VARBINARY(255)",
+    "VARCHAR CHARACTER SET binary"
+   ],
+   "boundary": [
+    "VARBINARY(0)",
+    "VARBINARY(65535)"
+   ],
+   "abnormal": [
+    "省略 M",
+    "CHARACTER SET 属性",
+    "BINARY 属性"
+   ],
+   "note": "M 必填；列固定 binary 字符集，不接受字符集属性"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "X'41'",
+    "'a '",
+    "'a\\0'",
+    "X'41424344'",
+    "X''",
+    "NULL"
+   ],
+   "boundary": [
+    "恰好 M 字节",
+    "M+1 字节"
+   ],
+   "abnormal": [
+    "VARBINARY(0) 写 'a'",
+    "超长字节串"
+   ],
+   "note": "写入不补齐、读回不剥离"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "HEX(a)",
+    "OCTET_LENGTH(a)",
+    "LENGTH(a)",
+    "a IS NULL",
+    "COUNT(a)",
+    "ORDER BY a",
+    "COUNT(DISTINCT a)"
+   ],
+   "boundary": [
+    "与短字面量比较",
+    "CAST(a AS CHAR)",
+    "前缀索引"
+   ],
+   "abnormal": [
+    "直接读原始字节可能触发驱动解码问题"
+   ],
+   "note": "所有字节参与比较、排序与去重"
+  },
+  {
+   "axis": "语境",
+   "normal": [
+    "严格模式",
+    "非严格模式"
+   ],
+   "boundary": [
+    "唯一索引",
+    "前缀索引"
+   ],
+   "abnormal": [
+    "与 BINARY 唯一键行为不同"
+   ],
+   "note": "不补齐所以仅尾部字节不同的值互不冲突"
+  }
+ ],
+ "combinable": [
+  "可与 PRIMARY KEY / UNIQUE / 索引（含前缀索引）、DEFAULT、CHECK、生成列组合",
+  "可与 BINARY/BLOB 相互比较（都按字节）",
+  "可作为二进制函数结果的存储列"
+ ],
+ "exclusive": [
+  "VARBINARY 与 BINARY 的长度语义不同：前者不补齐、后者补 0x00",
+  "VARBINARY 不接受 CHARACTER SET / COLLATE / BINARY 属性",
+  "与 VARCHAR 的字符长度语义不同，VARBINARY 的 M 是字节"
+ ],
+ "version_limits": [
+  "8.0.22：M 必填，范围 0..65535 且受行大小限制（单列 65535 实测报 1118）",
+  "8.0.22：写入不补齐、读回不剥离",
+  "13.3.1 的 VARCHAR CHARACTER SET binary 转换在 8.0.22 有效"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/A/varbinary.json",
+   "work/evidence/A/binary.json",
+   "work/evidence/A/varchar.json",
+   "work/evidence/A/string-deep2.json",
+   "work/evidence/A/string-deep.json"
+  ],
+  "notes": "覆盖声明（省略 M、0、4、255、65535）、不补齐与读回、超长在严格与非严格、比较/排序/去重/唯一键、与 BINARY 的对照、不接受字符集属性、前缀索引与 CAST。手册与实测差异：13.3.1 的 65535 上限在单列表中实测报 1118。 深化：新增 string-deep/string-deep2：VARBINARY 的 LOAD DATA、CAST 与 LONG VARBINARY 别名。"
+ },
+ "omissions": [
+  "未测：VARBINARY 生成列表达式/索引与分区组合（仅简单 VIRTUAL/STORED 生成列已测）、VARBINARY 列作为分区键、长度前缀 1/2 字节的存储差异、唯一前缀索引"
+ ],
+ "next": [
+  "补测 VARBINARY 长度前缀边界（255/256 字节）与唯一前缀索引",
+  "补测 VARBINARY 与 BLOB 的比较与索引前缀要求差异"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：12.8.5 charset-binary-collations.html、10.4.7 column-count-limit.html、15.1.20.7 silent-column-changes.html。 深化：新增 VARBINARY 分支；原 omissions 的 LONG 别名与 LOAD DATA 已补。",
+ "card": {
+  "form": "VARBINARY(M)；VARCHAR(M) CHARACTER SET binary 等价",
+  "aliases": "-",
+  "axes": "声明=0|4|255|65535|省略M|CHARACTER SET属性|BINARY属性；输入=X'41'|'a '|'a\\0'|X'41424344'|X''|NULL|超长；读回=HEX|OCTET_LENGTH|LENGTH|IS NULL|COUNT|ORDER BY|DISTINCT|与字面量比较|CAST AS CHAR；语境=严格|非严格|唯一索引|前缀索引",
+  "variants": "VARBINARY(4) 与 BINARY(4) 写入同一批值对照补齐与字节数；把声明改为 VARBINARY(0) 与 VARBINARY(65535) 观察可存值与 1118；在 VARBINARY(3) 唯一索引上写 'a'、'a\\0'、'a ' 与 BINARY(3) 对照；给 VARBINARY 加 CHARACTER SET 或 BINARY 属性观察 1064；用 LOAD DATA 写入 'a' 到 VARBINARY(16)；建 LONG VARBINARY 列查映射；用 CAST AS BINARY(N) 对照",
+  "check": "记录行数、HEX、OCTET_LENGTH、LENGTH、比较与去重结果、排序顺序、警告与错误码（1406/1265/1118/1064/1062）及是否写入",
+  "limits": "M 必填且为字节长度，范围 0..65535 并受行大小 65535 字节限制；写入不补齐、读回不剥离；所有字节参与比较、排序与去重；不接受 CHARACTER SET / COLLATE / BINARY 属性；LOAD DATA 写 VARBINARY 不补齐（'a'→61/1 字节）；LONG VARBINARY 映射为 mediumblob；与字面量比较按实际字节精确匹配（'a\\0' 为 2 字节，6100 与 'a\\0' 比较为 1、与 'a\\0\\0' 为 0；NULL 比较为 NULL）"
+ }
+}

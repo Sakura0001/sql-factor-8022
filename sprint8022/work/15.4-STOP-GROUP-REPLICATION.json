@@ -1,0 +1,285 @@
+{
+ "id": "15.4-STOP-GROUP-REPLICATION",
+ "name": "STOP GROUP_REPLICATION",
+ "category": "复制",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.4.3.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/stop-group-replication.html",
+   "topic": "STOP GROUP_REPLICATION 语法、立即置 super_read_only=ON、同时停止其它异步通道、清除内存中的分布式恢复凭据、不隐式提交异步通道上的事务、group_replication_components_stop_timeout 的作用与默认值"
+  }
+ ],
+ "syntax": "STOP GROUP_REPLICATION；无任何子句；需要 GROUP_REPLICATION_ADMIN（或已弃用的 SUPER）；执行后成员立即置为 super_read_only=ON，成员上其它异步复制通道也被停止；START GROUP_REPLICATION 语句上给的凭据从内存中清除；与 STOP REPLICA 不同，它不隐式提交异步通道上正在进行的事务；等待各模块停止的时长由 group_replication_components_stop_timeout 控制",
+ "optional_items": [
+  {
+   "item": "（无子句）",
+   "meaning": "该语句不接受任何选项",
+   "range": "带任何额外内容即为语法错误",
+   "version": "8.0.22",
+   "source": "15.4.3.2"
+  },
+  {
+   "item": "group_replication_components_stop_timeout",
+   "meaning": "各模块停止的等待时长",
+   "range": "8.0.27 之前默认 31536000 秒（365 天），8.0.27 起默认 300 秒",
+   "version": "8.0.22（变量随插件提供）",
+   "source": "15.4.3.2"
+  },
+  {
+   "item": "权限",
+   "meaning": "需要 GROUP_REPLICATION_ADMIN（或已弃用 SUPER）",
+   "range": "手册 15.4.3.2；未测权限分支",
+   "version": "8.0.22",
+   "source": "15.4.3.2"
+  },
+  {
+   "item": "异步复制通道事务语义",
+   "meaning": "STOP GROUP_REPLICATION 会停止成员上的其它异步复制通道，但不像 STOP REPLICA 那样隐式提交这些通道上正在进行的事务",
+   "range": "手册 15.4.3.2；未在组复制环境验证",
+   "version": "8.0.22",
+   "source": "15.4.3.2"
+  },
+  {
+   "item": "内存凭据清除",
+   "meaning": "START GROUP_REPLICATION 上指定的用户凭据在 STOP GROUP_REPLICATION 后从内存清除，需重新提供",
+   "range": "手册 15.4.3.2；未在组复制环境验证",
+   "version": "8.0.22",
+   "source": "15.4.3.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "STOP GROUP_REPLICATION",
+   "subject": "未安装组复制插件的实例",
+   "preconditions": [
+    "隔离实例未安装 group_replication 插件"
+   ],
+   "setup": [
+    "SELECT PLUGIN_NAME, PLUGIN_STATUS FROM information_schema.plugins WHERE PLUGIN_NAME LIKE 'group%'"
+   ],
+   "action": "STOP GROUP_REPLICATION",
+   "variations": [
+    {
+     "axis": "写法",
+     "replace": "STOP GROUP_REPLICATION 后附加任何内容（预期 1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "状态",
+     "replace": "组复制未运行时执行",
+     "kind": "边界"
+    },
+    {
+     "axis": "状态",
+     "replace": "组复制运行中执行（需真实组）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno（3092/1064）",
+    "super_read_only 是否被置为 ON",
+    "异步通道是否被停止"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-start-stop-reset.json",
+     "seq": [
+      62,
+      64
+     ],
+     "proves": "未安装插件时 STOP GROUP_REPLICATION 报 3092；plugins 表中没有 group_replication 行"
+    }
+   ],
+   "unknown": [
+    "super_read_only 变化、异步通道停止、凭据清除均未验证（无组复制插件与拓扑）"
+   ],
+   "branch_id": "15.4-STOP-GROUP-REPLICATION#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "STOP GROUP_REPLICATION 与 STOP REPLICA 的差别",
+   "subject": "隐式提交与组复制通道",
+   "preconditions": [
+    "需要已安装插件并处于组内"
+   ],
+   "setup": [
+    "START GROUP_REPLICATION"
+   ],
+   "action": "STOP GROUP_REPLICATION",
+   "variations": [
+    {
+     "axis": "对比",
+     "replace": "同样场景下改用 STOP REPLICA（会隐式提交）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "通道",
+     "replace": "对 group_replication_applier / group_replication_recovery 通道使用 STOP REPLICA",
+     "kind": "单因素"
+    },
+    {
+     "axis": "副作用",
+     "replace": "STOP GROUP_REPLICATION 后检查 super_read_only、异步通道事务是否被隐式提交、内存凭据是否清除",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "事务是否被隐式提交",
+    "组复制通道的 3074 报错",
+    "手册 15.4.3.2：STOP GROUP_REPLICATION 不隐式提交异步通道中正在进行的事务（与 STOP REPLICA 相反）",
+    "手册 15.4.3.2：执行后清除 START GROUP_REPLICATION 时提供的分布式恢复凭据"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未执行：需要真实组；本实例上对组复制通道执行 STOP REPLICA 一律 3074（repl-reset-start-stop.json seq 47-50）",
+    "异步通道事务非隐式提交与凭据清除未在真实组验证"
+   ],
+   "branch_id": "15.4-STOP-GROUP-REPLICATION#B2",
+   "citation": "candidate"
+  },
+  {
+   "form": "等待与超时",
+   "subject": "group_replication_components_stop_timeout",
+   "preconditions": [
+    "插件已安装"
+   ],
+   "setup": [
+    "SELECT @@group_replication_components_stop_timeout"
+   ],
+   "action": "STOP GROUP_REPLICATION",
+   "variations": [
+    {
+     "axis": "超时",
+     "replace": "把超时改小后复测",
+     "kind": "单因素"
+    },
+    {
+     "axis": "超时",
+     "replace": "模块无法正常停止时是否强制关闭",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "语句是否按时返回",
+    "变量默认值（8.0.22 为 31536000）"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未执行：变量随插件提供，本实例读取报 1193（repl-start-stop-reset.json seq 63）"
+   ],
+   "branch_id": "15.4-STOP-GROUP-REPLICATION#B3",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "实例状态",
+   "normal": [
+    "组复制运行中"
+   ],
+   "boundary": [
+    "组复制未运行"
+   ],
+   "abnormal": [
+    "插件未安装（3092）"
+   ],
+   "note": "本实例只能覆盖未安装插件一侧"
+  },
+  {
+   "axis": "写法",
+   "normal": [
+    "裸语句"
+   ],
+   "boundary": [
+    "重复执行"
+   ],
+   "abnormal": [
+    "附加任何子句（预期 1064）"
+   ],
+   "note": "该语句没有可选子句"
+  },
+  {
+   "axis": "副作用",
+   "normal": [
+    "super_read_only=ON",
+    "停止异步通道",
+    "清除内存凭据"
+   ],
+   "boundary": [
+    "不隐式提交异步通道事务"
+   ],
+   "abnormal": [
+    "模块无法停止时的超时行为"
+   ],
+   "note": "与 STOP REPLICA 的隐式提交行为不同"
+  },
+  {
+   "axis": "超时",
+   "normal": [
+    "默认 31536000 秒"
+   ],
+   "boundary": [
+    "改小超时"
+   ],
+   "abnormal": [
+    "变量不可读（1193）"
+   ],
+   "note": "8.0.27 起默认值改为 300 秒"
+  }
+ ],
+ "combinable": [
+  "与 START GROUP_REPLICATION、SET GLOBAL super_read_only、异步通道的 STOP/START REPLICA 组合"
+ ],
+ "exclusive": [
+  "不接受任何子句",
+  "与 STOP REPLICA 不同：不隐式提交异步通道上正在进行的事务"
+ ],
+ "version_limits": [
+  "8.0.22 的 group_replication_components_stop_timeout 默认值为 31536000 秒（8.0.27 起为 300 秒）",
+  "8.0.28 起 gtid_next 非 AUTOMATIC 时禁止执行 STOP GROUP_REPLICATION（8.0.22 无此限制）",
+  "手册 15.4.3.2：STOP GROUP_REPLICATION 不隐式提交异步复制通道上的进行中事务（与 STOP REPLICA 不同）；会清除内存中的分布式恢复凭据",
+  "手册 15.4.3.2：8.0.22 无 gtid_next 非 AUTOMATIC 时的拒绝行为（8.0.28 起才有）；group_replication_components_stop_timeout 默认 31536000 秒（8.0.27 起 300 秒）"
+ ],
+ "exclusions": [
+  {
+   "feature": "gtid_next 非 AUTOMATIC 时拒绝 STOP GROUP_REPLICATION",
+   "introduced": "8.0.28",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/stop-group-replication.html",
+   "note": "8.0.22 无此限制（未实测，按手册标注排除）"
+  },
+  {
+   "feature": "group_replication_components_stop_timeout 默认值 300 秒",
+   "introduced": "8.0.27",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/stop-group-replication.html",
+   "note": "8.0.22 默认 31536000 秒（未实测，插件未安装）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R2/repl-start-stop-reset.json"
+  ],
+  "notes": "只做了语法与错误码层面验证：隔离实例未安装 group_replication 插件，STOP GROUP_REPLICATION 返回 3092。成功路径（super_read_only 置 ON、异步通道停止、凭据清除、超时行为）全部未验证。"
+ },
+ "omissions": [
+  "未测：真实组内停止、super_read_only 变化、异步通道被停止、凭据清除、超时与强制关闭"
+ ],
+ "next": [
+  "在安装插件的隔离实例上补测停止与重启后的凭据行为",
+  "补测附加子句的 1064 负例"
+ ],
+ "notes_for_integrator": "本条目成功路径完全未实测，卡片 limits 需注明。 G2 补充：权限、异步通道事务非隐式提交、内存凭据清除来自手册 15.4.3.2；未执行新的复制测试。",
+ "card": {
+  "form": "STOP GROUP_REPLICATION",
+  "aliases": "-",
+  "axes": "实例状态=组复制运行中|未运行|插件未安装；写法=裸语句|附加子句；副作用=super_read_only置ON|停止异步通道|清除内存凭据|不隐式提交；超时=默认31536000秒|改小|变量不可读",
+  "variants": "在插件未安装的实例上执行观察 3092；与 STOP REPLICA 对照是否隐式提交事务；对组复制通道执行 STOP REPLICA 观察 3074",
+  "check": "记录 errno；读 information_schema.plugins 与 @@super_read_only；核对异步通道线程状态与内存凭据是否被清除",
+  "limits": "需 GROUP_REPLICATION_ADMIN；无任何子句；执行后 super_read_only=ON 并停止其它异步通道；不隐式提交异步通道事务；8.0.22 的组件停止超时默认 31536000 秒；隔离实例未装插件时只能得到 3092"
+ }
+}

@@ -1,0 +1,677 @@
+{
+ "id": "15.7-CHECKSUM-TABLE",
+ "name": "CHECKSUM TABLE",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.3.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/checksum-table.html",
+   "topic": "语法骨架与 QUICK/EXTENDED、默认逐行计算、需要 SELECT 权限、视图返回 NULL 加警告、不存在的表返回 NULL 加警告、读锁、MyISAM CHECKSUM=1 的活校验、校验值依赖行格式与哈希碰撞提醒"
+  }
+ ],
+ "syntax": "CHECKSUM TABLE tbl_name [, tbl_name] ... [QUICK | EXTENDED]。实测补充：① QUICK 与 EXTENDED 互斥（同现 1064）；② 关键字 TABLE 可写成 TABLES；③ 没有 LOCAL / NO_WRITE_TO_BINLOG（1064）；④ 不存在的表与视图返回行且 Checksum 为 NULL，错误体现在 warnings 里而 errno 仍为 0",
+ "optional_items": [
+  {
+   "item": "QUICK",
+   "meaning": "只对 MyISAM CHECKSUM=1 的表返回活校验值",
+   "range": "InnoDB 与未带 CHECKSUM=1 的 MyISAM 返回 NULL",
+   "version": "8.0.22",
+   "source": "15.7.3.3"
+  },
+  {
+   "item": "EXTENDED",
+   "meaning": "逐行读取计算校验值",
+   "range": "所有引擎；与默认行为一致（实测值相同）",
+   "version": "8.0.22",
+   "source": "15.7.3.3"
+  },
+  {
+   "item": "tbl_name [, tbl_name] ...",
+   "meaning": "可多表，逐表一行",
+   "range": "缺失表也返回一行 NULL",
+   "version": "8.0.22",
+   "source": "15.7.3.3"
+  },
+  {
+   "item": "ROW_FORMAT 与校验值",
+   "meaning": "手册：校验值依赖行格式",
+   "range": "8.0.22 实测同数据 MyISAM ROW_FORMAT=FIXED 校验值 3592613818 与 DYNAMIC/COMPRESSED 及 InnoDB 的 2778112221 不同",
+   "version": "8.0.22",
+   "source": "15.7.3.3"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CHECKSUM TABLE t",
+   "subject": "InnoDB 表 t 的校验值",
+   "preconditions": [
+    "d.t 为 InnoDB 且有 100 行"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT, c VARCHAR(20)) ENGINE=InnoDB",
+    "INSERT 100 行"
+   ],
+   "action": "CHECKSUM TABLE t",
+   "variations": [
+    {
+     "axis": "重复",
+     "replace": "连续两次 CHECKSUM TABLE t",
+     "kind": "边界"
+    },
+    {
+     "axis": "数据变更",
+     "replace": "INSERT 一行后再 CHECKSUM",
+     "kind": "单因素"
+    },
+    {
+     "axis": "数据还原",
+     "replace": "DELETE 刚插入的行后再 CHECKSUM",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空操作",
+     "replace": "UPDATE t SET v=v（值未变）后再 CHECKSUM",
+     "kind": "边界"
+    },
+    {
+     "axis": "空表",
+     "replace": "CHECKSUM TABLE emp（空表）",
+     "kind": "边界"
+    },
+    {
+     "axis": "全 NULL",
+     "replace": "CHECKSUM TABLE nl（两行 NULL）",
+     "kind": "边界"
+    },
+    {
+     "axis": "行序",
+     "replace": "同一组行按不同插入顺序建两张表再分别 CHECKSUM",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "返回值是否稳定（两次相同）",
+    "增删后是否变化、删掉后是否回到原值",
+    "值未变的 UPDATE 是否改变校验值",
+    "空表是否为 0、全 NULL 表是否非 0",
+    "插入顺序是否影响校验值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/checksum-table.json",
+     "seq": [
+      30,
+      31,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      45,
+      46,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64
+     ],
+     "proves": "两次调用返回同一值 1073405492；插入一行后变为 1270693564，删除后回到 1073405492；值未变的 UPDATE 不改变校验值；空表返回 0；两行全 NULL 的表返回非 0；插入顺序不同的两张表返回相同值"
+    }
+   ],
+   "unknown": [
+    "大表上逐行计算的性能与 sampling 行为未测"
+   ],
+   "branch_id": "15.7-CHECKSUM-TABLE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "CHECKSUM TABLE t QUICK / EXTENDED",
+   "subject": "QUICK 与 EXTENDED 在不同引擎上的返回",
+   "preconditions": [
+    "d.t InnoDB、d.m MyISAM（无 CHECKSUM=1）、d.mc MyISAM CHECKSUM=1"
+   ],
+   "setup": [],
+   "action": "CHECKSUM TABLE t QUICK",
+   "variations": [
+    {
+     "axis": "引擎",
+     "replace": "CHECKSUM TABLE m QUICK（MyISAM 无 CHECKSUM=1）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "CHECKSUM TABLE mc QUICK（MyISAM CHECKSUM=1）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "选项",
+     "replace": "CHECKSUM TABLE t EXTENDED / m EXTENDED / mc EXTENDED",
+     "kind": "单因素"
+    },
+    {
+     "axis": "活校验",
+     "replace": "UPDATE mc 后分别用 QUICK 与 EXTENDED 读",
+     "kind": "边界"
+    },
+    {
+     "axis": "元数据",
+     "replace": "SELECT TABLE_NAME, CREATE_OPTIONS, CHECKSUM FROM information_schema.TABLES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "互斥",
+     "replace": "CHECKSUM TABLE t QUICK EXTENDED",
+     "kind": "负例"
+    },
+    {
+     "axis": "非法",
+     "replace": "CHECKSUM TABLE t BOGUS / CHECKSUM LOCAL TABLE t / CHECKSUM TABLE（无表名）/ 尾逗号",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "InnoDB 与普通 MyISAM 的 QUICK 是否返回 NULL 且无警告",
+    "MyISAM CHECKSUM=1 的 QUICK 是否与 EXTENDED 值一致",
+    "UPDATE 后活校验是否立即更新",
+    "information_schema.TABLES.CHECKSUM 是否同步",
+    "QUICK+EXTENDED 是否 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/checksum-table.json",
+     "seq": [
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      77,
+      78,
+      79,
+      80
+     ],
+     "proves": "InnoDB 的 QUICK 返回 NULL（无警告）、EXTENDED 与默认同值；未带 CHECKSUM=1 的 MyISAM 的 QUICK 返回 NULL；带 CHECKSUM=1 的 MyISAM 的 QUICK 与 EXTENDED 同值，UPDATE 后两者都立即变为新值 838511527，且 information_schema.TABLES.CHECKSUM 同步为该值"
+    },
+    {
+     "run": "work/evidence/R3/checksum-table.json",
+     "seq": [
+      65,
+      66,
+      67,
+      68,
+      69,
+      70
+     ],
+     "proves": "QUICK EXTENDED 同现报 1064；未知选项、CHECKSUM LOCAL TABLE、无表名、尾逗号都报 1064；CHECKSUM TABLES t 被接受"
+    }
+   ],
+   "unknown": [
+    "MyISAM CHECKSUM=1 表被 myisamchk 外部修改后的活校验一致性未测"
+   ],
+   "branch_id": "15.7-CHECKSUM-TABLE#B2",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/checksum-table.json",
+      "seq": 32
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CHECKSUM TABLE t QUICK / EXTENDED"
+    ]
+   }
+  },
+  {
+   "form": "CHECKSUM TABLE <对象>（对象类型与 NULL 返回）",
+   "subject": "不存在的表、视图、临时表、分区表与其它引擎",
+   "preconditions": [
+    "d.v1 视图、tmp 临时表、d.p 分区表、d.ar ARCHIVE、d.me MEMORY"
+   ],
+   "setup": [],
+   "action": "CHECKSUM TABLE nosuch",
+   "variations": [
+    {
+     "axis": "缺失",
+     "replace": "CHECKSUM TABLE nosuch",
+     "kind": "负例"
+    },
+    {
+     "axis": "视图",
+     "replace": "CHECKSUM TABLE v1",
+     "kind": "负例"
+    },
+    {
+     "axis": "破损视图",
+     "replace": "基表被 DROP 后 CHECKSUM TABLE v1",
+     "kind": "负例"
+    },
+    {
+     "axis": "临时表",
+     "replace": "CHECKSUM TABLE tmp",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分区",
+     "replace": "CHECKSUM TABLE p",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "CHECKSUM TABLE ar（ARCHIVE）/ me（MEMORY）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多表",
+     "replace": "CHECKSUM TABLE t, m, mc（多表逐行）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限定名",
+     "replace": "CHECKSUM TABLE e.t2 与 CHECKSUM TABLE d.t",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "返回值是否为 NULL",
+    "warnings 中是否带 1146 / 1347（errno 仍为 0）",
+    "ARCHIVE 是否返回 0",
+    "多表是否逐表一行",
+    "限定名是否影响返回值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/checksum-table.json",
+     "seq": [
+      41,
+      42,
+      43,
+      44,
+      83,
+      86,
+      40,
+      47,
+      48
+     ],
+     "proves": "不存在的表返回 NULL 且 warnings 含 Error 1146；视图返回 NULL 且 warnings 含 Error 1347；临时表与分区表返回数值；ARCHIVE 返回 0；MEMORY 返回数值；多表逐表一行；库限定名不改变返回值"
+    },
+    {
+     "run": "work/evidence/R3/supp1.json",
+     "seq": [
+      14
+     ],
+     "proves": "基表被 DROP 后 CHECKSUM TABLE v1 仍返回 NULL 加 1347 警告（与普通视图一致）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-CHECKSUM-TABLE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "校验值对表定义与数据的敏感性",
+   "subject": "同数据不同定义的两张表",
+   "preconditions": [
+    "d.t 基准表与若干同数据变体表"
+   ],
+   "setup": [
+    "CREATE TABLE co(v INT, id INT, c VARCHAR(20), PRIMARY KEY(id))",
+    "CREATE TABLE ty(id BIGINT ...)",
+    "CREATE TABLE rf(...) ROW_FORMAT=COMPRESSED",
+    "CREATE TABLE chs(...) DEFAULT CHARSET=latin1",
+    "CREATE TABLE e.t2 LIKE d.t"
+   ],
+   "action": "CHECKSUM TABLE t",
+   "variations": [
+    {
+     "axis": "跨库",
+     "replace": "CHECKSUM TABLE e.t2（同定义同数据，不同库）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列顺序",
+     "replace": "CHECKSUM TABLE co（列顺序不同）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列类型",
+     "replace": "CHECKSUM TABLE ty（INT 改 BIGINT）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行格式",
+     "replace": "CHECKSUM TABLE rf（ROW_FORMAT=COMPRESSED）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "字符集",
+     "replace": "CHECKSUM TABLE chs（DEFAULT CHARSET=latin1）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行格式",
+     "replace": "CHECKSUM TABLE mf（MyISAM ROW_FORMAT=FIXED，与 md/mi 同数据）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行格式",
+     "replace": "CHECKSUM TABLE md（MyISAM ROW_FORMAT=DYNAMIC）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行格式",
+     "replace": "CHECKSUM TABLE mc（MyISAM ROW_FORMAT=COMPRESSED）",
+     "kind": "边界"
+    },
+    {
+     "axis": "引擎",
+     "replace": "CHECKSUM TABLE mi（InnoDB，同数据）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "选项",
+     "replace": "CHECKSUM TABLE mf QUICK / mf EXTENDED",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "跨库同定义是否同值",
+    "列顺序、列类型变化是否改变校验值",
+    "行格式与默认字符集是否改变校验值（手册称校验值依赖行格式）",
+    "同数据 4 行：MyISAM FIXED=3592613818；MyISAM DYNAMIC=2778112221；MyISAM COMPRESSED=2778112221；InnoDB=2778112221",
+    "印证手册“校验值依赖行格式”：FIXED 与 DYNAMIC 不同；本构建下 COMPRESSED 与 DYNAMIC 及 InnoDB 相同",
+    "mf/md 无 CHECKSUM=1，QUICK 返回 NULL；mf EXTENDED 与默认值相同（3592613818）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/checksum-table.json",
+     "seq": [
+      47,
+      49,
+      50,
+      51,
+      52
+     ],
+     "proves": "跨库同定义同数据返回相同值 1073405492；列顺序不同（co）返回 3718021929；列类型 INT→BIGINT（ty）返回 1565591383；ROW_FORMAT=COMPRESSED（rf）与 DEFAULT CHARSET=latin1（chs）都仍返回 1073405492"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch1.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "同数据 MyISAM FIXED 校验值 3592613818 与 DYNAMIC/COMPRESSED/InnoDB 的 2778112221 不同；QUICK 在无 CHECKSUM=1 时 NULL；EXTENDED 与默认相同"
+    }
+   ],
+   "unknown": [
+    "手册称校验值依赖行格式，实测 InnoDB COMPRESSED 行格式不改变校验值；已在 G2 验证：MyISAM FIXED 与 DYNAMIC/COMPRESSED 校验值不同（COMPRESSED 与 DYNAMIC 相同）"
+   ],
+   "branch_id": "15.7-CHECKSUM-TABLE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "锁与并发",
+   "subject": "c2 的 CHECKSUM 在 c1 持写锁时的表现",
+   "preconditions": [
+    "c1、c2 两个连接",
+    "c2 lock_wait_timeout=2"
+   ],
+   "setup": [
+    "LOCK TABLES t WRITE（c1）"
+   ],
+   "action": "CHECKSUM TABLE t",
+   "variations": [
+    {
+     "axis": "锁",
+     "replace": "c1 持写锁时由 c2 执行 CHECKSUM TABLE t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "解锁后",
+     "replace": "c1 UNLOCK TABLES 后 c2 再次 CHECKSUM",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "被阻塞时是否返回 NULL 行且 warnings 含 1205（errno=0）",
+    "解锁后是否恢复原值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/checksum-table.json",
+     "seq": [
+      72,
+      73,
+      74,
+      75,
+      76
+     ],
+     "proves": "c1 持 LOCK TABLES t WRITE 时 c2 的 CHECKSUM TABLE t 返回 NULL 行且 warnings 含 Error 1205 Lock wait timeout exceeded（errno=0）；解锁后恢复为 1073405492"
+    }
+   ],
+   "unknown": [
+    "读锁期间并发 DML 的排队时序未测（probe 串行）"
+   ],
+   "branch_id": "15.7-CHECKSUM-TABLE#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "权限与一致性用途",
+   "subject": "需要 SELECT 权限的校验与备份比对场景",
+   "preconditions": [
+    "非 root 账号只有部分权限"
+   ],
+   "setup": [
+    "CREATE USER u@localhost",
+    "GRANT SELECT ON d.t TO u@localhost"
+   ],
+   "action": "CHECKSUM TABLE t",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "无 SELECT 权限的账号执行 CHECKSUM TABLE t",
+     "kind": "候选"
+    },
+    {
+     "axis": "用途",
+     "replace": "备份前后各算一次校验值比对",
+     "kind": "候选"
+    },
+    {
+     "axis": "碰撞",
+     "replace": "构造两张内容不同但校验值相同的表",
+     "kind": "候选"
+    }
+   ],
+   "observe": [
+    "权限不足时的错误码",
+    "备份前后校验值是否一致",
+    "哈希碰撞（手册称可能但概率极低）"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 只能用 root，权限分支未测；碰撞构造未做"
+   ],
+   "branch_id": "15.7-CHECKSUM-TABLE#B6",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "选项",
+   "normal": [
+    "无",
+    "QUICK",
+    "EXTENDED"
+   ],
+   "boundary": [
+    "QUICK 与 EXTENDED 同现（1064）"
+   ],
+   "abnormal": [
+    "未知选项（1064）",
+    "LOCAL（1064）"
+   ],
+   "note": "QUICK 只对 MyISAM CHECKSUM=1 有效"
+  },
+  {
+   "axis": "对象",
+   "normal": [
+    "InnoDB",
+    "MyISAM",
+    "MyISAM CHECKSUM=1",
+    "MEMORY",
+    "临时表",
+    "分区表"
+   ],
+   "boundary": [
+    "空表（0）",
+    "ARCHIVE（0）"
+   ],
+   "abnormal": [
+    "不存在的表（NULL+1146 警告）",
+    "视图（NULL+1347 警告）",
+    "破损视图"
+   ],
+   "note": "NULL 返回时 errno 仍为 0"
+  },
+  {
+   "axis": "数量与限定",
+   "normal": [
+    "单表",
+    "多表",
+    "库限定名"
+   ],
+   "boundary": [
+    "多表含缺失表"
+   ],
+   "abnormal": [
+    "无表名（1064）",
+    "尾逗号（1064）"
+   ],
+   "note": "多表逐表一行"
+  },
+  {
+   "axis": "数据状态",
+   "normal": [
+    "未变更",
+    "插入后",
+    "删除后还原",
+    "值未变的 UPDATE"
+   ],
+   "boundary": [
+    "空表",
+    "全 NULL 列",
+    "插入顺序不同"
+   ],
+   "abnormal": [
+    "并发写入中"
+   ],
+   "note": "校验值与行序无关、与内容有关"
+  },
+  {
+   "axis": "定义敏感性",
+   "normal": [
+    "同定义跨库",
+    "不同列顺序",
+    "不同列类型"
+   ],
+   "boundary": [
+    "不同行格式",
+    "不同默认字符集",
+    "MyISAM ROW_FORMAT=FIXED/DYNAMIC/COMPRESSED",
+    "InnoDB 同数据对照"
+   ],
+   "abnormal": [
+    "哈希碰撞"
+   ],
+   "note": "同数据下 MyISAM FIXED 与 DYNAMIC/COMPRESSED 校验值不同，InnoDB 与 MyISAM DYNAMIC 该例相同"
+  },
+  {
+   "axis": "锁",
+   "normal": [
+    "无锁"
+   ],
+   "boundary": [
+    "读锁"
+   ],
+   "abnormal": [
+    "另一连接持写锁（NULL+1205 警告）"
+   ],
+   "note": "InnoDB 与 MyISAM 计算期间加读锁"
+  }
+ ],
+ "combinable": [
+  "可与备份/恢复流程比对前后校验值",
+  "可与 REPAIR/OPTIMIZE 前后比对数据是否变化",
+  "可与 information_schema.TABLES.CHECKSUM 对照 MyISAM 活校验"
+ ],
+ "exclusive": [
+  "不支持视图（恒 NULL）",
+  "QUICK 与 EXTENDED 互斥",
+  "没有 NO_WRITE_TO_BINLOG/LOCAL 修饰符",
+  "校验值不是内容唯一标识（手册提示可能碰撞）"
+ ],
+ "version_limits": [
+  "8.0.22：QUICK 只支持 MyISAM CHECKSUM=1 的表，其余情况返回 NULL（手册与实测一致）",
+  "需要 SELECT 权限；计算期间 InnoDB 与 MyISAM 加读锁",
+  "手册称校验值依赖行格式；8.0.22 实测 MyISAM ROW_FORMAT=FIXED 与 DYNAMIC/COMPRESSED 校验值不同，InnoDB COMPRESSED 与 DYNAMIC 相同",
+  "本工具实例以 --skip-log-bin 启动，且 CHECKSUM TABLE 本身没有 binlog 修饰符"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R3/checksum-table.json",
+   "work/evidence/R3/supp1.json",
+   "work/evidence/G2/g2-batch1.json"
+  ],
+  "notes": "选项、引擎、对象类型、定义敏感性、数据变更与锁行为均已实测；权限分支与哈希碰撞未测。手册“校验值依赖行格式”与实测（COMPRESSED 不变）存在表述差异，已记入 unknown 与 notes_for_integrator。 G2 新增：MyISAM 三种 ROW_FORMAT 与 InnoDB 同数据的校验值对照，确认 FIXED 与 DYNAMIC 不同。"
+ },
+ "omissions": [
+  "未实测：权限不足分支",
+  "已实测（G2）：MyISAM FIXED/DYNAMIC/COMPRESSED 与 InnoDB 同数据校验值对照",
+  "未实测：哈希碰撞构造",
+  "未实测：大表逐行计算的性能"
+ ],
+ "next": [
+  "补 MyISAM ROW_FORMAT=FIXED/DYNAMIC/COMPRESSED 三种行格式的校验值对照，确认手册表述的适用范围",
+  "用非 root 账号验证 SELECT 权限缺失时的错误码"
+ ],
+ "notes_for_integrator": "需要复核：① 不存在的表与视图返回 NULL 行、错误只在 warnings 里（errno=0），自动断言必须同时看 rows 与 warnings；② 手册称校验值依赖行格式，但 8.0.22 InnoDB COMPRESSED 实测与 DYNAMIC 同值（checksum-table.json seq 51）；③ CHECKSUM TABLES 同义词被接受。 G2 补充：MyISAM ROW_FORMAT 对校验值的影响已实测（FIXED 与 DYNAMIC/COMPRESSED 不同），原 unknown/omissions 该项已解决。",
+ "card": {
+  "form": "CHECKSUM TABLE 表列表 [QUICK|EXTENDED]",
+  "aliases": "-",
+  "axes": "选项=无|QUICK|EXTENDED|两者同现；对象=InnoDB|MyISAM|MyISAM CHECKSUM=1|MEMORY|ARCHIVE|临时表|分区表|视图|不存在的表；数据=空表|全 NULL|插入后|删除后还原|值未变的 UPDATE",
+  "variants": "同一张 InnoDB 表分别用默认、QUICK、EXTENDED 对照 NULL 与数值；把 MyISAM 表加上 CHECKSUM=1 再用 QUICK 对照活校验；同数据换列顺序或列类型对照校验值是否变化",
+  "check": "记录每行 Table 与 Checksum 值、warnings 中的 1146/1347/1205、information_schema.TABLES.CHECKSUM 与 EXTENDED 值是否一致",
+  "limits": "需 SELECT 权限；视图与不存在的表返回 NULL；QUICK 只对 MyISAM CHECKSUM=1 有效；QUICK 与 EXTENDED 互斥；计算期间加读锁；校验值可能碰撞"
+ }
+}

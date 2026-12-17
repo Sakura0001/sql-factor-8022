@@ -1,0 +1,759 @@
+{
+ "id": "15.1-CREATE-DATABASE",
+ "name": "CREATE DATABASE",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.1.12",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-database.html",
+   "topic": "语法骨架、create_option 三项、IF NOT EXISTS 语义、ENCRYPTION 自 8.0.16 引入、需要的 CREATE 权限、LOCK TABLES 活动会话内禁止、库即数据目录下的目录"
+  },
+  {
+   "section": "15.1.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/atomic-ddl.html",
+   "topic": "CREATE/DROP DATABASE 属于受支持的原子 DDL；DDL 会隐式结束当前事务"
+  },
+  {
+   "section": "11.2.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/identifier-length.html",
+   "topic": "库名最大 64 字符（该页不在 source/subpages.tsv，需补）"
+  }
+ ],
+ "syntax": "CREATE {DATABASE | SCHEMA} [IF NOT EXISTS] db_name [create_option] ...；create_option: [DEFAULT] {CHARACTER SET [=] charset_name | COLLATE [=] collation_name | ENCRYPTION [=] {'Y' | 'N'}}；多个 create_option 可并列书写、顺序不限，DEFAULT 关键字与 = 均可省略；SCHEMA 是 DATABASE 的同义词",
+ "optional_items": [
+  {
+   "item": "DATABASE | SCHEMA",
+   "meaning": "两种写法等价",
+   "range": "二选一，必填",
+   "version": "8.0.22",
+   "source": "15.1.12"
+  },
+  {
+   "item": "IF NOT EXISTS",
+   "meaning": "库已存在时不报错、不改动已有库属性，只产生一条 1007 Note 警告",
+   "range": "可选",
+   "version": "8.0.22",
+   "source": "15.1.12"
+  },
+  {
+   "item": "[DEFAULT] CHARACTER SET [=] charset_name",
+   "meaning": "库默认字符集；省略时取 character_set_server",
+   "range": "任何已知字符集名",
+   "version": "8.0.22",
+   "source": "15.1.12"
+  },
+  {
+   "item": "[DEFAULT] COLLATE [=] collation_name",
+   "meaning": "库默认排序规则；与 CHARACTER SET 必须匹配，单独给出时字符集由该排序规则决定",
+   "range": "已知排序规则名",
+   "version": "8.0.22",
+   "source": "15.1.12"
+  },
+  {
+   "item": "[DEFAULT] ENCRYPTION [=] {'Y' | 'N'}",
+   "meaning": "库默认加密，由库内新建表继承；省略时取 default_table_encryption；table_encryption_privilege_check 开启且与 default_table_encryption 不同时需要 TABLE_ENCRYPTION_ADMIN",
+   "range": "'Y' 或 'N'，其他值报错",
+   "version": "8.0.16 引入，8.0.22 可用",
+   "source": "15.1.12"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE DATABASE db（最小形式）",
+   "subject": "库 d1",
+   "preconditions": [
+    "默认引擎 InnoDB",
+    "记录 @@character_set_server、@@collation_server、@@default_table_encryption、@@lower_case_table_names（本轮实测为 2）"
+   ],
+   "setup": [
+    "SELECT @@default_table_encryption, @@character_set_server, @@collation_server, @@lower_case_table_names"
+   ],
+   "action": "CREATE DATABASE d1",
+   "variations": [
+    {
+     "axis": "写法",
+     "replace": "CREATE SCHEMA d1",
+     "kind": "同义写法"
+    },
+    {
+     "axis": "存在性",
+     "replace": "对已存在的 d1 再次 CREATE DATABASE",
+     "kind": "负例（1007）"
+    },
+    {
+     "axis": "属性",
+     "replace": "CREATE DATABASE d1 DEFAULT CHARACTER SET latin1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "information_schema.SCHEMATA 的 DEFAULT_CHARACTER_SET_NAME / DEFAULT_COLLATION_NAME / DEFAULT_ENCRYPTION",
+    "SHOW CREATE DATABASE 的输出文本",
+    "重名时的 errno 与 SHOW WARNINGS 级别",
+    "失败后 SCHEMATA 中是否出现残留库"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-database.json",
+     "seq": [
+      2,
+      3,
+      4
+     ],
+     "proves": "最小形式建库后 SCHEMATA 记录 utf8mb4 / utf8mb4_0900_ai_ci / NO，SHOW CREATE DATABASE 输出与之一致"
+    }
+   ],
+   "unknown": [
+    "库名大小写敏感性取决于 lower_case_table_names，本轮只在 lctn=2 的实例上执行过"
+   ],
+   "branch_id": "15.1-CREATE-DATABASE#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CREATE DATABASE d1 后 information_schema.SCHEMATA 记录 DEFAULT_CHARACTER_SET_NAME=utf8mb4、DEFAULT_COLLATION_NAME=utf8mb4_0900_ai_ci、DEFAULT_ENCRYPTION=NO"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-database.json",
+      "seq": 2
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-database.json",
+      "seq": 3
+     }
+    ],
+    "basis": "B/create-database.json#2 是目标 CREATE DATABASE d1；同运行 #3 读 information_schema.SCHEMATA WHERE SCHEMA_NAME='d1'，显式 expect_rows 与该库三列一致。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "CREATE DATABASE db [DEFAULT] CHARACTER SET cs [DEFAULT] COLLATE col [[DEFAULT] ENCRYPTION 'Y'|'N']",
+   "subject": "d2 / d3 / d3b / d7 / d8 五个库的默认属性",
+   "preconditions": [
+    "同 B1",
+    "需要已知字符集与排序规则名"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE SCHEMA d2 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs",
+   "variations": [
+    {
+     "axis": "字符集",
+     "replace": "CREATE DATABASE d3 CHARACTER SET latin1（只给字符集）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "写法",
+     "replace": "CREATE DATABASE d3b DEFAULT CHARACTER SET = utf8mb4 DEFAULT COLLATE = utf8mb4_general_ci",
+     "kind": "单因素（DEFAULT 与 =）"
+    },
+    {
+     "axis": "加密",
+     "replace": "CREATE DATABASE d7 ENCRYPTION='N' 与 CREATE DATABASE d8 ENCRYPTION='Y'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SCHEMATA 三列的取值",
+    "只给字符集时排序规则是否为该字符集默认",
+    "ENCRYPTION='Y' 与 'N' 在 SCHEMATA.DEFAULT_ENCRYPTION 中是否分别为 YES / NO"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-database.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      17,
+      18,
+      19
+     ],
+     "proves": "SCHEMA 同义词、显式字符集+排序规则、只给字符集、DEFAULT/= 写法、ENCRYPTION='N'/'Y' 都在 SCHEMATA 中落到预期取值"
+    },
+    {
+     "run": "work/evidence/R2/readback/database.json",
+     "seq": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "proves": "R2 读回复测：库字符集/排序规则/ENCRYPTION 选项、加密库建表失败与 latin1 继承"
+    }
+   ],
+   "unknown": [
+    "table_encryption_privilege_check=ON 且当前用户无 TABLE_ENCRYPTION_ADMIN 时的拒绝行为未测"
+   ],
+   "branch_id": "15.1-CREATE-DATABASE#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CREATE SCHEMA d2 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs 后 SCHEMATA 记录 d2/utf8mb4/utf8mb4_0900_as_cs/NO",
+     "CREATE DATABASE d3 CHARACTER SET latin1 记 latin1/latin1_swedish_ci；d3b 的 DEFAULT CHARACTER SET = / DEFAULT COLLATE = 写法记 utf8mb4/utf8mb4_general_ci",
+     "ENCRYPTION='N' 与 ENCRYPTION='Y' 分别记 DEFAULT_ENCRYPTION=NO/YES"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/readback/database.json",
+      "seq": 1
+     },
+     {
+      "run": "work/evidence/R2/readback/database.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R2/readback/database.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/readback/database.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/readback/database.json",
+      "seq": 8
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/readback/database.json",
+      "seq": 2
+     },
+     {
+      "run": "work/evidence/R2/readback/database.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R2/readback/database.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/readback/database.json",
+      "seq": 9
+     }
+    ],
+    "basis": "R2/readback/database.json#1/#3/#5/#7/#8 是目标建库语句（SCHEMA 同义、显式字符集/排序规则、DEFAULT/= 写法、ENCRYPTION N/Y）；同运行 #2/#4/#6/#9 分别读 SCHEMATA 对应库并显式 expect_rows。旧 #19 读的是同一分支的 d7/d8，不能单独证明 d2 的字符集/排序规则，故改用新运行的逐库读回。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "CREATE DATABASE 负例与边界（属性错配、未知名字、重名、名字长度、锁表会话）",
+   "subject": "d4 / d5 / d6 / d9、65 字符库名、LOCK TABLES 活动会话",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1",
+    "LOCK TABLES mysql.db READ（仅用于锁表分支）"
+   ],
+   "action": "CREATE DATABASE d4 CHARACTER SET utf8mb4 COLLATE latin1_swedish_ci",
+   "variations": [
+    {
+     "axis": "排序规则",
+     "replace": "CREATE DATABASE d5 CHARACTER SET nosuch",
+     "kind": "负例（1115）"
+    },
+    {
+     "axis": "排序规则",
+     "replace": "CREATE DATABASE d6 COLLATE nosuch_collation",
+     "kind": "负例（1273）"
+    },
+    {
+     "axis": "加密",
+     "replace": "CREATE DATABASE d9 ENCRYPTION='X'",
+     "kind": "负例（1525）"
+    },
+    {
+     "axis": "库名长度",
+     "replace": "64 字符库名与 65 字符库名",
+     "kind": "边界（65 报 1059）"
+    },
+    {
+     "axis": "会话",
+     "replace": "LOCK TABLES 活动时 CREATE DATABASE d10",
+     "kind": "负例（1192）"
+    }
+   ],
+   "observe": [
+    "各分支的 errno 与消息",
+    "失败后 SCHEMATA 中是否残留同名库（原子性）",
+    "解锁后同一语句是否恢复可执行",
+    "64 字符库名是否落库、65 字符是否完全无残留"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-database.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16,
+      20,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "属性错配 1253、未知字符集 1115、未知排序规则 1273、ENCRYPTION 非法值 1525、65 字符库名 1059、锁表会话 1192 均出现，且错配后 SCHEMATA 无 d4 残留、64 字符库名存在而 65 字符不存在"
+    }
+   ],
+   "unknown": [
+    "1059/1192 的错误码是否随 SQL mode 或权限变化未测"
+   ],
+   "branch_id": "15.1-CREATE-DATABASE#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-database.json",
+      "seq": 13
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-database.json",
+      "seq": 13
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CREATE DATABASE 负例与边界（属性错配、未知名字、重名、名字长度、锁表会话）；动作：CREATE DATABASE d4 CHARACTER SET utf8mb4 COLLATE latin1_swedish_ci"
+    ]
+   }
+  },
+  {
+   "form": "在 ENCRYPTION='Y' 的库内建表（默认值继承与失败残留）",
+   "subject": "d8.t（加密库）与 d3.t（非加密库）",
+   "preconditions": [
+    "同 B1",
+    "本轮实例未加载 keyring 插件"
+   ],
+   "setup": [
+    "CREATE DATABASE d8 ENCRYPTION='Y'",
+    "CREATE DATABASE d3 CHARACTER SET latin1"
+   ],
+   "action": "CREATE TABLE d8.t(a INT)",
+   "variations": [
+    {
+     "axis": "加密",
+     "replace": "CREATE TABLE d3.t(a VARCHAR(10))（非加密库）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "字符集",
+     "replace": "在 d1（默认 utf8mb4）内建表",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "建表是否成功及 errno",
+    "失败后 information_schema.TABLES 是否残留该表",
+    "成功时 SHOW CREATE TABLE 的 DEFAULT CHARSET 与 information_schema.TABLES.TABLE_COLLATION"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-database.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "在 ENCRYPTION='Y' 库内建表报 3185（无 keyring）且 TABLES 无残留；在 latin1 库内建表继承 latin1_swedish_ci，SHOW CREATE TABLE 显示 DEFAULT CHARSET=latin1"
+    },
+    {
+     "run": "work/evidence/R2/readback/database.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "R2 读回复测：库字符集/排序规则/ENCRYPTION 选项、加密库建表失败与 latin1 继承"
+    }
+   ],
+   "unknown": [
+    "加载 keyring 插件后的加密表创建与继承行为未测；3185 只能代表无 keyring 的环境"
+   ],
+   "branch_id": "15.1-CREATE-DATABASE#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "在 ENCRYPTION='Y' 库 d8 内 CREATE TABLE d8.t 在无 keyring 环境报 3185，information_schema.TABLES 无 d8 表残留",
+     "在 latin1 库 d3 内建表继承默认排序规则，TABLES.TABLE_COLLATION=latin1_swedish_ci"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/readback/database.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/readback/database.json",
+      "seq": 12
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/readback/database.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/readback/database.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/readback/database.json",
+      "seq": 13
+     }
+    ],
+    "basis": "R2/readback/database.json#10 是目标 CREATE TABLE d8.t，显式 expect_errno=3185；#11 读 TABLES WHERE TABLE_SCHEMA='d8' 显式 expect_rows=[[0]]；#12 建 d3.t；#13 读 TABLE_COLLATION 显式 latin1_swedish_ci。旧 #24 只覆盖 d3.t，不能证明 d8.t 失败残留，故补充新运行。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "库名含特殊字符 / 大小写 / 保留字",
+   "subject": "库名本身",
+   "preconditions": [
+    "需要确认目标实例的 lower_case_table_names"
+   ],
+   "setup": [
+    "SELECT @@lower_case_table_names"
+   ],
+   "action": "CREATE DATABASE `weird-name`",
+   "variations": [
+    {
+     "axis": "库名",
+     "replace": "CREATE DATABASE `Weird` 与 CREATE DATABASE `weird`",
+     "kind": "单因素"
+    },
+    {
+     "axis": "库名",
+     "replace": "库名含反引号、点号、空格",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "是否创建成功",
+    "SCHEMATA 中记录的名字",
+    "SHOW CREATE DATABASE 的引用形式",
+    "同库名不同大小写是否冲突"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未执行；lctn=2 环境下大小写冲突的结论不能推广到 lctn=0/1"
+   ],
+   "branch_id": "15.1-CREATE-DATABASE#B5",
+   "citation": "candidate"
+  },
+  {
+   "form": "CREATE DATABASE IF NOT EXISTS db [属性]（已存在库保持不变）",
+   "subject": "已存在的库 d_if（默认 utf8mb4/utf8mb4_0900_ai_ci）",
+   "preconditions": [
+    "记录 @@character_set_server、@@collation_server",
+    "库 d_if 已存在"
+   ],
+   "setup": [
+    "CREATE DATABASE d_if"
+   ],
+   "action": "CREATE DATABASE IF NOT EXISTS d_if CHARACTER SET latin1",
+   "variations": [
+    {
+     "axis": "存在性",
+     "replace": "CREATE DATABASE IF NOT EXISTS d_if",
+     "kind": "单因素"
+    },
+    {
+     "axis": "属性",
+     "replace": "IF NOT EXISTS 同时给出不同字符集",
+     "kind": "边界（属性不覆盖）"
+    },
+    {
+     "axis": "同义写法",
+     "replace": "CREATE SCHEMA d_sch（新库）",
+     "kind": "同义写法"
+    }
+   ],
+   "observe": [
+    "语句是否报错",
+    "SHOW WARNINGS 中 1007 的级别",
+    "information_schema.SCHEMATA 中 d_if 的原字符集/排序规则是否改变",
+    "新库 d_sch 是否创建"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/core-ddl.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7
+     ],
+     "proves": "d_if 以默认 utf8mb4/utf8mb4_0900_ai_ci 建立；随后 CREATE DATABASE IF NOT EXISTS d_if CHARACTER SET latin1 返回成功并产生 1007 Note 警告，SCHEMATA 中 d_if 仍为 utf8mb4/utf8mb4_0900_ai_ci；CREATE SCHEMA d_sch 正常创建"
+    }
+   ],
+   "unknown": [
+    "不同 lower_case_table_names 与权限下 1007 警告级别是否变化未测"
+   ],
+   "branch_id": "15.1-CREATE-DATABASE#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "库名特殊字符与大小写（反引号标识符、lower_case_table_names=2）",
+   "subject": "库名 `weird-name`、WeirdCase / weirdcase",
+   "preconditions": [
+    "记录 @@lower_case_table_names（本轮为 2）",
+    "反引号可转义特殊字符"
+   ],
+   "setup": [
+    "SELECT @@lower_case_table_names"
+   ],
+   "action": "CREATE DATABASE `weird-name`",
+   "variations": [
+    {
+     "axis": "特殊字符",
+     "replace": "库名含连字符并用反引号引用",
+     "kind": "单因素"
+    },
+    {
+     "axis": "大小写",
+     "replace": "CREATE DATABASE WeirdCase 后再 CREATE DATABASE weirdcase",
+     "kind": "负例（1007）"
+    },
+    {
+     "axis": "特殊字符",
+     "replace": "库名含空格、点号或反引号转义",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "创建是否成功",
+    "SCHEMATA 中记录的名字",
+    "大小写不同是否冲突并报 1007",
+    "后续 SHOW CREATE DATABASE 的引用形式"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/core-ddl.json",
+     "seq": [
+      3,
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "lower_case_table_names=2 环境下 `weird-name` 与 WeirdCase 创建成功；再次用全小写 weirdcase 创建报 1007，SCHEMATA 只列出 weird-name 与 WeirdCase，证明比较不区分大小写而存储保留原大小写"
+    }
+   ],
+   "unknown": [
+    "lower_case_table_names=0/1 实例的目录映射与大小写冲突未测",
+    "含空格、点号、转义反引号的库名未执行"
+   ],
+   "branch_id": "15.1-CREATE-DATABASE#B7",
+   "citation": "observed"
+  },
+  {
+   "form": "活动事务中的 CREATE DATABASE（DDL 隐式提交）",
+   "subject": "事务中的 tx_t 行与新建库 d_tx",
+   "preconditions": [
+    "存在默认库 d",
+    "InnoDB 表 tx_t"
+   ],
+   "setup": [
+    "CREATE TABLE tx_t(a INT)",
+    "START TRANSACTION",
+    "INSERT INTO tx_t VALUES (1)"
+   ],
+   "action": "CREATE DATABASE d_tx",
+   "variations": [
+    {
+     "axis": "会话事务",
+     "replace": "CREATE DATABASE 后执行 ROLLBACK",
+     "kind": "单因素"
+    },
+    {
+     "axis": "DDL 类型",
+     "replace": "CREATE SCHEMA 与 CREATE TABLE 的隐式提交对照",
+     "kind": "同义/对照"
+    }
+   ],
+   "observe": [
+    "ROLLBACK 后 tx_t 的行数",
+    "d_tx 是否存在",
+    "事务是否在 DDL 前自动结束"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/core-ddl.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+     ],
+     "proves": "START TRANSACTION 中向 tx_t 插入一行后执行 CREATE DATABASE d_tx，再 ROLLBACK，SELECT COUNT(*) 仍为 1，说明 CREATE DATABASE 已隐式提交此前事务"
+    }
+   ],
+   "unknown": [
+    "不同存储引擎下的隐式提交边界未细分"
+   ],
+   "branch_id": "15.1-CREATE-DATABASE#B8",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "存在性",
+   "normal": [
+    "新建库名"
+   ],
+   "boundary": [
+    "重名 + IF NOT EXISTS"
+   ],
+   "abnormal": [
+    "重名且无 IF NOT EXISTS"
+   ],
+   "note": "IF NOT EXISTS 只产生 1007 Note 警告，不校验也不修改已有库属性"
+  },
+  {
+   "axis": "默认字符集",
+   "normal": [
+    "省略",
+    "utf8mb4",
+    "latin1"
+   ],
+   "boundary": [
+    "只给 COLLATE"
+   ],
+   "abnormal": [
+    "未知字符集名",
+    "未知排序规则名",
+    "字符集与排序规则错配"
+   ],
+   "note": "属性落在 SCHEMATA 三列与 SHOW CREATE DATABASE"
+  },
+  {
+   "axis": "加密",
+   "normal": [
+    "省略",
+    "'N'",
+    "'Y'"
+   ],
+   "boundary": [
+    "default_table_encryption=1 时省略"
+   ],
+   "abnormal": [
+    "'X' 等非法值",
+    "无 keyring 时在加密库内建表"
+   ],
+   "note": "ENCRYPTION 自 8.0.16 引入"
+  },
+  {
+   "axis": "库名长度",
+   "normal": [
+    "短名"
+   ],
+   "boundary": [
+    "64 字符"
+   ],
+   "abnormal": [
+    "65 字符"
+   ],
+   "note": "手册 11.2.1 给出 64 字符上限，实测 65 报 1059 且无残留"
+  },
+  {
+   "axis": "会话上下文",
+   "normal": [
+    "无锁无事务"
+   ],
+   "boundary": [
+    "活动事务中（DDL 隐式提交）"
+   ],
+   "abnormal": [
+    "LOCK TABLES 活动会话"
+   ],
+   "note": "手册明确 LOCK TABLES 活动会话内不允许 CREATE DATABASE；B2 实测活动事务中 CREATE DATABASE 会隐式提交此前事务"
+  }
+ ],
+ "combinable": [
+  "与 CREATE TABLE 的默认字符集/排序规则/加密继承组合观察",
+  "与 ALTER DATABASE、DROP DATABASE 的原子性检查组合",
+  "与 SHOW CREATE DATABASE、information_schema.SCHEMATA 对照"
+ ],
+ "exclusive": [
+  "LOCK TABLES 活动会话内不可执行",
+  "ENCRYPTION='Y' 的库内建表依赖 keyring，本轮实例无 keyring",
+  "IF NOT EXISTS 不校验也不覆盖已有库的属性"
+ ],
+ "version_limits": [
+  "ENCRYPTION 选项自 8.0.16 引入，8.0.22 可用",
+  "CREATE DATABASE 属原子 DDL（15.1.1），失败不留部分对象",
+  "DDL 会隐式结束当前会话事务",
+  "不支持手工在数据目录下 mkdir 建库",
+  "库名上限 64 字符（11.2.1）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/B/create-database.json",
+   "work/evidence/B2/core-ddl.json"
+  ],
+  "notes": "覆盖最小形式、属性组合、IF NOT EXISTS、加密、负例与名字长度；实测环境 lower_case_table_names=2、无 keyring 插件，库名大小写与加密建表未覆盖 B2 新增验证：IF NOT EXISTS 已存在库不改属性并产生 1007、反引号特殊库名与 lower_case_table_names=2 下的大小写冲突、活动事务中 CREATE DATABASE 的隐式提交。"
+ },
+ "omissions": [
+  "table_encryption_privilege_check 权限分支未执行",
+  "未做与 ALTER DATABASE / DROP DATABASE 的对照",
+  "库名大小写仅在 lower_case_table_names=2 的实例验证，0/1 与特殊字符全集未测"
+ ],
+ "next": [
+  "在 lower_case_table_names=0/1 的实例上补库名大小写与目录映射",
+  "补 default_table_encryption=1 与 table_encryption_privilege_check=ON 的组合",
+  "补含空格/点号/转义反引号库名与权限分支"
+ ],
+ "notes_for_integrator": "manual 中 11.2.1 identifier-length.html 不在 source/subpages.tsv，需要补；本条目在滚动手册页面上未发现 8.0.23+ 专属语法项 B2 实测补充：IF NOT EXISTS 不覆盖已有属性；CREATE DATABASE 属 DDL，活动事务会隐式提交。",
+ "card": {
+  "form": "CREATE {DATABASE|SCHEMA} [IF NOT EXISTS] db [[DEFAULT] CHARACTER SET [=] cs] [[DEFAULT] COLLATE [=] col] [[DEFAULT] ENCRYPTION [=] 'Y'|'N']",
+  "aliases": "CREATE SCHEMA",
+  "axes": "存在性=新建|重名报错|重名加 IF NOT EXISTS；默认字符集=省略|显式|仅 COLLATE；排序规则=配套|错配|未知；加密=省略|N|Y|非法值；库名长度=短名|64 字符|65 字符；会话=无锁|LOCK TABLES 活动；库名形式=普通|反引号特殊字符|大小写冲突；事务=无活动事务|活动事务隐式提交",
+  "variants": "只给 CHARACTER SET 与同时给配套 COLLATE 对照 SCHEMATA；重名时分别用与不用 IF NOT EXISTS 对照错误码与警告；在 ENCRYPTION='Y' 库内建表对照无 keyring 时的失败与残留；库名取 64 与 65 字符对照 1059；对已存在库分别用/不用 IF NOT EXISTS 且给不同字符集对照 1007 与属性是否覆盖；活动事务中 CREATE DATABASE 后 ROLLBACK 对照行是否保留",
+  "check": "核对 information_schema.SCHEMATA 的默认字符集/排序规则/加密、SHOW CREATE DATABASE 输出、重名错误码与警告、失败后是否残留库或表；新增核对 IF NOT EXISTS 的 1007 Note 与属性不变、lower_case_table_names=2 下大小写冲突、事务隐式提交后的行保留",
+  "limits": "ENCRYPTION 自 8.0.16 引入；重名保护不校验已有属性；LOCK TABLES 活动会话内禁止；实测环境 lower_case_table_names=2 且无 keyring，库名大小写与加密建表结论需按目标实例复核；CREATE DATABASE 属 DDL，会隐式提交活动事务；库名大小写比较受 lower_case_table_names 影响"
+ }
+}

@@ -1,0 +1,1133 @@
+{
+ "label": "CORRELATED / DERIVED / LATERAL 补充：subquery_to_derived 开关效果、LATERAL 前向引用与外层聚合限制、相关子查询的受限位置",
+ "run_id": "probe-20261215T103040Z-262781",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-72rkbh5h/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.65
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "setup t1",
+   "sql": "CREATE TABLE t1(a INT, b INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.84
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "setup t1 rows",
+   "sql": "INSERT INTO t1 VALUES (1,10),(2,20),(3,30)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 3.26
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "setup t2",
+   "sql": "CREATE TABLE t2(a INT, c INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.86
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "setup t2 rows",
+   "sql": "INSERT INTO t2 VALUES (1,100),(1,101),(2,200)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.46
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "explain default off",
+   "sql": "EXPLAIN SELECT * FROM t1 WHERE (SELECT a FROM t2 WHERE t2.a=t1.a) > 0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     "PRIMARY",
+     "t1",
+     null,
+     "ALL",
+     null,
+     null,
+     null,
+     null,
+     3,
+     100.0,
+     "Using where"
+    ],
+    [
+     2,
+     "DEPENDENT SUBQUERY",
+     "t2",
+     null,
+     "ALL",
+     null,
+     null,
+     null,
+     null,
+     3,
+     33.33,
+     "Using where"
+    ]
+   ],
+   "columns": [
+    "id",
+    "select_type",
+    "table",
+    "partitions",
+    "type",
+    "possible_keys",
+    "key",
+    "key_len",
+    "ref",
+    "rows",
+    "filtered",
+    "Extra"
+   ],
+   "warnings": [
+    [
+     "Note",
+     1276,
+     "Field or reference 'd.t1.a' of SELECT #2 was resolved in SELECT #1"
+    ],
+    [
+     "Note",
+     1003,
+     "/* select#1 */ select `d`.`t1`.`a` AS `a`,`d`.`t1`.`b` AS `b` from `d`.`t1` where ((/* select#2 */ select `d`.`t2`.`a` from `d`.`t2` where (`d`.`t2`.`a` = `d`.`t1`.`a`)) > 0)"
+    ]
+   ],
+   "duration_ms": 0.52
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "result default off",
+   "sql": "SELECT * FROM t1 WHERE (SELECT a FROM t2 WHERE t2.a=t1.a) > 0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1242,
+   "message": "Subquery returns more than 1 row",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1242,
+     "Subquery returns more than 1 row"
+    ]
+   ],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "enable subquery_to_derived",
+   "sql": "SET SESSION optimizer_switch='subquery_to_derived=on'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "switch value",
+   "sql": "SELECT @@optimizer_switch LIKE '%subquery_to_derived=on%'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "@@optimizer_switch LIKE '%subquery_to_derived=on%'"
+   ],
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "explain with switch on",
+   "sql": "EXPLAIN SELECT * FROM t1 WHERE (SELECT a FROM t2 WHERE t2.a=t1.a) > 0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     "PRIMARY",
+     "t1",
+     null,
+     "ALL",
+     null,
+     null,
+     null,
+     null,
+     3,
+     100.0,
+     "Using where"
+    ],
+    [
+     2,
+     "DEPENDENT SUBQUERY",
+     "t2",
+     null,
+     "ALL",
+     null,
+     null,
+     null,
+     null,
+     3,
+     33.33,
+     "Using where"
+    ]
+   ],
+   "columns": [
+    "id",
+    "select_type",
+    "table",
+    "partitions",
+    "type",
+    "possible_keys",
+    "key",
+    "key_len",
+    "ref",
+    "rows",
+    "filtered",
+    "Extra"
+   ],
+   "warnings": [
+    [
+     "Note",
+     1276,
+     "Field or reference 'd.t1.a' of SELECT #2 was resolved in SELECT #1"
+    ],
+    [
+     "Note",
+     1003,
+     "/* select#1 */ select `d`.`t1`.`a` AS `a`,`d`.`t1`.`b` AS `b` from `d`.`t1` where ((/* select#2 */ select `d`.`t2`.`a` from `d`.`t2` where (`d`.`t2`.`a` = `d`.`t1`.`a`)) > 0)"
+    ]
+   ],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "result with switch on",
+   "sql": "SELECT * FROM t1 WHERE (SELECT a FROM t2 WHERE t2.a=t1.a) > 0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1242,
+   "message": "Subquery returns more than 1 row",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1242,
+     "Subquery returns more than 1 row"
+    ]
+   ],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "multi row with switch on",
+   "sql": "SELECT * FROM t1 WHERE (SELECT a FROM t2 WHERE t2.a=t1.a LIMIT 1) > 0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ]
+   ],
+   "columns": [
+    "a",
+    "b"
+   ],
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "switch off again",
+   "sql": "SET SESSION optimizer_switch='subquery_to_derived=off'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "explain after off",
+   "sql": "EXPLAIN SELECT * FROM t1 WHERE (SELECT a FROM t2 WHERE t2.a=t1.a) > 0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     "PRIMARY",
+     "t1",
+     null,
+     "ALL",
+     null,
+     null,
+     null,
+     null,
+     3,
+     100.0,
+     "Using where"
+    ],
+    [
+     2,
+     "DEPENDENT SUBQUERY",
+     "t2",
+     null,
+     "ALL",
+     null,
+     null,
+     null,
+     null,
+     3,
+     33.33,
+     "Using where"
+    ]
+   ],
+   "columns": [
+    "id",
+    "select_type",
+    "table",
+    "partitions",
+    "type",
+    "possible_keys",
+    "key",
+    "key_len",
+    "ref",
+    "rows",
+    "filtered",
+    "Extra"
+   ],
+   "warnings": [
+    [
+     "Note",
+     1276,
+     "Field or reference 'd.t1.a' of SELECT #2 was resolved in SELECT #1"
+    ],
+    [
+     "Note",
+     1003,
+     "/* select#1 */ select `d`.`t1`.`a` AS `a`,`d`.`t1`.`b` AS `b` from `d`.`t1` where ((/* select#2 */ select `d`.`t2`.`a` from `d`.`t2` where (`d`.`t2`.`a` = `d`.`t1`.`a`)) > 0)"
+    ]
+   ],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "corr in ORDER BY",
+   "sql": "SELECT a FROM t1 ORDER BY (SELECT MAX(c) FROM t2 WHERE t2.a = t1.a) DESC",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     2
+    ],
+    [
+     1
+    ],
+    [
+     3
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     2
+    ],
+    [
+     1
+    ],
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "warnings": [],
+   "duration_ms": 0.2,
+   "rows_ok": true
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "corr in JOIN ON",
+   "sql": "SELECT t1.a, t2.c FROM t1 JOIN t2 ON t2.c > (SELECT MIN(c) FROM t2 x WHERE x.a = t1.a) ORDER BY t1.a, t2.c",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     101
+    ],
+    [
+     1,
+     200
+    ]
+   ],
+   "columns": [
+    "a",
+    "c"
+   ],
+   "warnings": [],
+   "duration_ms": 0.43
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "corr in LIMIT",
+   "sql": "SELECT a FROM t1 LIMIT (SELECT 1)",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '(SELECT 1)' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '(SELECT 1)' at line 1"
+    ]
+   ],
+   "duration_ms": 0.09,
+   "errno_ok": true
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "corr in GROUP BY",
+   "sql": "SELECT (SELECT MAX(c) FROM t2 WHERE t2.a = t1.a) AS g, COUNT(*) FROM t1 GROUP BY (SELECT MAX(c) FROM t2 WHERE t2.a = t1.a)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1055,
+   "message": "Expression #1 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'd.t1.a' which is not functionally dependent on columns in GROUP BY clause; this is incompatible with sql_mode=only_full_group_by",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1055,
+     "Expression #1 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'd.t1.a' which is not functionally dependent on columns in GROUP BY clause; this is incompatible with sql_mode=only_full_group_by"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "corr outer ref inside derived in WHERE",
+   "sql": "SELECT * FROM t1 WHERE t1.b > (SELECT AVG(dt.a) FROM (SELECT SUM(t2.c) AS a FROM t2 WHERE t2.a = t1.a GROUP BY t2.a) dt)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "a",
+    "b"
+   ],
+   "warnings": [],
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "corr subquery with LIMIT per row",
+   "sql": "SELECT t1.a, (SELECT c FROM t2 WHERE t2.a = t1.a ORDER BY c DESC LIMIT 1) AS top FROM t1 ORDER BY t1.a",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1,
+     101
+    ],
+    [
+     2,
+     200
+    ],
+    [
+     3,
+     null
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1,
+     101
+    ],
+    [
+     2,
+     200
+    ],
+    [
+     3,
+     null
+    ]
+   ],
+   "columns": [
+    "a",
+    "top"
+   ],
+   "warnings": [],
+   "duration_ms": 0.15,
+   "rows_ok": true
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "corr scalar multi row 1242",
+   "sql": "SELECT a, (SELECT c FROM t2 WHERE t2.a = t1.a) FROM t1",
+   "expect_errno": 1242,
+   "expect_rows": null,
+   "errno": 1242,
+   "message": "Subquery returns more than 1 row",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1242,
+     "Subquery returns more than 1 row"
+    ]
+   ],
+   "duration_ms": 0.14,
+   "errno_ok": true
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "corr null-safe outer ref",
+   "sql": "SELECT a, (SELECT COUNT(*) FROM t2 WHERE t2.a <=> t1.a) FROM t1 ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     1
+    ],
+    [
+     3,
+     0
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     1
+    ],
+    [
+     3,
+     0
+    ]
+   ],
+   "columns": [
+    "a",
+    "(SELECT COUNT(*) FROM t2 WHERE t2.a <=> t1.a)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.18,
+   "rows_ok": true
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "corr outer ref to outer alias",
+   "sql": "SELECT x.a FROM t1 AS x WHERE x.b IN (SELECT c FROM t2 WHERE t2.a = x.a)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "a"
+   ],
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "corr outer ref through view",
+   "sql": "CREATE VIEW v1 AS SELECT a, b FROM t1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.61
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "corr view outer",
+   "sql": "SELECT * FROM v1 WHERE b = (SELECT MAX(c) FROM t2 WHERE t2.a = v1.a)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "a",
+    "b"
+   ],
+   "warnings": [],
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "derived forward ref lateral",
+   "sql": "SELECT * FROM LATERAL (SELECT s.a AS i FROM t1 s) x, t1 s",
+   "expect_errno": 1054,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 9,
+   "rows": [
+    [
+     1,
+     1,
+     10
+    ],
+    [
+     2,
+     1,
+     10
+    ],
+    [
+     3,
+     1,
+     10
+    ],
+    [
+     1,
+     2,
+     20
+    ],
+    [
+     2,
+     2,
+     20
+    ],
+    [
+     3,
+     2,
+     20
+    ],
+    [
+     1,
+     3,
+     30
+    ],
+    [
+     2,
+     3,
+     30
+    ],
+    [
+     3,
+     3,
+     30
+    ]
+   ],
+   "columns": [
+    "i",
+    "a",
+    "b"
+   ],
+   "warnings": [],
+   "duration_ms": 0.22,
+   "errno_ok": false
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "lateral outer aggregate",
+   "sql": "SELECT x.agg FROM t1 s, LATERAL (SELECT SUM(s.b) AS agg) x",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "10"
+    ],
+    [
+     "20"
+    ],
+    [
+     "30"
+    ]
+   ],
+   "columns": [
+    "agg"
+   ],
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "lateral outer aggregate with group",
+   "sql": "SELECT x.agg FROM t1 s, LATERAL (SELECT SUM(s.b) AS agg FROM t2) x",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "30"
+    ],
+    [
+     "60"
+    ],
+    [
+     "90"
+    ]
+   ],
+   "columns": [
+    "agg"
+   ],
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "lateral nested in derived",
+   "sql": "SELECT * FROM (SELECT s.a FROM t1 s, LATERAL (SELECT t2.c FROM t2 WHERE t2.a = s.a) l) AS dt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1
+    ],
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "lateral with UNION inside",
+   "sql": "SELECT s.a, l.c FROM t1 s, LATERAL (SELECT c FROM t2 WHERE t2.a = s.a UNION ALL SELECT 0) l ORDER BY s.a, l.c",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 6,
+   "rows": [
+    [
+     1,
+     0
+    ],
+    [
+     1,
+     100
+    ],
+    [
+     1,
+     101
+    ],
+    [
+     2,
+     0
+    ],
+    [
+     2,
+     200
+    ],
+    [
+     3,
+     0
+    ]
+   ],
+   "columns": [
+    "a",
+    "c"
+   ],
+   "warnings": [],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "lateral with LIMIT offset",
+   "sql": "SELECT s.a, l.c FROM t1 s, LATERAL (SELECT c FROM t2 WHERE t2.a = s.a ORDER BY c LIMIT 1 OFFSET 1) l ORDER BY s.a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     101
+    ]
+   ],
+   "columns": [
+    "a",
+    "c"
+   ],
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "derived with window function",
+   "sql": "SELECT * FROM (SELECT a, ROW_NUMBER() OVER (ORDER BY a) AS rn FROM t1) AS dt ORDER BY rn",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     2
+    ],
+    [
+     3,
+     3
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     2
+    ],
+    [
+     3,
+     3
+    ]
+   ],
+   "columns": [
+    "a",
+    "rn"
+   ],
+   "warnings": [],
+   "duration_ms": 0.22,
+   "rows_ok": true
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "derived with CTE inside",
+   "sql": "SELECT * FROM (WITH c AS (SELECT 1 AS x) SELECT * FROM c) AS dt",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "x"
+   ],
+   "warnings": [],
+   "duration_ms": 0.13,
+   "rows_ok": true
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "derived in subquery in select list",
+   "sql": "SELECT (SELECT COUNT(*) FROM (SELECT 1 UNION SELECT 2) AS dt) AS n",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     2
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "n"
+   ],
+   "warnings": [],
+   "duration_ms": 0.12,
+   "rows_ok": true
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "derived of derived outer ref",
+   "sql": "SELECT * FROM t1 s WHERE s.b > (SELECT AVG(dt.x) FROM (SELECT SUM(t2.c) AS x FROM t2 WHERE t2.a = s.a GROUP BY t2.a) dt)",
+   "expect_errno": null,
+   "expect_rows": [],
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "a",
+    "b"
+   ],
+   "warnings": [],
+   "duration_ms": 0.14,
+   "rows_ok": true
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "derived alias col list dup",
+   "sql": "SELECT * FROM (SELECT 1, 2) AS dt (a, a)",
+   "expect_errno": 1060,
+   "expect_rows": null,
+   "errno": 1060,
+   "message": "Duplicate column name 'a'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1060,
+     "Duplicate column name 'a'"
+    ]
+   ],
+   "duration_ms": 0.09,
+   "errno_ok": true
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "derived with INTO",
+   "sql": "SELECT * FROM (SELECT 1 AS a) AS dt INTO @v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "read @v",
+   "sql": "SELECT @v",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "@v"
+   ],
+   "warnings": [],
+   "duration_ms": 0.1,
+   "rows_ok": true
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "derived column count mismatch union",
+   "sql": "SELECT * FROM (SELECT 1, 2 UNION SELECT 1) AS dt",
+   "expect_errno": 1222,
+   "expect_rows": null,
+   "errno": 1222,
+   "message": "The used SELECT statements have a different number of columns",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1222,
+     "The used SELECT statements have a different number of columns"
+    ]
+   ],
+   "duration_ms": 0.09,
+   "errno_ok": true
+  }
+ ]
+}

@@ -1,0 +1,1563 @@
+{
+ "id": "15.2-INSERT-ON-DUPLICATE-KEY-UPDATE",
+ "name": "INSERT ON DUPLICATE KEY UPDATE",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.2.7.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/insert-on-duplicate.html",
+   "topic": "冲突时改为更新、affected 0/1/2 语义、LAST_INSERT_ID、多唯一键只更新一行、VALUES() 引用新值（8.0.20 起弃用）、行/列别名（8.0.19 起）、别名约束、INSERT ... SELECT 的可引用形式与 UNION 限制、IGNORE 组合、复制安全性"
+  },
+  {
+   "section": "8.0.20 release notes",
+   "url": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-20.html",
+   "topic": "VALUES() 访问新行值自 8.0.20 起弃用，改用行/列别名"
+  }
+ ],
+ "syntax": "INSERT [IGNORE] [INTO] tbl_name [PARTITION (...)] [(cols)] {VALUES|VALUE} (...)  |  SET assignment_list  |  SELECT ... | TABLE ... [AS row_alias[(col_alias[,col_alias]...)]] ON DUPLICATE KEY UPDATE assignment_list ；assignment = col_name = value | [row_alias.]col_name | [tbl_name.]col_name | [row_alias.]col_alias。AS 行别名只能跟在 VALUES 或 SET 之后，不能跟在 SELECT/TABLE 之后。",
+ "optional_items": [
+  {
+   "item": "assignment_list",
+   "meaning": "冲突时执行的更新赋值",
+   "range": "一个或多个 col=expr，逗号分隔",
+   "version": "8.0.22",
+   "source": "15.2.7.2"
+  },
+  {
+   "item": "VALUES(col_name)",
+   "meaning": "引用本应插入的新值",
+   "range": "只在 INSERT 值列表与 ODKU 子句内有意义",
+   "version": "8.0.20 起弃用，8.0.22 可用并带 1287 警告",
+   "source": "15.2.7.2"
+  },
+  {
+   "item": "AS row_alias",
+   "meaning": "待插入行的别名",
+   "range": "不能与表名相同；跟在 VALUES 或 SET 之后",
+   "version": "8.0.19 引入",
+   "source": "15.2.7.2"
+  },
+  {
+   "item": "AS row_alias(col_alias...)",
+   "meaning": "给新行各列起别名",
+   "range": "列别名在同行内必须唯一；仍须写行别名",
+   "version": "8.0.19 引入",
+   "source": "15.2.7.2"
+  },
+  {
+   "item": "IGNORE",
+   "meaning": "把更新分支产生的冲突降级为警告",
+   "range": "多唯一键表上结果可能与预期不同",
+   "version": "8.0.22",
+   "source": "15.2.7.2"
+  },
+  {
+   "item": "派生表别名",
+   "meaning": "INSERT ... SELECT 时引用来源列",
+   "range": "用 SELECT * FROM (...) AS dt 代替 UNION 或 GROUP BY",
+   "version": "8.0.22",
+   "source": "15.2.7.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "INSERT INTO u VALUES (1,20) ON DUPLICATE KEY UPDATE v=v+1",
+   "subject": "u(id INT PRIMARY KEY, v INT) 的冲突行",
+   "preconditions": [
+    "u 已有 (1,10)",
+    "默认连接标志（无 CLIENT_FOUND_ROWS）"
+   ],
+   "setup": [
+    "CREATE TABLE u(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO u VALUES (1,10)"
+   ],
+   "action": "INSERT INTO u VALUES (1,20) ON DUPLICATE KEY UPDATE v=v+1",
+   "variations": [
+    {
+     "axis": "分支",
+     "replace": "INSERT INTO u VALUES (2,20) ON DUPLICATE KEY UPDATE v=v+1（无冲突，插入）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分支",
+     "replace": "INSERT INTO u VALUES (1,99) ON DUPLICATE KEY UPDATE v=11（更新后值不变）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行数",
+     "replace": "INSERT INTO u VALUES (1,80),(3,30) ON DUPLICATE KEY UPDATE v=VALUES(v)（多行混合）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected（插入 1、更新 2、更新后不变 0）",
+    "更新后的列值",
+    "多行时 affected 的累计",
+    "是否产生警告"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-odku.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "冲突更新 affected=2 且 v 变为 11；无冲突插入 affected=1；更新后值不变 affected=0 且表不变"
+    },
+    {
+     "run": "work/evidence/E/insert-odku.json",
+     "seq": [
+      37,
+      38
+     ],
+     "proves": "多行混合（一行冲突更新、一行新插入）affected=3，结果为 (1,80),(2,20),(3,30)"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "R1 显式断言：冲突更新 v=v+1 得 (1,11)，新行插入得 (2,20)，更新为同值 affected=0 且行不变"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-ON-DUPLICATE-KEY-UPDATE#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-odku.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 18
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 18
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO u VALUES (1,20) ON DUPLICATE KEY UPDATE v=v+1"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO u VALUES (1,50) ON DUPLICATE KEY UPDATE v=VALUES(v)",
+   "subject": "新值的三种引用方式",
+   "preconditions": [
+    "VALUES() 自 8.0.20 起弃用",
+    "行/列别名自 8.0.19 起可用"
+   ],
+   "setup": [
+    "CREATE TABLE u(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO u VALUES (1,10)"
+   ],
+   "action": "INSERT INTO u VALUES (1,50) ON DUPLICATE KEY UPDATE v=VALUES(v)",
+   "variations": [
+    {
+     "axis": "新值来源",
+     "replace": "INSERT INTO u VALUES (1,60) AS new ON DUPLICATE KEY UPDATE v=new.v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "新值来源",
+     "replace": "INSERT INTO u VALUES (1,70) AS new(a,b) ON DUPLICATE KEY UPDATE v=b",
+     "kind": "单因素"
+    },
+    {
+     "axis": "来源形式",
+     "replace": "INSERT INTO u SET id=1, v=110 AS new ON DUPLICATE KEY UPDATE v=new.v 与 AS new(a,b) ... v=b",
+     "kind": "单因素"
+    },
+    {
+     "axis": "别名约束",
+     "replace": "AS u（与表同名）",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "别名约束",
+     "replace": "AS new(a,a)（列别名重复）",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "别名",
+     "replace": "INSERT INTO u VALUES (5,50) AS new（不带 ODKU）",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "三种写法写入的新值是否一致",
+    "VALUES() 的 1287 弃用警告",
+    "行别名与表名相同、列别名重复的 errno",
+    "不带 ODKU 时行别名是否被接受"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-odku.json",
+     "seq": [
+      31,
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "proves": "VALUES(v)、行别名 new.v、列别名 b 三种写法分别把 v 更新为 50、60、70，affected 都是 2；VALUES() 写法带 1287 弃用警告"
+    },
+    {
+     "run": "work/evidence/E/insert-odku.json",
+     "seq": [
+      45,
+      46,
+      47,
+      48
+     ],
+     "proves": "SET 形式同样支持 ODKU、行别名与列别名"
+    },
+    {
+     "run": "work/evidence/E/insert-odku.json",
+     "seq": [
+      41,
+      42,
+      43
+     ],
+     "proves": "行别名与表同名报 1066；列别名重复报 1060；不带 ODKU 的 AS new 被接受并插入 1 行"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+     "seq": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "R1 显式断言：VALUES(v)、AS new.v、AS new(a,b) 三种写法分别更新为 50/60/70；别名与表同名报 1066、重复列别名报 1060"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-ON-DUPLICATE-KEY-UPDATE#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-odku.json",
+      "seq": 31
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 24
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 24
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO u VALUES (1,50) ON DUPLICATE KEY UPDATE v=VALUES(v)"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO u2 VALUES (1,20) ON DUPLICATE KEY UPDATE v=v+1",
+   "subject": "多唯一键表 u2(id PK, v UNIQUE) 与 ser(a SERIAL, b UNIQUE)",
+   "preconditions": [
+    "多个唯一键时只更新一行",
+    "更新分支自身可能产生新的唯一键冲突"
+   ],
+   "setup": [
+    "CREATE TABLE u2(id INT PRIMARY KEY, v INT, UNIQUE KEY uk(v)) ENGINE=InnoDB",
+    "INSERT INTO u2 VALUES (1,10),(2,20)",
+    "CREATE TABLE ser(a SERIAL, b BIGINT NOT NULL, UNIQUE KEY ub(b)) ENGINE=InnoDB",
+    "INSERT INTO ser VALUES ROW(1,1), ROW(2,2)"
+   ],
+   "action": "INSERT INTO u2 VALUES (1,20) ON DUPLICATE KEY UPDATE v=v+1",
+   "variations": [
+    {
+     "axis": "冲突键",
+     "replace": "INSERT INTO ser VALUES ROW(2,3), ROW(3,3) ON DUPLICATE KEY UPDATE a=a+1, b=b-1（更新分支再冲突）",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "修饰",
+     "replace": "同一语句加 IGNORE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "只更新了哪一行",
+    "更新分支冲突时的 errno 与表状态",
+    "IGNORE 下的 affected 与警告",
+    "第二行是否仍被插入"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-odku.json",
+     "seq": [
+      49,
+      50
+     ],
+     "proves": "主键与唯一键同时可匹配时只更新一行（(1,10)→(1,11)，(2,20) 不变），affected=2"
+    },
+    {
+     "run": "work/evidence/E/insert-odku.json",
+     "seq": [
+      51,
+      52,
+      53,
+      54
+     ],
+     "proves": "更新分支造成唯一键冲突时报 1062 且整句不改表；加 IGNORE 后降级为 1062 警告、affected=1，第二行 (3,3) 仍被插入"
+    },
+    {
+     "run": "work/evidence/R2/dml-rest/r2-insert-odku.json",
+     "seq": [
+      5,
+      6
+     ],
+     "proves": "R2 新运行：主键与唯一键同时匹配时 ON DUPLICATE KEY UPDATE 只更新一行，读回 [[1,11],[2,20]]"
+    }
+   ],
+   "unknown": [
+    "多唯一键冲突时具体选中哪一行未做多组数据验证"
+   ],
+   "branch_id": "15.2-INSERT-ON-DUPLICATE-KEY-UPDATE#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "INSERT INTO u2 VALUES (1,20) ON DUPLICATE KEY UPDATE v=v+1 在主键与唯一键同时可匹配时只更新一行，读回 (1,11),(2,20)"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-odku.json",
+      "seq": 49
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-odku.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-odku.json",
+      "seq": 6
+     }
+    ],
+    "basis": "R2 新运行 r2-insert-odku.json：seq5 目标 ODKU 显式 expect_errno=0；seq6 读回 expect_rows=[[1,11],[2,20]]，证明仅 id=1 的 v 加 1、id=2 不变。旧 E/insert-odku 第49/50步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "INSERT INTO ai(k) VALUES (1) ON DUPLICATE KEY UPDATE k=k+1",
+   "subject": "ai(id AUTO_INCREMENT PK, k UNIQUE) 的自增与 LAST_INSERT_ID()",
+   "preconditions": [
+    "手册：插入或更新时 LAST_INSERT_ID() 返回 AUTO_INCREMENT 值；INSERT 会抬高自增计数"
+   ],
+   "setup": [
+    "CREATE TABLE ai(id INT PRIMARY KEY AUTO_INCREMENT, k INT, UNIQUE KEY uk(k)) ENGINE=InnoDB",
+    "INSERT INTO ai(k) VALUES (1)"
+   ],
+   "action": "INSERT INTO ai(k) VALUES (1) ON DUPLICATE KEY UPDATE k=k+1",
+   "variations": [
+    {
+     "axis": "后续",
+     "replace": "INSERT INTO ai(k) VALUES (5) 观察新 id",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected（2）",
+    "LAST_INSERT_ID() 的值",
+    "更新后行内容",
+    "下一次插入的 id 是否跳号"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-odku.json",
+     "seq": [
+      55,
+      56,
+      57,
+      58,
+      59
+     ],
+     "proves": "冲突更新 affected=2、行变为 (1,2)、LAST_INSERT_ID() 为 1；下一次插入得到 id=3，说明该语句消耗了一个自增值"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+     "seq": [
+      32,
+      33,
+      34,
+      35,
+      36,
+      37
+     ],
+     "proves": "R1 显式断言：冲突更新后行为 (1,2)，LAST_INSERT_ID()=1，下一插入得到 id=3"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-ON-DUPLICATE-KEY-UPDATE#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-odku.json",
+      "seq": 55
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 33
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 33
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO ai(k) VALUES (1) ON DUPLICATE KEY UPDATE k=k+1"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO tr VALUES (1,20) ON DUPLICATE KEY UPDATE v=v+1",
+   "subject": "tr 表上的四个触发器与 tlog 记录",
+   "preconditions": [
+    "tr 上有 BEFORE INSERT、AFTER INSERT、BEFORE UPDATE、AFTER UPDATE 四个触发器，各向 tlog 写一行"
+   ],
+   "setup": [
+    "CREATE TABLE tr(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "CREATE TABLE tlog(seq INT AUTO_INCREMENT PRIMARY KEY, ev VARCHAR(20), id INT, v INT) ENGINE=InnoDB",
+    "CREATE TRIGGER tr_bi BEFORE INSERT ON tr FOR EACH ROW INSERT INTO tlog(ev,id,v) VALUES ('BI', NEW.id, NEW.v)",
+    "CREATE TRIGGER tr_ai AFTER INSERT ON tr FOR EACH ROW INSERT INTO tlog(ev,id,v) VALUES ('AI', NEW.id, NEW.v)",
+    "CREATE TRIGGER tr_bu BEFORE UPDATE ON tr FOR EACH ROW INSERT INTO tlog(ev,id,v) VALUES ('BU', OLD.id, NEW.v)",
+    "CREATE TRIGGER tr_au AFTER UPDATE ON tr FOR EACH ROW INSERT INTO tlog(ev,id,v) VALUES ('AU', OLD.id, NEW.v)"
+   ],
+   "action": "INSERT INTO tr VALUES (1,20) ON DUPLICATE KEY UPDATE v=v+1",
+   "variations": [
+    {
+     "axis": "分支",
+     "replace": "INSERT INTO tr VALUES (1,10) ON DUPLICATE KEY UPDATE v=v+1（无冲突，插入路径）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "插入路径触发了哪些触发器",
+    "更新路径触发了哪些触发器（BEFORE INSERT 是否仍触发、AFTER INSERT 是否触发）",
+    "tlog 中的顺序与 OLD/NEW 值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-odku.json",
+     "seq": [
+      60,
+      61,
+      62,
+      63,
+      64
+     ],
+     "proves": "插入路径只触发 BI、AI；冲突更新路径触发 BI、BU、AU（AFTER INSERT 不触发），tlog 顺序为 BI,AI,BI,BU,AU，最终 tr 为 (1,11)"
+    },
+    {
+     "run": "work/evidence/E2/update-delete-extra.json",
+     "seq": [
+      41,
+      42,
+      43
+     ],
+     "proves": "多行 ODKU 触发 BI→BU→AU，插入行 BI→AI，affected=5"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+     "seq": [
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45
+     ],
+     "proves": "R1 显式断言：插入路径 BI,AI；冲突更新路径 BI,BU,AU，最终 tr=(1,11)，日志 5 条匹配"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-ON-DUPLICATE-KEY-UPDATE#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-odku.json",
+      "seq": 62
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 43
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 43
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO tr VALUES (1,20) ON DUPLICATE KEY UPDATE v=v+1"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO u SELECT id, v FROM src ON DUPLICATE KEY UPDATE v=VALUES(v)",
+   "subject": "INSERT ... SELECT 形式的 ODKU",
+   "preconditions": [
+    "8.0.20 起 INSERT ... SELECT 的 ODKU 用 VALUES() 会给警告",
+    "引用 UNION 查询的列不受支持"
+   ],
+   "setup": [
+    "CREATE TABLE src(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO src VALUES (1,500),(2,600)",
+    "CREATE TABLE src2(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO src2 VALUES (1,700),(3,800)"
+   ],
+   "action": "INSERT INTO u SELECT id, v FROM src ON DUPLICATE KEY UPDATE v=VALUES(v)",
+   "variations": [
+    {
+     "axis": "新值来源",
+     "replace": "INSERT INTO u SELECT * FROM (SELECT id, v FROM src) AS dt ON DUPLICATE KEY UPDATE v=dt.v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "来源",
+     "replace": "INSERT INTO u SELECT id, v FROM src UNION SELECT id, v FROM src2 ON DUPLICATE KEY UPDATE v=v+1（不引用查询列）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "来源",
+     "replace": "同一 UNION 但 ODKU 引用 src.v",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "来源",
+     "replace": "把 UNION 改写为派生表并引用 dt.v",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "VALUES() 的 1287 警告",
+    "派生表别名引用是否可行",
+    "更新后值与 affected",
+    "UNION 引用查询列的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-odku.json",
+     "seq": [
+      65,
+      66,
+      67,
+      68
+     ],
+     "proves": "VALUES() 写法带 1287 警告并把 v 更新为 500/600（affected=4）；派生表写法再次赋同值时 affected=0"
+    },
+    {
+     "run": "work/evidence/E/insert-odku.json",
+     "seq": [
+      69,
+      70,
+      71
+     ],
+     "proves": "UNION 来源在不引用查询列时被接受（affected=8），改写为派生表后引用 dt.v 也可用"
+    },
+    {
+     "run": "work/evidence/E/insert-odku.json",
+     "seq": [
+      75
+     ],
+     "proves": "UNION 来源在 ODKU 中引用查询列 src.v 报 1054"
+    },
+    {
+     "run": "work/evidence/E2/followup-extra.json",
+     "seq": [
+      5,
+      6,
+      11,
+      12,
+      13,
+      14,
+      15,
+      17,
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "ODKU 对 SELECT 来源列的引用：派生表/单表/DISTINCT 可用，GROUP BY/UNION 需派生表；直接 SELECT 别名不可用"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+     "seq": [
+      46,
+      47,
+      48,
+      49,
+      50,
+      51
+     ],
+     "proves": "R1 显式断言：INSERT ... SELECT ODKU 用 VALUES(v) 与派生表 dt.v 都更新成功；UNION 来源直接引用 s.v 报 1054"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-ON-DUPLICATE-KEY-UPDATE#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "INSERT INTO u SELECT id,v FROM s ON DUPLICATE KEY UPDATE v=VALUES(v) 将冲突行 v 更新为 500/600",
+     "派生表写法 dt.v 可用；UNION 来源直接引用 s.v 报 1054"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-odku.json",
+      "seq": 65
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 47
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 48
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 49
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 50
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 51
+     }
+    ],
+    "basis": "R1 r1-insert-odku.json 显式断言：seq47 目标 INSERT ... SELECT ODKU v=VALUES(v) expect_errno=0（warnings 含1287），seq48 读回 expect_rows=[[1,500],[2,600]]；seq49/50 派生表写法 expect_errno=0 与读回；seq51 UNION 直接引用 s.v expect_errno=1054。旧 E/insert-odku 第65-68步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "INSERT INTO par VALUES (1) ON DUPLICATE KEY UPDATE id=2",
+   "subject": "被外键引用的父表主键",
+   "preconditions": [
+    "chi.pid 参照 par.id，ON DELETE RESTRICT"
+   ],
+   "setup": [
+    "CREATE TABLE par(id INT PRIMARY KEY) ENGINE=InnoDB",
+    "CREATE TABLE chi(id INT PRIMARY KEY, pid INT, CONSTRAINT fk FOREIGN KEY(pid) REFERENCES par(id) ON DELETE RESTRICT) ENGINE=InnoDB",
+    "INSERT INTO par VALUES (1)",
+    "INSERT INTO chi VALUES (10,1)"
+   ],
+   "action": "INSERT INTO par VALUES (1) ON DUPLICATE KEY UPDATE id=2",
+   "variations": [
+    {
+     "axis": "约束",
+     "replace": "ON DELETE CASCADE / SET NULL 下的同一更新",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "errno（1451）",
+    "父表与子表是否保持不变"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-odku.json",
+     "seq": [
+      72,
+      73
+     ],
+     "proves": "更新被引用的父表主键报 1451，par 仍为 (1)"
+    },
+    {
+     "run": "work/evidence/E2/update-delete-extra.json",
+     "seq": [
+      26,
+      27,
+      28,
+      33,
+      34
+     ],
+     "proves": "ODKU 更新父键触发 ON UPDATE CASCADE/SET NULL"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+     "seq": [
+      52,
+      53,
+      54,
+      55
+     ],
+     "proves": "R1 显式断言：ODKU 更新被引用父键报 1451，par 仍为 (1)"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-ON-DUPLICATE-KEY-UPDATE#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-odku.json",
+      "seq": 72
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 54
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 54
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO par VALUES (1) ON DUPLICATE KEY UPDATE id=2"
+    ]
+   }
+  },
+  {
+   "form": "SELECT VALUES(1) / SELECT VALUES(v) FROM u",
+   "subject": "ODKU 之外使用 VALUES()",
+   "preconditions": [
+    "手册称 VALUES() 只在 INSERT 值列表与 ODKU 内有意义，其它情况返回 NULL"
+   ],
+   "setup": [
+    "CREATE TABLE u(id INT PRIMARY KEY, v INT) ENGINE=InnoDB"
+   ],
+   "action": "SELECT VALUES(v) FROM u",
+   "variations": [
+    {
+     "axis": "语境",
+     "replace": "SELECT VALUES(1)（无 FROM）",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "返回值是否为 NULL",
+    "是否带 1287 警告",
+    "无 FROM 时是否语法错误"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-odku.json",
+     "seq": [
+      76
+     ],
+     "proves": "SELECT VALUES(v) FROM u 每行返回 NULL 并带 1287 警告（提示该语境总是返回 NULL）"
+    },
+    {
+     "run": "work/evidence/E/insert-odku.json",
+     "seq": [
+      44
+     ],
+     "proves": "无 FROM 的 SELECT VALUES(1) 报 1064 语法错误，而不是返回 NULL"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+     "seq": [
+      70,
+      71
+     ],
+     "proves": "R1 显式断言：SELECT VALUES(v) FROM u 每行返回 NULL，无 FROM 的 SELECT VALUES(1) 报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-ON-DUPLICATE-KEY-UPDATE#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "SELECT VALUES(v) FROM u 返回 NULL（R1 单行 expect_rows=[[null]]）",
+     "无 FROM 的 SELECT VALUES(1) 报 1064"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-odku.json",
+      "seq": 76
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 70
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 71
+     }
+    ],
+    "basis": "R1 r1-insert-odku.json 显式断言：seq70 SELECT VALUES(v) FROM u LIMIT 1 expect_rows=[[null]]；seq71 SELECT VALUES(1) expect_errno=1064。旧 E/insert-odku 第76步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "INSERT INTO u (id,v) SELECT * FROM (SELECT id, v+1 AS e FROM u) AS dt ON DUPLICATE KEY UPDATE v=e",
+   "subject": "INSERT ... SELECT ... ODKU 对来源列的引用规则",
+   "preconditions": [
+    "u(id INT PRIMARY KEY, v INT, k INT UNIQUE)；uk/uk2 为不同表，列 k 不在 u 中"
+   ],
+   "setup": [
+    "CREATE TABLE u(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "CREATE TABLE uk(id INT PRIMARY KEY, k INT) ENGINE=InnoDB",
+    "INSERT INTO uk VALUES (1,5),(2,6)"
+   ],
+   "action": "INSERT INTO u (id,v) SELECT * FROM (SELECT id, v+1 AS e FROM u) AS dt ON DUPLICATE KEY UPDATE v=e",
+   "variations": [
+    {
+     "axis": "单表来源",
+     "replace": "INSERT INTO u (id,v) SELECT id, k FROM uk ON DUPLICATE KEY UPDATE v=v+k",
+     "kind": "单因素"
+    },
+    {
+     "axis": "DISTINCT",
+     "replace": "INSERT INTO u (id,v) SELECT DISTINCT id, k FROM uk ON DUPLICATE KEY UPDATE v=v+k",
+     "kind": "单因素"
+    },
+    {
+     "axis": "GROUP BY",
+     "replace": "INSERT INTO u (id,v) SELECT id, MAX(k) AS mk FROM uk GROUP BY id ON DUPLICATE KEY UPDATE v=v+k",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "GROUP BY 绕行",
+     "replace": "INSERT INTO u (id,v) SELECT * FROM (SELECT id, MAX(k) AS mk FROM uk GROUP BY id) dt ON DUPLICATE KEY UPDATE v=mk",
+     "kind": "单因素"
+    },
+    {
+     "axis": "UNION",
+     "replace": "INSERT INTO u (id,v) SELECT id, k FROM uk UNION SELECT id, k FROM uk2 ON DUPLICATE KEY UPDATE v=v+k",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "UNION 绕行",
+     "replace": "INSERT INTO u (id,v) SELECT * FROM (SELECT id, k FROM uk UNION SELECT id, k FROM uk2) dt ON DUPLICATE KEY UPDATE v=v+k",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "各形式的 errno 与 u 最终行",
+    "直接 SELECT 表达式别名能否在 ODKU 引用",
+    "GROUP BY/UNION 来源列是否需要派生表"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/followup-extra.json",
+     "seq": [
+      5,
+      6,
+      11,
+      12,
+      13,
+      14,
+      15,
+      17,
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "派生表 SELECT * 的列 e 可引用；单表来源 k 与 DISTINCT 来源 k 可引用；GROUP BY/UNION 直接引用 k 报 1054，包成派生表后可用"
+    },
+    {
+     "run": "work/evidence/E2/version-misc-extra.json",
+     "seq": [
+      16
+     ],
+     "proves": "ODKU 不能直接引用 SELECT 列表的表达式别名 nv（1054）；需包成派生表并 SELECT *"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+     "seq": [
+      72,
+      73,
+      74
+     ],
+     "proves": "R1 显式断言：派生表列 e 可在 ODKU 引用并更新为 501/601；GROUP BY 来源直接引用 mk 报 1054"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-ON-DUPLICATE-KEY-UPDATE#B9",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/followup-extra.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 72
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 72
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO u (id,v) SELECT * FROM (SELECT id, v+1 AS e FROM u) AS dt ON DUPLICATE KEY UPDATE v=e"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO u VALUES (2,25,250) AS new(a,b,c) ON DUPLICATE KEY UPDATE v=new.b",
+   "subject": "行列别名、SET 形式列别名与 SET + AS new",
+   "preconditions": [
+    "u(id INT PRIMARY KEY, v INT, k INT UNIQUE) 已有 id=2,3 等行"
+   ],
+   "setup": [
+    "INSERT INTO u VALUES (2,20,200),(3,30,300)"
+   ],
+   "action": "INSERT INTO u VALUES (2,25,250) AS new(a,b,c) ON DUPLICATE KEY UPDATE v=new.b",
+   "variations": [
+    {
+     "axis": "SET 形式",
+     "replace": "INSERT INTO u SET id=3, v=31 AS new(x,y) ON DUPLICATE KEY UPDATE v=x+y",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限定方式",
+     "replace": "把 new.b 改成 b",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected、更新后的 v",
+    "列别名与 SET 赋值的对应关系"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/update-delete-extra.json",
+     "seq": [
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "AS new(a,b,c) 并写 v=new.b 将 id=2 的 v 更新为 25；SET id=3,v=31 AS new(x,y) ON DUP UPDATE v=x+y 得到 34"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+     "seq": [
+      75,
+      76,
+      77,
+      78,
+      79
+     ],
+     "proves": "R1 显式断言：AS new(a,b,c) 后 v=new.b 保持 25；SET ... AS new(x,y) 后 v=x+y 得 34"
+    }
+   ],
+   "unknown": [
+    "列别名与 SET 赋值按位置对应的其他边界组合未全测"
+   ],
+   "branch_id": "15.2-INSERT-ON-DUPLICATE-KEY-UPDATE#B10",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "INSERT ... VALUES (2,25,250) AS new(a,b,c) ON DUPLICATE KEY UPDATE v=new.b 保持 v=25（读回 v=25）",
+     "INSERT ... SET id=3, v=31 AS new(x,y) ON DUPLICATE KEY UPDATE v=x+y 将 v 更新为 34"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/update-delete-extra.json",
+      "seq": 18
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 76
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 77
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 78
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 79
+     }
+    ],
+    "basis": "R1 r1-insert-odku.json 显式断言：seq76 目标行别名 INSERT ... AS new(a,b,c) 显式 expect_errno=0，seq77 读回 expect_rows=[[1,10,100],[2,25,200],[3,30,300]]；seq78 SET 别名显式 expect_errno=0，seq79 读回 v=34。旧 E2 第18-21步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "INSERT INTO parent VALUES (1,99) ON DUPLICATE KEY UPDATE id=5",
+   "subject": "ODKU 更新被外键引用的列时的 ON UPDATE 动作",
+   "preconditions": [
+    "parent(id PK, v) 被 child(pid) 以 ON UPDATE CASCADE 引用；parent2 被 child2 以 ON UPDATE SET NULL 引用"
+   ],
+   "setup": [
+    "CREATE TABLE parent(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "CREATE TABLE child(id INT PRIMARY KEY, pid INT, CONSTRAINT fk_c FOREIGN KEY(pid) REFERENCES parent(id) ON UPDATE CASCADE ON DELETE CASCADE) ENGINE=InnoDB",
+    "INSERT INTO parent VALUES (1,10)",
+    "INSERT INTO child VALUES (10,1)"
+   ],
+   "action": "INSERT INTO parent VALUES (1,99) ON DUPLICATE KEY UPDATE id=5",
+   "variations": [
+    {
+     "axis": "参照动作",
+     "replace": "把外键改为 ON UPDATE SET NULL 后执行同语句",
+     "kind": "单因素"
+    },
+    {
+     "axis": "下推",
+     "replace": "把更新列换成非键列 v=99",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "子表 pid 是否随父键级联更新或置 NULL",
+    "affected 与警告"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/update-delete-extra.json",
+     "seq": [
+      26,
+      27,
+      28,
+      33,
+      34
+     ],
+     "proves": "ODKU 更新父键 id=5 触发 ON UPDATE CASCADE，child.pid 变为 5；ON UPDATE SET NULL 下 child2.pid 变为 NULL"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+     "seq": [
+      56,
+      57,
+      58,
+      59,
+      60
+     ],
+     "proves": "R1 显式断言：ODKU 改父键触发 ON UPDATE CASCADE，child.pid 变为 5"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-ON-DUPLICATE-KEY-UPDATE#B11",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/update-delete-extra.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 58
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 58
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO parent VALUES (1,99) ON DUPLICATE KEY UPDATE id=5"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO tu VALUES (1,1),(2,2),(1,5),(3,3) ON DUPLICATE KEY UPDATE v=v+1",
+   "subject": "多行 ODKU 的触发器次数与顺序",
+   "preconditions": [
+    "tu(id INT PRIMARY KEY, v INT) 有 BI/AI/BU/AU 四个触发器写 tulog"
+   ],
+   "setup": [
+    "CREATE TABLE tu(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "CREATE TABLE tulog(seq INT AUTO_INCREMENT PRIMARY KEY, msg VARCHAR(10)) ENGINE=InnoDB",
+    "创建 tu_bi/tu_ai/tu_bu/tu_au 四触发器"
+   ],
+   "action": "INSERT INTO tu VALUES (1,1),(2,2),(1,5),(3,3) ON DUPLICATE KEY UPDATE v=v+1",
+   "variations": [
+    {
+     "axis": "冲突位置",
+     "replace": "把 (1,5) 放在首行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行数",
+     "replace": "减少为单行冲突",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected（预期插入数×1+更新数×2）",
+    "tulog 中 BI/AI/BU/AU 的逐行顺序",
+    "冲突行是否触发 AFTER INSERT"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/update-delete-extra.json",
+     "seq": [
+      41,
+      42,
+      43
+     ],
+     "proves": "affected=5；日志为 BI,AI,BI,AI,BI,BU,AU,BI,AI：冲突行先 BI 再 BU/AU（不触发 AI），插入行 BI/AI；最终 tu 行 (1,2),(2,2),(3,3)"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+     "seq": [
+      61,
+      62
+     ],
+     "proves": "R1 显式断言：四行多行 ODKU 最终 tu=(1,2),(2,2),(3,3)"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-ON-DUPLICATE-KEY-UPDATE#B12",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/update-delete-extra.json",
+      "seq": 41
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 61
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 61
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO tu VALUES (1,1),(2,2),(1,5),(3,3) ON DUPLICATE KEY UPDATE v=v+1"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO mt VALUES ROW(2,3), ROW(3,3) ON DUPLICATE KEY UPDATE a=a+1, b=b-1",
+   "subject": "多唯一键表上 ODKU 更新再冲突与 IGNORE 的手册示例",
+   "preconditions": [
+    "mt(a SERIAL, b BIGINT NOT NULL, UNIQUE KEY(b)) 已有 (1,1),(2,2)"
+   ],
+   "setup": [
+    "CREATE TABLE mt(a SERIAL, b BIGINT NOT NULL, UNIQUE KEY (b)) ENGINE=InnoDB",
+    "INSERT INTO mt VALUES ROW(1,1), ROW(2,2)"
+   ],
+   "action": "INSERT INTO mt VALUES ROW(2,3), ROW(3,3) ON DUPLICATE KEY UPDATE a=a+1, b=b-1",
+   "variations": [
+    {
+     "axis": "修饰",
+     "replace": "INSERT IGNORE INTO mt VALUES ROW(2,3), ROW(3,3) ON DUPLICATE KEY UPDATE a=a+1, b=b-1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno 1062 与表是否不变",
+    "IGNORE 下是否降为 1062 警告并继续插入第二行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/followup-extra.json",
+     "seq": [
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "无 IGNORE 报 1062 且 mt 保持 (1,1),(2,2)；加 IGNORE 后 affected=1、warning 1062，最终多出 (3,3)，与手册示例一致"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+     "seq": [
+      63,
+      64,
+      65,
+      66
+     ],
+     "proves": "R1 显式断言：无 IGNORE 同句唯一键冲突报 1062；加 IGNORE 后新增 (3,3)"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-ON-DUPLICATE-KEY-UPDATE#B13",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/followup-extra.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 64
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 64
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO mt VALUES ROW(2,3), ROW(3,3) ON DUPLICATE KEY UPDATE a=a+1, b=b-1"
+    ]
+   }
+  },
+  {
+   "form": "INSERT INTO cu VALUES (1,1,20) ON DUPLICATE KEY UPDATE v=VALUES(v)（复合唯一键）",
+   "subject": "复合唯一键上的 ODKU",
+   "preconditions": [
+    "cu(a INT, b INT, v INT, UNIQUE KEY uk(a,b))"
+   ],
+   "setup": [
+    "CREATE TABLE cu(a INT, b INT, v INT, UNIQUE KEY uk(a,b))",
+    "INSERT INTO cu VALUES (1,1,10)"
+   ],
+   "action": "INSERT INTO cu VALUES (1,1,20) ON DUPLICATE KEY UPDATE v=VALUES(v)",
+   "variations": [
+    {
+     "axis": "唯一键部分相同",
+     "replace": "INSERT INTO cu VALUES (1,2,20) ON DUPLICATE KEY UPDATE v=VALUES(v)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "去掉 ODKU",
+     "replace": "INSERT INTO cu VALUES (1,1,20)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected=2",
+    "SELECT a,b,v FROM cu 是否只有 (1,1,20)",
+    "1287 弃用警告"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+     "seq": [
+      67,
+      68,
+      69
+     ],
+     "proves": "R1 显式断言：复合唯一键 (a,b) 冲突时 ODKU 将 v 更新为 20"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-ON-DUPLICATE-KEY-UPDATE#B14",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 68
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-odku.json",
+      "seq": 68
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT INTO cu VALUES (1,1,20) ON DUPLICATE KEY UPDATE v=VALUES(v)（复合唯一键）"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "冲突键",
+   "normal": [
+    "无冲突",
+    "主键",
+    "唯一键"
+   ],
+   "boundary": [
+    "多唯一键同时可匹配"
+   ],
+   "abnormal": [
+    "更新分支再次冲突"
+   ],
+   "note": "多唯一键只更新一行；更新再冲突报 1062"
+  },
+  {
+   "axis": "分支",
+   "normal": [
+    "插入",
+    "更新且值变化",
+    "更新但值不变"
+   ],
+   "boundary": [
+    "多行混合"
+   ],
+   "abnormal": [
+    "更新触发外键失败"
+   ],
+   "note": "affected 分别为 1 / 2 / 0"
+  },
+  {
+   "axis": "新值来源",
+   "normal": [
+    "VALUES(col)",
+    "行别名 new.col",
+    "列别名",
+    "SET 形式"
+   ],
+   "boundary": [
+    "派生表别名 dt.col"
+   ],
+   "abnormal": [
+    "行别名与表同名",
+    "列别名重复",
+    "UNION 引用查询列"
+   ],
+   "note": "VALUES() 带 1287 警告；1066 / 1060 / 1054"
+  },
+  {
+   "axis": "来源形式",
+   "normal": [
+    "VALUES",
+    "SET",
+    "SELECT",
+    "TABLE"
+   ],
+   "boundary": [
+    "多行 VALUES"
+   ],
+   "abnormal": [
+    "AS 行别名跟在 SELECT 后（语法骨架不允许）"
+   ],
+   "note": "AS 行别名只能跟在 VALUES 或 SET 之后"
+  },
+  {
+   "axis": "修饰",
+   "normal": [
+    "无",
+    "IGNORE"
+   ],
+   "boundary": [
+    "IGNORE + 多唯一键"
+   ],
+   "abnormal": [
+    "IGNORE 期待覆盖外键错误"
+   ],
+   "note": "IGNORE 只把更新分支的冲突降级为警告"
+  },
+  {
+   "axis": "副作用",
+   "normal": [
+    "自增计数",
+    "LAST_INSERT_ID()",
+    "触发器"
+   ],
+   "boundary": [
+    "多行触发器次数"
+   ],
+   "abnormal": [
+    "被引用列更新"
+   ],
+   "note": "冲突更新路径仍触发 BEFORE INSERT，再触发 BEFORE/AFTER UPDATE"
+  },
+  {
+   "axis": "来源列引用",
+   "normal": [
+    "单表列",
+    "DISTINCT",
+    "派生表列"
+   ],
+   "boundary": [
+    "GROUP BY 经派生表",
+    "UNION 经派生表"
+   ],
+   "abnormal": [
+    "GROUP BY 直接引用",
+    "UNION 直接引用",
+    "直接 SELECT 表达式别名"
+   ],
+   "note": "GROUP BY/UNION 直接引用报 1054，派生表可用"
+  },
+  {
+   "axis": "外键动作",
+   "normal": [
+    "ON UPDATE CASCADE",
+    "ON UPDATE SET NULL"
+   ],
+   "boundary": [
+    "非键列更新"
+   ],
+   "abnormal": [
+    "参照动作失败"
+   ],
+   "note": "ODKU 更新被引用键会触发 ON UPDATE 动作"
+  }
+ ],
+ "combinable": [
+  "可与 VALUES/SET/SELECT/TABLE、IGNORE、PARTITION、触发器、自增、外键组合",
+  "可与行/列别名和派生表别名组合",
+  "可与 INSERT ... SELECT 派生表/DISTINCT 来源、ON UPDATE CASCADE/SET NULL、多行触发器组合"
+ ],
+ "exclusive": [
+  "AS 行别名不能与表名相同",
+  "同一行内的列别名必须唯一",
+  "不能引用 UNION 查询的列"
+ ],
+ "version_limits": [
+  "行别名与列别名（AS new）自 MySQL 8.0.19 引入，8.0.22 可用",
+  "VALUES() 引用新行值自 MySQL 8.0.20 起弃用，8.0.22 仍可用但带 1287 警告",
+  "INSERT ... SELECT ... ON DUPLICATE KEY UPDATE 使用 VALUES() 自 8.0.20 起给警告（实测 1287）",
+  "INSERT ... SELECT ... ON DUPLICATE KEY UPDATE 与多唯一键表上的 ODKU 被标为语句复制不安全",
+  "refman/8.0 的 insert-on-duplicate.html 未标注 8.0.23 及之后新增语法",
+  "ODKU 对 INSERT ... SELECT 来源列的引用：单表/DISTINCT/派生表可引用；GROUP BY 与 UNION 必须包成派生表，否则 1054（E2 followup seq 15,19）",
+  "ODKU 可直接引用 SELECT 来源的基表列与派生表列，但不能引用 SELECT 列表的表达式别名（1054，E2 version-misc seq 16）",
+  "多行 ODKU 的触发器顺序为插入行 BI→AI、冲突更新行 BI→BU→AU，affected=插入数+2×更新数（E2 update-delete seq 41-43）"
+ ],
+ "exclusions": [
+  {
+   "feature": "不可见列 INVISIBLE",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-23.html",
+   "note": "8.0.22 无 INVISIBLE 列语法（1064）"
+  },
+  {
+   "feature": "自动生成不可见主键 GIPK",
+   "introduced": "8.0.30",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-30.html",
+   "note": "8.0.22 无 sql_generate_invisible_primary_key（1193）"
+  },
+  {
+   "feature": "EXCEPT 与 INTERSECT 集合运算作为 INSERT SELECT 来源",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-31.html",
+   "note": "8.0.22 报 1064（E2 version-misc seq 9,10）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/E/insert-odku.json",
+   "work/evidence/E2/update-delete-extra.json",
+   "work/evidence/E2/followup-extra.json",
+   "work/evidence/E2/version-misc-extra.json",
+   "work/evidence/R1/E-dml/r1-insert-odku.json"
+  ],
+  "notes": "覆盖 affected 0/1/2、三种新值引用、SET 形式、别名约束、多唯一键、IGNORE 组合、自增与 LAST_INSERT_ID、触发器顺序、INSERT ... SELECT 的 VALUES() 警告与派生表、UNION 引用限制、外键失败、ODKU 之外的 VALUES()；CLIENT_FOUND_ROWS、GROUP BY/DISTINCT 列引用、CASCADE/SET NULL 未测；E2 新增覆盖来源列引用规则、行列别名/SET 别名、外键 ON UPDATE CASCADE/SET NULL、多行触发器顺序、手册多唯一键示例"
+ },
+ "omissions": [
+  "未测：CLIENT_FOUND_ROWS 连接标志下 affected 的差异（probe 用默认连接）",
+  "未测：触发器内修改 NEW 值对冲突判定的影响",
+  "未测：GROUP BY 与 DISTINCT 的更多列限定组合"
+ ],
+ "next": [
+  "用支持 CLIENT_FOUND_ROWS 的连接重测 affected",
+  "补触发器 NEW 修改分支"
+ ],
+ "notes_for_integrator": "实测冲突更新路径的触发器顺序为 BEFORE INSERT → BEFORE UPDATE → AFTER UPDATE，AFTER INSERT 不触发（insert-odku.json seq 62-63），建议写进卡片。另：UNION 来源在不引用查询列时 ODKU 可用，引用查询列报 1054。 E2 补充：ODKU 来源列引用规则（GROUP BY/UNION 直接 1054、派生表可用）、行列别名与 SET 别名、ON UPDATE CASCADE/SET NULL、多行触发器顺序（E2 followup seq 5-21；update-delete seq 18-21,26-34,41-43）。",
+ "card": {
+  "form": "INSERT [IGNORE] INTO t [(cols)] {VALUES (...)|SET ...|SELECT ...|TABLE ...} [AS new[(a,b)]] ON DUPLICATE KEY UPDATE col=expr[,col=expr...]",
+  "aliases": "ON DUPLICATE KEY UPDATE|UPSERT",
+  "axes": "冲突键=无|主键|唯一键|多唯一键|更新再冲突；分支=插入|更新变化|更新不变|多行混合；新值来源=VALUES函数|行别名|列别名|派生表别名|SET形式；来源形式=VALUES|SET|SELECT|TABLE；修饰=无|IGNORE；副作用=自增|LAST_INSERT_ID|触发器|外键；外键动作=ON UPDATE CASCADE|ON UPDATE SET NULL；来源列引用=单表|DISTINCT|GROUP BY 派生表|UNION 派生表",
+  "variants": "令主键重复且新旧值相同或不同以区分 affected 0/1/2；比较 b=new.b、b=b（列别名）与 b=VALUES(b)；在更新分支触发第二个唯一键冲突并切换 IGNORE；把 AS new 换成与表同名或重复列别名；在触发器日志里比较插入路径与更新路径；把 ODKU 的 SELECT 来源换成 GROUP BY/UNION 并比较直接引用与派生表绕行；在 ON UPDATE CASCADE/SET NULL 外键下更新键列；用多行数据观察触发器日志顺序",
+  "check": "记录逐行结果、affected、警告码、最终行、自增序列、LAST_INSERT_ID() 与触发器日志顺序；核对来源列 1054、外键级联/置空与多行触发器日志顺序",
+  "limits": "行别名自 8.0.19 可用且不能与表同名（1066）；列别名同行内必须唯一（1060）；VALUES(col) 自 8.0.20 弃用并带 1287 警告；多唯一键只更新一行；UNION 来源不能引用查询列（1054）；CLIENT_FOUND_ROWS 会改变 affected；行别名只能跟在 VALUES 或 SET 之后；GROUP BY/UNION 来源列必须经派生表；SELECT 表达式别名不能直接引用；多行 ODKU 冲突行不触发 AFTER INSERT"
+ }
+}

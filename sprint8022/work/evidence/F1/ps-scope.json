@@ -1,0 +1,971 @@
+{
+ "label": "F1 预处理作用域与限制：存储过程/函数/触发器内的 PREPARE、会话作用域与 KILL 释放、max_prepared_stmt_count、元数据变更重新准备、CALL 占位符",
+ "run_id": "probe-20261215T102637Z-c08d61",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ],
+   "c2": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-fjc9di84/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.59
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE t(a INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.48
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "session",
+   "sql": "INSERT INTO t VALUES (1),(2)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.57
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE cid(id INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.45
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "session",
+   "sql": "SELECT @@max_prepared_stmt_count",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     16382
+    ]
+   ],
+   "columns": [
+    "@@max_prepared_stmt_count"
+   ],
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 7,
+   "conn": "c2",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "过程内 PREPARE",
+   "sql": "CREATE PROCEDURE pp() BEGIN PREPARE sp1 FROM 'SELECT 42'; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.94
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "调用 pp",
+   "sql": "CALL pp()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.53
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "过程外执行 sp1",
+   "sql": "EXECUTE sp1",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     42
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     42
+    ]
+   ],
+   "columns": [
+    "42"
+   ],
+   "warnings": [],
+   "duration_ms": 0.13,
+   "rows_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "过程内引用局部变量",
+   "sql": "CREATE PROCEDURE pp2() BEGIN DECLARE lv INT DEFAULT 1; PREPARE sp2 FROM 'SELECT lv'; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "调用 pp2",
+   "sql": "CALL pp2()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1054,
+   "message": "Unknown column 'lv' in 'field list'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1054,
+     "Unknown column 'lv' in 'field list'"
+    ]
+   ],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "执行 sp2",
+   "sql": "EXECUTE sp2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1243,
+   "message": "Unknown prepared statement handler (sp2) given to EXECUTE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1243,
+     "Unknown prepared statement handler (sp2) given to EXECUTE"
+    ]
+   ],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "过程内引用参数",
+   "sql": "CREATE PROCEDURE pp3(IN p INT) BEGIN PREPARE sp3 FROM 'SELECT p'; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "调用 pp3",
+   "sql": "CALL pp3(1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1054,
+   "message": "Unknown column 'p' in 'field list'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1054,
+     "Unknown column 'p' in 'field list'"
+    ]
+   ],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "执行 sp3",
+   "sql": "EXECUTE sp3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1243,
+   "message": "Unknown prepared statement handler (sp3) given to EXECUTE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1243,
+     "Unknown prepared statement handler (sp3) given to EXECUTE"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "函数内 PREPARE",
+   "sql": "CREATE FUNCTION ff() RETURNS INT DETERMINISTIC BEGIN PREPARE sp4 FROM 'SELECT 1'; RETURN 1; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1336,
+   "message": "Dynamic SQL is not allowed in stored function or trigger",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1336,
+     "Dynamic SQL is not allowed in stored function or trigger"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "触发器内 PREPARE",
+   "sql": "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW BEGIN PREPARE sp5 FROM 'SELECT 1'; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1336,
+   "message": "Dynamic SQL is not allowed in stored function or trigger",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1336,
+     "Dynamic SQL is not allowed in stored function or trigger"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 19,
+   "conn": "c2",
+   "label": "c2 准备 sc",
+   "sql": "PREPARE sc FROM 'SELECT 1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "c1 执行 c2 的语句",
+   "sql": "EXECUTE sc",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1243,
+   "message": "Unknown prepared statement handler (sc) given to EXECUTE",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1243,
+     "Unknown prepared statement handler (sc) given to EXECUTE"
+    ]
+   ],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 21,
+   "conn": "c2",
+   "label": "c2 记录连接 id",
+   "sql": "INSERT INTO cid VALUES (CONNECTION_ID())",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.64
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "c1 读 id",
+   "sql": "SELECT id INTO @cid FROM cid",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "KILL 前计数",
+   "sql": "SHOW STATUS LIKE 'Prepared_stmt_count'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "Prepared_stmt_count",
+     "2"
+    ]
+   ],
+   "columns": [
+    "Variable_name",
+    "Value"
+   ],
+   "warnings": [],
+   "duration_ms": 0.83
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "KILL c2",
+   "sql": "KILL @cid",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "KILL 后计数",
+   "sql": "SHOW STATUS LIKE 'Prepared_stmt_count'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "Prepared_stmt_count",
+     "1"
+    ]
+   ],
+   "columns": [
+    "Variable_name",
+    "Value"
+   ],
+   "warnings": [],
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 26,
+   "conn": "c2",
+   "label": "c2 已被杀",
+   "sql": "SELECT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 2006,
+   "message": "MySQL server has gone away (BrokenPipeError(32, 'Broken pipe'))",
+   "rows": null,
+   "columns": null,
+   "warnings": null,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "释放 sp1",
+   "sql": "DEALLOCATE PREPARE sp1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "当前计数",
+   "sql": "SHOW STATUS LIKE 'Prepared_stmt_count'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "Prepared_stmt_count",
+     "0"
+    ]
+   ],
+   "columns": [
+    "Variable_name",
+    "Value"
+   ],
+   "warnings": [],
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "设 max_prepared_stmt_count=1",
+   "sql": "SET GLOBAL max_prepared_stmt_count = 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "准备 m1",
+   "sql": "PREPARE m1 FROM 'SELECT 1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "准备 m2(超限)",
+   "sql": "PREPARE m2 FROM 'SELECT 2'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1461,
+   "message": "Can't create more than max_prepared_stmt_count statements (current value: 1)",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1461,
+     "Can't create more than max_prepared_stmt_count statements (current value: 1)"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "释放 m1",
+   "sql": "DEALLOCATE PREPARE m1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "再准备 m2",
+   "sql": "PREPARE m2 FROM 'SELECT 2'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "恢复上限",
+   "sql": "SET GLOBAL max_prepared_stmt_count = 16382",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "释放 m2",
+   "sql": "DEALLOCATE PREPARE m2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "准备 md",
+   "sql": "PREPARE md FROM 'SELECT a FROM t ORDER BY a'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "执行 md",
+   "sql": "EXECUTE md",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "warnings": [],
+   "duration_ms": 0.16,
+   "rows_ok": true
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "ALTER TABLE 加列",
+   "sql": "ALTER TABLE t ADD COLUMN b INT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.47
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "再执行 md(重新准备)",
+   "sql": "EXECUTE md",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "warnings": [],
+   "duration_ms": 0.19,
+   "rows_ok": true
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "CALL 过程",
+   "sql": "CREATE PROCEDURE pc(IN x INT, OUT y INT) BEGIN SET y = x * 2; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "准备 CALL(IN 用占位符)",
+   "sql": "PREPARE sc2 FROM 'CALL pc(?, @o)'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "SET @i",
+   "sql": "SET @i = 21",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "执行 CALL",
+   "sql": "EXECUTE sc2 USING @i",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "读 @o",
+   "sql": "SELECT @o",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     42
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     42
+    ]
+   ],
+   "columns": [
+    "@o"
+   ],
+   "warnings": [],
+   "duration_ms": 0.1,
+   "rows_ok": true
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "准备 CALL(OUT 用占位符)",
+   "sql": "PREPARE sc3 FROM 'CALL pc(?, ?)'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "执行 CALL OUT 占位符",
+   "sql": "EXECUTE sc3 USING @i, @o2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "读 @o2",
+   "sql": "SELECT @o2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     42
+    ]
+   ],
+   "columns": [
+    "@o2"
+   ],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "删除表",
+   "sql": "DROP TABLE t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.45
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "表删除后执行 md",
+   "sql": "EXECUTE md",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.t' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.t' doesn't exist"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "释放 md",
+   "sql": "DEALLOCATE PREPARE md",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "释放 sc2",
+   "sql": "DEALLOCATE PREPARE sc2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "释放 sc3",
+   "sql": "DEALLOCATE PREPARE sc3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 53,
+   "conn": "c1",
+   "label": "最终计数",
+   "sql": "SHOW STATUS LIKE 'Prepared_stmt_count'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "Prepared_stmt_count",
+     "0"
+    ]
+   ],
+   "columns": [
+    "Variable_name",
+    "Value"
+   ],
+   "warnings": [],
+   "duration_ms": 0.35
+  }
+ ]
+}

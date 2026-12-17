@@ -1,0 +1,878 @@
+{
+ "id": "15.2-LATERAL-DERIVED-TABLE",
+ "name": "LATERAL DERIVED TABLE",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.2.15.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/lateral-derived-tables.html",
+   "topic": "LATERAL 的引入版本 8.0.14、语法与普通派生表相同、只能出现在 FROM、JOIN 操作数位置限制、聚合函数限制、JSON_TABLE 隐式 LATERAL、典型用法（每组 TOP-N、复用聚合结果）"
+  },
+  {
+   "section": "15.2.15.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/derived-tables.html",
+   "topic": "非 LATERAL 派生表的限制（不能引用同一 SELECT 的表）"
+  },
+  {
+   "section": "15.2.13.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/join.html",
+   "topic": "JOIN / INNER / CROSS / LEFT / RIGHT JOIN 的操作数位置"
+  }
+ ],
+ "syntax": "FROM tbl_ref [, | JOIN] LATERAL (subquery) [AS] tbl_name [(col_list)] ...；LATERAL 写在每个需要引用前面表的派生表之前，派生表本身的写法与普通派生表相同（必须有别名，可带列名列表）。LATERAL 派生表只能出现在 FROM 子句（逗号表列表或 JOIN 规范内）。",
+ "optional_items": [
+  {
+   "item": "LATERAL",
+   "meaning": "声明该派生表可引用同一 FROM 中前面的表",
+   "range": "必须写在每个派生表之前",
+   "version": "8.0.14 起",
+   "source": "15.2.15.9"
+  },
+  {
+   "item": "连接方式",
+   "meaning": "LATERAL 派生表参与的连接",
+   "range": "逗号 / JOIN / INNER JOIN / CROSS JOIN / LEFT [OUTER] JOIN / RIGHT [OUTER] JOIN（位置受限）",
+   "version": "8.0.22",
+   "source": "15.2.15.9"
+  },
+  {
+   "item": "位置",
+   "meaning": "LATERAL 派生表可出现的位置",
+   "range": "仅 FROM 子句；不能出现在 WHERE、select 列表、子查询的 select 列表等",
+   "version": "8.0.22",
+   "source": "15.2.15.9"
+  },
+  {
+   "item": "引用对象",
+   "meaning": "可引用的表",
+   "range": "同一 FROM 中位于其左侧（前面）的表及其别名",
+   "version": "8.0.22",
+   "source": "15.2.15.9"
+  },
+  {
+   "item": "col_list",
+   "meaning": "派生表列名列表",
+   "range": "个数必须与子查询列数一致",
+   "version": "8.0.22",
+   "source": "15.2.15.8"
+  },
+  {
+   "item": "JSON_TABLE",
+   "meaning": "表函数隐式 LATERAL",
+   "range": "8.0.14 起隐式 LATERAL，且不允许显式写 LATERAL",
+   "version": "8.0.22",
+   "source": "15.2.15.9"
+  }
+ ],
+ "branches": [
+  {
+   "form": "FROM t, LATERAL (SELECT ... WHERE inner.k = t.k) AS d",
+   "subject": "按外层每行重新求值的派生表",
+   "preconditions": [
+    "左侧表有可关联列",
+    "对比加/不加 LATERAL"
+   ],
+   "setup": [
+    "CREATE TABLE salesperson(id INT PRIMARY KEY, name VARCHAR(20)) ENGINE=InnoDB",
+    "INSERT INTO salesperson VALUES (1,'aa'),(2,'bb'),(3,'cc')",
+    "CREATE TABLE all_sales(id INT PRIMARY KEY, salesperson_id INT, customer_name VARCHAR(20), amount DECIMAL(10,2)) ENGINE=InnoDB",
+    "INSERT INTO all_sales VALUES (1,1,'c1',10.00),(2,1,'c2',30.00),(3,2,'c3',20.00),(4,2,'c4',5.00)"
+   ],
+   "action": "SELECT salesperson.name, max_sale.amount FROM salesperson, LATERAL (SELECT MAX(amount) AS amount FROM all_sales WHERE all_sales.salesperson_id = salesperson.id) AS max_sale ORDER BY name",
+   "variations": [
+    {
+     "axis": "LATERAL",
+     "replace": "去掉 LATERAL 关键字（同一条 SQL）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "链式",
+     "replace": "再加一个 LATERAL 派生表引用前一个 LATERAL 的结果（max_sale.amount）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "内层子句",
+     "replace": "内层改为 ORDER BY amount DESC LIMIT 1（每组 TOP-1）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列名列表",
+     "replace": "派生表带列名列表：AS x(amt)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "去掉 LATERAL 是否报 1054 Unknown column",
+    "无匹配行时 LATERAL 结果是否为 NULL（外层行是否保留）",
+    "第二个 LATERAL 能否引用第一个的结果",
+    "每组 TOP-1 是否按外层行变化"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S3/select-derived-lateral.json",
+     "seq": [
+      54,
+      55,
+      56,
+      57,
+      72
+     ],
+     "proves": "最小形式按 salesperson 给出 30.00/20.00/NULL（cc 无销售仍保留且 amount 为 NULL）；链式两个 LATERAL 复用 max_sale.amount 得到 c2/c3；去掉 LATERAL 报 1054 Unknown column 'salesperson.id' in 'where clause'；每组 TOP-1 返回 c2/c3；列名列表 AS x(amt) 生效"
+    },
+    {
+     "run": "work/evidence/R1/B-derived/lateral-derived.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10
+     ],
+     "proves": "R1 自包含复测显式断言：最小 LATERAL 返回 '30.00','20.00',NULL；链式与 TOP-1 返回 c2/c3；AS x(amt) 列名列表生效。旧 expected 的 30.0 与驱动返回的 DECIMAL(10,2) 字符串 '30.00' 为表示差异，数值语义一致。"
+    }
+   ],
+   "unknown": [],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 54,
+      "role": "target",
+      "expected": "expect_rows=[['aa', 30.0], ['bb', 20.0], ['cc', None]]",
+      "actual": "rows=[['aa', '30.00'], ['bb', '20.00'], ['cc', None]]",
+      "disposition": "representation_only",
+      "basis": "all_sales.amount 为 DECIMAL(10,2)，MySQL 客户端以字符串返回 '30.00'/'20.00'；旧 expected 用数值 30.0/20.0，数值语义相同。原始第54步与新运行 lateral-derived.json 第7步均为字符串形式，新运行按字符串显式断言 rows_ok=true；不是语义矛盾。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/lateral-derived.json",
+       "seq": [
+        7
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 55,
+      "role": "target",
+      "expected": "expect_rows=[['aa', 30.0, 'c2'], ['bb', 20.0, 'c3']]",
+      "actual": "rows=[['aa', '30.00', 'c2'], ['bb', '20.00', 'c3']]",
+      "disposition": "representation_only",
+      "basis": "链式 LATERAL 复用 max_sale.amount 得到 c2/c3；DECIMAL(10,2) 以字符串 '30.00'/'20.00' 返回，与旧 expected 的 30.0/20.0 仅表示形式不同。新运行第8步显式断言 rows_ok=true。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/lateral-derived.json",
+       "seq": [
+        8
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 57,
+      "role": "target",
+      "expected": "expect_rows=[['aa', 30.0, 'c2'], ['bb', 20.0, 'c3']]",
+      "actual": "rows=[['aa', '30.00', 'c2'], ['bb', '20.00', 'c3']]",
+      "disposition": "representation_only",
+      "basis": "每组 TOP-1 返回 c2/c3；DECIMAL(10,2) 字符串表示与旧数值 expected 仅为表示差异。新运行第9步显式断言 rows_ok=true。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/lateral-derived.json",
+       "seq": [
+        9
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 72,
+      "role": "target",
+      "expected": "expect_rows=[['aa', 30.0], ['bb', 20.0], ['cc', None]]",
+      "actual": "rows=[['aa', '30.00'], ['bb', '20.00'], ['cc', None]]",
+      "disposition": "representation_only",
+      "basis": "列名列表 AS x(amt) 生效；DECIMAL(10,2) 字符串表示与旧数值 expected 仅为表示差异。新运行第10步显式断言 rows_ok=true。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/lateral-derived.json",
+       "seq": [
+        10
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.2-LATERAL-DERIVED-TABLE#B1",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 54
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 55
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 57
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 72
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-derived/lateral-derived.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R1/B-derived/lateral-derived.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R1/B-derived/lateral-derived.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R1/B-derived/lateral-derived.json",
+      "seq": 10
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "FROM t, LATERAL (SELECT ... WHERE inner.k = t.k) AS d；动作：SELECT salesperson.name, max_sale.amount FROM salesperson, LATERAL (SELECT MAX(amount) AS amount FROM all_sales WHERE all_sales.salesperson_id = salesperson.id) AS max_sale ORDER BY name"
+    ]
+   }
+  },
+  {
+   "form": "LATERAL 派生表在 JOIN 中的操作数位置",
+   "subject": "JOIN 类型与 LATERAL 所在操作数",
+   "preconditions": [
+    "分别把 LATERAL 放在左/右操作数"
+   ],
+   "setup": [
+    "沿用分支 1 的 salesperson / all_sales"
+   ],
+   "action": "SELECT s.name, x.amount FROM salesperson s JOIN LATERAL (SELECT MAX(amount) AS amount FROM all_sales a WHERE a.salesperson_id = s.id) x ON 1=1 ORDER BY s.name",
+   "variations": [
+    {
+     "axis": "连接方式",
+     "replace": "LEFT JOIN LATERAL ... ON 1=1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "连接方式",
+     "replace": "CROSS JOIN LATERAL ...",
+     "kind": "单因素"
+    },
+    {
+     "axis": "操作数位置",
+     "replace": "LATERAL 在右操作数且连接为 RIGHT JOIN",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "操作数位置",
+     "replace": "LATERAL 在左操作数且连接为 LEFT JOIN",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "操作数位置",
+     "replace": "LATERAL 在左操作数且连接为 RIGHT JOIN",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "INNER/CROSS/LEFT JOIN 是否接受右操作数 LATERAL",
+    "右操作数 LATERAL + RIGHT JOIN 是否报错",
+    "左操作数 LATERAL + LEFT JOIN 是否报错",
+    "左操作数 LATERAL + RIGHT JOIN 是否可用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S3/select-derived-lateral.json",
+     "seq": [
+      58,
+      59,
+      60,
+      61,
+      62,
+      63
+     ],
+     "proves": "JOIN、LEFT JOIN、CROSS JOIN 都能在右操作数使用 LATERAL 并保留无匹配的外层行（cc → NULL）；右操作数 LATERAL + RIGHT JOIN 报 1054 Unknown column 's.id'；左操作数 LATERAL + LEFT JOIN 报 1054；左操作数 LATERAL + RIGHT JOIN 可执行"
+    },
+    {
+     "run": "work/evidence/R1/B-derived/lateral-derived.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "R1 自包含复测显式断言：JOIN/LEFT JOIN/CROSS JOIN 右操作数 LATERAL 返回 '30.00','20.00',NULL；右操作数 LATERAL+RIGHT JOIN、左操作数 LATERAL+LEFT JOIN 均报 errno=1054（Unknown column 's.id'）；左操作数 LATERAL+RIGHT JOIN 可执行返回 '30.00','20.00',NULL 行。旧第60/61步 expected 1139 已更正为 1054，第58/59/62/63步数值 30.0 与字符串 '30.00' 为表示差异。"
+    }
+   ],
+   "unknown": [
+    "手册描述的是“必须为 INNER/CROSS/LEFT（或 RIGHT）”，实测错误码为 1054（列不可见）而非专门的 JOIN 位置错误码"
+   ],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 58,
+      "role": "target",
+      "expected": "expect_rows=[['aa', 30.0], ['bb', 20.0], ['cc', None]]",
+      "actual": "rows=[['aa', '30.00'], ['bb', '20.00'], ['cc', None]]",
+      "disposition": "representation_only",
+      "basis": "JOIN 右操作数 LATERAL 返回无匹配外层行 cc 且 amount 为 NULL；DECIMAL(10,2) 以字符串返回，与旧数值 expected 仅为表示差异。新运行 lateral-derived.json 第11步显式断言 rows_ok=true。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/lateral-derived.json",
+       "seq": [
+        11
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 59,
+      "role": "target",
+      "expected": "expect_rows=[['aa', 30.0], ['bb', 20.0], ['cc', None]]",
+      "actual": "rows=[['aa', '30.00'], ['bb', '20.00'], ['cc', None]]",
+      "disposition": "representation_only",
+      "basis": "LEFT JOIN 右操作数 LATERAL 保留 cc 行并返回 NULL；DECIMAL(10,2) 字符串表示与旧数值 expected 仅为表示差异。新运行第12步显式断言 rows_ok=true。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/lateral-derived.json",
+       "seq": [
+        12
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 60,
+      "role": "target",
+      "expected": "expect_errno=1139",
+      "actual": "errno=1054，message=Unknown column 's.id' in 'where clause'",
+      "disposition": "expected_errno_corrected",
+      "basis": "MySQL 8.0 手册 15.2.15.9 规定 LATERAL 作为 JOIN 右操作数时只能配 INNER/CROSS/LEFT JOIN；右操作数 LATERAL 配 RIGHT JOIN 时 s 在 LATERAL 内不可见，8.0.22 实测报 1054 Unknown column 's.id'，不是旧 expected 1139。新运行第13步显式 expect_errno=1054 且 errno_ok=true；分支 proves 原已写 1054。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/lateral-derived.json",
+       "seq": [
+        13
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 61,
+      "role": "target",
+      "expected": "expect_errno=1139",
+      "actual": "errno=1054，message=Unknown column 's.id' in 'where clause'",
+      "disposition": "expected_errno_corrected",
+      "basis": "LATERAL 作为左操作数配 LEFT JOIN 时右表 s 在 LATERAL 内不可见，8.0.22 实测报 1054，不是旧 expected 1139。新运行第14步显式 expect_errno=1054 且 errno_ok=true；分支 proves 原已写 1054。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/lateral-derived.json",
+       "seq": [
+        14
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 62,
+      "role": "target",
+      "expected": "expect_rows=[[30.0, 'aa'], [20.0, 'bb'], [None, 'cc']]",
+      "actual": "rows=[['30.00', 'aa'], ['20.00', 'bb'], [None, 'cc']]",
+      "disposition": "representation_only",
+      "basis": "左操作数 LATERAL 配 RIGHT JOIN 可执行并返回 cc 行；DECIMAL(10,2) 字符串表示与旧数值 expected 仅为表示差异。新运行第15步显式断言 rows_ok=true。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/lateral-derived.json",
+       "seq": [
+        15
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 63,
+      "role": "target",
+      "expected": "expect_rows=[['aa', 30.0], ['bb', 20.0], ['cc', None]]",
+      "actual": "rows=[['aa', '30.00'], ['bb', '20.00'], ['cc', None]]",
+      "disposition": "representation_only",
+      "basis": "CROSS JOIN 右操作数 LATERAL 可执行并保留 cc 行；DECIMAL(10,2) 字符串表示与旧数值 expected 仅为表示差异。新运行第16步显式断言 rows_ok=true。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/lateral-derived.json",
+       "seq": [
+        16
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.2-LATERAL-DERIVED-TABLE#B2",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 58
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 59
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 60
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 61
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 62
+     },
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 63
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-derived/lateral-derived.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R1/B-derived/lateral-derived.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R1/B-derived/lateral-derived.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R1/B-derived/lateral-derived.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R1/B-derived/lateral-derived.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R1/B-derived/lateral-derived.json",
+      "seq": 16
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "LATERAL 派生表在 JOIN 中的操作数位置；动作：SELECT s.name, x.amount FROM salesperson s JOIN LATERAL (SELECT MAX(amount) AS amount FROM all_sales a WHERE a.salesperson_id = s.id) x ON 1=1 ORDER BY s.name"
+    ]
+   }
+  },
+  {
+   "form": "LATERAL 的受限位置与非法写法",
+   "subject": "LATERAL 关键字与派生表的位置",
+   "preconditions": [
+    "记录错误码与文本"
+   ],
+   "setup": [
+    "沿用分支 1 的表"
+   ],
+   "action": "SELECT * FROM salesperson, LATERAL (SELECT 1 AS a)",
+   "variations": [
+    {
+     "axis": "位置",
+     "replace": "SELECT 1 WHERE 1 IN LATERAL (SELECT 1)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "位置",
+     "replace": "SELECT * FROM (SELECT LATERAL (SELECT 1) AS x) AS dt",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "表函数",
+     "replace": "LATERAL JSON_TABLE('[{\"a\":1}]', '$[*]' COLUMNS (a INT PATH '$.a')) AS jt",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "表函数",
+     "replace": "不加 LATERAL 的 JSON_TABLE（隐式 LATERAL）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "关键字",
+     "replace": "LATERAL 加在基表上：FROM LATERAL salesperson",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "命名",
+     "replace": "LATERAL 派生表省略别名",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "LATERAL 出现在 WHERE / select 列表是否报 1064",
+    "LATERAL 前置 JSON_TABLE 是否报 1064",
+    "JSON_TABLE 是否无需 LATERAL 即可关联",
+    "LATERAL + 基表是否报 1064",
+    "缺别名是否报 1248"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S3/select-derived-lateral.json",
+     "seq": [
+      65,
+      66,
+      67,
+      68,
+      69,
+      71
+     ],
+     "proves": "LATERAL 出现在 WHERE、select 列表子查询、LATERAL 前置 JSON_TABLE、LATERAL 加在基表上均报 1064；JSON_TABLE 不加 LATERAL 即可与左侧表关联（隐式 LATERAL）；LATERAL 派生表缺别名报 1248"
+    },
+    {
+     "run": "work/evidence/R1/B-derived/lateral-derived.json",
+     "seq": [
+      17
+     ],
+     "proves": "R1 自包含复测显式断言：LATERAL 派生表省略别名报 errno=1248（Every derived table must have its own alias），旧 expected 1064 已更正。"
+    },
+    {
+     "run": "work/evidence/R1/B-derived/claim-assertions.json",
+     "seq": [
+      30
+     ],
+     "proves": "R1 补充运行显式断言：JSON_TABLE 不加 LATERAL 即可与左侧 salesperson 关联，返回 ['aa',1],['bb',1],['cc',1]（rows_ok=true）。"
+    }
+   ],
+   "unknown": [],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 69,
+      "role": "target",
+      "expected": "expect_errno=1064",
+      "actual": "errno=1248，message=Every derived table must have its own alias",
+      "disposition": "expected_errno_corrected",
+      "basis": "LATERAL 派生表省略别名时与普通派生表一样报 1248（手册 15.2.15.8/15.2.15.9），不是语法 1064。原始第69步与新运行 lateral-derived.json 第17步均为 1248（errno_ok=true）；分支 proves 原已写 1248。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/lateral-derived.json",
+       "seq": [
+        17
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.2-LATERAL-DERIVED-TABLE#B3",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S3/select-derived-lateral.json",
+      "seq": 69
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-derived/lateral-derived.json",
+      "seq": 17
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "LATERAL 的受限位置与非法写法；动作：SELECT * FROM salesperson, LATERAL (SELECT 1 AS a)"
+    ]
+   }
+  },
+  {
+   "form": "LATERAL 派生表引用外层聚合与内部复杂子句",
+   "subject": "手册声明的聚合限制与内部形态",
+   "preconditions": [
+    "按手册限制构造反例",
+    "记录是否报错"
+   ],
+   "setup": [
+    "CREATE TABLE t1(a INT, b INT)",
+    "INSERT INTO t1 VALUES (1,10),(2,20),(3,30)",
+    "CREATE TABLE t2(a INT, c INT)",
+    "INSERT INTO t2 VALUES (1,100),(1,101),(2,200)"
+   ],
+   "action": "SELECT x.agg FROM t1 s, LATERAL (SELECT SUM(s.b) AS agg) x",
+   "variations": [
+    {
+     "axis": "聚合限制",
+     "replace": "LATERAL 内带 FROM 的聚合：LATERAL (SELECT SUM(s.b) AS agg FROM t2) x",
+     "kind": "单因素"
+    },
+    {
+     "axis": "内层形态",
+     "replace": "LATERAL 内用 UNION ALL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "内层形态",
+     "replace": "LATERAL 内用 ORDER BY ... LIMIT 1 OFFSET 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "嵌套",
+     "replace": "把 LATERAL 放进外层派生表里",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "引用外层列的聚合是否报手册所说的限制错误",
+    "LATERAL 内 UNION / LIMIT OFFSET 是否可用",
+    "LATERAL 能否嵌套在派生表中"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/S3/select-derived-lateral-supp.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "两次按手册“外层聚合”限制构造的写法（LATERAL (SELECT SUM(s.b) AS agg) 与带 FROM 的变体）都未报错，分别返回 10/20/30 与 30/60/90；LATERAL 内 UNION ALL、LIMIT 1 OFFSET 1 以及嵌套在派生表中均可执行"
+    }
+   ],
+   "unknown": [
+    "手册 15.2.15.9 的“引用聚合函数时其聚合查询不能是拥有该 FROM 的查询”未复现出错误，需找到能触发该限制的写法或确认 8.0.22 未实现"
+   ],
+   "branch_id": "15.2-LATERAL-DERIVED-TABLE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "EXPLAIN SELECT ... LATERAL (subquery) AS dt",
+   "subject": "LATERAL 派生表的执行计划标记",
+   "preconditions": [
+    "EXPLAIN 中观察 DEPENDENT DERIVED 与 Rematerialize"
+   ],
+   "setup": [
+    "CREATE TABLE s1(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO s1 VALUES (1,10),(2,20),(3,20)",
+    "CREATE TABLE s2(id INT, w INT)",
+    "INSERT INTO s2 VALUES (1,100),(2,200)"
+   ],
+   "action": "EXPLAIN SELECT * FROM s1, LATERAL (SELECT MAX(w) AS mx FROM s2 WHERE s2.id=s1.id) dt",
+   "variations": [
+    {
+     "axis": "JOIN 形式",
+     "replace": "EXPLAIN SELECT * FROM s1 LEFT JOIN LATERAL (SELECT MAX(w) AS mx FROM s2 WHERE s2.id=s1.id) dt ON 1=1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "LATERAL 与 VALUES",
+     "replace": "SELECT * FROM s1, LATERAL (VALUES ROW(1)) dt",
+     "kind": "边界"
+    },
+    {
+     "axis": "LATERAL 无派生表",
+     "replace": "SELECT * FROM s1, LATERAL s1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "LATERAL JSON_TABLE",
+     "replace": "SELECT * FROM LATERAL JSON_TABLE('[1,2]', '$[*]' COLUMNS(x INT PATH '$')) jt",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "EXPLAIN 中外部表的 Rematerialize 提示",
+    "LATERAL 派生表 select_type 是否为 DEPENDENT DERIVED",
+    "LATERAL 可与 VALUES 组合",
+    "显式 LATERAL JSON_TABLE 是否 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/pqe-explain-routine-locking.json",
+     "seq": [
+      26
+     ],
+     "proves": "seq26：EXPLAIN SELECT * FROM s1, LATERAL (...) 输出 s1 行 Extra 含 Rematerialize (<derived2>)，派生表行 select_type=DEPENDENT DERIVED，表明 LATERAL 每次外层行重新物化。"
+    },
+    {
+     "run": "work/evidence/D2/subquery-window-derived.json",
+     "seq": [
+      99,
+      100,
+      101,
+      102,
+      103
+     ],
+     "proves": "seq99：LATERAL 内 SUM(s1.v) 被接受并逐行返回 10/20/20；seq100：LATERAL s1 报 1064；seq101：LATERAL (VALUES ROW(1)) 被接受；seq102：JSON_TABLE 正常；seq103：LATERAL JSON_TABLE 报 1064（显式 LATERAL 不允许）。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-LATERAL-DERIVED-TABLE#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "LATERAL 关键字",
+   "normal": [
+    "有 LATERAL"
+   ],
+   "boundary": [
+    "链式多个 LATERAL"
+   ],
+   "abnormal": [
+    "无 LATERAL（1054）",
+    "LATERAL 加在基表上（1064）",
+    "LATERAL 前置 JSON_TABLE（1064）"
+   ],
+   "note": "必须写在每个派生表前"
+  },
+  {
+   "axis": "连接方式与操作数",
+   "normal": [
+    "逗号",
+    "JOIN",
+    "CROSS JOIN",
+    "LEFT JOIN（右操作数）",
+    "RIGHT JOIN（左操作数）"
+   ],
+   "boundary": [
+    "LEFT JOIN（左操作数）"
+   ],
+   "abnormal": [
+    "RIGHT JOIN（右操作数，1054）"
+   ],
+   "note": "位置受限"
+  },
+  {
+   "axis": "位置",
+   "normal": [
+    "FROM 子句",
+    "JOIN 规范内"
+   ],
+   "boundary": [
+    "嵌套在派生表中"
+   ],
+   "abnormal": [
+    "WHERE / select 列表（1064）",
+    "缺别名（1248）"
+   ],
+   "note": "只能出现在 FROM"
+  },
+  {
+   "axis": "内层子句",
+   "normal": [
+    "聚合",
+    "ORDER BY ... LIMIT",
+    "UNION ALL",
+    "LIMIT ... OFFSET"
+   ],
+   "boundary": [
+    "每组 TOP-N"
+   ],
+   "abnormal": [
+    "引用外层聚合（手册限制，未复现）"
+   ],
+   "note": "内层可自由使用子句"
+  },
+  {
+   "axis": "引用对象",
+   "normal": [
+    "左侧表",
+    "左侧表别名",
+    "前一个 LATERAL 的结果"
+   ],
+   "boundary": [
+    "无匹配行返回 NULL"
+   ],
+   "abnormal": [
+    "引用后面的表"
+   ],
+   "note": "只能引用前面的表"
+  }
+ ],
+ "combinable": [
+  "可与 JOIN / CROSS JOIN / LEFT JOIN / RIGHT JOIN、逗号表列表组合",
+  "可与聚合、ORDER BY ... LIMIT、UNION、窗口函数组合",
+  "可与 CTE、视图、外层派生表组合",
+  "JSON_TABLE 隐式等价于 LATERAL"
+ ],
+ "exclusive": [
+  "LATERAL 派生表只能出现在 FROM 子句",
+  "右操作数 LATERAL 引用左操作数时不能是 RIGHT JOIN；左操作数引用右操作数时不能是 LEFT JOIN",
+  "LATERAL 不能写在 JSON_TABLE 之前（8.0.14 起隐式）",
+  "LATERAL 不能加在基表上"
+ ],
+ "version_limits": [
+  "LATERAL 派生表自 MySQL 8.0.14 起可用",
+  "8.0.14 起 JSON_TABLE 隐式 LATERAL，且不允许显式写 LATERAL",
+  "8.0.14 之前派生表不能包含外层引用（MySQL 自身的限制，非 SQL 标准限制）",
+  "8.0.22 中 LATERAL 派生表在 EXPLAIN 中表现为 DEPENDENT DERIVED，外层行带 Rematerialize",
+  "8.0.14 起 JSON_TABLE 隐式 LATERAL，显式 LATERAL JSON_TABLE 报 1064"
+ ],
+ "exclusions": [
+  {
+   "feature": "8.0.14 之前的派生表外层引用限制",
+   "introduced": "8.0.14（解除）",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/lateral-derived-tables.html",
+   "note": "8.0.22 已支持 LATERAL 与外层引用"
+  },
+  {
+   "feature": "LATERAL 前置 JSON_TABLE",
+   "introduced": "8.0.14 起禁止显式写法",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/lateral-derived-tables.html",
+   "note": "8.0.22 实测报 1064"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S3/select-derived-lateral.json",
+   "work/evidence/S3/select-derived-lateral-supp.json",
+   "work/evidence/D2/pqe-explain-routine-locking.json",
+   "work/evidence/D2/subquery-window-derived.json"
+  ],
+  "notes": "已实测：最小形式与链式 LATERAL、去掉 LATERAL 的 1054、每组 TOP-N、JOIN/CROSS/LEFT/RIGHT 的操作数位置（1054）、LATERAL 非法位置（1064）、JSON_TABLE 隐式 LATERAL 与显式 LATERAL 的 1064、缺别名 1248、列名列表、内层 UNION/LIMIT OFFSET、嵌套在派生表。未实测：手册的“引用外层聚合函数”限制（两次构造均未报错）、LATERAL 的执行计划与性能、LATERAL 在触发器/存储过程中的使用。 D2 补：EXPLAIN 显示 LATERAL 为 DEPENDENT DERIVED 且外层行含 Rematerialize；LATERAL(VALUES) 可用，显式 LATERAL JSON_TABLE 1064。"
+ },
+ "omissions": [
+  "未展开：LATERAL 派生表的执行计划（EXPLAIN 中是否显示为 LATERAL DERIVED）",
+  "未展开：手册所述聚合限制的确切触发条件",
+  "未展开：LATERAL 与窗口函数、外层 CTE 的组合"
+ ],
+ "next": [
+  "用 EXPLAIN 观察 LATERAL 派生表的 select_type 与 Extra",
+  "构造能触发手册聚合限制的写法（外层聚合 + LATERAL 引用）",
+  "补 LATERAL 在 RIGHT JOIN 左操作数引用右操作数时的更多组合"
+ ],
+ "notes_for_integrator": "① 位置限制的实测错误码是 1054 Unknown column（右操作数 LATERAL + RIGHT JOIN、左操作数 LATERAL + LEFT JOIN），不是专门的 JOIN 位置错误码，建议按 1054 记录；② 手册 15.2.15.9 的聚合限制在 8.0.22 两次构造均未复现，需要复核；③ 不需要新增手册页面（lateral-derived-tables.html 已存在）。",
+ "card": {
+  "form": "FROM t [,|JOIN] LATERAL (SELECT ... WHERE inner.k = t.k) [AS] d [(col_list)]",
+  "aliases": "LATERAL",
+  "axes": "LATERAL关键字=有|无|加在基表上|前置JSON_TABLE；连接方式=逗号|JOIN|CROSS JOIN|LEFT JOIN|RIGHT JOIN；操作数位置=左|右；内层子句=聚合|ORDER BY LIMIT|UNION ALL|LIMIT OFFSET；引用对象=左侧表|左侧别名|前一个LATERAL|后面的表",
+  "variants": "把 LATERAL 去掉对照 1054；在逗号列表里串两个 LATERAL，第二个引用第一个的结果；把 LATERAL 从逗号列表移到 JOIN、CROSS JOIN、LEFT JOIN 与 RIGHT JOIN 的左右操作数；把 LATERAL 放到 WHERE、select 列表子查询与 JSON_TABLE 之前；内层改用 ORDER BY ... LIMIT 1 与 UNION ALL",
+  "check": "比较加/不加 LATERAL 的 1054、各 JOIN 组合的可用性与错误码、无匹配行是否保留为 NULL、LATERAL 非法位置的 1064、缺别名 1248、JSON_TABLE 是否隐式 LATERAL",
+  "limits": "只能出现在 FROM 子句；右操作数 LATERAL 引用左操作数时不能是 RIGHT JOIN，左操作数引用右操作数时不能是 LEFT JOIN；LATERAL 不能写在 JSON_TABLE 前（8.0.14 起隐式）；自 8.0.14 起可用；手册的聚合限制在 8.0.22 未复现"
+ }
+}

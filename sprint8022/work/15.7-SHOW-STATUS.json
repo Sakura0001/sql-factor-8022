@@ -1,0 +1,518 @@
+{
+ "id": "15.7-SHOW-STATUS",
+ "name": "SHOW STATUS",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.7.7.37",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-status.html",
+   "topic": "SHOW [GLOBAL | SESSION] STATUS [LIKE 'pattern' | WHERE expr]；不需要任何权限，只需能连接；GLOBAL 显示全局值（无全局值的变量显示会话值），SESSION 显示当前连接的值（无会话值的显示全局值），LOCAL 是 SESSION 的同义词，省略时默认 SESSION；状态变量也可从 Performance Schema 状态变量表与 mysqladmin extended-status 获得"
+  },
+  {
+   "section": "28.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/extended-show.html",
+   "topic": "WHERE 扩展引用 SHOW 输出列名"
+  },
+  {
+   "section": "7.1.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/server-status-variables.html",
+   "topic": "状态变量清单与各自的作用域"
+  }
+ ],
+ "syntax": "SHOW [GLOBAL | SESSION] STATUS [LIKE 'pattern' | WHERE expr]。GLOBAL 取全局值，SESSION（或同义词 LOCAL）取当前连接的值；省略修饰符时默认 SESSION。变量没有对应作用域的值时显示另一作用域的值。输出两列 Variable_name 与 Value。LIKE 按变量名匹配；WHERE 引用输出列名；LIKE 与 WHERE 互斥；不接受 ORDER BY / LIMIT。该语句不需要任何权限。",
+ "optional_items": [
+  {
+   "item": "GLOBAL | SESSION | LOCAL",
+   "meaning": "选择取值作用域",
+   "range": "实测 SESSION 与 LOCAL 行数相同（401）、GLOBAL 行数不同（396）；默认等价于 SESSION",
+   "version": "8.0.22",
+   "source": "15.7.7.37"
+  },
+  {
+   "item": "LIKE 'pattern'",
+   "meaning": "按 Variable_name 匹配",
+   "range": "'Threads%'、'Com_select'、'Com\\_select'（转义）；实测变量名匹配大小写不敏感（'COM_SELECT' 命中 Com_select）",
+   "version": "8.0.22",
+   "source": "15.7.7.37"
+  },
+  {
+   "item": "WHERE expr",
+   "meaning": "按输出列名过滤",
+   "range": "可用列 Variable_name、Value；未知列报 1054；与 LIKE 互斥（1064）",
+   "version": "8.0.22",
+   "source": "28.8"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW STATUS / SHOW SESSION STATUS / SHOW GLOBAL STATUS / SHOW LOCAL STATUS",
+   "subject": "隔离实例上的全部状态变量",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t (id INT PRIMARY KEY, v INT) ENGINE=InnoDB"
+   ],
+   "action": "SHOW STATUS",
+   "variations": [
+    {
+     "axis": "作用域",
+     "replace": "SHOW SESSION STATUS / SHOW GLOBAL STATUS / SHOW LOCAL STATUS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "作用域",
+     "replace": "对同一个变量分别取 GLOBAL 与 SESSION（Com_select、Questions）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "作用域",
+     "replace": "只有全局值的变量（Uptime、Aborted_connects）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "作用域",
+     "replace": "只有会话值的变量（Compression）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "performance_schema.global_status / session_status / status_by_thread / status_by_account",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT ... FROM information_schema.GLOBAL_STATUS",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "输出列集合（实测 Variable_name, Value）与行数（实测 SESSION/LOCAL 401 行、GLOBAL 396 行）",
+    "GLOBAL 与 SESSION 对同一变量的取值差异（实测 Com_select 21 vs 22、Questions 88 vs 91）",
+    "无对应作用域值时的回退（Uptime、Aborted_connects 在两种作用域下都给出值）",
+    "LOCAL 是否与 SESSION 完全一致",
+    "performance_schema 四个状态表的行数（global_status 226、session_status 231、status_by_thread 60、status_by_account 129）与 SHOW 行数不同",
+    "information_schema.GLOBAL_STATUS 是否存在（实测 1109）",
+    "G6 实测差集：SESSION 401 行比 GLOBAL 396 行多出的 5 个仅会话变量是 Compression、Compression_algorithm、Compression_level、Last_query_cost、Last_query_partial_plans；没有只出现在 GLOBAL 的变量"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-status.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      42,
+      43,
+      44,
+      45,
+      46
+     ],
+     "proves": "四种写法都返回 Variable_name/Value 两列；默认与 SESSION、LOCAL 都是 401 行，GLOBAL 是 396 行；Com_select 的 GLOBAL 值 21、SESSION 值 22，Questions 为 88 与 91；Uptime 与 Aborted_connects 在两种作用域下都有值、Compression 返回 OFF；performance_schema.global_status=226 行、session_status=231 行、status_by_thread=60 行、status_by_account=129 行；information_schema.GLOBAL_STATUS 报 1109 Unknown table"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch6.json",
+     "seq": [
+      79,
+      80
+     ],
+     "proves": "root 的 SHOW STATUS 401 行与 SHOW GLOBAL STATUS 396 行的差集为 5 个仅会话变量：Compression、Compression_algorithm、Compression_level、Last_query_cost、Last_query_partial_plans"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-STATUS#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW STATUS LIKE 'Threads%' / WHERE Variable_name=... ",
+   "subject": "按变量名过滤",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "同上一分支"
+   ],
+   "action": "SHOW STATUS LIKE 'Threads%'",
+   "variations": [
+    {
+     "axis": "模式",
+     "replace": "LIKE 'Com_select'（精确）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "LIKE 'Innodb_buffer_pool_read%'（前缀）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "LIKE 'Com\\_select'（转义下划线）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "LIKE 'COM_SELECT'（大写）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "LIKE 'nosuchvar%'（无匹配）",
+     "kind": "边界"
+    },
+    {
+     "axis": "条件",
+     "replace": "WHERE Variable_name='Threads_connected'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "WHERE Variable_name LIKE 'Threads%' AND Value>0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "WHERE 1=0（空集）",
+     "kind": "边界"
+    },
+    {
+     "axis": "条件",
+     "replace": "WHERE no_such_col=1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "组合",
+     "replace": "LIKE 'Threads%' WHERE ...（同现）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "不支持子句",
+     "replace": "LIMIT 1 / ORDER BY Variable_name",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "各模式命中的变量集合（'Threads%' 命中 Threads_cached/connected/created/running 四个）",
+    "变量名匹配是否大小写不敏感（实测是）",
+    "转义下划线是否生效",
+    "无匹配时是否为空结果集（实测是，errno 0）",
+    "WHERE 条件与 Value 比较是否可用、未知列的错误码（1054）",
+    "LIKE+WHERE、LIMIT、ORDER BY 是否 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-status.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      47,
+      48,
+      49
+     ],
+     "proves": "LIKE 'Threads%' 命中 4 行；LIKE 'Com_select'、'Com\\_select'、'COM_SELECT' 都命中 Com_select（变量名匹配大小写不敏感、转义下划线可用）；LIKE 'Innodb_buffer_pool_read%' 命中 5 行；LIKE 'nosuchvar%' 为空结果集；WHERE Variable_name='Threads_connected' 1 行；WHERE Variable_name LIKE 'Threads%' AND Value>0 命中 3 行；WHERE 1=0 空集；未知列报 1054；LIKE+WHERE、LIMIT 1、ORDER BY 都报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-STATUS#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "工作负载与 FLUSH STATUS 之后的状态变化",
+   "subject": "会话级与全局级计数器的变化",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "INSERT INTO t VALUES (1,1),(2,2)",
+    "SELECT * FROM t"
+   ],
+   "action": "SHOW SESSION STATUS LIKE 'Com_%'",
+   "variations": [
+    {
+     "axis": "工作负载",
+     "replace": "先执行 INSERT 与 SELECT 再读计数",
+     "kind": "单因素"
+    },
+    {
+     "axis": "重置",
+     "replace": "FLUSH STATUS 之后读 SESSION 与 GLOBAL 的 Com_select",
+     "kind": "单因素"
+    },
+    {
+     "axis": "作用域",
+     "replace": "同一时刻读 GLOBAL 的 Com_select",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "写入与查询后 Com_* 计数是否增长",
+    "FLUSH STATUS 是否只重置会话级计数（实测 SESSION 的 Com_select 变为 1，GLOBAL 的 Com_select 仍为 36）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-status.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34
+     ],
+     "proves": "INSERT 两行与一次 SELECT 之后 SESSION 的 Com_* 列表有 174 行且计数增长，GLOBAL 的 Com_select 为 33；FLUSH STATUS 后 SESSION 的 Com_select 变为 1，而 GLOBAL 的 Com_select 为 36（全局计数未被重置）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-STATUS#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "新旧命名的状态变量（slave / replica）",
+   "subject": "8.0.22 中同时存在的两套复制相关状态变量",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "（无）"
+   ],
+   "action": "SHOW STATUS LIKE '%slave%'",
+   "variations": [
+    {
+     "axis": "命名",
+     "replace": "SHOW STATUS LIKE '%replica%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "存在性",
+     "replace": "SHOW STATUS LIKE 'Slave_running' / 'Replica_running'",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "两套命名是否同时存在（实测 Com_show_slave_hosts/Com_show_slave_status/Com_slave_start/Com_slave_stop/Slave_open_temp_tables 与 Com_show_replicas/Com_show_replica_status/Com_replica_start/Com_replica_stop/Com_group_replication_start/Com_group_replication_stop 都在）",
+    "Slave_running / Replica_running 是否存在（实测都不存在，返回空结果集）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-status.json",
+     "seq": [
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "LIKE '%slave%' 命中 5 个变量（Com_show_slave_hosts、Com_show_slave_status、Com_slave_start、Com_slave_stop、Slave_open_temp_tables）；LIKE '%replica%' 命中 6 个（Com_show_replicas、Com_show_replica_status、Com_replica_start、Com_replica_stop、Com_group_replication_start、Com_group_replication_stop）；LIKE 'Slave_running' 与 'Replica_running' 都返回空结果集"
+    }
+   ],
+   "unknown": [
+    "8.0.22 是否有其他以 slave/replica 命名但未被这两个模式命中的变量未逐一核对"
+   ],
+   "branch_id": "15.7-SHOW-STATUS#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "存储例程内执行 SHOW STATUS",
+   "subject": "过程体内返回结果集的 SHOW 语句",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "CREATE PROCEDURE d.p_status() BEGIN SHOW STATUS LIKE 'Threads_connected'; END"
+   ],
+   "action": "CALL d.p_status()",
+   "variations": [
+    {
+     "axis": "上下文",
+     "replace": "在过程外直接执行同一语句",
+     "kind": "单因素"
+    },
+    {
+     "axis": "作用域",
+     "replace": "过程内使用 SHOW GLOBAL STATUS",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "无任何权限的 DEFINER 过程执行 SHOW STATUS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "同一账号执行 SHOW GLOBAL STATUS",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "过程内 SHOW STATUS 是否正常返回结果集（实测返回 1 行）",
+    "是否需要额外权限（手册称不需要任何权限）",
+    "无任何权限的 u_none 通过 DEFINER 过程执行 SHOW STATUS 返回 401 行、SHOW GLOBAL STATUS 返回 396 行，与 root 一致",
+    "证明 SHOW STATUS 不需要任何权限（只需能连接）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-status.json",
+     "seq": [
+      40,
+      41
+     ],
+     "proves": "在 DEFINER 默认安全上下文的存储过程内执行 SHOW STATUS LIKE 'Threads_connected' 能返回结果集（1 行）"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch6.json",
+     "seq": [
+      18,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "无任何权限的 DEFINER 账号执行 SHOW STATUS / SHOW GLOBAL STATUS 分别返回 401/396 行，与 root 相同"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-STATUS#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "作用域",
+   "normal": [
+    "省略（=SESSION）",
+    "SESSION",
+    "LOCAL",
+    "GLOBAL"
+   ],
+   "boundary": [
+    "只有全局值的变量",
+    "只有会话值的变量"
+   ],
+   "abnormal": [
+    "不存在的修饰符（候选）"
+   ],
+   "note": "行数 SESSION/LOCAL 401、GLOBAL 396"
+  },
+  {
+   "axis": "过滤",
+   "normal": [
+    "省略",
+    "LIKE 前缀",
+    "LIKE 精确",
+    "WHERE Variable_name"
+   ],
+   "boundary": [
+    "LIKE 无匹配",
+    "WHERE 1=0",
+    "转义下划线",
+    "大写模式"
+   ],
+   "abnormal": [
+    "未知列（1054）",
+    "LIKE+WHERE（1064）",
+    "LIMIT / ORDER BY（1064）"
+   ],
+   "note": "LIKE 与 WHERE 互斥"
+  },
+  {
+   "axis": "计数状态",
+   "normal": [
+    "刚启动",
+    "执行工作负载后"
+   ],
+   "boundary": [
+    "FLUSH STATUS 之后"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "FLUSH STATUS 只重置会话级计数"
+  },
+  {
+   "axis": "观察面",
+   "normal": [
+    "SHOW STATUS",
+    "performance_schema.global_status/session_status",
+    "status_by_thread",
+    "status_by_account"
+   ],
+   "boundary": [
+    "information_schema.GLOBAL_STATUS（不存在）"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "P_S 各表行数与 SHOW 不同"
+  }
+ ],
+ "combinable": [
+  "可与 SHOW VARIABLES 对照（状态变量 vs 系统变量）",
+  "可与 performance_schema 状态变量表对照",
+  "可与 FLUSH STATUS 组合观察计数重置",
+  "可与 SHOW PROCESSLIST 的线程数对照"
+ ],
+ "exclusive": [
+  "LIKE 与 WHERE 互斥",
+  "不接受 ORDER BY / LIMIT",
+  "不需要任何权限（只需能连接）"
+ ],
+ "version_limits": [
+  "8.0.22 实测 SESSION/LOCAL 401 行、GLOBAL 396 行；information_schema.GLOBAL_STATUS 已不存在（1109），状态变量改由 performance_schema 提供",
+  "8.0.22 同时保留 slave 与 replica 两套复制相关状态变量（Com_show_slave_hosts 与 Com_show_replicas 等），且没有 Slave_running / Replica_running 状态变量",
+  "8.0.22 实测：SHOW STATUS 401 行、SHOW GLOBAL STATUS 396 行；仅会话的 5 个变量为 Compression、Compression_algorithm、Compression_level、Last_query_cost、Last_query_partial_plans；无权限账号也可执行"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R5/show-status.json",
+   "work/evidence/G2/g2-batch6.json"
+  ],
+  "notes": "已实测：两列列集合与三种作用域的行数、GLOBAL/SESSION 取值差异、LOCAL 同义词、LIKE 的大小写不敏感与转义、WHERE 条件与 1054/1064、FLUSH STATUS 只重置会话计数、slave/replica 两套变量并存、过程内执行、与 performance_schema 各表的行数对照、information_schema.GLOBAL_STATUS 不存在。未实测：401 与 396 行的差集明细、非 root 账户的执行（手册称无需权限）。手册与实测未发现分歧。 G6 新增：SESSION/GLOBAL 行差集 5 个变量；无权限账号可读 401/396 行。"
+ },
+ "omissions": [
+  "已实测（G6）：仅会话的 5 个变量为 Compression/Compression_algorithm/Compression_level/Last_query_cost/Last_query_partial_plans",
+  "已实测（G6）：无权限 DEFINER 账号返回 401/396 行，与 root 相同",
+  "单个状态变量在两种作用域下的完整对照表"
+ ],
+ "next": [
+  "用两次 SHOW STATUS 的结果做差集，列出只有会话值或只有全局值的变量",
+  "若有可切换账号的探针，验证无权限账户也能执行"
+ ],
+ "notes_for_integrator": "卡片原 axes 的“范围=SESSION|GLOBAL”正确，建议补“过滤/计数状态/观察面”维度。手册称该语句不需要任何权限，实测 root 无法证明这一点，已在 omissions 说明。 G6 补充：SESSION 比 GLOBAL 多的 5 个变量已列出；SHOW STATUS 无权限要求已实测。",
+ "card": {
+  "form": "SHOW [GLOBAL|SESSION] STATUS [LIKE 模式 或 WHERE 条件]",
+  "aliases": "SHOW LOCAL STATUS",
+  "axes": "作用域=省略|SESSION|LOCAL|GLOBAL；过滤=省略|LIKE|WHERE|LIKE加WHERE；计数状态=刚启动|有工作负载|FLUSH STATUS后；观察面=SHOW|performance_schema状态表|information_schema",
+  "variants": "同一变量分别用 GLOBAL 与 SESSION 读取比较取值；用 LIKE 前缀与精确模式及 WHERE 条件比较命中集合；执行工作负载与 FLUSH STATUS 后重读计数；对照 performance_schema.global_status 与 session_status",
+  "check": "记录 Variable_name/Value 两列、行数（401 与 396）、同一变量在两种作用域的取值、错误码（1054/1064）与空结果集",
+  "limits": "LIKE 与 WHERE 互斥；不接受 ORDER BY/LIMIT；默认作用域是 SESSION，LOCAL 是其同义词；无需任何权限；8.0.22 无 information_schema.GLOBAL_STATUS"
+ }
+}

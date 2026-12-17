@@ -1,0 +1,312 @@
+{
+ "label": "R2 readback: prefix index SUB_PART, unique prefix collision, functional/multi-value index metadata and errors",
+ "run_id": "probe-20261216T050212Z-f4c553",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-iyhz_vwy/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "create db",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.0
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "use d",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.37
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "create t",
+   "sql": "CREATE TABLE t(id INT PRIMARY KEY, a INT, b VARCHAR(20), c TEXT, j JSON)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.51
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "create prefix index i_b4",
+   "sql": "CREATE INDEX i_b4 ON t(b(4))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 7.45
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "read i_b4 metadata",
+   "sql": "SELECT INDEX_NAME, SEQ_IN_INDEX, COLUMN_NAME, SUB_PART FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='t' AND INDEX_NAME='i_b4'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "i_b4",
+     1,
+     "b",
+     4
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "i_b4",
+     1,
+     "b",
+     4
+    ]
+   ],
+   "columns": [
+    "INDEX_NAME",
+    "SEQ_IN_INDEX",
+    "COLUMN_NAME",
+    "SUB_PART"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 2.28,
+   "rows_ok": true
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "create unique prefix i_bu4",
+   "sql": "CREATE UNIQUE INDEX i_bu4 ON t(b(4))",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.24,
+   "errno_ok": true
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "insert first prefix",
+   "sql": "INSERT INTO t(id,b) VALUES (1,'abcdXXXX')",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.31,
+   "errno_ok": true
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "insert duplicate prefix",
+   "sql": "INSERT INTO t(id,b) VALUES (2,'abcdYYYY')",
+   "expect_errno": 1062,
+   "expect_rows": null,
+   "errno": 1062,
+   "message": "Duplicate entry 'abcd' for key 't.i_bu4'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1062,
+     "Duplicate entry 'abcd' for key 't.i_bu4'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.44,
+   "errno_ok": true
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "create expression index",
+   "sql": "CREATE INDEX i_f ON t((a+1))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.35
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "read expression index",
+   "sql": "SELECT INDEX_NAME, EXPRESSION FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='t' AND INDEX_NAME='i_f'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "i_f",
+     "(`a` + 1)"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "i_f",
+     "(`a` + 1)"
+    ]
+   ],
+   "columns": [
+    "INDEX_NAME",
+    "EXPRESSION"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.56,
+   "rows_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "json arrow without cast",
+   "sql": "CREATE INDEX i_j ON t((j->>'$.name'))",
+   "expect_errno": 3757,
+   "expect_rows": null,
+   "errno": 3757,
+   "message": "Cannot create a functional index on an expression that returns a BLOB or TEXT. Please consider using CAST.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3757,
+     "Cannot create a functional index on an expression that returns a BLOB or TEXT. Please consider using CAST."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.35,
+   "errno_ok": true
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "create multi-valued index",
+   "sql": "CREATE INDEX i_mv ON t((CAST(j->'$.zip' AS UNSIGNED ARRAY)))",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.07,
+   "errno_ok": true
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "multi-valued index with ASC",
+   "sql": "CREATE INDEX i_mv2 ON t((CAST(j->'$.zip' AS UNSIGNED ARRAY)) ASC)",
+   "expect_errno": 1221,
+   "expect_rows": null,
+   "errno": 1221,
+   "message": "Incorrect usage of multi-valued index and explicit index order",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1221,
+     "Incorrect usage of multi-valued index and explicit index order"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.26,
+   "errno_ok": true
+  }
+ ]
+}

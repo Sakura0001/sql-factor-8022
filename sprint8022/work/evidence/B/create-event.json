@@ -1,0 +1,1460 @@
+{
+ "label": "CREATE EVENT 调度/状态/保留/负例分支（隔离实例 8.0.22；先关调度器做确定性定义检查，最后单独验证一次触发）",
+ "run_id": "probe-20261215T100011Z-071a19",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-zeshje66/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "SELECT @@event_scheduler, @@time_zone",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "ON",
+     "+00:00"
+    ]
+   ],
+   "columns": [
+    "@@event_scheduler",
+    "@@time_zone"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "SET GLOBAL event_scheduler=OFF",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.6
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE log_t(n INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.09
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "session",
+   "sql": "SELECT @@event_scheduler",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "OFF"
+    ]
+   ],
+   "columns": [
+    "@@event_scheduler"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "min-at",
+   "sql": "CREATE EVENT e_min ON SCHEDULE AT CURRENT_TIMESTAMP + INTERVAL 1 HOUR DO INSERT INTO log_t VALUES (1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "show-create-min",
+   "sql": "SHOW CREATE EVENT e_min",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "e_min",
+     "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+     "+00:00",
+     "CREATE DEFINER=`root`@`localhost` EVENT `e_min` ON SCHEDULE AT '2026-12-15 11:00:07' ON COMPLETION NOT PRESERVE ENABLE DO INSERT INTO log_t VALUES (1)",
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Event",
+    "sql_mode",
+    "time_zone",
+    "Create Event",
+    "character_set_client",
+    "collation_connection",
+    "Database Collation"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "events-min",
+   "sql": "SELECT EVENT_NAME, EVENT_TYPE, EXECUTE_AT, INTERVAL_VALUE, INTERVAL_FIELD, STATUS, ON_COMPLETION, EVENT_COMMENT, TIME_ZONE, SQL_MODE, DEFINER, EVENT_BODY FROM information_schema.EVENTS WHERE EVENT_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "e_min",
+     "ONE TIME",
+     "2026-12-15 11:00:07",
+     null,
+     null,
+     "ENABLED",
+     "NOT PRESERVE",
+     "",
+     "+00:00",
+     "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+     "root@localhost",
+     "SQL"
+    ]
+   ],
+   "columns": [
+    "EVENT_NAME",
+    "EVENT_TYPE",
+    "EXECUTE_AT",
+    "INTERVAL_VALUE",
+    "INTERVAL_FIELD",
+    "STATUS",
+    "ON_COMPLETION",
+    "EVENT_COMMENT",
+    "TIME_ZONE",
+    "SQL_MODE",
+    "DEFINER",
+    "EVENT_BODY"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.68
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "every-day",
+   "sql": "CREATE EVENT e_every ON SCHEDULE EVERY 1 DAY DO INSERT INTO log_t VALUES (2)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "every-starts-ends",
+   "sql": "CREATE EVENT e_se ON SCHEDULE EVERY 12 HOUR STARTS CURRENT_TIMESTAMP + INTERVAL 30 MINUTE ENDS CURRENT_TIMESTAMP + INTERVAL 4 WEEK DO INSERT INTO log_t VALUES (3)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "every-starts-only",
+   "sql": "CREATE EVENT e_s ON SCHEDULE EVERY 2 WEEK STARTS CURRENT_TIMESTAMP + INTERVAL '6:15' HOUR_MINUTE DO INSERT INTO log_t VALUES (4)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "combined-interval",
+   "sql": "CREATE EVENT e_comb ON SCHEDULE AT CURRENT_TIMESTAMP + INTERVAL 3 WEEK + INTERVAL 2 DAY DO INSERT INTO log_t VALUES (5)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "preserve",
+   "sql": "CREATE EVENT e_pres ON SCHEDULE AT CURRENT_TIMESTAMP + INTERVAL 1 DAY ON COMPLETION PRESERVE DO INSERT INTO log_t VALUES (6)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "not-preserve",
+   "sql": "CREATE EVENT e_np ON SCHEDULE AT CURRENT_TIMESTAMP + INTERVAL 1 DAY ON COMPLETION NOT PRESERVE DO INSERT INTO log_t VALUES (7)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "disable",
+   "sql": "CREATE EVENT e_dis ON SCHEDULE EVERY 1 HOUR DISABLE DO INSERT INTO log_t VALUES (8)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "enable",
+   "sql": "CREATE EVENT e_en ON SCHEDULE EVERY 1 HOUR ENABLE DO INSERT INTO log_t VALUES (9)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "disable-on-slave",
+   "sql": "CREATE EVENT e_dos ON SCHEDULE EVERY 1 HOUR DISABLE ON SLAVE DO INSERT INTO log_t VALUES (10)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "comment",
+   "sql": "CREATE EVENT e_cmt ON SCHEDULE EVERY 1 HOUR COMMENT 'clears sessions' DO DELETE FROM log_t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "compound-body",
+   "sql": "CREATE EVENT e_body ON SCHEDULE EVERY 5 SECOND DO BEGIN DECLARE v INTEGER DEFAULT 0; WHILE v < 2 DO INSERT INTO log_t VALUES (v); SET v = v + 1; END WHILE; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "definer-current-user",
+   "sql": "CREATE DEFINER = CURRENT_USER EVENT e_def ON SCHEDULE EVERY 1 HOUR DO INSERT INTO log_t VALUES (11)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "body-refs-missing-table",
+   "sql": "CREATE EVENT e_badtbl ON SCHEDULE EVERY 1 HOUR DO INSERT INTO no_such_table VALUES (1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "meta-all",
+   "sql": "SELECT EVENT_NAME, EVENT_TYPE, STATUS, ON_COMPLETION, INTERVAL_VALUE, INTERVAL_FIELD, EXECUTE_AT, STARTS, ENDS, EVENT_COMMENT FROM information_schema.EVENTS WHERE EVENT_SCHEMA='d' ORDER BY EVENT_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 14,
+   "rows": [
+    [
+     "e_badtbl",
+     "RECURRING",
+     "ENABLED",
+     "NOT PRESERVE",
+     "1",
+     "HOUR",
+     null,
+     "2026-12-15 10:00:07",
+     null,
+     ""
+    ],
+    [
+     "e_body",
+     "RECURRING",
+     "ENABLED",
+     "NOT PRESERVE",
+     "5",
+     "SECOND",
+     null,
+     "2026-12-15 10:00:07",
+     null,
+     ""
+    ],
+    [
+     "e_cmt",
+     "RECURRING",
+     "ENABLED",
+     "NOT PRESERVE",
+     "1",
+     "HOUR",
+     null,
+     "2026-12-15 10:00:07",
+     null,
+     "clears sessions"
+    ],
+    [
+     "e_comb",
+     "ONE TIME",
+     "ENABLED",
+     "NOT PRESERVE",
+     null,
+     null,
+     "2027-01-07 10:00:07",
+     null,
+     null,
+     ""
+    ],
+    [
+     "e_def",
+     "RECURRING",
+     "ENABLED",
+     "NOT PRESERVE",
+     "1",
+     "HOUR",
+     null,
+     "2026-12-15 10:00:07",
+     null,
+     ""
+    ],
+    [
+     "e_dis",
+     "RECURRING",
+     "DISABLED",
+     "NOT PRESERVE",
+     "1",
+     "HOUR",
+     null,
+     "2026-12-15 10:00:07",
+     null,
+     ""
+    ],
+    [
+     "e_dos",
+     "RECURRING",
+     "SLAVESIDE_DISABLED",
+     "NOT PRESERVE",
+     "1",
+     "HOUR",
+     null,
+     "2026-12-15 10:00:07",
+     null,
+     ""
+    ],
+    [
+     "e_en",
+     "RECURRING",
+     "ENABLED",
+     "NOT PRESERVE",
+     "1",
+     "HOUR",
+     null,
+     "2026-12-15 10:00:07",
+     null,
+     ""
+    ],
+    [
+     "e_every",
+     "RECURRING",
+     "ENABLED",
+     "NOT PRESERVE",
+     "1",
+     "DAY",
+     null,
+     "2026-12-15 10:00:07",
+     null,
+     ""
+    ],
+    [
+     "e_min",
+     "ONE TIME",
+     "ENABLED",
+     "NOT PRESERVE",
+     null,
+     null,
+     "2026-12-15 11:00:07",
+     null,
+     null,
+     ""
+    ],
+    [
+     "e_np",
+     "ONE TIME",
+     "ENABLED",
+     "NOT PRESERVE",
+     null,
+     null,
+     "2026-12-16 10:00:07",
+     null,
+     null,
+     ""
+    ],
+    [
+     "e_pres",
+     "ONE TIME",
+     "ENABLED",
+     "PRESERVE",
+     null,
+     null,
+     "2026-12-16 10:00:07",
+     null,
+     null,
+     ""
+    ],
+    [
+     "e_s",
+     "RECURRING",
+     "ENABLED",
+     "NOT PRESERVE",
+     "2",
+     "WEEK",
+     null,
+     "2026-12-15 16:15:07",
+     null,
+     ""
+    ],
+    [
+     "e_se",
+     "RECURRING",
+     "ENABLED",
+     "NOT PRESERVE",
+     "12",
+     "HOUR",
+     null,
+     "2026-12-15 10:30:07",
+     "2027-01-12 10:00:07",
+     ""
+    ]
+   ],
+   "columns": [
+    "EVENT_NAME",
+    "EVENT_TYPE",
+    "STATUS",
+    "ON_COMPLETION",
+    "INTERVAL_VALUE",
+    "INTERVAL_FIELD",
+    "EXECUTE_AT",
+    "STARTS",
+    "ENDS",
+    "EVENT_COMMENT"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.66
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "show-events",
+   "sql": "SHOW EVENTS FROM d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 14,
+   "rows": [
+    [
+     "d",
+     "e_badtbl",
+     "root@localhost",
+     "+00:00",
+     "RECURRING",
+     null,
+     "1",
+     "HOUR",
+     "2026-12-15 10:00:07",
+     null,
+     "ENABLED",
+     1,
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ],
+    [
+     "d",
+     "e_body",
+     "root@localhost",
+     "+00:00",
+     "RECURRING",
+     null,
+     "5",
+     "SECOND",
+     "2026-12-15 10:00:07",
+     null,
+     "ENABLED",
+     1,
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ],
+    [
+     "d",
+     "e_cmt",
+     "root@localhost",
+     "+00:00",
+     "RECURRING",
+     null,
+     "1",
+     "HOUR",
+     "2026-12-15 10:00:07",
+     null,
+     "ENABLED",
+     1,
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ],
+    [
+     "d",
+     "e_comb",
+     "root@localhost",
+     "+00:00",
+     "ONE TIME",
+     "2027-01-07 10:00:07",
+     null,
+     null,
+     null,
+     null,
+     "ENABLED",
+     1,
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ],
+    [
+     "d",
+     "e_def",
+     "root@localhost",
+     "+00:00",
+     "RECURRING",
+     null,
+     "1",
+     "HOUR",
+     "2026-12-15 10:00:07",
+     null,
+     "ENABLED",
+     1,
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ],
+    [
+     "d",
+     "e_dis",
+     "root@localhost",
+     "+00:00",
+     "RECURRING",
+     null,
+     "1",
+     "HOUR",
+     "2026-12-15 10:00:07",
+     null,
+     "DISABLED",
+     1,
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ],
+    [
+     "d",
+     "e_dos",
+     "root@localhost",
+     "+00:00",
+     "RECURRING",
+     null,
+     "1",
+     "HOUR",
+     "2026-12-15 10:00:07",
+     null,
+     "SLAVESIDE_DISABLED",
+     1,
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ],
+    [
+     "d",
+     "e_en",
+     "root@localhost",
+     "+00:00",
+     "RECURRING",
+     null,
+     "1",
+     "HOUR",
+     "2026-12-15 10:00:07",
+     null,
+     "ENABLED",
+     1,
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ],
+    [
+     "d",
+     "e_every",
+     "root@localhost",
+     "+00:00",
+     "RECURRING",
+     null,
+     "1",
+     "DAY",
+     "2026-12-15 10:00:07",
+     null,
+     "ENABLED",
+     1,
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ],
+    [
+     "d",
+     "e_min",
+     "root@localhost",
+     "+00:00",
+     "ONE TIME",
+     "2026-12-15 11:00:07",
+     null,
+     null,
+     null,
+     null,
+     "ENABLED",
+     1,
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ],
+    [
+     "d",
+     "e_np",
+     "root@localhost",
+     "+00:00",
+     "ONE TIME",
+     "2026-12-16 10:00:07",
+     null,
+     null,
+     null,
+     null,
+     "ENABLED",
+     1,
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ],
+    [
+     "d",
+     "e_pres",
+     "root@localhost",
+     "+00:00",
+     "ONE TIME",
+     "2026-12-16 10:00:07",
+     null,
+     null,
+     null,
+     null,
+     "ENABLED",
+     1,
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ],
+    [
+     "d",
+     "e_s",
+     "root@localhost",
+     "+00:00",
+     "RECURRING",
+     null,
+     "2",
+     "WEEK",
+     "2026-12-15 16:15:07",
+     null,
+     "ENABLED",
+     1,
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ],
+    [
+     "d",
+     "e_se",
+     "root@localhost",
+     "+00:00",
+     "RECURRING",
+     null,
+     "12",
+     "HOUR",
+     "2026-12-15 10:30:07",
+     "2027-01-12 10:00:07",
+     "ENABLED",
+     1,
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Db",
+    "Name",
+    "Definer",
+    "Time zone",
+    "Type",
+    "Execute at",
+    "Interval value",
+    "Interval field",
+    "Starts",
+    "Ends",
+    "Status",
+    "Originator",
+    "character_set_client",
+    "collation_connection",
+    "Database Collation"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.72
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "dup-no-if",
+   "sql": "CREATE EVENT e_min ON SCHEDULE AT CURRENT_TIMESTAMP + INTERVAL 1 HOUR DO INSERT INTO log_t VALUES (1)",
+   "expect_errno": 1537,
+   "expect_rows": null,
+   "errno": 1537,
+   "message": "Event 'e_min' already exists",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1537,
+     "Event 'e_min' already exists"
+    ]
+   ],
+   "duration_ms": 0.14,
+   "errno_ok": true
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "dup-if-not-exists",
+   "sql": "CREATE EVENT IF NOT EXISTS e_min ON SCHEDULE AT CURRENT_TIMESTAMP + INTERVAL 2 HOUR DO INSERT INTO log_t VALUES (99)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Note",
+     1537,
+     "Event 'e_min' already exists"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "after-dup-meta",
+   "sql": "SELECT EXECUTE_AT, EVENT_DEFINITION FROM information_schema.EVENTS WHERE EVENT_SCHEMA='d' AND EVENT_NAME='e_min'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "2026-12-15 11:00:07",
+     "INSERT INTO log_t VALUES (1)"
+    ]
+   ],
+   "columns": [
+    "EXECUTE_AT",
+    "EVENT_DEFINITION"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "past-at",
+   "sql": "CREATE EVENT e_past ON SCHEDULE AT '2006-02-10 23:59:00' DO INSERT INTO log_t VALUES (1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Note",
+     1588,
+     "Event execution time is in the past and ON COMPLETION NOT PRESERVE is set. The event was dropped immediately after creation."
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "past-at-check",
+   "sql": "SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA='d' AND EVENT_NAME='e_past'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     0
+    ]
+   ],
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.25,
+   "rows_ok": true
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "past-at-preserve",
+   "sql": "CREATE EVENT e_past2 ON SCHEDULE AT '2006-02-10 23:59:00' ON COMPLETION PRESERVE DO INSERT INTO log_t VALUES (1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Note",
+     1544,
+     "Event execution time is in the past. Event has been disabled"
+    ]
+   ],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "past-at-preserve-check",
+   "sql": "SELECT EVENT_NAME, EXECUTE_AT, ON_COMPLETION, STATUS FROM information_schema.EVENTS WHERE EVENT_SCHEMA='d' AND EVENT_NAME='e_past2'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "e_past2",
+     "2006-02-10 23:59:00",
+     "PRESERVE",
+     "DISABLED"
+    ]
+   ],
+   "columns": [
+    "EVENT_NAME",
+    "EXECUTE_AT",
+    "ON_COMPLETION",
+    "STATUS"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "no-schedule",
+   "sql": "CREATE EVENT e_bad DO INSERT INTO log_t VALUES (1)",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'DO INSERT INTO log_t VALUES (1)' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'DO INSERT INTO log_t VALUES (1)' at line 1"
+    ]
+   ],
+   "duration_ms": 0.11,
+   "errno_ok": true
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "no-do",
+   "sql": "CREATE EVENT e_bad2 ON SCHEDULE EVERY 1 HOUR",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1"
+    ]
+   ],
+   "duration_ms": 0.09,
+   "errno_ok": true
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "microsecond-unit",
+   "sql": "CREATE EVENT e_us ON SCHEDULE EVERY 1 MICROSECOND DO INSERT INTO log_t VALUES (1)",
+   "expect_errno": 1235,
+   "expect_rows": null,
+   "errno": 1235,
+   "message": "This version of MySQL doesn't yet support 'MICROSECOND'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1235,
+     "This version of MySQL doesn't yet support 'MICROSECOND'"
+    ]
+   ],
+   "duration_ms": 0.1,
+   "errno_ok": true
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "date-only-at",
+   "sql": "CREATE EVENT e_date ON SCHEDULE AT '2027-01-01' DO INSERT INTO log_t VALUES (1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "date-only-check",
+   "sql": "SELECT EVENT_NAME, EXECUTE_AT, STATUS FROM information_schema.EVENTS WHERE EVENT_SCHEMA='d' AND EVENT_NAME='e_date'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "e_date",
+     "2027-01-01 00:00:00",
+     "ENABLED"
+    ]
+   ],
+   "columns": [
+    "EVENT_NAME",
+    "EXECUTE_AT",
+    "STATUS"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "stored-func-in-schedule",
+   "sql": "CREATE FUNCTION f_now() RETURNS DATETIME DETERMINISTIC RETURN NOW()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.97
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "schedule-uses-func",
+   "sql": "CREATE EVENT e_fn ON SCHEDULE AT f_now() DO INSERT INTO log_t VALUES (1)",
+   "expect_errno": 1235,
+   "expect_rows": null,
+   "errno": 1235,
+   "message": "This version of MySQL doesn't yet support 'Usage of subqueries or stored function calls as part of this statement'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1235,
+     "This version of MySQL doesn't yet support 'Usage of subqueries or stored function calls as part of this statement'"
+    ]
+   ],
+   "duration_ms": 0.1,
+   "errno_ok": true
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "schedule-uses-table",
+   "sql": "CREATE EVENT e_tbl ON SCHEDULE AT (SELECT NOW() FROM log_t) DO INSERT INTO log_t VALUES (1)",
+   "expect_errno": 1235,
+   "expect_rows": null,
+   "errno": 1235,
+   "message": "This version of MySQL doesn't yet support 'Usage of subqueries or stored function calls as part of this statement'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1235,
+     "This version of MySQL doesn't yet support 'Usage of subqueries or stored function calls as part of this statement'"
+    ]
+   ],
+   "duration_ms": 0.1,
+   "errno_ok": true
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "name-64",
+   "sql": "CREATE EVENT aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ON SCHEDULE EVERY 1 HOUR DO INSERT INTO log_t VALUES (1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "name-65",
+   "sql": "CREATE EVENT aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ON SCHEDULE EVERY 1 HOUR DO INSERT INTO log_t VALUES (1)",
+   "expect_errno": 1059,
+   "expect_rows": null,
+   "errno": 1059,
+   "message": "Identifier name 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' is too long",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1059,
+     "Identifier name 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' is too long"
+    ]
+   ],
+   "duration_ms": 0.08,
+   "errno_ok": true
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "case-insensitive-dup",
+   "sql": "CREATE EVENT E_MIN ON SCHEDULE EVERY 1 HOUR DO INSERT INTO log_t VALUES (1)",
+   "expect_errno": 1537,
+   "expect_rows": null,
+   "errno": 1537,
+   "message": "Event 'E_MIN' already exists",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1537,
+     "Event 'E_MIN' already exists"
+    ]
+   ],
+   "duration_ms": 0.11,
+   "errno_ok": true
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "rows-before-enable",
+   "sql": "SELECT COUNT(*) FROM log_t",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     0
+    ]
+   ],
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.33,
+   "rows_ok": true
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "count-before-enable",
+   "sql": "SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     17
+    ]
+   ],
+   "affected": 1,
+   "rows": [
+    [
+     17
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.27,
+   "rows_ok": true
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "enable-scheduler",
+   "sql": "SET GLOBAL event_scheduler=ON",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "fire-event",
+   "sql": "CREATE EVENT e_fire ON SCHEDULE EVERY 1 SECOND DO INSERT INTO log_t VALUES (100)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "wait",
+   "sql": "SELECT SLEEP(4)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "SLEEP(4)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 4010.44
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "rows-after-enable",
+   "sql": "SELECT COUNT(*) AS c, MIN(n) AS mn, MAX(n) AS mx FROM log_t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     7,
+     0,
+     100
+    ]
+   ],
+   "columns": [
+    "c",
+    "mn",
+    "mx"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.43
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "event-still-there",
+   "sql": "SELECT EVENT_NAME, STATUS, LAST_EXECUTED FROM information_schema.EVENTS WHERE EVENT_SCHEMA='d' AND EVENT_NAME='e_fire'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "e_fire",
+     "ENABLED",
+     "2026-12-15 10:00:10"
+    ]
+   ],
+   "columns": [
+    "EVENT_NAME",
+    "STATUS",
+    "LAST_EXECUTED"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.7
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "drop-fire-event",
+   "sql": "DROP EVENT e_fire",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.83
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "disable-scheduler",
+   "sql": "SET GLOBAL event_scheduler=OFF",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.33
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "rows-final",
+   "sql": "SELECT COUNT(*) FROM log_t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     7
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.58
+  }
+ ]
+}

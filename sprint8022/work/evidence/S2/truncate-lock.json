@@ -1,0 +1,309 @@
+{
+ "label": "S2-TRUNCATE-TABLE 补充2：另一连接在事务中持有表锁时 TRUNCATE 的等待与 lock_wait_timeout",
+ "run_id": "probe-20261215T102439Z-1d4f5b",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ],
+   "c2": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-yxyfhkge/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.46
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE t(id INT PRIMARY KEY, a INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.96
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "session",
+   "sql": "INSERT INTO t VALUES (1,1),(2,2)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.16
+  },
+  {
+   "seq": 5,
+   "conn": "c2",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 6,
+   "conn": "c2",
+   "label": "session",
+   "sql": "SET SESSION innodb_lock_wait_timeout=2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 7,
+   "conn": "c2",
+   "label": "session",
+   "sql": "SET SESSION lock_wait_timeout=2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 8,
+   "conn": "c2",
+   "label": "c2-begin",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.06
+  },
+  {
+   "seq": 9,
+   "conn": "c2",
+   "label": "c2-select",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "c1-truncate-blocked",
+   "sql": "TRUNCATE TABLE t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 2013,
+   "message": "Lost connection to MySQL server during query (timed out)",
+   "rows": null,
+   "columns": null,
+   "warnings": null,
+   "duration_ms": 30002.88
+  },
+  {
+   "seq": 11,
+   "conn": "c2",
+   "label": "c2-commit",
+   "sql": "COMMIT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "rows-after",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 5.12
+  },
+  {
+   "seq": 13,
+   "conn": "c2",
+   "label": "c2-begin2",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 14,
+   "conn": "c2",
+   "label": "c2-select2",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "c1-truncate-blocked2",
+   "sql": "TRUNCATE TABLE t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 2013,
+   "message": "Lost connection to MySQL server during query (timed out)",
+   "rows": null,
+   "columns": null,
+   "warnings": null,
+   "duration_ms": 30003.06
+  },
+  {
+   "seq": 16,
+   "conn": "c2",
+   "label": "c2-rollback2",
+   "sql": "ROLLBACK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "rows-after2",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 7.48
+  }
+ ]
+}

@@ -1,0 +1,95 @@
+{
+  "id": "q01",
+  "title": "BINARY(5) 上起点 -1、长度 1 的 SUBSTRING：按参数位置找回原始 SQL、预期与实测",
+  "intent": "消费者只知道「被截取列是 BINARY(5)、输入是 A中、函数第 2 个参数写 -1、第 3 个参数写 1」，用实体条件定位主测调用，用用例级因子限定列类型与输入值，并取回步骤的原始 SQL、预期与实测。",
+  "hit": {
+    "args": [
+      "--package",
+      "F-str-substring",
+      "--case-cond",
+      "fac.shared.column-type=lvl.shared.column-type.binary-5",
+      "--case-cond",
+      "fac.shared.input-value=lvl.shared.input-value.a-zhong",
+      "--case-cond",
+      "fac.F-str-substring.alias=lvl.F-str-substring.alias.substring",
+      "--entity-cond",
+      "subject:function_call:^SUBSTRING\\(b, -1, 1\\)$",
+      "--entity-cond",
+      "input:column:^t\\.b$",
+      "--with-steps"
+    ],
+    "must_include": [
+      "cas.F-str-substring.grid-binary-5.0021"
+    ],
+    "must_exclude": [
+      "cas.F-str-substring.grid-varbinary-5.0085",
+      "cas.F-str-substring.grid-varchar-5-utf8mb4.0149",
+      "cas.F-str-substring.alias-mid-binary-5.0219"
+    ],
+    "expect_empty": false,
+    "entity_refs": [
+      {
+        "role": "subject",
+        "entity_ref": "SUBSTRING(b, -1, 1)"
+      },
+      {
+        "role": "input",
+        "entity_ref": "t.b"
+      }
+    ],
+    "step_facts": [
+      {
+        "step_id_endswith": ".s03",
+        "phase": "read",
+        "verdict": "match",
+        "sql_contains": "SUBSTRING(b, -1, 1)",
+        "rows_contains": "\"v\": \"00\"",
+        "expected_contains": "\"v\": \"00\""
+      },
+      {
+        "step_id_endswith": ".s05",
+        "phase": "observe",
+        "rows_contains": "\"v\": 5"
+      }
+    ]
+  },
+  "miss": {
+    "args": [
+      "--package",
+      "F-str-substring",
+      "--case-cond",
+      "fac.shared.column-type=lvl.shared.column-type.varbinary-5",
+      "--case-cond",
+      "fac.shared.input-value=lvl.shared.input-value.a-zhong",
+      "--case-cond",
+      "fac.F-str-substring.alias=lvl.F-str-substring.alias.substring",
+      "--entity-cond",
+      "subject:function_call:^SUBSTRING\\(b, -1, 1\\)$",
+      "--entity-cond",
+      "input:column:^t\\.b$",
+      "--with-steps"
+    ],
+    "must_exclude": [
+      "cas.F-str-substring.grid-binary-5.0021"
+    ],
+    "must_include": [
+      "cas.F-str-substring.grid-varbinary-5.0085"
+    ],
+    "expect_empty": false,
+    "step_facts": [
+      {
+        "step_id_endswith": ".s03",
+        "phase": "read",
+        "rows_contains": "\"v\": \"AD\""
+      }
+    ]
+  },
+  "reverse": {
+    "case_ids": [
+      "cas.F-str-substring.grid-binary-5.0021"
+    ]
+  },
+  "exclusion_basis": "把列类型从 BINARY(5) 换成 VARBINARY(5)（同一输入、同一参数）后只返回 cas.F-str-substring.grid-varbinary-5.0085，不再包含 0021；实体条件按 role + entity_kind + entity_ref 正则匹配，用例级因子按列类型与输入值收窄，因此 MID/SUBSTR 别名用例与 VARCHAR 用例都不会混入。",
+  "cannot_conclude": "只能推出该用例记录的「BINARY(5)、输入 A中、起点 -1、长度 1」这一组参数下 HEX 实测为 00 且与独立预期一致；不能推出任意起点/长度的一般规则，不能推出其它列类型、其它字符集或连接字符集下的行为，也不能推出第 1/2/3 参数位置本身的原子因子（本轮参数槽位绑定尚未进索引）。",
+  "notes": "第 1 参数（被截取列）在索引里以 input / context 角色的列实体 t.b 出现，函数参数位置由 subject 角色的调用实体文本 SUBSTRING(b, -1, 1) 表达；插件侧新增的 subject-arg / observer-arg 参数绑定尚未展开进索引。"
+}

@@ -1,0 +1,641 @@
+{
+ "id": "15.3-COMMIT",
+ "name": "COMMIT",
+ "category": "事务与锁",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/commit.html",
+   "topic": "COMMIT [WORK] [AND [NO] CHAIN] [[NO] RELEASE] 语法、CHAIN/RELEASE 语义、completion_type 默认行为"
+  },
+  {
+   "section": "15.3.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/implicit-commit.html",
+   "topic": "事务控制语句与隐式提交的关系：事务可能已被 DDL 等语句隐式提交"
+  },
+  {
+   "section": "15.3.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/lock-tables.html",
+   "topic": "COMMIT 不释放 LOCK TABLES 的表锁；UNLOCK TABLES 在持有表锁时隐式提交"
+  },
+  {
+   "section": "15.3.8.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/xa-states.html",
+   "topic": "XA 事务处于 ACTIVE 状态时不能执行任何导致隐式提交的语句（1399）；COMMIT 受该限制约束（与 XA 条目互见）"
+  }
+ ],
+ "syntax": "COMMIT [WORK] [AND [NO] CHAIN] [[NO] RELEASE]；WORK 为可选关键字；AND CHAIN 表示事务结束后立即以相同隔离级别与访问模式开始新事务；[NO] RELEASE 表示事务结束后断开当前客户端会话；completion_type 系统变量决定省略子句时的默认行为（NO_CHAIN/CHAIN/RELEASE）",
+ "optional_items": [
+  {
+   "item": "WORK",
+   "meaning": "兼容写法，无语义差异",
+   "range": "可选",
+   "version": "8.0.22",
+   "source": "15.3.1"
+  },
+  {
+   "item": "AND CHAIN",
+   "meaning": "事务结束后立即开始新事务，新事务沿用刚结束事务的隔离级别与访问模式",
+   "range": "与裸 RELEASE 不能同现（8.0.22 实测 1064）",
+   "version": "8.0.22",
+   "source": "15.3.1"
+  },
+  {
+   "item": "AND NO CHAIN",
+   "meaning": "抑制 completion_type 默认的链式行为",
+   "range": "可与 RELEASE / NO RELEASE 同现",
+   "version": "8.0.22",
+   "source": "15.3.1"
+  },
+  {
+   "item": "RELEASE",
+   "meaning": "终止事务后断开当前会话",
+   "range": "必须位于语句末尾且前面不能是 AND CHAIN",
+   "version": "8.0.22",
+   "source": "15.3.1"
+  },
+  {
+   "item": "NO RELEASE",
+   "meaning": "抑制 completion_type 默认的释放行为",
+   "range": "可与 AND [NO] CHAIN 同现",
+   "version": "8.0.22",
+   "source": "15.3.1"
+  },
+  {
+   "item": "completion_type",
+   "meaning": "系统变量控制 COMMIT/ROLLBACK 默认完成行为",
+   "range": "0=无默认链/释放，1=默认 AND CHAIN，2=默认 RELEASE；AND [NO] CHAIN / [NO] RELEASE 可显式覆盖",
+   "version": "8.0.22",
+   "source": "15.3.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "COMMIT",
+   "subject": "c1 事务内对 d.t 的写入，对 c2 的可见性",
+   "preconditions": [
+    "c1、c2 均 autocommit=1",
+    "d.t 为 InnoDB"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "INSERT INTO t VALUES (2)"
+   ],
+   "action": "COMMIT",
+   "variations": [
+    {
+     "axis": "写法",
+     "replace": "COMMIT WORK",
+     "kind": "单因素"
+    },
+    {
+     "axis": "事务内容",
+     "replace": "空事务（START TRANSACTION 后直接 COMMIT）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "事务状态",
+     "replace": "无活动事务时直接 COMMIT",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "COMMIT 前 c2 读到的行数",
+    "COMMIT 后 c2 读到的行数",
+    "无活动事务时是否报错"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/tx-basic.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "COMMIT 前 c2 只看到 1 行，COMMIT 后看到 2 行"
+    },
+    {
+     "run": "work/evidence/F1/tx-basic.json",
+     "seq": [
+      63,
+      64,
+      65
+     ],
+     "proves": "COMMIT AND NO CHAIN 与 COMMIT WORK 均被接受且连接保持可用"
+    },
+    {
+     "run": "work/evidence/F1/tx-basic.json",
+     "seq": [
+      76,
+      77
+     ],
+     "proves": "无活动事务时 ROLLBACK/COMMIT 均返回 errno 0，不报错"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-COMMIT#B1",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/tx-basic.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/F1/tx-basic.json",
+      "seq": 77
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "COMMIT"
+    ]
+   }
+  },
+  {
+   "form": "COMMIT AND CHAIN / COMMIT AND NO CHAIN",
+   "subject": "c1 事务结束后的链式新事务，d.t 的行 30/31/53/54",
+   "preconditions": [
+    "c1 autocommit=1",
+    "记录 @@completion_type"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "INSERT INTO t VALUES (30)"
+   ],
+   "action": "COMMIT AND CHAIN",
+   "variations": [
+    {
+     "axis": "后续",
+     "replace": "COMMIT AND NO CHAIN",
+     "kind": "单因素"
+    },
+    {
+     "axis": "会话变量",
+     "replace": "SET SESSION completion_type = 1 后写裸 COMMIT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "会话变量",
+     "replace": "completion_type=1 下写 COMMIT AND NO CHAIN",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "链式新事务内的写入是否可被随后 ROLLBACK 撤销",
+    "被抑制链后写入是否立即自动提交",
+    "链式事务的隔离级别与访问模式是否沿用（本次未展开）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/tx-basic.json",
+     "seq": [
+      56,
+      57,
+      58,
+      59,
+      60,
+      61
+     ],
+     "proves": "COMMIT AND CHAIN 后写入的 31 可被 ROLLBACK AND CHAIN 撤销，而 30 已持久化"
+    },
+    {
+     "run": "work/evidence/F1/tx-chain-release.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "completion_type=1 时裸 COMMIT 默认链式开始新事务；COMMIT AND NO CHAIN 抑制链后，写入立即自动提交且 ROLLBACK 无效"
+    }
+   ],
+   "unknown": [
+    "链式新事务是否沿用上一事务的隔离级别与访问模式未做断言（需在 SET TRANSACTION 组合下再测）"
+   ],
+   "branch_id": "15.3-COMMIT#B2",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/tx-basic.json",
+      "seq": 58
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "COMMIT AND CHAIN / COMMIT AND NO CHAIN"
+    ]
+   }
+  },
+  {
+   "form": "COMMIT RELEASE / COMMIT NO RELEASE",
+   "subject": "c3/c4/c5 等独立连接的事务结束与连接存活性",
+   "preconditions": [
+    "每条 RELEASE 形式用独立连接，避免影响其他步骤",
+    "用后续 SELECT 1 与 SHOW STATUS LIKE 'Threads_connected' 判断是否断连"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "INSERT INTO t VALUES (70)"
+   ],
+   "action": "COMMIT RELEASE",
+   "variations": [
+    {
+     "axis": "释放",
+     "replace": "COMMIT NO RELEASE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "写法",
+     "replace": "COMMIT WORK RELEASE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "会话变量",
+     "replace": "SET SESSION completion_type = 2 后写裸 COMMIT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组合",
+     "replace": "COMMIT AND NO CHAIN RELEASE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "事务是否已提交（c1 读行数）",
+    "该连接后续语句是否失败",
+    "Threads_connected 是否减少"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/tx-release.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "COMMIT RELEASE 提交了 c3 的写入（70 可见）并使 c3 后续语句无结果"
+    },
+    {
+     "run": "work/evidence/F1/tx-release-connid.json",
+     "seq": [
+      5,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "COMMIT RELEASE 后 c3 不再可用，Threads_connected 只剩 1，80 已提交而 81 未写入"
+    },
+    {
+     "run": "work/evidence/F1/tx-release.json",
+     "seq": [
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "completion_type=2 时裸 COMMIT 提交并断开连接（72 可见）"
+    },
+    {
+     "run": "work/evidence/F1/tx-end-clause-matrix2.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "COMMIT WORK RELEASE 会断连；COMMIT AND CHAIN NO RELEASE 不会断连"
+    }
+   ],
+   "unknown": [
+    "RELEASE 断开后客户端是否收到明确的断开通知取决于驱动；probe 中表现为 pymysql InterfaceError"
+   ],
+   "branch_id": "15.3-COMMIT#B3",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/tx-release.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/F1/tx-release-connid.json",
+      "seq": 8
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "COMMIT RELEASE / COMMIT NO RELEASE"
+    ]
+   }
+  },
+  {
+   "form": "COMMIT 结束子句的非法组合（负例）",
+   "subject": "语句解析层，c1 与独立连接 c3/c5",
+   "preconditions": [
+    "使用无活动事务的连接，避免 RELEASE 形式误伤后续步骤"
+   ],
+   "setup": [
+    "USE d"
+   ],
+   "action": "COMMIT AND CHAIN RELEASE",
+   "variations": [
+    {
+     "axis": "组合",
+     "replace": "COMMIT AND RELEASE",
+     "kind": "负例"
+    },
+    {
+     "axis": "组合",
+     "replace": "COMMIT AND NO RELEASE",
+     "kind": "负例"
+    },
+    {
+     "axis": "组合",
+     "replace": "COMMIT NO CHAIN",
+     "kind": "负例"
+    },
+    {
+     "axis": "组合",
+     "replace": "COMMIT RELEASE AND CHAIN（子句顺序颠倒）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "错误码是否为 1064",
+    "错误位置提示的 token",
+    "同一形式在 ROLLBACK 上是否同样报错"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/tx-end-clause-matrix.json",
+     "seq": [
+      11,
+      13
+     ],
+     "proves": "COMMIT NO CHAIN 与 COMMIT AND CHAIN RELEASE 在 8.0.22 报 1064"
+    },
+    {
+     "run": "work/evidence/F1/tx-end-clause-matrix.json",
+     "seq": [
+      27
+     ],
+     "proves": "ROLLBACK AND CHAIN RELEASE 在存活连接 c5 上报 1064"
+    },
+    {
+     "run": "work/evidence/F1/tx-end-clause-matrix2.json",
+     "seq": [
+      9,
+      10
+     ],
+     "proves": "COMMIT RELEASE AND CHAIN 报 1064（RELEASE 必须是最后一个子句），连接保持可用"
+    },
+    {
+     "run": "work/evidence/F1/tx-end-clauses.json",
+     "seq": [
+      7,
+      8
+     ],
+     "proves": "COMMIT NO RELEASE 被接受，COMMIT AND NO RELEASE 报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-COMMIT#B4",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/tx-end-clause-matrix.json",
+      "seq": 13
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "COMMIT 结束子句的非法组合（负例）；动作：COMMIT AND CHAIN RELEASE"
+    ]
+   }
+  },
+  {
+   "form": "COMMIT 作用于已被隐式提交的事务",
+   "subject": "c1 事务与 DDL 之间的提交边界",
+   "preconditions": [
+    "c1 autocommit=1",
+    "d.t 为 InnoDB"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "INSERT INTO t VALUES (20)",
+    "CREATE TABLE t2(a INT)"
+   ],
+   "action": "COMMIT（事务内先执行 CREATE TABLE 或 SET autocommit=1 触发隐式提交后再 COMMIT）",
+   "variations": [
+    {
+     "axis": "前置语句",
+     "replace": "事务内先执行 LOCK TABLES（同样隐式提交）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "前置语句",
+     "replace": "事务内先执行 SET autocommit=1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "COMMIT 是否仍有可提交内容",
+    "随后的 ROLLBACK 能否撤销之前的写入"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/tx-basic.json",
+     "seq": [
+      47,
+      48,
+      49,
+      50,
+      51
+     ],
+     "proves": "DDL 已隐式提交事务，随后的 ROLLBACK 无法撤销写入 20；可推出此时 COMMIT 已无待提交内容"
+    },
+    {
+     "run": "work/evidence/F1/tx-basic.json",
+     "seq": [
+      66,
+      67,
+      68,
+      69,
+      70
+     ],
+     "proves": "SET autocommit=1 同样触发隐式提交，之后 ROLLBACK 无效"
+    }
+   ],
+   "unknown": [
+    "COMMIT 后二进制日志与 GTID 的具体记录形式未测（实例未开 binlog 或未核对）"
+   ],
+   "branch_id": "15.3-COMMIT#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "结束子句",
+   "normal": [
+    "省略",
+    "WORK",
+    "AND CHAIN",
+    "AND NO CHAIN",
+    "NO RELEASE"
+   ],
+   "boundary": [
+    "AND CHAIN NO RELEASE",
+    "AND NO CHAIN RELEASE",
+    "RELEASE"
+   ],
+   "abnormal": [
+    "AND CHAIN RELEASE（1064）",
+    "AND RELEASE（1064）",
+    "AND NO RELEASE（1064）",
+    "NO CHAIN（1064）",
+    "RELEASE AND CHAIN（1064）"
+   ],
+   "note": "8.0.22 实测：裸 RELEASE 不能与 AND CHAIN 同现，RELEASE 必须是最后一个子句"
+  },
+  {
+   "axis": "completion_type",
+   "normal": [
+    "NO_CHAIN（默认）",
+    "CHAIN（1）"
+   ],
+   "boundary": [
+    "RELEASE（2）"
+   ],
+   "abnormal": [
+    "在 completion_type=2 的连接上继续执行语句（连接已被释放）"
+   ],
+   "note": "省略子句时的默认行为由该变量决定"
+  },
+  {
+   "axis": "事务状态",
+   "normal": [
+    "有写入的事务",
+    "空事务"
+   ],
+   "boundary": [
+    "无活动事务",
+    "已被 DDL/LOCK TABLES/SET autocommit=1 隐式提交的事务"
+   ],
+   "abnormal": [
+    "含非事务表写入的事务（COMMIT 不产生告警，但回滚会产生）"
+   ],
+   "note": "无事务时 COMMIT 不报错"
+  },
+  {
+   "axis": "连接观察方式",
+   "normal": [
+    "同连接后续语句",
+    "第二连接读行数"
+   ],
+   "boundary": [
+    "Threads_connected 计数"
+   ],
+   "abnormal": [
+    "驱动把断开连接记成 errno 0 且无结果集"
+   ],
+   "note": "RELEASE 分支必须用独立连接并结合后续语句是否返回结果判断"
+  }
+ ],
+ "combinable": [
+  "可与 START TRANSACTION 的 READ ONLY/READ WRITE 组合（CHAIN 沿用访问模式）",
+  "可与 SET TRANSACTION 的下一事务特性组合",
+  "可与 LOCK TABLES 组合：COMMIT 不释放表锁，需 UNLOCK TABLES",
+  "可与 SAVEPOINT 组合：COMMIT 删除全部保存点",
+  "completion_type=1/2 时 COMMIT 的默认链式/释放行为由系统变量决定（手册 15.3.1）"
+ ],
+ "exclusive": [
+  "AND CHAIN 与裸 RELEASE 在 8.0.22 不能同现",
+  "RELEASE 之后当前会话不可再用，不能用于后续还有语句的连接",
+  "COMMIT 不能撤销非事务表写入，也不能回滚 DDL",
+  "XA 事务处于 ACTIVE 状态时执行 COMMIT 等隐式提交语句报 1399（手册 15.3.8.2）"
+ ],
+ "version_limits": [
+  "15.3.1 手册给出的语法骨架为 COMMIT [WORK] [AND [NO] CHAIN] [[NO] RELEASE]，未标注 8.0.23 及之后的新增项",
+  "8.0.22 实测 AND CHAIN 与裸 RELEASE 同现报 1064，与手册语法骨架的直觉读法不一致，需主模型复核",
+  "completion_type 的取值 NO_CHAIN/CHAIN/RELEASE 在 8.0.22 已存在",
+  "MySQL 8.0 中 BEGIN/COMMIT/ROLLBACK 不受 --replicate-do-db / --replicate-ignore-db 影响",
+  "手册 15.3.8.2 说明 8.0.28 及之前 XA 事务为 ACTIVE 时不能执行隐式提交语句；该限制在 8.0.22 适用"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F1/tx-basic.json",
+   "work/evidence/F1/tx-chain-release.json",
+   "work/evidence/F1/tx-release.json",
+   "work/evidence/F1/tx-release-connid.json",
+   "work/evidence/F1/tx-end-clauses.json",
+   "work/evidence/F1/tx-end-clause-matrix.json",
+   "work/evidence/F1/tx-end-clause-matrix2.json"
+  ],
+  "notes": "覆盖最小形式、CHAIN/NO CHAIN、completion_type、RELEASE 断连与非法组合；断连判读依赖 probe 的返回值特征（errno 0、message 为空串、无结果集）加上 Threads_connected，不能只看 errno"
+ },
+ "omissions": [
+  "未测：CHAIN 新事务是否沿用上一事务的隔离级别与访问模式",
+  "未测：COMMIT 在 binlog/GTID 中的记录形式",
+  "未测：非 root 用户或 read_only 场景下的提交行为",
+  "未测：XA 事务中 COMMIT 的交互（见 XA 条目）"
+ ],
+ "next": [
+  "在 SET TRANSACTION 组合下验证 AND CHAIN 新事务是否沿用隔离级别与访问模式",
+  "补充二阶段提交（XA COMMIT）与普通 COMMIT 的边界对照",
+  "请主模型复核 AND CHAIN RELEASE 报 1064 与手册语法骨架的差异"
+ ],
+ "notes_for_integrator": "需要复核：手册 15.3.1 的 COMMIT 语法骨架允许 AND CHAIN 与 RELEASE 同现，但 8.0.22 实测 COMMIT AND CHAIN RELEASE / ROLLBACK AND CHAIN RELEASE 均报 1064（run work/evidence/F1/tx-end-clause-matrix.json seq 13/27）；另 probe.py 把已断开连接上的语句记为 errno=0、message=''、rows=None，判读 RELEASE 分支时必须结合 Threads_connected；手册 15.3.1 的 completion_type 默认行为与 XA ACTIVE 状态限制已补入；8.0.22 仍适用",
+ "card": {
+  "form": "COMMIT [WORK] [AND [NO] CHAIN] [[NO] RELEASE]",
+  "aliases": "-",
+  "axes": "结束子句=省略|WORK|AND CHAIN|AND NO CHAIN|NO RELEASE|RELEASE|AND CHAIN NO RELEASE|AND NO CHAIN RELEASE；completion_type=NO_CHAIN|CHAIN|RELEASE；事务状态=有写入|空事务|无活动事务|已被隐式提交",
+  "variants": "把省略子句改为 AND CHAIN，观察随后的写入能否被 ROLLBACK 撤销；把 completion_type 设为 1 与 2，对比裸 COMMIT 的链式与断连行为；把子句组合改为 AND CHAIN RELEASE、AND RELEASE、NO CHAIN、RELEASE AND CHAIN，观察是否报 1064",
+  "check": "第二连接读行数判断是否提交、当前连接后续语句是否仍可用、Threads_connected 变化、错误码 1064 与错误位置 token",
+  "limits": "8.0.22 实测 AND CHAIN 与裸 RELEASE 不能同现（1064），RELEASE 必须是最后一个子句；RELEASE 会断开当前会话，需用独立连接；省略子句时行为由 completion_type 决定；无活动事务时 COMMIT 不报错"
+ }
+}

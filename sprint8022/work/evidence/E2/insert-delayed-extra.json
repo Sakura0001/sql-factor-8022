@@ -1,0 +1,401 @@
+{
+ "label": "E2 INSERT DELAYED 补充分支：视图与分区表上的 DELAYED、DELAYED 与 LOW_PRIORITY/HIGH_PRIORITY 不同顺序同现负例、DELAYED ... ON DUPLICATE KEY UPDATE 与 IGNORE 组合",
+ "run_id": "probe-20261216T025523Z-e9a893",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-k7av9f86/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.58
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "base",
+   "sql": "CREATE TABLE base(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 4.15
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "view",
+   "sql": "CREATE VIEW dv AS SELECT * FROM base",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 4.21
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "delayed_view",
+   "sql": "INSERT DELAYED INTO dv VALUES (1,10)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Warning",
+     3005,
+     "INSERT DELAYED is no longer supported. The statement was converted to INSERT."
+    ]
+   ],
+   "row_count": 1,
+   "duration_ms": 0.62
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "rows_base1",
+   "sql": "SELECT * FROM base ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     10
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "pt",
+   "sql": "CREATE TABLE pt(id INT PRIMARY KEY, v INT) ENGINE=InnoDB PARTITION BY RANGE(id) (PARTITION p0 VALUES LESS THAN (2), PARTITION p1 VALUES LESS THAN (10))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 4.07
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "delayed_partition",
+   "sql": "INSERT DELAYED INTO pt VALUES (1,1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Warning",
+     3005,
+     "INSERT DELAYED is no longer supported. The statement was converted to INSERT."
+    ]
+   ],
+   "row_count": 1,
+   "duration_ms": 0.89
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "rows_pt",
+   "sql": "SELECT * FROM pt ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     1
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "delayed_then_low",
+   "sql": "INSERT DELAYED LOW_PRIORITY INTO base VALUES (2,2)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'LOW_PRIORITY INTO base VALUES (2,2)' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Warning",
+     3005,
+     "INSERT DELAYED is no longer supported. The statement was converted to INSERT."
+    ],
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'LOW_PRIORITY INTO base VALUES (2,2)' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "delayed_then_high",
+   "sql": "INSERT DELAYED HIGH_PRIORITY INTO base VALUES (3,3)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'HIGH_PRIORITY INTO base VALUES (3,3)' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Warning",
+     3005,
+     "INSERT DELAYED is no longer supported. The statement was converted to INSERT."
+    ],
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'HIGH_PRIORITY INTO base VALUES (3,3)' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "low_then_delayed",
+   "sql": "INSERT LOW_PRIORITY DELAYED INTO base VALUES (4,4)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'DELAYED INTO base VALUES (4,4)' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'DELAYED INTO base VALUES (4,4)' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "delayed_odku",
+   "sql": "INSERT DELAYED INTO base VALUES (1,99) ON DUPLICATE KEY UPDATE v=v+1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Warning",
+     3005,
+     "INSERT DELAYED is no longer supported. The statement was converted to INSERT."
+    ]
+   ],
+   "row_count": 2,
+   "duration_ms": 0.33
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "rows_base2",
+   "sql": "SELECT * FROM base ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     11
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "delayed_ignore",
+   "sql": "INSERT DELAYED IGNORE INTO base VALUES (1,100),(5,50)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 2,
+   "warnings": [
+    [
+     "Warning",
+     3005,
+     "INSERT DELAYED is no longer supported. The statement was converted to INSERT."
+    ],
+    [
+     "Warning",
+     1062,
+     "Duplicate entry '1' for key 'base.PRIMARY'"
+    ]
+   ],
+   "row_count": 1,
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "rows_base3",
+   "sql": "SELECT * FROM base ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     11
+    ],
+    [
+     5,
+     50
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  }
+ ]
+}

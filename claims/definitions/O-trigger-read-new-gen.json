@@ -1,0 +1,110 @@
+{
+  "package": "O-trigger-read-new-gen",
+  "claims": [
+    {
+      "claim_id": "clm.O-trigger-read-new-gen.control-new-b",
+      "statement": "BEFORE INSERT 触发器中读取 NEW.b 的触发器可成功创建并执行（CREATE TRIGGER 与 INSERT 均 errno=0）；插入 X'41' 后回读 HEX(@seen)=41、HEX(b)=41，HEX(g) 等于该结果类型的取值（BINARY(4) 为 41000000，VARBINARY(4) 为 41）。",
+      "conditions": {
+        "reference": "NEW.b",
+        "g_types": "BINARY(4) / VARBINARY(4)",
+        "storage": "VIRTUAL / STORED",
+        "b": "VARBINARY(4)",
+        "input": "X'41'",
+        "trigger": "BEFORE INSERT ON t FOR EACH ROW SET @seen = NEW.b",
+        "table": "InnoDB ROW_FORMAT=DYNAMIC",
+        "sql_mode": "实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "控制组：读取普通列是常规用法，@seen 应等于写入值；s05 的 rows 判据断言 HEX(@seen)/HEX(b)/HEX(g)，预期由生成列结果类型独立推出（计划 step.basis）。",
+      "evidence": [
+        {
+          "select": {
+            "factors": {
+              "fac.O-trigger-read-new-gen.new-reference": "lvl.O-trigger-read-new-gen.new-reference.b"
+            }
+          },
+          "steps": [
+            {
+              "step": "s03",
+              "expect_phase": "define",
+              "sql_contains": "SET @seen = NEW.b",
+              "actual_errno": 0
+            },
+            {
+              "step": "s04",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t(b) VALUES (X'41')",
+              "actual_errno": 0
+            },
+            {
+              "step": "s05",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(@seen), HEX(b), HEX(g) FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "4 个控制组用例（2 结果类型 × 2 存储方式）：s03 建触发器、s04 插入均 errno=0；s05 的 rows 判据为 HEX(@seen)=41、HEX(b)=41、HEX(g)=41000000（BINARY(4)）或 41（VARBINARY(4)）。s06（information_schema.TRIGGERS 回查）无独立判据，未引用。"
+        }
+      ]
+    },
+    {
+      "claim_id": "clm.O-trigger-read-new-gen.new-g-allowed",
+      "statement": "在 8.0.22 上，BEFORE INSERT 触发器中读取 NEW.g 可以创建触发器并成功插入；@seen 为生成列的值（BINARY(4) 为 41000000，VARBINARY(4) 为 41）。",
+      "conditions": {
+        "reference": "NEW.g",
+        "g_types": "BINARY(4) / VARBINARY(4)",
+        "storage": "VIRTUAL / STORED",
+        "b": "VARBINARY(4)",
+        "input": "X'41'",
+        "trigger": "BEFORE INSERT ON t FOR EACH ROW SET @seen = NEW.g",
+        "table": "InnoDB ROW_FORMAT=DYNAMIC",
+        "sql_mode": "实例默认"
+      },
+      "status": "conflict",
+      "independent_criterion": false,
+      "assertion_scope": "behavior",
+      "conflict_basis": "手册 CREATE TRIGGER 明确「Triggers cannot use NEW.col_name or use OLD.col_name to refer to generated columns」；8.0.22 实测 CREATE TRIGGER 与 INSERT 均 errno=0，s05 读到 HEX(@seen)=41000000（BINARY(4)）/41（VARBINARY(4)）。8.0.45 快照同样观察到成功并标记为待复核。reviews/diagnostics-review-8022 判定为数据库实际行为与手册的分歧（不是环境或测试程序异常），保持 conflict。两处依据均保留，需人工复核。",
+      "evidence": [
+        {
+          "select": {
+            "factors": {
+              "fac.O-trigger-read-new-gen.new-reference": "lvl.O-trigger-read-new-gen.new-reference.g"
+            }
+          },
+          "steps": [
+            {
+              "step": "s03",
+              "expect_phase": "define",
+              "sql_contains": "SET @seen = NEW.g"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t(b) VALUES (X'41')"
+            },
+            {
+              "step": "s05",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(@seen), HEX(b), HEX(g) FROM t"
+            },
+            {
+              "step": "s06",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT ACTION_STATEMENT FROM information_schema.TRIGGERS"
+            }
+          ],
+          "note": "4 个 g 引用用例（2 结果类型 × 2 存储方式）的实测：s03/s04 errno=0，s05 rows 为 HEX(@seen)=41000000/41、HEX(b)=41、HEX(g)=41000000/41，s06 确认触发器体为 'SET @seen = NEW.g'。这些步骤在最新封存运行中 expected 均为 null（无独立判据），且用例终态为 conflict，因此只能作为 contrary_evidence 记录实测值，不能支撑 verified。"
+        }
+      ],
+      "notes": [
+        "不得改写为通过：手册限制与 8.0.22 实测可读之间的分歧保持 conflict。",
+        "最新封存运行中 4 个 g 引用用例的全部主步骤 expected=null、verdict=observed，没有任何步骤可作为 supporting；本结论的 evidence 只用于把实测 rows 固定在 contrary_evidence 中供复核。",
+        "若要升级为可核对的结论，需要先给 s03/s04/s05 补独立判据（例如 s05 的 rows 判据按 resolved.expected_g_hex 推导），属计划改动，由主智能体决定。"
+      ]
+    }
+  ]
+}

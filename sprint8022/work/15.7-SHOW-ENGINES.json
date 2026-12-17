@@ -1,0 +1,262 @@
+{
+ "id": "15.7-SHOW-ENGINES",
+ "name": "SHOW ENGINES",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.7.16",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-engines.html",
+   "topic": "SHOW [STORAGE] ENGINES；显示存储引擎状态信息与默认引擎；输出列 Engine/Support(Comment)/Transactions/XA/Savepoints；Support 取值 YES/DEFAULT/NO/DISABLED；还可用 INFORMATION_SCHEMA.ENGINES；输出随版本与环境变化"
+  },
+  {
+   "section": "28.3.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-engines-table.html",
+   "topic": "INFORMATION_SCHEMA.ENGINES 表"
+  }
+ ],
+ "syntax": "SHOW [STORAGE] ENGINES；无 LIKE/WHERE/FROM/LIMIT 子句（8.0.22 实测加 LIKE/WHERE/FROM 均 1064）。",
+ "optional_items": [
+  {
+   "item": "STORAGE",
+   "meaning": "可选的 STORAGE 关键字，SHOW ENGINES 与 SHOW STORAGE ENGINES 等价",
+   "range": "8.0.22 实测输出相同",
+   "version": "8.0.22",
+   "source": "15.7.7.16"
+  },
+  {
+   "item": "输出列 Support 取值",
+   "meaning": "YES 支持且启用 / DEFAULT 默认引擎 / NO 未编译支持 / DISABLED 已禁用",
+   "range": "本实例 InnoDB=DEFAULT、FEDERATED=NO",
+   "version": "8.0.22",
+   "source": "15.7.7.16"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW ENGINES",
+   "subject": "存储引擎清单与状态",
+   "preconditions": [
+    "任何可登录账户（文档未列出特殊权限）"
+   ],
+   "setup": [],
+   "action": "SHOW ENGINES",
+   "variations": [
+    {
+     "axis": "STORAGE 写法",
+     "replace": "SHOW STORAGE ENGINES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照 INFORMATION_SCHEMA.ENGINES",
+     "replace": "SELECT ENGINE, SUPPORT, TRANSACTIONS, XA, SAVEPOINTS FROM information_schema.ENGINES ORDER BY ENGINE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "9 个引擎行（ARCHIVE、BLACKHOLE、MRG_MYISAM、FEDERATED、MyISAM、PERFORMANCE_SCHEMA、InnoDB、MEMORY、CSV）",
+    "Support 值：InnoDB=DEFAULT、FEDERATED=NO、其余 YES",
+    "Transactions/XA/Savepoints 列值",
+    "与 I_S.ENGINES 的一致性"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/admin.json",
+     "seq": [
+      15,
+      16,
+      20
+     ],
+     "proves": "SHOW ENGINES 与 SHOW STORAGE ENGINES 均返回 9 行且列一致；INFORMATION_SCHEMA.ENGINES 同样 9 行，可与输出对照"
+    }
+   ],
+   "unknown": [
+    "DISABLED 状态的引擎本实例未出现；未验证无权限用户访问"
+   ],
+   "branch_id": "15.7-SHOW-ENGINES#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW ENGINES 的过滤/范围子句",
+   "subject": "不支持的子句",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [],
+   "action": "SHOW ENGINES LIKE 'Inno%'",
+   "variations": [
+    {
+     "axis": "WHERE",
+     "replace": "SHOW ENGINES WHERE Support='DEFAULT'（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "FROM",
+     "replace": "SHOW ENGINES FROM d（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "LIMIT/ORDER BY",
+     "replace": "未执行，可按语法骨架推断同属 1064",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "LIKE/WHERE/FROM 均 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/admin.json",
+     "seq": [
+      17,
+      18,
+      19
+     ],
+     "proves": "SHOW ENGINES 后加 LIKE、WHERE、FROM 在 8.0.22 均报 1064"
+    }
+   ],
+   "unknown": [
+    "LIMIT/ORDER BY 未单独执行"
+   ],
+   "branch_id": "15.7-SHOW-ENGINES#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW ENGINES 与引擎可用性",
+   "subject": "Support 取值语义",
+   "preconditions": [
+    "可通过启用/禁用引擎或启动选项改变 Support"
+   ],
+   "setup": [],
+   "action": "SHOW ENGINES（关联 CREATE TABLE ENGINE=...）",
+   "variations": [
+    {
+     "axis": "不支持引擎",
+     "replace": "FEDERATED Support=NO",
+     "kind": "未测创建"
+    },
+    {
+     "axis": "DISABLED 引擎",
+     "replace": "需启动选项禁用，未执行",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "Support 与能否创建该引擎表"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未尝试用 Support=NO 的引擎建表验证对应错误；DISABLED 状态未构造"
+   ],
+   "branch_id": "15.7-SHOW-ENGINES#B3",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "写法",
+   "normal": [
+    "SHOW ENGINES",
+    "SHOW STORAGE ENGINES"
+   ],
+   "boundary": [],
+   "abnormal": [],
+   "note": "等价"
+  },
+  {
+   "axis": "Support 值",
+   "normal": [
+    "YES",
+    "DEFAULT"
+   ],
+   "boundary": [
+    "NO（编译不支持）",
+    "DISABLED（运行时禁用）"
+   ],
+   "abnormal": [
+    "无权限/引擎信息不可用（未测）"
+   ],
+   "note": "DEFAULT 表示默认引擎（本实例 InnoDB）"
+  },
+  {
+   "axis": "附加子句",
+   "normal": [
+    "无"
+   ],
+   "boundary": [],
+   "abnormal": [
+    "LIKE/WHERE/FROM（1064）",
+    "LIMIT/ORDER BY（推断 1064）"
+   ],
+   "note": "SHOW ENGINES 不接受过滤"
+  },
+  {
+   "axis": "输出对照",
+   "normal": [
+    "SHOW ENGINES 输出列"
+   ],
+   "boundary": [
+    "INFORMATION_SCHEMA.ENGINES 对照"
+   ],
+   "abnormal": [],
+   "note": "两者一致"
+  },
+  {
+   "axis": "环境",
+   "normal": [
+    "本实例 9 个引擎"
+   ],
+   "boundary": [
+    "DISABLED 引擎",
+    "NDB 环境"
+   ],
+   "abnormal": [
+    "无权限（未测）"
+   ],
+   "note": "输出随版本/平台变化"
+  }
+ ],
+ "combinable": [
+  "可与 INFORMATION_SCHEMA.ENGINES、CREATE TABLE ENGINE=、SHOW CREATE TABLE 组合",
+  "可与 SHOW PLUGINS 对照"
+ ],
+ "exclusive": [
+  "SHOW ENGINES 不接受 LIKE/WHERE/FROM/LIMIT/ORDER BY",
+  "Support=NO 不代表可在运行时启用"
+ ],
+ "version_limits": [
+  "8.0.22 实测 9 个引擎，InnoDB 为 DEFAULT；输出可能随版本/启动选项变化",
+  "手册未给 SHOW ENGINES 标注 8.0.23+ 新语法；无版本排除项",
+  "8.0 中 MyISAM 仍可用但不支持原生分区（与 LOAD INDEX 条目相关）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/admin.json"
+  ],
+  "notes": "已验证 SHOW ENGINES/STORAGE ENGINES 输出、与 I_S 对照、LIKE/WHERE/FROM 1064；未构造 DISABLED 引擎、权限或 NDB 环境"
+ },
+ "omissions": [
+  "未构造 Support=DISABLED 的引擎",
+  "未验证无权限用户",
+  "未验证 NDB/其他平台输出差异"
+ ],
+ "next": [
+  "用 --skip-innodb 等启动选项构造 DISABLED 状态",
+  "对照性能模式/插件列表",
+  "在 NDB 环境核对输出"
+ ],
+ "notes_for_integrator": "①SHOW STORAGE ENGINES 与 SHOW ENGINES 等价；②SHOW ENGINES 不支持 LIKE/WHERE，与 SHOW TABLES 等不同；③本实例 9 个引擎、InnoDB=DEFAULT、FEDERATED=NO。",
+ "card": {
+  "form": "SHOW [STORAGE] ENGINES",
+  "aliases": "SHOW STORAGE ENGINES",
+  "axes": "写法=SHOW ENGINES|SHOW STORAGE ENGINES；Support=YES|DEFAULT|NO|DISABLED；子句=无|LIKE/WHERE/FROM；输出对照=SHOW ENGINES|INFORMATION_SCHEMA.ENGINES；环境=默认实例|禁用引擎|NDB",
+  "variants": "把 SHOW ENGINES 改为 SHOW STORAGE ENGINES 观察列一致；加 LIKE/WHERE/FROM 观察 1064；与 INFORMATION_SCHEMA.ENGINES 逐行对照；用禁用/不支持引擎观察 Support 与建表错误",
+  "check": "返回行的 Engine/Support/Transactions/XA/Savepoints、默认引擎、与 I_S 的差异、错误 1064",
+  "limits": "不接受 LIKE/WHERE/FROM/LIMIT；Support=NO 表示未编译支持；DISABLED 可由启动选项造成；输出随版本/环境变化"
+ }
+}

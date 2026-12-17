@@ -1,0 +1,1014 @@
+{
+ "id": "13-DATE",
+ "name": "DATE",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "13.2.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/date-and-time-type-syntax.html",
+   "topic": "DATE/DATETIME/TIMESTAMP/TIME/YEAR 的语法、fsp 0..6（省略为 0）、各类型范围、TIMESTAMP 依赖 explicit_defaults_for_timestamp、YEAR(4) 自 8.0.19 起弃用"
+  },
+  {
+   "section": "13.2.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/datetime.html",
+   "topic": "DATE/DATETIME/TIMESTAMP 的范围与显示格式、松散分隔符、非法日期与零值、两位年份规则、8.0.19 起可带时区偏移、8.0.22 起 CAST(... AT TIME ZONE ...)"
+  },
+  {
+   "section": "13.2.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/timestamp-initialization.html",
+   "topic": "DEFAULT CURRENT_TIMESTAMP / ON UPDATE CURRENT_TIMESTAMP、explicit_defaults_for_timestamp、NULL 属性、fsp 必须一致"
+  },
+  {
+   "section": "13.2.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/fractional-seconds.html",
+   "topic": "小数秒精度、写入时四舍五入、TIME_TRUNCATE_FRACTIONAL 改为截断"
+  },
+  {
+   "section": "13.2.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/date-and-time-type-conversion.html",
+   "topic": "类型间转换：DATE→DATETIME 补 00:00:00、DATETIME→DATE 考虑小数秒并舍入、TIME→日期类型按经过时间加到当前日期"
+  },
+  {
+   "section": "13.2.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/two-digit-years.html",
+   "topic": "两位年份 00-69→2000-2069、70-99→1970-1999；YEAR 的数值 0 特殊"
+  },
+  {
+   "section": "13.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/data-type-defaults.html",
+   "topic": "DEFAULT 字面量与表达式默认值；TIMESTAMP/DATETIME 的 CURRENT_TIMESTAMP 可不加括号"
+  },
+  {
+   "section": "7.1.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/sql-mode.html",
+   "topic": "STRICT_TRANS_TABLES、NO_ZERO_DATE、NO_ZERO_IN_DATE、ALLOW_INVALID_DATES、TIME_TRUNCATE_FRACTIONAL"
+  },
+  {
+   "section": "7.1.15",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/time-zone-support.html",
+   "topic": "TIMESTAMP 按会话时区与 UTC 互换；time_zone 系统变量"
+  },
+  {
+   "section": "13.2.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/mysql-calendar.html",
+   "topic": "格里高利历与闰年规则（1900 非闰年、2000 闰年）"
+  },
+  {
+   "section": "11.1.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/date-and-time-literals.html",
+   "topic": "日期字面量格式与标准 SQL DATE 'str' 写法"
+  }
+ ],
+ "syntax": "DATE（无可选参数，不能写 (M)、fsp、UNSIGNED、ZEROFILL、CHARACTER SET）。显示与读回格式固定为 'YYYY-MM-DD'；支持范围 '1000-01-01' 到 '9999-12-31'（更早的值可能可用但不保证）。赋值可用字符串或数字，字符串中日期部分可用任意标点分隔。",
+ "optional_items": [
+  {
+   "item": "DEFAULT",
+   "meaning": "常量默认值或括号表达式默认值",
+   "range": "字面量 '2020-01-01'；表达式需加括号，如 (CURRENT_DATE + INTERVAL 1 YEAR)",
+   "version": "8.0.22（表达式默认值自 8.0.13 起）",
+   "source": "13.6"
+  },
+  {
+   "item": "NOT NULL / NULL",
+   "meaning": "列可空性",
+   "range": "默认 NULL",
+   "version": "8.0.22",
+   "source": "13.6"
+  },
+  {
+   "item": "无 fsp",
+   "meaning": "DATE 不支持小数秒精度",
+   "range": "写 DATE(3) 属非法声明",
+   "version": "8.0.22",
+   "source": "13.2.1"
+  },
+  {
+   "item": "无 UNSIGNED / ZEROFILL / (fsp)",
+   "meaning": "DATE 不接受显示宽度、小数秒精度、UNSIGNED 或 ZEROFILL；DATE(3) 与 DATE UNSIGNED 都报 1064",
+   "range": "仅 DATE / DATE[(fsp)] 中的 DATE 形式",
+   "version": "8.0.22",
+   "source": "13.2.1 / 实测 datetime-deep seq 4-5"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DATE",
+   "subject": "表 t 的列 a",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode（含 NO_ZERO_DATE、NO_ZERO_IN_DATE）",
+    "读回用 CAST(a AS CHAR)"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(a DATE) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t VALUES ('1000-01-01'),('9999-12-31'),('2024-02-29'),(NULL)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES (20240229)（数字）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES ('2024-02-29 10:00:00')（带时间部分）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES ('2024/02/29'),('10:11:12')（松散分隔符）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES ('24-02-29'),('99-01-01'),('69-01-01')（两位年份）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "COLUMN_TYPE 与 DATETIME_PRECISION",
+    "读回文本、YEAR/MONTH/DAY、a IS NULL",
+    "COUNT(*) 与 COUNT(a)、MIN/MAX",
+    "带时间部分与松散分隔符的落库值与 Note"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/date.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "DATE 列接受 1000-01-01、9999-12-31、2024-02-29、NULL、数字 20240229、带时间的 '2024-02-29 10:00:00'（带 1292 Note）、'2024/02/29'、'10:11:12'→2010-11-12；两位年份 '24-02-29'→2024、'99-01-01'→1999、'69-01-01'→2069；COUNT(*)=11、COUNT(a)=10，MIN=1000-01-01、MAX=9999-12-31"
+    },
+    {
+     "run": "work/evidence/R1/E-types/temporal-date.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "R1 temporal-date 第3-12步：DATE 列元数据；范围端点、数字 20240229、带时间部分（Note 1292）、松散分隔符和两位年份输入的读回 DATE_FORMAT 分量与计数，均显式 expect_rows"
+    }
+   ],
+   "unknown": [
+    "带时间部分的输入产生 1292 Note 但仍写入日期，手册 13.2.2 只说 DATE 用字符串或数字赋值，未说明带时间部分时的 Note 级别"
+   ],
+   "branch_id": "13-DATE#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "DATE 元数据 date/精度 NULL/可空；接受 1000-01-01、9999-12-31、2024-02-29、NULL、20240229、带时间/斜杠/两位年份输入并读回",
+     "COUNT(*)=11/COUNT(a)=10；MIN/MAX 为 1000-01-01/9999-12-31"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/date.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 5
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 12
+     }
+    ],
+    "basis": "R1 temporal-date 第4步 expect_rows 证明元数据；第5-9步 expect_errno=0 证明各类输入写入成功；第10步 expect_rows 证明读回分量；第11步 expect_rows 证明计数与 MIN/MAX；第12步 expect_rows 证明比较。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DATE 越界与非法日期（严格模式）",
+   "subject": "表 t 的列 a",
+   "preconditions": [
+    "默认严格 sql_mode"
+   ],
+   "setup": [
+    "CREATE TABLE t(a DATE) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t VALUES ('0999-12-31')",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES ('10000-01-01')",
+     "kind": "越界负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES ('0000-00-00')",
+     "kind": "负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES ('2024-02-30')",
+     "kind": "负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES ('2024-00-01')",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "低于支持范围的值是否被接受",
+    "高于范围、零日期、非法日期、零月日的错误码",
+    "是否写行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/date.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      27
+     ],
+     "proves": "严格模式下 '0999-12-31' 被接受并落库（低于手册支持范围但可用）；'10000-01-01'、'0000-00-00'、'2024-02-30'、'2024-00-01' 都报 1292 且不写行"
+    },
+    {
+     "run": "work/evidence/R1/E-types/temporal-date.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "R1 temporal-date 第13-16步：严格模式 '0999-12-31' 可写；'10000-01-01'、'0000-00-00'、'2024-02-30' 均报 1292"
+    }
+   ],
+   "unknown": [
+    "13.2.2 说“supported range”之外更早的值可能可用但不保证；实测 0999-12-31 可写，0001-01-01 由分支 B6 实测可写并原样读回，仍低于手册支持范围 1000 年"
+   ],
+   "branch_id": "13-DATE#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "严格模式 '0999-12-31' 可写入；'10000-01-01'、'0000-00-00'、'2024-02-30' 报 1292"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/date.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 13
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 16
+     }
+    ],
+    "basis": "R1 temporal-date 第13步 expect_errno=0；第14-16步 expect_errno=1292。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DATE 非法值在非严格模式与 ALLOW_INVALID_DATES",
+   "subject": "表 t 的列 a",
+   "preconditions": [
+    "依次切换 sql_mode='' 与 'ALLOW_INVALID_DATES'"
+   ],
+   "setup": [
+    "CREATE TABLE t(a DATE) ENGINE=InnoDB"
+   ],
+   "action": "SET SESSION sql_mode=''",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES ('0000-00-00')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES ('2024-02-30'),('2024-13-01')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "SET SESSION sql_mode='ALLOW_INVALID_DATES' 后写 '2024-02-30'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "STRICT_TRANS_TABLES 单独开启（无 NO_ZERO_IN_DATE）后写 '2024-00-01'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "非严格模式下零日期是否落库",
+    "非法日期的警告码（1264/1265）与落库值",
+    "ALLOW_INVALID_DATES 是否保留 2024-02-30",
+    "只开严格模式时 2024-00-01 是否被接受"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/date.json",
+     "seq": [
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "sql_mode='' 下 '0000-00-00' 落库；'2024-02-30' 给 1264 警告并落 0000-00-00，'2024-13-01' 给 1265 警告并落 0000-00-00；'0999-12-31' 原样落库；ALLOW_INVALID_DATES 下 '2024-02-30' 原样落库；STRICT_TRANS_TABLES+NO_ZERO_DATE+NO_ZERO_IN_DATE 下 '2024-00-01' 报 1292，只开 STRICT_TRANS_TABLES 时同一值落库为 2024-00-01"
+    },
+    {
+     "run": "work/evidence/R1/E-types/temporal-date.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28
+     ],
+     "proves": "R1 temporal-date 第17-28步：非严格模式零日期落库、非法日期给 Warning 并转零；ALLOW_INVALID_DATES 保留 '2024-02-30'；NO_ZERO_DATE 下 '2024-00-01' 报 1292，仅严格模式可写"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-DATE#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/A/date.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 17
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 17
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "DATE 非法值在非严格模式与 ALLOW_INVALID_DATES；动作：SET SESSION sql_mode=''"
+    ]
+   }
+  },
+  {
+   "form": "DATE 读回、函数、排序与索引",
+   "subject": "表 t、di 的列 a",
+   "preconditions": [
+    "严格模式",
+    "零日期行存在时函数返回值需单独观察"
+   ],
+   "setup": [
+    "CREATE TABLE di(a DATE, KEY(a)) ENGINE=InnoDB",
+    "INSERT INTO di VALUES ('2024-02-29'),('2024-02-28')"
+   ],
+   "action": "SELECT CAST(a AS CHAR), a = '2024-02-29', a > '2024-01-01' FROM t WHERE a IS NOT NULL ORDER BY a",
+   "variations": [
+    {
+     "axis": "读回",
+     "replace": "SELECT DATEDIFF(a,'2024-01-01'), DATE_ADD(a, INTERVAL 1 DAY), DAYOFWEEK(a) FROM t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "对零日期行调用同样的函数",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "在 DATE 索引列上做 BETWEEN 范围查询",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "直接 SELECT a（不 CAST）观察驱动返回类型",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "与字符串比较是否按日期语义",
+    "零日期行的函数结果是否为 NULL",
+    "索引范围查询的顺序",
+    "驱动对原始 DATE 与零日期的返回形式"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/date.json",
+     "seq": [
+      13,
+      31,
+      37,
+      38,
+      39,
+      40,
+      41
+     ],
+     "proves": "与字符串比较按日期值比较；零日期行的 DATEDIFF/DATE_ADD/DAYOFWEEK 都返回 NULL；索引列 BETWEEN '2024-02-28' AND '2024-02-29' 按序返回两行；直接 SELECT 原始 DATE 列由驱动返回日期字符串，零日期行返回 '0000-00-00' 字符串"
+    },
+    {
+     "run": "work/evidence/R1/E-types/temporal-date.json",
+     "seq": [
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "proves": "R1 temporal-date 第30-36步：索引 DATE 的 BETWEEN 查询返回 2024-02-28/29；'0000-00-00' 的 DATEDIFF/DATE_ADD/DAYOFWEEK 返回 NULL（显式 expect_rows）"
+    },
+    {
+     "run": "work/evidence/R1/E-types/temporal-date.json",
+     "seq": [
+      12
+     ],
+     "proves": "R1 temporal-date 第12步：DATE 与字符串按日期值比较的显式 expect_rows（13-DATE#B4 目标 SELECT 的复测）"
+    }
+   ],
+   "unknown": [
+    "驱动把零日期返回为字符串而非日期对象，属客户端行为，服务端语义未受影响；其它驱动可能直接报错"
+   ],
+   "branch_id": "13-DATE#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "DATE 与字符串比较按日期值（'1000-01-01'/'1999-01-01'/'2010-11-12' 与 2024-02-29 比较结果显式）；索引 BETWEEN 查询按日期序返回两行",
+     "零日期的 DATEDIFF/DATE_ADD/DAYOFWEEK 返回 NULL"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/date.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 12
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 32
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 36
+     }
+    ],
+    "basis": "R1 temporal-date 第12步 expect_rows 证明 DATE 比较（该步已在 13-DATE#B4 新增引用）；第32步 expect_rows 证明索引 BETWEEN 顺序；第36步 expect_rows 证明零日期函数结果。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DATE DEFAULT（字面量与表达式）",
+   "subject": "表 dd 与 dl 的列 a",
+   "preconditions": [
+    "记录 SHOW CREATE TABLE 输出"
+   ],
+   "setup": [
+    "CREATE TABLE dd(a DATE DEFAULT (CURRENT_DATE + INTERVAL 1 YEAR)) ENGINE=InnoDB",
+    "CREATE TABLE dl(a DATE DEFAULT '2020-01-01') ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO dd VALUES ()",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "DEFAULT '2020-01-01'（字面量）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "DEFAULT (CURRENT_DATE)（表达式）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "DEFAULT '0000-00-00'",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "表达式默认值是否求值",
+    "SHOW CREATE TABLE 中默认值的写法",
+    "默认值是否依赖 sql_mode"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/date.json",
+     "seq": [
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "proves": "DEFAULT (CURRENT_DATE + INTERVAL 1 YEAR) 插入时求值并落 2027-12-15；字面量默认值在 SHOW CREATE TABLE 中显示为 DEFAULT '2020-01-01'"
+    },
+    {
+     "run": "work/evidence/R1/E-types/temporal-date.json",
+     "seq": [
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44
+     ],
+     "proves": "R1 temporal-date 第38-44步：DATE 字面量 DEFAULT 的 SHOW CREATE 与插入读回 '2020-01-01'；表达式 DEFAULT (DATE '2020-01-01' + INTERVAL 1 YEAR) 插入求值为 '2021-01-01'"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-DATE#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "DATE 字面量 DEFAULT '2020-01-01' 的 SHOW CREATE 与插入读回；表达式 DEFAULT (DATE '2020-01-01' + INTERVAL 1 YEAR) 插入求值为 '2021-01-01'"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/date.json",
+      "seq": 33
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 43
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 39
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 40
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 41
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 43
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 44
+     }
+    ],
+    "basis": "R1 temporal-date 第39步 SHOW CREATE expect_rows；第40-41步插入与读回 2020-01-01；第43-44步表达式默认插入与读回 2021-01-01。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DATE(3)/DATE UNSIGNED 非法声明、DEFAULT '0000-00-00' 与 0001-01-01",
+   "subject": "表 dt3、du、dz0、d0001、dtab",
+   "preconditions": [
+    "先默认严格模式（含 NO_ZERO_DATE），再切 sql_mode=''"
+   ],
+   "setup": [
+    "CREATE TABLE d0001(a DATE DEFAULT '0001-01-01')",
+    "CREATE TABLE dtab(a DATE)"
+   ],
+   "action": "CREATE TABLE dt3(a DATE(3))",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "CREATE TABLE du(a DATE UNSIGNED)",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "CREATE TABLE dz0(a DATE DEFAULT '0000-00-00')",
+     "kind": "负例"
+    },
+    {
+     "axis": "语境",
+     "replace": "SET SESSION sql_mode='' 后 CREATE TABLE dz0n(a DATE DEFAULT '0000-00-00')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "CREATE TABLE d0001(a DATE DEFAULT '0001-01-01') 后 INSERT () VALUES ()",
+     "kind": "边界"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO dtab VALUES ('0001-01-01')",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "DATE(3) 与 DATE UNSIGNED 都报 1064 语法错误",
+    "严格模式下 DEFAULT '0000-00-00' 报 1067（先给 1292）；sql_mode='' 时可建且 SHOW CREATE 保留 DEFAULT '0000-00-00'",
+    "'0001-01-01' 作为默认值和写入值都被接受并原样读回（低于手册支持范围 1000 年）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/datetime-deep.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "seq 4 DATE(3) 报 1064；seq 5 DATE UNSIGNED 报 1064；seq 6 默认严格模式建表 DEFAULT '0000-00-00' 报 1067 且警告 1292；seq 7-9 置 sql_mode='' 后该默认值可建、SHOW CREATE 显示 date DEFAULT '0000-00-00'；seq 10 恢复严格；seq 11-16 '0001-01-01' 作为默认值与直接写入都成功并读回 '0001-01-01'"
+    },
+    {
+     "run": "work/evidence/R1/E-types/temporal-date.json",
+     "seq": [
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57
+     ],
+     "proves": "R1 temporal-date 第45-57步：DATE(3)/DATE UNSIGNED 报 1064；严格模式 DEFAULT '0000-00-00' 报 1067，sql_mode='' 可建且 SHOW CREATE 保留；'0001-01-01' 可作默认值与写入值读回"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-DATE#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "DATE(3) 与 DATE UNSIGNED 报 1064；严格模式 DEFAULT '0000-00-00' 报 1067，sql_mode='' 可建且 SHOW CREATE 保留",
+     "'0001-01-01' 可作为默认值与写入值并读回"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/datetime-deep.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 45
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 45
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 46
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 47
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 49
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 50
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 52
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 53
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 54
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 56
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 57
+     }
+    ],
+    "basis": "R1 temporal-date 第45-46步 expect_errno=1064；第47步 1067；第49-50步建表与 SHOW CREATE expect_rows；第52-54步默认值插入读回；第56-57步直接写入读回。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DATE 与 DATETIME 的等同、比较与转换",
+   "subject": "表 dt_cmp 的列 a DATE",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE dt_cmp(a DATE) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO dt_cmp VALUES ('2024-02-29'),(NULL)",
+   "variations": [
+    {
+     "axis": "读回",
+     "replace": "CAST(a AS DATETIME)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "DATE('2024-02-29 23:59:59')、CAST('2024-02-29 23:59:59.500' AS DATE)",
+     "kind": "截断边界"
+    }
+   ],
+   "observe": [
+    "DATE '2024-02-29' 转 DATETIME 得 '2024-02-29 00:00:00'",
+    "与 '2024-02-29 00:00:00' 相等为 1，小于 '2024-02-29 00:00:01' 为 1",
+    "DATE() 与 CAST(... AS DATE) 对带时间与 .500 秒输入均截断为 2024-02-29"
+   ],
+   "status": "verified",
+   "citation": "behavior",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-types/temporal-date.json",
+     "seq": [
+      58,
+      59,
+      60,
+      61
+     ],
+     "proves": "R1 temporal-date 第58-61步：DATE 与 DATETIME 转换/比较及截断边界，显式 expect_rows"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-DATE#B7",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 59
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 59
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "DATE 与 DATETIME 的等同、比较与转换；动作：INSERT INTO dt_cmp VALUES ('2024-02-29'),(NULL)"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "DATE",
+    "DATE NULL",
+    "DATE NOT NULL",
+    "DEFAULT 字面量",
+    "DEFAULT 表达式"
+   ],
+   "boundary": [
+    "无 fsp 可写",
+    "无 UNSIGNED/ZEROFILL"
+   ],
+   "abnormal": [
+    "DATE(3)",
+    "DATE UNSIGNED"
+   ],
+   "note": "DATE 不接受长度、精度、字符集属性"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "'1000-01-01'",
+    "'9999-12-31'",
+    "'2024-02-29'",
+    "20240229",
+    "NULL",
+    "'2024/02/29'"
+   ],
+   "boundary": [
+    "'0999-12-31'",
+    "'0000-00-00'",
+    "'2024-00-01'",
+    "'2024-02-30'",
+    "'10:11:12'",
+    "两位年份"
+   ],
+   "abnormal": [
+    "'10000-01-01'",
+    "'2024-13-01'",
+    "带时间部分"
+   ],
+   "note": "松散分隔符与两位年份按 13.2.2/13.2.9 解释"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "CAST(a AS CHAR)",
+    "YEAR/MONTH/DAY",
+    "a IS NULL",
+    "COUNT(a)",
+    "MIN/MAX",
+    "ORDER BY"
+   ],
+   "boundary": [
+    "与字符串比较",
+    "索引范围查询",
+    "直接读原始列"
+   ],
+   "abnormal": [
+    "零日期行的日期函数返回 NULL"
+   ],
+   "note": "零日期可能无法被驱动表示为日期对象"
+  },
+  {
+   "axis": "语境",
+   "normal": [
+    "默认严格模式",
+    "sql_mode=''",
+    "ALLOW_INVALID_DATES"
+   ],
+   "boundary": [
+    "仅 STRICT_TRANS_TABLES（无 NO_ZERO_*）"
+   ],
+   "abnormal": [
+    "NO_ZERO_DATE 与 NO_ZERO_IN_DATE 的独立作用"
+   ],
+   "note": "四种模式组合分别记录错误码与落库值"
+  }
+ ],
+ "combinable": [
+  "可与 PRIMARY KEY / UNIQUE / 索引、DEFAULT、CHECK、生成列、分区键组合",
+  "可与 DATETIME/TIMESTAMP 相互转换（13.2.8）",
+  "可参与日期函数与 INTERVAL 运算"
+ ],
+ "exclusive": [
+  "DATE 不支持小数秒、显示宽度、UNSIGNED、ZEROFILL、字符集属性",
+  "与 DATETIME 的范围说明不同：DATE 的“支持范围”之外更早值可能可用但不保证",
+  "零日期与 NULL 是两种不同状态，COUNT/IS NULL 结果不同"
+ ],
+ "version_limits": [
+  "8.0.22：DATE 支持范围 1000-01-01..9999-12-31，实测更早的 0999-12-31 仍可写入",
+  "8.0.13 起支持表达式默认值",
+  "8.0.22：两位年份规则 00-69→2000-2069、70-99→1970-1999",
+  "零日期与非法日期行为取决于 sql_mode（13.2.2、7.1.11）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/A/date.json",
+   "work/evidence/A/datetime-deep.json",
+   "work/evidence/R1/E-types/temporal-date.json"
+  ],
+  "notes": "覆盖范围端点、数字/字符串/松散分隔符/两位年份/带时间部分输入、严格与非严格与 ALLOW_INVALID_DATES 三种语境、零日期与零月日、读回与函数、索引范围、默认值。手册与实测差异：13.2.2 未写带时间部分输入会产生 1292 Note；13.2.2 只说更早值“可能可用”，实测 0999-12-31 可写。 深化：新增 datetime-deep：DATE(3)/DATE UNSIGNED、DEFAULT '0000-00-00' 的 sql_mode 依赖、0001-01-01。 R1 E-types 补强：B1-B6 全部追加带显式 expect 的 R1 复测并升级为 behavior，新增 B7（DATE/DATETIME 转换）。"
+ },
+ "omissions": [
+  "未测：LOAD DATA、分区键语境"
+ ],
+ "next": [
+  "补测 DATE 参与分区键与 LOAD DATA",
+  "复核 DATE '0001-01-01' 低于支持范围的兼容性说明（B6 已实测可写）"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：11.1.3 date-and-time-literals.html、13.2.7 mysql-calendar.html、7.1.15 time-zone-support.html。 深化：新增 DATE 分支与 datetime-deep 证据；原 unknown 中 DATE(3)/DEFAULT 零日期/0001 年已补测。",
+ "card": {
+  "form": "DATE",
+  "aliases": "-",
+  "axes": "日期=0000-00-00|0999-12-31|1000-01-01|1900-02-29|2000-02-29|2024-02-30|9999-12-31|10000-01-01；输入=日期串|八位数字|带时分秒|松散分隔符|两位年份|NULL；模式=严格|NO_ZERO_DATE|NO_ZERO_IN_DATE|ALLOW_INVALID_DATES|仅STRICT；读回=CAST AS CHAR|YEAR/MONTH/DAY|IS NULL|COUNT|MIN/MAX|索引范围|日期函数",
+  "variants": "只改变平年和闰年（1900-02-29 与 2000-02-29）；用 '2024-02-29' 与数字 20240229 对照；同一非法日期在严格模式、非严格模式与 ALLOW_INVALID_DATES 下对照；把带时间部分与松散分隔符输入与普通日期串对照；用 DATE(3)、DATE UNSIGNED 与 DEFAULT '0000-00-00' 查声明边界；用 '0001-01-01' 查低于支持范围的值",
+  "check": "读取 CAST(c AS CHAR)、YEAR(c)、是否 NULL、COUNT 差值、日期函数结果、警告与错误码（1292/1264/1265），区分零日期与未插入",
+  "limits": "支持范围 1000-01-01..9999-12-31，更早值可能可用但不保证；无可选长度/精度/字符集属性；记录完整 sql_mode；零日期与非法日期行为随模式变化；驱动可能无法把零日期表示为日期对象；DATE(3) 与 DATE UNSIGNED 均 1064；DEFAULT '0000-00-00' 在默认严格模式（NO_ZERO_DATE）报 1067、sql_mode='' 时可建；'0001-01-01' 可写入并读回（手册支持范围 1000-01-01 之外）"
+ }
+}

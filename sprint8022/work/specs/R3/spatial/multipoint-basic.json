@@ -1,0 +1,17 @@
+{
+  "label": "R3 MULTIPOINT 基础形态：列元数据、平铺 WKT 写入与属性读回、成员访问、类型与良构负例",
+  "session": ["CREATE DATABASE d", "USE d"],
+  "steps": [
+    {"label": "create_table", "sql": "CREATE TABLE mp_basic(id INT AUTO_INCREMENT PRIMARY KEY, g MULTIPOINT) ENGINE=InnoDB", "expect_errno": 0},
+    {"label": "insert_flat", "sql": "INSERT INTO mp_basic(g) VALUES (ST_GeomFromText('MULTIPOINT(0 0,1 2,3 4)'))", "expect_errno": 0},
+    {"label": "insert_paren", "sql": "INSERT INTO mp_basic(g) VALUES (ST_MPointFromText('MULTIPOINT((0 0),(1 2))'))", "expect_errno": 0},
+    {"label": "metadata", "sql": "SELECT DATA_TYPE, COLUMN_TYPE, IS_NULLABLE, SRS_ID FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='mp_basic' AND COLUMN_NAME='g'", "expect_rows": [["multipoint", "multipoint", "YES", null]]},
+    {"label": "read_attrs", "sql": "SELECT id, ST_AsText(g), LENGTH(g), ST_SRID(g), ST_GeometryType(g), ST_Dimension(g), ST_NumGeometries(g), ST_IsEmpty(g), ST_IsSimple(g), ST_IsValid(g) FROM mp_basic ORDER BY id", "expect_rows": [[1, "MULTIPOINT((0 0),(1 2),(3 4))", 76, 0, "MULTIPOINT", 0, 3, 0, 1, 1], [2, "MULTIPOINT((0 0),(1 2))", 55, 0, "MULTIPOINT", 0, 2, 0, 1, 1]]},
+    {"label": "wkb_type_prefix", "sql": "SELECT SUBSTRING(HEX(ST_AsWKB(g)),1,8) FROM mp_basic WHERE id=1", "expect_rows": [["01040000"]]},
+    {"label": "geometryn", "sql": "SELECT ST_AsText(ST_GeometryN(g,1)), ST_AsText(ST_GeometryN(g,2)), ST_AsText(ST_GeometryN(g,3)), ST_AsText(ST_GeometryN(g,0)), ST_AsText(ST_GeometryN(g,99)) FROM mp_basic WHERE id=1", "expect_rows": [["POINT(0 0)", "POINT(1 2)", "POINT(3 4)", null, null]]},
+    {"label": "reject_point", "sql": "INSERT INTO mp_basic(g) VALUES (ST_GeomFromText('POINT(1 1)'))", "expect_errno": 1416},
+    {"label": "reject_empty", "sql": "SELECT ST_AsText(ST_GeomFromText('MULTIPOINT EMPTY'))", "expect_errno": 3037},
+    {"label": "reject_3d", "sql": "SELECT ST_AsText(ST_GeomFromText('MULTIPOINT(1 2 3)'))", "expect_errno": 3037},
+    {"label": "reject_wrong_type_fn", "sql": "SELECT ST_AsText(ST_MPointFromText('LINESTRING(0 0,1 1)'))", "expect_errno": 3516}
+  ]
+}

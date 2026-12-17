@@ -1,0 +1,21 @@
+{
+ "label": "R4 VALUES 变化：UNION 去重/UNION ALL、NULL 去重、列数 1136、空 ROW 3942、LIMIT 与非法 LIMIT",
+ "session": [
+  "CREATE DATABASE r4dml_values_var",
+  "USE r4dml_values_var"
+ ],
+ "steps": [
+  {"label": "union_dedup", "sql": "VALUES ROW(1), ROW(1) UNION VALUES ROW(1)", "expect_rows": [[1]]},
+  {"label": "union_all", "sql": "VALUES ROW(1) UNION ALL VALUES ROW(1)", "expect_rows": [[1], [1]]},
+  {"label": "null_union_dedup", "sql": "VALUES ROW(NULL), ROW(NULL) UNION VALUES ROW(NULL)", "expect_rows": [[null]]},
+  {"label": "union_count", "sql": "SELECT COUNT(*) FROM (VALUES ROW(1), ROW(2) UNION VALUES ROW(2), ROW(3)) AS v", "expect_rows": [[3]]},
+  {"label": "union_outer_order", "sql": "SELECT column_0 FROM (VALUES ROW(1), ROW(2) UNION VALUES ROW(2), ROW(3)) AS v ORDER BY column_0", "expect_rows": [[1], [2], [3]]},
+  {"label": "limit_rows", "sql": "VALUES ROW(1), ROW(2), ROW(3) LIMIT 2", "expect_rows": [[1], [2]]},
+  {"label": "limit_count", "sql": "SELECT COUNT(*) FROM (VALUES ROW(1), ROW(2), ROW(3) LIMIT 2) AS v", "expect_rows": [[2]]},
+  {"label": "limit_offset", "sql": "VALUES ROW(1), ROW(2), ROW(3) LIMIT 1 OFFSET 1", "expect_rows": [[2]]},
+  {"label": "row_width_mismatch_bad", "sql": "VALUES ROW(1,2), ROW(3)", "expect_errno": 1136},
+  {"label": "empty_row_bad", "sql": "VALUES ROW()", "expect_errno": 3942},
+  {"label": "limit_string_bad", "sql": "VALUES ROW(1) LIMIT '1'", "expect_errno": 1064},
+  {"label": "limit_negative_bad", "sql": "VALUES ROW(1) LIMIT -1", "expect_errno": 1064}
+ ]
+}

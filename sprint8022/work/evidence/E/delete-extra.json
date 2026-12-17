@@ -1,0 +1,610 @@
+{
+ "label": "DELETE 补充：WITH 子句（含 CTE 引用目标表）、派生表绕开同表子查询限制、AFTER DELETE 触发器逐行记录与删除顺序、LIMIT 0、超大 LIMIT、非索引列 ORDER BY+LIMIT、触发器内 SIGNAL 使删除回滚",
+ "run_id": "probe-20261215T100625Z-45286c",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-9ochlzv7/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.48
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, v INT, KEY k(v)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.61
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "session",
+   "sql": "INSERT INTO t(v) VALUES (10),(20),(30),(40),(50)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 5,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.1
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE log(seq INT AUTO_INCREMENT PRIMARY KEY, old_id INT, old_v INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.4
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TRIGGER trg_ad AFTER DELETE ON t FOR EACH ROW INSERT INTO log(old_id, old_v) VALUES (OLD.id, OLD.v)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.78
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE t2(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.29
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "session",
+   "sql": "INSERT INTO t2 VALUES (1,10),(2,20),(3,30)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.44
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TRIGGER trg_sig AFTER DELETE ON t2 FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='no delete'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.55
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE t3(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.24
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "session",
+   "sql": "INSERT INTO t3 VALUES (1,10),(2,20),(3,30)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "with-cte",
+   "sql": "WITH cte AS (SELECT 4 AS x) DELETE FROM t WHERE id IN (SELECT x FROM cte)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.98
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "rows-after-cte",
+   "sql": "SELECT id, v FROM t ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     5,
+     50
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "trigger-log-after-cte",
+   "sql": "SELECT old_id, old_v FROM log ORDER BY seq",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     4,
+     40
+    ]
+   ],
+   "columns": [
+    "old_id",
+    "old_v"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "derived-table-same-table",
+   "sql": "DELETE FROM t WHERE id IN (SELECT * FROM (SELECT id FROM t WHERE v=50) AS x)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.6
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "rows-after-derived",
+   "sql": "SELECT id, v FROM t ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "limit-zero",
+   "sql": "DELETE FROM t ORDER BY id LIMIT 0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "rows-after-limit-zero",
+   "sql": "SELECT id, v FROM t ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "huge-limit",
+   "sql": "DELETE FROM t ORDER BY id DESC LIMIT 1000000",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "rows-after-huge-limit",
+   "sql": "SELECT id, v FROM t ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "trigger-log-final",
+   "sql": "SELECT old_id, old_v FROM log ORDER BY seq",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 5,
+   "rows": [
+    [
+     4,
+     40
+    ],
+    [
+     5,
+     50
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     1,
+     10
+    ]
+   ],
+   "columns": [
+    "old_id",
+    "old_v"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "nonindexed-order-limit",
+   "sql": "DELETE FROM t3 ORDER BY v DESC LIMIT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "t3-after",
+   "sql": "SELECT id, v FROM t3 ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "with-cte-on-target-table",
+   "sql": "WITH cte AS (SELECT id FROM t3 WHERE v=20) DELETE FROM t3 WHERE id IN (SELECT id FROM cte)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "t3-after-cte-target",
+   "sql": "SELECT id, v FROM t3 ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     10
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "neg-trigger-signal",
+   "sql": "DELETE FROM t2 WHERE id=1",
+   "expect_errno": 1644,
+   "expect_rows": null,
+   "errno": 1644,
+   "message": "no delete",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1644,
+     "no delete"
+    ]
+   ],
+   "duration_ms": 0.36,
+   "errno_ok": true
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "t2-after-signal",
+   "sql": "SELECT id, v FROM t2 ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "neg-trigger-signal-multi",
+   "sql": "DELETE FROM t2 WHERE id IN (1,2)",
+   "expect_errno": 1644,
+   "expect_rows": null,
+   "errno": 1644,
+   "message": "no delete",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1644,
+     "no delete"
+    ]
+   ],
+   "duration_ms": 0.24,
+   "errno_ok": true
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "t2-final",
+   "sql": "SELECT id, v FROM t2 ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.11
+  }
+ ]
+}

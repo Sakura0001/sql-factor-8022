@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "运行、结论与证据契约（B11）",
+  "type": "object",
+  "description": "一次运行目录包含 environment.json、plan.json、cases.jsonl、summary.json、manifest.json；cases.jsonl 每行是一个用例记录。",
+  "definitions": {
+    "cell": {
+      "type": "object",
+      "required": ["t"],
+      "properties": {
+        "t": {"enum": ["null", "bytes", "str", "int", "decimal", "float", "date", "datetime", "time", "other"]},
+        "hex": {"type": "string", "pattern": "^[0-9A-F]*$"},
+        "len": {"type": "integer"},
+        "v": {}
+      }
+    },
+    "step_record": {
+      "type": "object",
+      "required": ["sql", "expected", "errno", "verdict", "diagnostics", "ms"],
+      "properties": {
+        "step_id": {"type": "string"},
+        "phase": {"type": "string"},
+        "sql": {"type": "string"},
+        "expected": {"type": ["object", "null"]},
+        "basis": {"type": "string"},
+        "errno": {"type": "integer"},
+        "message": {"type": ["string", "null"]},
+        "sqlstate": {"type": ["string", "null"]},
+        "sqlstate_available": {"type": "boolean"},
+        "sqlstate_note": {"type": "string"},
+        "affected": {"type": ["integer", "null"]},
+        "rows": {"type": ["array", "null"]},
+        "fields": {"type": ["array", "null"]},
+        "truncated": {"type": "boolean"},
+        "diagnostics": {"type": "array", "items": {"type": "array"}},
+        "ms": {"type": "number"},
+        "verdict": {"enum": ["match", "mismatch", "observed"]},
+        "checks": {"type": "array"}
+      }
+    },
+    "case_record": {
+      "type": "object",
+      "required": ["case_id", "scenario_id", "package", "expect", "terminal_state", "outcome", "steps"],
+      "properties": {
+        "case_id": {"type": "string"},
+        "scenario_id": {"type": "string"},
+        "package": {"type": "string"},
+        "expect": {"type": "string"},
+        "factors": {"type": "object"},
+        "resolved": {"type": "object"},
+        "series": {"type": ["object", "null"]},
+        "bindings": {"type": "array"},
+        "session": {"type": "object"},
+        "terminal_state": {"enum": ["as_expected", "mismatch", "observed", "conflict", "blocked", "not_run", "error"]},
+        "outcome": {"enum": ["success", "rejected", "error"]},
+        "reason": {"type": "string"},
+        "has_observations": {"type": "boolean"},
+        "shard": {"type": "integer"},
+        "started_utc": {"type": "string"},
+        "steps": {"type": "array", "items": {"$ref": "#/definitions/step_record"}}
+      }
+    }
+  },
+  "properties": {
+    "run_id": {"type": "string", "pattern": "^run\\.[ETOFS]-[a-z0-9-]+\\.\\d{8}T\\d{6}Z\\.[0-9a-f]{4}$"},
+    "package": {"type": "string"},
+    "target": {"const": "8.0.22"},
+    "environment": {
+      "type": "object",
+      "required": ["target", "version_check", "server", "build", "database", "plan", "bounds"],
+      "properties": {
+        "version_check": {"type": "object", "required": ["verdict", "raw_version", "version_comment"]},
+        "build": {"type": "object", "required": ["basedir", "mysqld_sha256", "mysqld_version_output"]},
+        "bounds": {"type": "object"}
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["run_id", "package", "target", "planned_cases", "terminal_states", "incomplete"],
+      "properties": {
+        "terminal_states": {"type": "object"},
+        "incomplete": {"type": "boolean"},
+        "incomplete_reason": {"type": ["string", "null"]}
+      }
+    },
+    "manifest": {
+      "type": "object",
+      "required": ["run_id", "package", "files", "manifest_sha256"],
+      "properties": {"files": {"type": "array"}, "manifest_sha256": {"type": "string"}}
+    }
+  }
+}

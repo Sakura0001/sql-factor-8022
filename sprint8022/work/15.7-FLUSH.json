@@ -1,0 +1,641 @@
+{
+ "id": "15.7-FLUSH",
+ "name": "FLUSH",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.8.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/flush.html",
+   "topic": "FLUSH [NO_WRITE_TO_BINLOG | LOCAL] { flush_option [, flush_option] ... | tables_option }；flush_option: BINARY LOGS|ENGINE LOGS|ERROR LOGS|GENERAL LOGS|HOSTS|LOGS|PRIVILEGES|OPTIMIZER_COSTS|RELAY LOGS [FOR CHANNEL channel]|SLOW LOGS|STATUS|USER_RESOURCES；tables_option: TABLE|TABLES [tbl_name [, ...]] [WITH READ LOCK] [FOR EXPORT]；FLUSH 隐式提交；默认写 binlog，NO_WRITE_TO_BINLOG/LOCAL 抑制；FLUSH LOGS/BINARY LOGS/TABLES WITH READ LOCK/TABLES ... FOR EXPORT 绝不写 binlog；不能在存储函数或触发器中使用（可在存储过程用）；各选项需相应权限；FLUSH HOSTS 自 8.0.23 弃用"
+  },
+  {
+   "section": "15.3.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/implicit-commit.html",
+   "topic": "导致隐式提交的语句（FLUSH）"
+  }
+ ],
+ "syntax": "FLUSH [NO_WRITE_TO_BINLOG | LOCAL] { flush_option [, flush_option] ... | TABLE [tbl_name ...] [WITH READ LOCK] [FOR EXPORT] | TABLES ... }；flush_option = BINARY LOGS | ENGINE LOGS | ERROR LOGS | GENERAL LOGS | HOSTS | LOGS | PRIVILEGES | OPTIMIZER_COSTS | RELAY LOGS [FOR CHANNEL channel] | SLOW LOGS | STATUS | USER_RESOURCES。TABLE 与 TABLES 等价；用了 TABLES 形式时必须唯一选项（不能与逗号其他选项混用）。",
+ "optional_items": [
+  {
+   "item": "NO_WRITE_TO_BINLOG | LOCAL",
+   "meaning": "抑制写入 binlog；两者等价",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.8.3"
+  },
+  {
+   "item": "TABLE | TABLES",
+   "meaning": "表刷新形式；可带表名列表、WITH READ LOCK、FOR EXPORT",
+   "range": "TABLE 是 TABLES 的同义词",
+   "version": "8.0.22",
+   "source": "15.7.8.3"
+  },
+  {
+   "item": "WITH READ LOCK",
+   "meaning": "表刷新同时加读锁，需 UNLOCK TABLES 释放",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.8.3"
+  },
+  {
+   "item": "FOR EXPORT",
+   "meaning": "InnoDB 表导出准备：刷盘并加锁，会话进入 lock-tables 模式；需 UNLOCK TABLES 释放；可用表名列表",
+   "range": "8.0.22 实测成功后需 UNLOCK；不提供的 MyISAM 等引擎会报错（未测）",
+   "version": "8.0.22",
+   "source": "15.7.8.3"
+  },
+  {
+   "item": "flush_option 列表",
+   "meaning": "BINARY/ENGINE/ERROR/GENERAL/RELAY/SLOW LOGS、LOGS、HOSTS、PRIVILEGES、OPTIMIZER_COSTS、STATUS、USER_RESOURCES",
+   "range": "各选项需 RELOAD/FLUSH_* 权限",
+   "version": "8.0.22",
+   "source": "15.7.8.3"
+  },
+  {
+   "item": "RELAY LOGS FOR CHANNEL channel",
+   "meaning": "指定复制通道刷新 relay log",
+   "range": "8.0.22 实测不存在通道报 3074",
+   "version": "8.0.22",
+   "source": "15.7.8.3"
+  },
+  {
+   "item": "多 flush_option",
+   "meaning": "逗号分隔多个选项；全部生效或失败",
+   "range": "8.0.22 实测 FLUSH STATUS, PRIVILEGES 与 FLUSH ENGINE LOGS, ERROR LOGS 成功",
+   "version": "8.0.22",
+   "source": "15.7.8.3"
+  }
+ ],
+ "branches": [
+  {
+   "form": "FLUSH TABLES / FLUSH TABLES tbl_list / TABLE 同义词",
+   "subject": "表缓存刷新",
+   "preconditions": [
+    "root 或 FLUSH_TABLES/RELOAD 权限",
+    "库 d 中 t1、m1"
+   ],
+   "setup": [
+    "CREATE TABLE d.t1(a INT) ENGINE=InnoDB",
+    "CREATE TABLE d.m1(a INT, KEY k(a)) ENGINE=MyISAM"
+   ],
+   "action": "FLUSH TABLES",
+   "variations": [
+    {
+     "axis": "指定表",
+     "replace": "FLUSH TABLES t1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多表",
+     "replace": "FLUSH TABLES t1, m1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "同义",
+     "replace": "FLUSH TABLE t1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不存在的表",
+     "replace": "FLUSH TABLES nosuchtable（文档：不报错）",
+     "kind": "边界"
+    },
+    {
+     "axis": "NO_WRITE_TO_BINLOG",
+     "replace": "FLUSH NO_WRITE_TO_BINLOG TABLES t1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "LOCAL",
+     "replace": "FLUSH LOCAL TABLES",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "语句成功",
+    "不存在的表名不报错",
+    "NO_WRITE_TO_BINLOG/LOCAL 与 TABLES 组合可用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/flush2.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      14,
+      15
+     ],
+     "proves": "FLUSH TABLES、指定表、多表、TABLE 同义词、NO_WRITE_TO_BINLOG TABLES、LOCAL TABLES 均成功"
+    },
+    {
+     "run": "work/evidence/G1/admin.json",
+     "seq": [
+      56
+     ],
+     "proves": "FLUSH TABLES nosuchtable 成功（不存在的表不报错）"
+    }
+   ],
+   "unknown": [
+    "未观察表缓存关闭的实际效果（仅记录语句成功）"
+   ],
+   "branch_id": "15.7-FLUSH#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "FLUSH TABLES [tbl_list] WITH READ LOCK",
+   "subject": "刷新并加读锁",
+   "preconditions": [
+    "FLUSH_TABLES/RELOAD 权限；指定表时还需各表 LOCK TABLES 权限",
+    "需要 UNLOCK TABLES 释放"
+   ],
+   "setup": [
+    "USE d"
+   ],
+   "action": "FLUSH TABLES WITH READ LOCK",
+   "variations": [
+    {
+     "axis": "指定表",
+     "replace": "FLUSH TABLES t1 WITH READ LOCK",
+     "kind": "单因素"
+    },
+    {
+     "axis": "释放",
+     "replace": "UNLOCK TABLES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "与 LOCK TABLES READ 下 FLUSH TABLES",
+     "replace": "LOCK TABLES t1 READ 后 FLUSH TABLES 报 1099",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "语句成功并持锁，UNLOCK 释放",
+    "有 LOCK TABLES READ 时 FLUSH TABLES 报 1099"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/flush2.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      28,
+      29,
+      30
+     ],
+     "proves": "FLUSH TABLES WITH READ LOCK 与 FLUSH TABLES t1 WITH READ LOCK 成功且 UNLOCK TABLES 释放；LOCK TABLES t1 READ 后 FLUSH TABLES 报 1099"
+    }
+   ],
+   "unknown": [
+    "未验证全局读锁对其他会话读写的实际阻塞"
+   ],
+   "branch_id": "15.7-FLUSH#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "FLUSH TABLES [tbl_list] FOR EXPORT",
+   "subject": "导出准备与锁模式",
+   "preconditions": [
+    "InnoDB 表；FLUSH_TABLES/RELOAD、LOCK TABLES、SELECT 权限"
+   ],
+   "setup": [
+    "CREATE TABLE d.t1(a INT) ENGINE=InnoDB"
+   ],
+   "action": "FLUSH TABLES t1 FOR EXPORT",
+   "variations": [
+    {
+     "axis": "释放",
+     "replace": "UNLOCK TABLES 后恢复正常",
+     "kind": "单因素"
+    },
+    {
+     "axis": "持锁期间",
+     "replace": "FLUSH TABLES t1 FOR EXPORT 后立即 FLUSH PRIVILEGES：报 1100 Table 'user' was not locked with LOCK TABLES",
+     "kind": "边界"
+    },
+    {
+     "axis": "重复持有",
+     "replace": "未 UNLOCK 再次 FOR EXPORT（文档报错；未测）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "FOR EXPORT 成功并使会话进入 lock-tables 模式",
+    "需 UNLOCK TABLES 释放；持锁时其他需要表的操作可能报 1100"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/flush2.json",
+     "seq": [
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "FLUSH TABLES t1 FOR EXPORT 成功后未 UNLOCK 时 FLUSH PRIVILEGES 报 1100；UNLOCK TABLES 后可再次 FLUSH ... FOR EXPORT"
+    }
+   ],
+   "unknown": [
+    "未验证导出文件/表空间一致性与存储引擎不支持 FOR EXPORT 时的 ER_ILLEGAL_HA"
+   ],
+   "branch_id": "15.7-FLUSH#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "FLUSH flush_option（日志/状态/权限/主机/资源等）",
+   "subject": "各类内部缓存与日志刷新",
+   "preconditions": [
+    "相应权限：RELOAD、FLUSH_STATUS、FLUSH_OPTIMIZER_COSTS、FLUSH_USER_RESOURCES 等"
+   ],
+   "setup": [
+    "隔离实例"
+   ],
+   "action": "FLUSH STATUS",
+   "variations": [
+    {
+     "axis": "PRIVILEGES",
+     "replace": "FLUSH PRIVILEGES（无表锁时成功）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "HOSTS",
+     "replace": "FLUSH HOSTS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "ENGINE/ERROR/GENERAL/SLOW LOGS",
+     "replace": "分别执行并成功",
+     "kind": "单因素"
+    },
+    {
+     "axis": "BINARY/RELAY LOGS 与 LOGS",
+     "replace": "BINARY LOGS 成功；RELAY LOGS 成功；LOGS 成功（binlog 关闭环境）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "OPTIMIZER_COSTS",
+     "replace": "成功",
+     "kind": "单因素"
+    },
+    {
+     "axis": "USER_RESOURCES",
+     "replace": "成功",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "各选项在 8.0.22 均接受并成功",
+    "binlog 关闭时 FLUSH BINARY LOGS 仍成功"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/flush2.json",
+     "seq": [
+      10,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37
+     ],
+     "proves": "FLUSH PRIVILEGES、HOSTS、ENGINE+ERROR LOGS、LOGS、OPTIMIZER_COSTS、USER_RESOURCES、BINARY LOGS、RELAY LOGS 均成功"
+    }
+   ],
+   "unknown": [
+    "未验证刷新对缓存/日志文件的实际效果",
+    "各选项权限不足时的错误码未测",
+    "action=FLUSH STATUS 未在引用步骤中执行，引用覆盖其他 FLUSH 选项；R1 绑定复核建议保持仅观察。"
+   ],
+   "branch_id": "15.7-FLUSH#B4",
+   "citation": "observed",
+   "binding_review": {
+    "classification": "misbound",
+    "citation": "observed",
+    "basis": "action=FLUSH STATUS 未在引用步骤中执行，引用覆盖其他 FLUSH 选项；R1 绑定复核建议保持仅观察。",
+    "reviewed": "2026-12-16"
+   }
+  },
+  {
+   "form": "FLUSH 多选项 / NO_WRITE_TO_BINLOG / LOCAL",
+   "subject": "组合写法",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "USE d"
+   ],
+   "action": "FLUSH STATUS, PRIVILEGES",
+   "variations": [
+    {
+     "axis": "多个日志选项",
+     "replace": "FLUSH ENGINE LOGS, ERROR LOGS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "前缀",
+     "replace": "FLUSH NO_WRITE_TO_BINLOG STATUS / FLUSH LOCAL STATUS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "TABLES 与其他选项混用",
+     "replace": "FLUSH TABLES, STATUS 报 1064",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "多 flush_option 可组合",
+    "TABLES 形式不能与逗号其他选项混用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/flush2.json",
+     "seq": [
+      11,
+      12,
+      13,
+      32,
+      38
+     ],
+     "proves": "FLUSH STATUS, PRIVILEGES 与 FLUSH ENGINE LOGS, ERROR LOGS 成功；NO_WRITE_TO_BINLOG/LOCAL 前缀可用；FLUSH TABLES, STATUS 报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-FLUSH#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "FLUSH 语法/版本错误",
+   "subject": "不可用选项",
+   "preconditions": [
+    "MySQL 8.0.22"
+   ],
+   "setup": [],
+   "action": "FLUSH QUERY CACHE",
+   "variations": [
+    {
+     "axis": "QUERY CACHE",
+     "replace": "8.0 已移除 Query Cache，报 1064",
+     "kind": "版本边界"
+    },
+    {
+     "axis": "未知选项",
+     "replace": "FLUSH unknown_option（1064）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不存在通道",
+     "replace": "FLUSH RELAY LOGS FOR CHANNEL 'chan1'（3074）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "1064/3074"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/flush2.json",
+     "seq": [
+      39,
+      40,
+      41
+     ],
+     "proves": "FLUSH QUERY CACHE 与未知选项报 1064；FOR CHANNEL 不存在报 3074"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-FLUSH#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "FLUSH 隐式提交与存储程序限制",
+   "subject": "事务与上下文",
+   "preconditions": [
+    "存储过程/函数/触发器",
+    "活动事务"
+   ],
+   "setup": [
+    "CREATE TABLE d.tc(a INT)"
+   ],
+   "action": "START TRANSACTION; INSERT; FLUSH TABLES; ROLLBACK",
+   "variations": [
+    {
+     "axis": "隐式提交",
+     "replace": "FLUSH TABLES 后 ROLLBACK，插入行仍存在（count=1）",
+     "kind": "边界"
+    },
+    {
+     "axis": "存储过程",
+     "replace": "CREATE PROCEDURE ... FLUSH STATUS 并 CALL 成功",
+     "kind": "单因素"
+    },
+    {
+     "axis": "存储函数/触发器",
+     "replace": "文档禁止，未执行",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "隐式提交使事务写入保留",
+    "存储过程可用 FLUSH，函数/触发器不可用（文档）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/flush2.json",
+     "seq": [
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+     ],
+     "proves": "事务内 FLUSH TABLES 后 ROLLBACK，tc 仍剩 1 行，证明隐式提交；含 FLUSH STATUS 的存储过程创建并 CALL 成功"
+    }
+   ],
+   "unknown": [
+    "未在存储函数/触发器内验证禁止（文档）"
+   ],
+   "branch_id": "15.7-FLUSH#B7",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "表选项",
+   "normal": [
+    "FLUSH TABLES",
+    "FLUSH TABLES t",
+    "FLUSH TABLE t",
+    "多表"
+   ],
+   "boundary": [
+    "WITH READ LOCK",
+    "FOR EXPORT",
+    "不存在的表名"
+   ],
+   "abnormal": [
+    "LOCK TABLES READ 下 FLUSH TABLES（1099）",
+    "FOR EXPORT 持锁期间操作其他表（1100）"
+   ],
+   "note": "TABLE/TABLES 等价；不存在的表名不报错"
+  },
+  {
+   "axis": "flush_option",
+   "normal": [
+    "STATUS",
+    "PRIVILEGES",
+    "HOSTS",
+    "LOGS 系列",
+    "BINARY/RELAY LOGS",
+    "OPTIMIZER_COSTS",
+    "USER_RESOURCES"
+   ],
+   "boundary": [
+    "RELAY LOGS FOR CHANNEL",
+    "多选项逗号组合"
+   ],
+   "abnormal": [
+    "QUERY CACHE（1064，8.0 已移除）",
+    "未知选项（1064）",
+    "渠道不存在（3074）"
+   ],
+   "note": "binlog 关闭时 BINARY LOGS 仍成功"
+  },
+  {
+   "axis": "binlog 抑制前缀",
+   "normal": [
+    "无",
+    "NO_WRITE_TO_BINLOG",
+    "LOCAL"
+   ],
+   "boundary": [
+    "与 TABLES 组合"
+   ],
+   "abnormal": [
+    "TABLES 与其他选项混用（1064）"
+   ],
+   "note": "LOCAL 与 NO_WRITE_TO_BINLOG 等价"
+  },
+  {
+   "axis": "锁/事务",
+   "normal": [
+    "无活动锁"
+   ],
+   "boundary": [
+    "WITH READ LOCK",
+    "FOR EXPORT",
+    "活动事务（隐式提交）"
+   ],
+   "abnormal": [
+    "LOCK TABLES READ 下 FLUSH（1099）",
+    "FOR EXPORT 持锁时 FLUSH PRIVILEGES（1100）"
+   ],
+   "note": "FOR EXPORT 使会话进入 lock-tables 模式"
+  },
+  {
+   "axis": "上下文/权限",
+   "normal": [
+    "root"
+   ],
+   "boundary": [
+    "存储过程允许",
+    "存储函数/触发器禁止"
+   ],
+   "abnormal": [
+    "权限不足（未测）",
+    "read_only 下部分 FLUSH 仍写入 binlog（文档）"
+   ],
+   "note": "各选项权限要求不同"
+  },
+  {
+   "axis": "版本",
+   "normal": [
+    "8.0.22 可用选项"
+   ],
+   "boundary": [
+    "FLUSH HOSTS 自 8.0.23 弃用（8.0.22 尚无弃用警告）"
+   ],
+   "abnormal": [
+    "FLUSH QUERY CACHE 在 8.0 已移除（1064）"
+   ],
+   "note": "Query Cache 自 8.0 移除"
+  }
+ ],
+ "combinable": [
+  "可与 UNLOCK TABLES、LOCK TABLES、START TRANSACTION、mysqladmin flush-*、SIGHUP/SIGUSR1 交互",
+  "与 binlog/复制通道、Performance Schema host_cache、general/slow/error log 配置交互",
+  "FLUSH 语句可在存储过程内执行"
+ ],
+ "exclusive": [
+  "TABLES 形式不能与其他 flush_option 用逗号混用",
+  "FLUSH TABLES 不允许在活动 LOCK TABLES ... READ 下执行（应改用 FLUSH TABLES ... WITH READ LOCK）",
+  "FLUSH 不能在存储函数或触发器内执行",
+  "FLUSH QUERY CACHE 在 8.0 不存在"
+ ],
+ "version_limits": [
+  "8.0.22 实测所有列出 flush_option 与表形式均可用（FLUSH QUERY CACHE 例外：1064）",
+  "Query Cache 自 MySQL 8.0 移除，FLUSH QUERY CACHE 在 8.0.22 报 1064",
+  "FLUSH HOSTS 自 8.0.23 弃用；8.0.22 仍正常可用",
+  "FLUSH 对 read_only 的影响：FLUSH STATUS 总写 binlog（文档）；本批 binlog 关闭未验证"
+ ],
+ "exclusions": [
+  {
+   "feature": "FLUSH QUERY CACHE（Query Cache 整体）",
+   "introduced": "8.0.0 已移除（不存在于 8.0）",
+   "source": "flush.html",
+   "note": "8.0.22 实测 FLUSH QUERY CACHE 报 1064；Query Cache 在 MySQL 8.0 被移除"
+  },
+  {
+   "feature": "FLUSH HOSTS 弃用（建议 TRUNCATE performance_schema.host_cache）",
+   "introduced": "8.0.23 弃用",
+   "source": "flush.html",
+   "note": "8.0.22 仍为正常可用语法；弃用警告出现在 8.0.23+"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/flush2.json",
+   "work/evidence/G1/admin.json"
+  ],
+  "notes": "干净环境复测所有表/日志/状态/权限/资源 flush_option、锁交互、隐式提交、存储过程、错误与版本边界；未验证权限不足、read_only、存储函数/触发器禁止、实际缓存效果"
+ },
+ "omissions": [
+  "未验证各 flush_option 需要权限时的错误",
+  "未测 read_only/super_read_only 下 FLUSH 行为",
+  "未在存储函数/触发器中验证禁止",
+  "未观察缓存/日志文件的实际刷新效果",
+  "未验证 WITH READ LOCK 对其他会话的阻塞"
+ ],
+ "next": [
+  "用受限账户验证各选项权限错误码",
+  "在存储函数/触发器中尝试 FLUSH（预期语法/运行时限制）",
+  "验证 binlog 启用时 FLUSH BINARY LOGS/LOGS 与 FOR CHANNEL",
+  "用另外会话验证 WITH READ LOCK 阻塞"
+ ],
+ "notes_for_integrator": "①probe 自动书签会把前一步的 FOR EXPORT 锁保留到后续步骤：FLUSH TABLES t1 FOR EXPORT 未 UNLOCK 时 FLUSH PRIVILEGES 报 1100，这是真实锁模式；②FLUSH TABLES, STATUS 1064（TABLES 必须唯一选项）；③8.0 已移除 Query Cache，FLUSH QUERY CACHE 1064；④FLUSH 隐式提交（实测 ROLLBACK 后插入仍在）；⑤FLUSH HOSTS 在 8.0.22 无弃用警告（8.0.23 起弃用）。",
+ "card": {
+  "form": "FLUSH [NO_WRITE_TO_BINLOG | LOCAL] { flush_option [, flush_option] ... | TABLE|TABLES [tbl_name ...] [WITH READ LOCK] [FOR EXPORT] }",
+  "aliases": "-",
+  "axes": "表选项=TABLES|指定表|多表|TABLE 同义词|WITH READ LOCK|FOR EXPORT；flush_option=STATUS|PRIVILEGES|HOSTS|日志系列|OPTIMIZER_COSTS|USER_RESOURCES；前缀=无|NO_WRITE_TO_BINLOG|LOCAL；组合=单选项|多选项|TABLES 与其他混用；锁事务=无锁|活动 LOCK TABLES|活动事务|FOR EXPORT 持锁；版本=8.0.22|QUERY CACHE 移除|HOSTS 弃用",
+  "variants": "把表选项在 TABLES/指定表/多表/TABLE/WITH READ LOCK/FOR EXPORT 间切换观察成功与需 UNLOCK；把 flush_option 换成 STATUS/PRIVILEGES/HOSTS/各 LOGS/OPTIMIZER_COSTS/USER_RESOURCES；加 NO_WRITE_TO_BINLOG/LOCAL；用 TABLES, STATUS 观察 1064；在活动事务中 FLUSH 后 ROLLBACK 观察隐式提交；在存储过程内 FLUSH STATUS；用 QUERY CACHE 验证 8.0 移除",
+  "check": "语句成功/错误码 1064/1099/1100/3074、FLUSH 后锁状态与 UNLOCK、隐式提交、存储过程可用性、binlog/日志/缓存效果",
+  "limits": "TABLES 不能与其他选项混用；活动 LOCK TABLES READ 下 FLUSH TABLES 1099；FOR EXPORT 需 UNLOCK；FLUSH QUERY CACHE 不存在；不能在存储函数/触发器用；各选项权限不同"
+ }
+}

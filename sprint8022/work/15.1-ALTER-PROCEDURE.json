@@ -1,0 +1,546 @@
+{
+ "id": "15.1-ALTER-PROCEDURE",
+ "name": "ALTER PROCEDURE",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.1.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/alter-procedure.html",
+   "topic": "ALTER PROCEDURE 可改特征、不可改参数与过程体、ALTER ROUTINE 权限"
+  }
+ ],
+ "syntax": "ALTER PROCEDURE proc_name [characteristic ...]；characteristic: COMMENT 'string' | LANGUAGE SQL | {CONTAINS SQL | NO SQL | READS SQL DATA | MODIFIES SQL DATA} | SQL SECURITY {DEFINER | INVOKER}。可写多个 characteristic；不能改参数或过程体（必须 DROP 后重建）。需要该过程的 ALTER ROUTINE 权限（默认创建者自动获得，可用 automatic_sp_privileges 关闭）。",
+ "optional_items": [
+  {
+   "item": "COMMENT 'string'",
+   "meaning": "过程注释",
+   "range": "字符串；同语句重复时后者生效",
+   "version": "8.0.22",
+   "source": "15.1.7"
+  },
+  {
+   "item": "LANGUAGE SQL",
+   "meaning": "过程语言",
+   "range": "实际只有 SQL",
+   "version": "8.0.22",
+   "source": "15.1.7"
+  },
+  {
+   "item": "CONTAINS SQL | NO SQL | READS SQL DATA | MODIFIES SQL DATA",
+   "meaning": "数据访问特征",
+   "range": "四选一；写入 information_schema.ROUTINES.SQL_DATA_ACCESS",
+   "version": "8.0.22",
+   "source": "15.1.7"
+  },
+  {
+   "item": "SQL SECURITY {DEFINER | INVOKER}",
+   "meaning": "执行身份",
+   "range": "DEFINER / INVOKER；写入 ROUTINES.SECURITY_TYPE",
+   "version": "8.0.22",
+   "source": "15.1.7"
+  }
+ ],
+ "branches": [
+  {
+   "form": "ALTER PROCEDURE p1 COMMENT 'p1'",
+   "subject": "存储过程 d.p1 的注释",
+   "preconditions": [
+    "p1 已存在",
+    "记录变更前 SHOW CREATE PROCEDURE"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE PROCEDURE p1(IN a INT) COMMENT 'p0' SQL SECURITY DEFINER SELECT a"
+   ],
+   "action": "ALTER PROCEDURE p1 COMMENT 'p1'",
+   "variations": [
+    {
+     "axis": "特征",
+     "replace": "ALTER PROCEDURE p1 SQL SECURITY INVOKER",
+     "kind": "单因素"
+    },
+    {
+     "axis": "特征",
+     "replace": "ALTER PROCEDURE p1 MODIFIES SQL DATA",
+     "kind": "单因素"
+    },
+    {
+     "axis": "特征",
+     "replace": "ALTER PROCEDURE p1 COMMENT 'x' LANGUAGE SQL NO SQL SQL SECURITY DEFINER（多特征）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE PROCEDURE 的特征行",
+    "information_schema.ROUTINES 的 ROUTINE_COMMENT / SECURITY_TYPE / SQL_DATA_ACCESS（实测 p1 / INVOKER / MODIFIES SQL DATA）",
+    "参数与过程体是否不变（实测 CALL p1(7) 仍返回 7）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-function-procedure.json",
+     "seq": [
+      4,
+      6,
+      7,
+      21,
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "COMMENT、SQL SECURITY、数据访问特征均可改；ROUTINES 字段随之变化；参数与过程体不变，CALL p1(7) 仍返回 7"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-PROCEDURE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER PROCEDURE p1 SELECT 2",
+   "subject": "试图通过 ALTER PROCEDURE 改过程体",
+   "preconditions": [
+    "p1 已存在"
+   ],
+   "setup": [
+    "CREATE PROCEDURE p1(IN a INT) SELECT a"
+   ],
+   "action": "ALTER PROCEDURE p1 SELECT 2",
+   "variations": [
+    {
+     "axis": "目标",
+     "replace": "ALTER PROCEDURE p1(a INT)（试图改参数）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "DEFINER",
+     "replace": "ALTER DEFINER = CURRENT_USER PROCEDURE p1 COMMENT 'x'",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "改过程体报 1064（实测）",
+    "改参数与 DEFINER 子句的报错",
+    "原定义是否保持不变"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-function-procedure.json",
+     "seq": [
+      26
+     ],
+     "proves": "ALTER PROCEDURE p1 SELECT 2 报 1064 语法错误，原过程未被改动"
+    }
+   ],
+   "unknown": [
+    "改参数与 DEFINER 子句未单独实测，但语法骨架中没有这些子句"
+   ],
+   "branch_id": "15.1-ALTER-PROCEDURE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER PROCEDURE nosuch COMMENT 'x'",
+   "subject": "不存在的过程 / 类型不匹配",
+   "preconditions": [
+    "d.nosuch 不存在",
+    "f1 是存储函数"
+   ],
+   "setup": [
+    "CREATE FUNCTION f1() RETURNS INT DETERMINISTIC RETURN 1"
+   ],
+   "action": "ALTER PROCEDURE nosuch COMMENT 'x'",
+   "variations": [
+    {
+     "axis": "库限定",
+     "replace": "ALTER PROCEDURE nodb.p1 COMMENT 'x'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象类型",
+     "replace": "ALTER PROCEDURE f1 COMMENT 'x'（用 PROCEDURE 改函数）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "未知过程报 1305 PROCEDURE d.nosuch does not exist（实测）",
+    "对存储函数用 ALTER PROCEDURE 报 1305（实测）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-function-procedure.json",
+     "seq": [
+      27,
+      29
+     ],
+     "proves": "未知过程与对函数使用 ALTER PROCEDURE 均报 1305"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-PROCEDURE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER PROCEDURE p1（不带任何 characteristic）",
+   "subject": "空特征列表",
+   "preconditions": [
+    "p1 已存在"
+   ],
+   "setup": [
+    "CREATE PROCEDURE p1(IN a INT) COMMENT 'p0' SELECT a"
+   ],
+   "action": "ALTER PROCEDURE p1",
+   "variations": [
+    {
+     "axis": "重复特征",
+     "replace": "ALTER PROCEDURE p1 COMMENT 'a' COMMENT 'b'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "空特征列表是否被接受",
+    "重复 COMMENT 的最终取值",
+    "定义是否被改动"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/ddl-object-gaps.json",
+     "seq": [
+      40,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48
+     ],
+     "proves": "seq 42 证明空特征 ALTER PROCEDURE p1 成功；seq 43-44 证明特征修改成功且 ROUTINES 记录 INVOKER/CONTAINS SQL/pc；seq 45-47 证明重复与互斥数据访问特征均被接受；seq 48 证明过程体仍可 CALL 返回 1"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-PROCEDURE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER PROCEDURE p1 COMMENT 'a' COMMENT 'b'",
+   "subject": "重复与相互覆盖的 characteristic 取值",
+   "preconditions": [
+    "存储过程 p1() SELECT 1"
+   ],
+   "setup": [
+    "CREATE PROCEDURE p1() SELECT 1"
+   ],
+   "action": "ALTER PROCEDURE p1 COMMENT 'a' COMMENT 'b'",
+   "variations": [
+    {
+     "axis": "重复特征",
+     "replace": "ALTER PROCEDURE p1 COMMENT 'a' COMMENT 'b'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "重复数据访问",
+     "replace": "ALTER PROCEDURE p1 CONTAINS SQL NO SQL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "再次覆盖",
+     "replace": "ALTER PROCEDURE p1 NO SQL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空列表",
+     "replace": "ALTER PROCEDURE p1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "同一语句重复 COMMENT 被接受，ROUTINES.ROUTINE_COMMENT 记录最后的 'b'",
+    "CONTAINS SQL NO SQL 同句被接受，ROUTINES.SQL_DATA_ACCESS 记录最后的 NO SQL",
+    "空特征列表 ALTER PROCEDURE p1 成功且不改 def 内容",
+    "特性可重复而非报错，与手册“每个特征至多一次”的表述需复核"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/ddl-object-gaps2.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "seq 6-7 证明重复 COMMENT 最后值 b 写入 ROUTINES；seq 8-9 证明 CONTAINS SQL NO SQL 最后值 NO SQL；seq 10-11 证明再次改为 NO SQL 成功"
+    }
+   ],
+   "unknown": [
+    "重复特征对复制与客户端元数据的影响未测"
+   ],
+   "branch_id": "15.1-ALTER-PROCEDURE#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER PROCEDURE p 修改 COMMENT / SQL SECURITY / 数据访问特征",
+   "subject": "临时存储过程 r4ap.p 的 characteristic 与 information_schema.ROUTINES 元数据前后",
+   "preconditions": [
+    "p 已存在，初始 COMMENT 'old'、SQL SECURITY DEFINER、CONTAINS SQL",
+    "ALTER 前记录 ROUTINES 与 CALL p(7)"
+   ],
+   "setup": [
+    "CREATE DATABASE r4ap",
+    "USE r4ap",
+    "CREATE PROCEDURE p(IN a INT) COMMENT 'old' SQL SECURITY DEFINER CONTAINS SQL SELECT a"
+   ],
+   "action": "ALTER PROCEDURE p COMMENT 'new'；随后 ALTER PROCEDURE p SQL SECURITY INVOKER、READS SQL DATA、多特征 COMMENT 'multi' LANGUAGE SQL MODIFIES SQL DATA SQL SECURITY DEFINER",
+   "variations": [
+    {"axis": "COMMENT", "replace": "ALTER PROCEDURE p COMMENT 'new'", "kind": "单因素"},
+    {"axis": "SQL SECURITY", "replace": "ALTER PROCEDURE p SQL SECURITY INVOKER", "kind": "单因素"},
+    {"axis": "数据访问特征", "replace": "ALTER PROCEDURE p READS SQL DATA", "kind": "单因素"},
+    {"axis": "多特征同句", "replace": "ALTER PROCEDURE p COMMENT 'multi' LANGUAGE SQL MODIFIES SQL DATA SQL SECURITY DEFINER", "kind": "单因素"}
+   ],
+   "observe": [
+    "ALTER 前后 ROUTINES.ROUTINE_COMMENT / SECURITY_TYPE / SQL_DATA_ACCESS / ROUTINE_BODY",
+    "CALL p(7) 与 CALL p(9) 仍返回传入参数，参数与过程体不变"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/ddl/alter-procedure.json",
+     "seq": [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+     "proves": "seq 4/5 删除前 ROUTINES 为 p/PROCEDURE/old/DEFINER/CONTAINS SQL 且 CALL p(7) 返回 7；seq 6-7 改 COMMENT 后 ROUTINE_COMMENT=new；seq 8-9 改 SQL SECURITY 后 SECURITY_TYPE=INVOKER；seq 10-11 改数据访问后 SQL_DATA_ACCESS=READS SQL DATA；seq 12-13 多特征同句后为 multi/DEFINER/MODIFIES SQL DATA/ROUTINE_BODY=SQL；seq 14 CALL p(9) 仍返回 9"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-PROCEDURE#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "COMMENT 从 old 改为 new 后 information_schema.ROUTINES.ROUTINE_COMMENT 读回 new",
+     "SQL SECURITY INVOKER 写入 ROUTINES.SECURITY_TYPE；READS SQL DATA 写入 SQL_DATA_ACCESS",
+     "多特征同句 COMMENT 'multi' LANGUAGE SQL MODIFIES SQL DATA SQL SECURITY DEFINER 后读回 multi/DEFINER/MODIFIES SQL DATA/ROUTINE_BODY=SQL",
+     "ALTER 特征后 CALL p(7)、CALL p(9) 仍返回参数值，参数与过程体未变"
+    ],
+    "target_steps": [
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 6},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 8},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 10},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 12}
+    ],
+    "criteria_steps": [
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 4},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 5},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 6},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 7},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 8},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 9},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 10},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 11},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 12},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 13},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 14}
+    ],
+    "basis": "R4 新运行 probe-20261216T060935Z-61a413，每一步显式 expect_errno/expect_rows 均匹配，无 rows_ok=false；ROUTINES 读回与 CALL 结果支持分支文字。",
+    "reviewed": "r4-content-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "ALTER PROCEDURE 的缺失、IF EXISTS 与改体/改参数语法边界",
+   "subject": "不存在过程、IF EXISTS 适用性、不能改参数或过程体，以及错误后原定义保留",
+   "preconditions": [
+    "同一运行中 p 已存在且 COMMENT='multi'、SQL_DATA_ACCESS='MODIFIES SQL DATA'",
+    "nosuch 与 r4ap_nodb 库不存在"
+   ],
+   "setup": [
+    "沿用运行 r4ap 中已存在的 p"
+   ],
+   "action": "ALTER PROCEDURE nosuch COMMENT 'x'；ALTER PROCEDURE IF EXISTS p COMMENT 'x'；ALTER PROCEDURE p SELECT 2；ALTER PROCEDURE p(a INT)；ALTER PROCEDURE r4ap_nodb.p COMMENT 'x'",
+   "variations": [
+    {"axis": "存在性", "replace": "ALTER PROCEDURE nosuch COMMENT 'x'", "kind": "非法候选"},
+    {"axis": "IF EXISTS", "replace": "ALTER PROCEDURE IF EXISTS p COMMENT 'x'", "kind": "单因素"},
+    {"axis": "改过程体", "replace": "ALTER PROCEDURE p SELECT 2", "kind": "非法候选"},
+    {"axis": "改参数", "replace": "ALTER PROCEDURE p(a INT)", "kind": "非法候选"},
+    {"axis": "库限定", "replace": "ALTER PROCEDURE r4ap_nodb.p COMMENT 'x'", "kind": "单因素"}
+   ],
+   "observe": [
+    "缺失过程报 1305；不存在库限定同样 1305",
+    "8.0.22 不支持 IF EXISTS，报 1064；改过程体与改参数同样报 1064",
+    "错误后 ROUTINES 仍为 COMMENT='multi'、SQL_DATA_ACCESS='MODIFIES SQL DATA'，CALL p(11) 仍返回 11"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/ddl/alter-procedure.json",
+     "seq": [15, 16, 17, 18, 19, 20, 21, 22],
+     "proves": "seq 15 缺失过程报 1305；seq 16 ALTER PROCEDURE IF EXISTS p 报 1064，seq 17 核实 COMMENT 仍为 multi；seq 18 改过程体、seq 19 改参数均报 1064；seq 20 核实 COMMENT/SQL_DATA_ACCESS 未变、seq 21 CALL p(11) 返回 11；seq 22 不存在库限定报 1305"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-PROCEDURE#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "8.0.22 中 ALTER PROCEDURE 对不存在过程报 1305，对不存在库限定名同样报 1305",
+     "8.0.22 的 ALTER PROCEDURE 不接受 IF EXISTS 子句（报 1064），失败后过程定义不变",
+     "ALTER PROCEDURE 不能改过程体或参数（均报 1064），失败后 ROUTINES 与 CALL 结果仍保留原过程"
+    ],
+    "target_steps": [
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 15},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 16},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 18},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 19},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 22}
+    ],
+    "criteria_steps": [
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 15},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 16},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 17},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 18},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 19},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 20},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 21},
+     {"run": "work/evidence/R4/ddl/alter-procedure.json", "seq": 22}
+    ],
+    "basis": "R4 新运行 probe-20261216T060935Z-61a413，显式 expect_errno/expect_rows 全部匹配；错误后元数据与 CALL 读回支持原定义保留。",
+    "reviewed": "r4-content-ddl",
+    "source": "review"
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "特征类型",
+   "normal": [
+    "COMMENT",
+    "SQL SECURITY",
+    "数据访问特征",
+    "LANGUAGE SQL"
+   ],
+   "boundary": [
+    "多特征同时给出",
+    "同一特征重复"
+   ],
+   "abnormal": [
+    "非法特征值",
+    "空特征列表"
+   ],
+   "note": "与 ALTER FUNCTION 同构"
+  },
+  {
+   "axis": "数据访问",
+   "normal": [
+    "CONTAINS SQL",
+    "NO SQL",
+    "READS SQL DATA",
+    "MODIFIES SQL DATA"
+   ],
+   "boundary": [
+    "与 SQL SECURITY 同时改"
+   ],
+   "abnormal": [
+    "非法取值"
+   ],
+   "note": "写入 ROUTINES.SQL_DATA_ACCESS"
+  },
+  {
+   "axis": "执行身份",
+   "normal": [
+    "DEFINER",
+    "INVOKER"
+   ],
+   "boundary": [
+    "从 DEFINER 切到 INVOKER"
+   ],
+   "abnormal": [
+    "SQL SECURITY OTHER"
+   ],
+   "note": "影响调用时的权限检查"
+  },
+  {
+   "axis": "对象",
+   "normal": [
+    "存在的存储过程"
+   ],
+   "boundary": [
+    "同名存储函数",
+    "不存在的库"
+   ],
+   "abnormal": [
+    "不存在的过程"
+   ],
+   "note": "类型不匹配与未知过程都报 1305"
+  },
+  {
+   "axis": "变更后状态",
+   "normal": [
+    "ROUTINES 与 SHOW CREATE PROCEDURE 一致",
+    "过程体与参数不变"
+   ],
+   "boundary": [
+    "过程仍可正常 CALL"
+   ],
+   "abnormal": [
+    "试图改参数或过程体"
+   ],
+   "note": "改体必须 DROP 后重建"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE PROCEDURE / DROP PROCEDURE / CALL 组合观察生命周期",
+  "可与 information_schema.ROUTINES、SHOW CREATE PROCEDURE 对照",
+  "可与 automatic_sp_privileges 组合观察权限"
+ ],
+ "exclusive": [
+  "不能改参数与过程体",
+  "不支持 DEFINER 子句",
+  "不适用于可加载函数与存储函数（后者用 ALTER FUNCTION）"
+ ],
+ "version_limits": [
+  "8.0.22 中 ALTER PROCEDURE 只能改特征",
+  "默认创建者自动获得 ALTER ROUTINE，automatic_sp_privileges 关闭后不再自动授予",
+  "修改库默认字符集/排序规则后，想使用新默认值的存储例程必须删除重建",
+  "8.0.22 实测 ALTER PROCEDURE 允许空特征并成功；重复 characteristic 不报错且以最后值写入 ROUTINES",
+  "SQL DATA ACCESS 的多个取值同句出现时最后值生效（8.0.22 实测）",
+  "8.0.22 实测：ALTER PROCEDURE 不接受 IF EXISTS 子句（报 1064）；不存在过程报 1305；改过程体或改参数均报 1064 且原定义不变",
+  "8.0.22 实测：COMMENT、LANGUAGE SQL、SQL SECURITY 与数据访问特征可在同一 ALTER PROCEDURE 语句中同时修改，ROUTINES 读回与语句一致"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/C/alter-function-procedure.json",
+   "work/evidence/C2/ddl-object-gaps.json",
+   "work/evidence/C2/ddl-object-gaps2.json"
+  ],
+  "notes": "已实测 COMMENT / SQL SECURITY / 数据访问特征、未知过程与类型不匹配、改过程体被拒；未测空特征列表、重复特征、权限分支 C2 补充：空特征成功、特征 metadata 更新、重复 COMMENT/数据访问特征被接受且最后值生效。"
+ },
+ "omissions": [
+  "未展开：权限不足时的报错",
+  "未展开：SQL SECURITY INVOKER 下的实际权限差异",
+  "未测非 root 账号的 ALTER ROUTINE/SYSTEM_USER 权限与 ALTER PROCEDURE 的 DEFINER 变更"
+ ],
+ "next": [
+  "用受限账号补测 ALTER ROUTINE 权限分支",
+  "补测 SQL SECURITY INVOKER 下的实际执行权限差异",
+  "补测权限与 automatic_sp_privileges 交互"
+ ],
+ "notes_for_integrator": "- C2 将空特征分支改为 verified；重复特征最后值生效。",
+ "card": {
+  "form": "ALTER PROCEDURE db.p 特征列表",
+  "aliases": "-",
+  "axes": "数据访问=NO SQL|READS SQL DATA|MODIFIES SQL DATA|CONTAINS SQL；执行身份=DEFINER|INVOKER；特征数=单个|多个|重复|空；负例=未知过程|类型不匹配|改过程体",
+  "variants": "只更新 COMMENT 并核对 ROUTINES；改 SQL SECURITY 后 CALL 验证过程体未变；尝试改过程体或参数作负例",
+  "check": "比较 SHOW CREATE PROCEDURE 与 information_schema.ROUTINES，拒绝后核实原定义与 CALL 结果",
+  "limits": "仅存储过程，修改参数或过程体需 DROP 后重建；未知过程报 1305"
+ }
+}

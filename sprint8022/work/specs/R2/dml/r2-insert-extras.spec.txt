@@ -1,0 +1,26 @@
+{
+ "label": "R2 DML review: 15.2-INSERT#B1 partial column insert, #B5 generated column DEFAULT/3105, #B6 partition insert",
+ "session": ["CREATE DATABASE d", "USE d"],
+ "steps": [
+  {"label": "b1-create-t", "sql": "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, v INT NOT NULL DEFAULT 7, s VARCHAR(10) DEFAULT 'x', KEY k(v)) ENGINE=InnoDB"},
+  {"label": "b1-target-insert", "sql": "INSERT INTO t(v) VALUES (1)", "expect_errno": 0},
+  {"label": "b1-readback", "sql": "SELECT id, v, s FROM t ORDER BY id", "expect_rows": [[1, 1, "x"]]},
+  {"label": "b1-last-insert-id", "sql": "SELECT LAST_INSERT_ID()", "expect_rows": [[1]]},
+  {"label": "b1-column-count", "sql": "INSERT INTO t(v) VALUES (1,2)", "expect_errno": 1136},
+  {"label": "b5-create-g", "sql": "CREATE TABLE g(id INT PRIMARY KEY, v INT, gc INT AS (v*2) STORED) ENGINE=InnoDB"},
+  {"label": "b5-target-insert-default", "sql": "INSERT INTO g(id,v,gc) VALUES (1, 5, DEFAULT)", "expect_errno": 0},
+  {"label": "b5-readback", "sql": "SELECT id, v, gc FROM g ORDER BY id", "expect_rows": [[1, 5, 10]]},
+  {"label": "b5-omit-generated", "sql": "INSERT INTO g(id,v) VALUES (2, 6)", "expect_errno": 0},
+  {"label": "b5-nondefault-gc", "sql": "INSERT INTO g(id,v,gc) VALUES (3, 7, 99)", "expect_errno": 3105},
+  {"label": "b5-ignore-nondefault-gc", "sql": "INSERT IGNORE INTO g(id,v,gc) VALUES (4, 8, 99)", "expect_errno": 3105},
+  {"label": "b6-create-pt", "sql": "CREATE TABLE pt(id INT, v INT) ENGINE=InnoDB PARTITION BY RANGE(id) (PARTITION p0 VALUES LESS THAN (3), PARTITION p1 VALUES LESS THAN (6))"},
+  {"label": "b6-target-insert-partition", "sql": "INSERT INTO pt PARTITION (p0) VALUES (1, 1)", "expect_errno": 0},
+  {"label": "b6-readback", "sql": "SELECT id, v FROM pt ORDER BY id", "expect_rows": [[1, 1]]},
+  {"label": "b6-nonmatching-partition", "sql": "INSERT INTO pt PARTITION (p0) VALUES (5, 5)", "expect_errno": 1748},
+  {"label": "b6-readback-after-error", "sql": "SELECT id, v FROM pt ORDER BY id", "expect_rows": [[1, 1]]},
+  {"label": "b6-ignore-nonmatching", "sql": "INSERT IGNORE INTO pt PARTITION (p0) VALUES (5, 5)", "expect_errno": 0},
+  {"label": "b6-readback-after-ignore", "sql": "SELECT id, v FROM pt ORDER BY id", "expect_rows": [[1, 1]]},
+  {"label": "b6-ignore-mixed", "sql": "INSERT IGNORE INTO pt PARTITION (p0) VALUES (5, 5), (2, 2)", "expect_errno": 0},
+  {"label": "b6-readback-after-ignore-mixed", "sql": "SELECT id, v FROM pt ORDER BY id", "expect_rows": [[1, 1], [2, 2]]}
+ ]
+}

@@ -1,0 +1,16 @@
+{
+  "label": "R3 MULTIPOLYGON 变化形态：成员分离/重叠/重复/嵌套对 ST_IsValid、ST_Validate、ST_IsSimple、ST_Area 的影响与嵌套负例",
+  "session": ["CREATE DATABASE d", "USE d"],
+  "steps": [
+    {"label": "create_table", "sql": "CREATE TABLE mpoly_rel(id INT AUTO_INCREMENT PRIMARY KEY, g MULTIPOLYGON) ENGINE=InnoDB", "expect_errno": 0},
+    {"label": "insert_disjoint", "sql": "INSERT INTO mpoly_rel(g) VALUES (ST_GeomFromText('MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((3 0,5 0,5 2,3 2,3 0)))'))", "expect_errno": 0},
+    {"label": "insert_overlap", "sql": "INSERT INTO mpoly_rel(g) VALUES (ST_GeomFromText('MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((1 1,3 1,3 3,1 3,1 1)))'))", "expect_errno": 0},
+    {"label": "insert_duplicate", "sql": "INSERT INTO mpoly_rel(g) VALUES (ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 0)),((0 0,1 0,1 1,0 0)))'))", "expect_errno": 0},
+    {"label": "insert_nested", "sql": "INSERT INTO mpoly_rel(g) VALUES (ST_GeomFromText('MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0)),((2 2,4 2,4 4,2 4,2 2)))'))", "expect_errno": 0},
+    {"label": "read_validity", "sql": "SELECT id, ST_IsSimple(g), ST_IsValid(g), ST_Validate(g) IS NULL, ST_Area(g) FROM mpoly_rel ORDER BY id", "expect_rows": [[1, 1, 1, 0, 8.0], [2, 1, 0, 1, 8.0], [3, 1, 0, 1, 1.0], [4, 1, 0, 1, 104.0]]},
+    {"label": "validate_returns_geometry", "sql": "SELECT ST_AsText(ST_Validate(g)) FROM mpoly_rel WHERE id=1", "expect_rows": [["MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((3 0,5 0,5 2,3 2,3 0)))"]]},
+    {"label": "reject_mixed_member", "sql": "SELECT ST_AsText(ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 0)), LINESTRING(0 0,1 1))'))", "expect_errno": 3037},
+    {"label": "reject_single_paren", "sql": "SELECT ST_AsText(ST_GeomFromText('MULTIPOLYGON((0 0,1 0,1 1,0 0))'))", "expect_errno": 3037},
+    {"label": "duplicate_invalid_scalar", "sql": "SELECT ST_IsValid(ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 0)),((0 0,1 0,1 1,0 0)))'))", "expect_rows": [[0]]}
+  ]
+}

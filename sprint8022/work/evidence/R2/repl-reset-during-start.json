@@ -1,0 +1,605 @@
+{
+ "label": "R2 复制语句：IO 线程启动后立即 RESET REPLICA 再启动 SQL 线程是否报 1871",
+ "run_id": "probe-20261216T010808Z-65b60e",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-7irxucpi/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "SELECT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "1"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.52
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "env",
+   "sql": "SELECT @@server_id, @@slave_net_timeout",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     60
+    ]
+   ],
+   "columns": [
+    "@@server_id",
+    "@@slave_net_timeout"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "cmt",
+   "sql": "CHANGE MASTER TO MASTER_HOST='127.0.0.1', MASTER_PORT=3306, MASTER_USER='repl', MASTER_PASSWORD='placeholder'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 2,
+   "warnings": [
+    [
+     "Note",
+     1759,
+     "Sending passwords in plain text without SSL/TLS is extremely insecure."
+    ],
+    [
+     "Note",
+     1760,
+     "Storing MySQL user name or password information in the master info repository is not secure and is therefore not recommended. Please consider using the USER and PASSWORD connection options for START SLAVE; see the 'START SLAVE Syntax' in the MySQL Manual for more information."
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 3.81
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "start-io",
+   "sql": "START REPLICA IO_THREAD",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.49
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "conn-1",
+   "sql": "SELECT CHANNEL_NAME, SERVICE_STATE, LAST_ERROR_NUMBER, LAST_ERROR_MESSAGE FROM performance_schema.replication_connection_status",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "",
+     "CONNECTING",
+     2061,
+     "error connecting to master 'repl@127.0.0.1:3306' - retry-time: 60 retries: 1 message: Authentication plugin 'caching_sha2_password' reported error: Authentication requires secure connection."
+    ]
+   ],
+   "columns": [
+    "CHANNEL_NAME",
+    "SERVICE_STATE",
+    "LAST_ERROR_NUMBER",
+    "LAST_ERROR_MESSAGE"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.13
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "status-1",
+   "sql": "SHOW REPLICA STATUS",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "Connecting to master",
+     "127.0.0.1",
+     "repl",
+     3306,
+     60,
+     "",
+     4,
+     "yuzhengwendeMacBook-Air-relay-bin.000001",
+     4,
+     "",
+     "Connecting",
+     "No",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     0,
+     "",
+     0,
+     0,
+     156,
+     "None",
+     "",
+     0,
+     "No",
+     "",
+     "",
+     "",
+     "",
+     "",
+     null,
+     "No",
+     2061,
+     "error connecting to master 'repl@127.0.0.1:3306' - retry-time: 60 retries: 1 message: Authentication plugin 'caching_sha2_password' reported error: Authentication requires secure connection.",
+     0,
+     "",
+     "",
+     0,
+     "",
+     "mysql.slave_master_info",
+     0,
+     null,
+     "",
+     86400,
+     "",
+     "261216 09:08:10",
+     "",
+     "",
+     "",
+     "",
+     "",
+     0,
+     "",
+     "",
+     "",
+     "",
+     0,
+     ""
+    ]
+   ],
+   "columns": [
+    "Replica_IO_State",
+    "Source_Host",
+    "Source_User",
+    "Source_Port",
+    "Connect_Retry",
+    "Source_Log_File",
+    "Read_Source_Log_Pos",
+    "Relay_Log_File",
+    "Relay_Log_Pos",
+    "Relay_Source_Log_File",
+    "Replica_IO_Running",
+    "Replica_SQL_Running",
+    "Replicate_Do_DB",
+    "Replicate_Ignore_DB",
+    "Replicate_Do_Table",
+    "Replicate_Ignore_Table",
+    "Replicate_Wild_Do_Table",
+    "Replicate_Wild_Ignore_Table",
+    "Last_Errno",
+    "Last_Error",
+    "Skip_Counter",
+    "Exec_Source_Log_Pos",
+    "Relay_Log_Space",
+    "Until_Condition",
+    "Until_Log_File",
+    "Until_Log_Pos",
+    "Source_SSL_Allowed",
+    "Source_SSL_CA_File",
+    "Source_SSL_CA_Path",
+    "Source_SSL_Cert",
+    "Source_SSL_Cipher",
+    "Source_SSL_Key",
+    "Seconds_Behind_Source",
+    "Source_SSL_Verify_Server_Cert",
+    "Last_IO_Errno",
+    "Last_IO_Error",
+    "Last_SQL_Errno",
+    "Last_SQL_Error",
+    "Replicate_Ignore_Server_Ids",
+    "Source_Server_Id",
+    "Source_UUID",
+    "Source_Info_File",
+    "SQL_Delay",
+    "SQL_Remaining_Delay",
+    "Replica_SQL_Running_State",
+    "Source_Retry_Count",
+    "Source_Bind",
+    "Last_IO_Error_Timestamp",
+    "Last_SQL_Error_Timestamp",
+    "Source_SSL_Crl",
+    "Source_SSL_Crlpath",
+    "Retrieved_Gtid_Set",
+    "Executed_Gtid_Set",
+    "Auto_Position",
+    "Replicate_Rewrite_DB",
+    "Channel_Name",
+    "Source_TLS_Version",
+    "Source_public_key_path",
+    "Get_Source_public_key",
+    "Network_Namespace"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.49
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "reset-now",
+   "sql": "RESET REPLICA",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3081,
+   "message": "This operation cannot be performed with running replication threads; run STOP SLAVE FOR CHANNEL '' first",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3081,
+     "This operation cannot be performed with running replication threads; run STOP SLAVE FOR CHANNEL '' first"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "conn-2",
+   "sql": "SELECT CHANNEL_NAME, SERVICE_STATE, LAST_ERROR_NUMBER FROM performance_schema.replication_connection_status",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "",
+     "CONNECTING",
+     2061
+    ]
+   ],
+   "columns": [
+    "CHANNEL_NAME",
+    "SERVICE_STATE",
+    "LAST_ERROR_NUMBER"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "start-sql",
+   "sql": "START REPLICA SQL_THREAD",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "applier-1",
+   "sql": "SELECT CHANNEL_NAME, SERVICE_STATE, LAST_ERROR_NUMBER, LAST_ERROR_MESSAGE FROM performance_schema.replication_applier_status",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1054,
+   "message": "Unknown column 'LAST_ERROR_NUMBER' in 'field list'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1054,
+     "Unknown column 'LAST_ERROR_NUMBER' in 'field list'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.33
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "start-sql-again",
+   "sql": "START REPLICA SQL_THREAD",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Note",
+     3083,
+     "Replication thread(s) for channel '' are already runnning."
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "start-both",
+   "sql": "START REPLICA",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Note",
+     3083,
+     "Replication thread(s) for channel '' are already runnning."
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "conn-3",
+   "sql": "SELECT CHANNEL_NAME, SERVICE_STATE, LAST_ERROR_NUMBER FROM performance_schema.replication_connection_status",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "",
+     "CONNECTING",
+     2061
+    ]
+   ],
+   "columns": [
+    "CHANNEL_NAME",
+    "SERVICE_STATE",
+    "LAST_ERROR_NUMBER"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "stop",
+   "sql": "STOP REPLICA",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.26
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "control-start-io",
+   "sql": "START REPLICA IO_THREAD",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "control-stop-io",
+   "sql": "STOP REPLICA IO_THREAD",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.52
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "control-reset",
+   "sql": "RESET REPLICA",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.43
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "control-start-sql",
+   "sql": "START REPLICA SQL_THREAD",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1871,
+   "message": "Slave failed to initialize master info structure from the repository",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1871,
+     "Slave failed to initialize master info structure from the repository"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.89
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "control-stop",
+   "sql": "STOP REPLICA",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Note",
+     3084,
+     "Replication thread(s) for channel '' are already stopped."
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "info-rows",
+   "sql": "SELECT (SELECT COUNT(*) FROM mysql.slave_master_info), (SELECT COUNT(*) FROM mysql.slave_relay_log_info)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     1
+    ]
+   ],
+   "columns": [
+    "(SELECT COUNT(*) FROM mysql.slave_master_info)",
+    "(SELECT COUNT(*) FROM mysql.slave_relay_log_info)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.53
+  }
+ ]
+}

@@ -1,0 +1,624 @@
+{
+ "id": "15.3-XA-END",
+ "name": "XA END",
+ "category": "事务与锁",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.3.8.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/xa-statements.html",
+   "topic": "XA END xid [SUSPEND [FOR MIGRATE]] 语法与 xid 组成；SUSPEND 子句被识别但无效果（手册表述）"
+  },
+  {
+   "section": "15.3.8.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/xa-states.html",
+   "topic": "XA END 使事务由 ACTIVE 进入 IDLE；IDLE 之后可 XA PREPARE 或 XA COMMIT ... ONE PHASE；ACTIVE 状态禁止隐式提交语句"
+  },
+  {
+   "section": "15.3.8.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/xa-restrictions.html",
+   "topic": "SUSPEND [FOR MIGRATE] 被识别但无效果；XA 仅支持 InnoDB"
+  }
+ ],
+ "syntax": "XA END xid [SUSPEND [FOR MIGRATE]]；xid 必须与对应 XA START 的 xid 完全一致；成功后将分支由 ACTIVE 置为 IDLE；IDLE 状态下可执行 XA PREPARE、XA COMMIT ... ONE PHASE 或 XA ROLLBACK；ACTIVE 状态下不能执行隐式提交语句",
+ "optional_items": [
+  {
+   "item": "SUSPEND",
+   "meaning": "手册称被识别但无效果",
+   "range": "8.0.22 实测报 1398 XAER_INVAL，且不改变分支状态",
+   "version": "8.0.22",
+   "source": "15.3.8.1"
+  },
+  {
+   "item": "SUSPEND FOR MIGRATE",
+   "meaning": "手册称被识别但无效果",
+   "range": "8.0.22 实测报 1398 XAER_INVAL",
+   "version": "8.0.22",
+   "source": "15.3.8.1"
+  },
+  {
+   "item": "xid",
+   "meaning": "gtrid [, bqual [, formatID ]]，须与 XA START 时一致",
+   "range": "不匹配或不存在时报 1399（NON-EXISTING）或 1397",
+   "version": "8.0.22",
+   "source": "15.3.8.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "XA END 'x1'",
+   "subject": "c1 的 ACTIVE 分支 x1 及其后续动作",
+   "preconditions": [
+    "分支处于 ACTIVE 状态",
+    "d.t 为 InnoDB"
+   ],
+   "setup": [
+    "XA START 'x1'",
+    "INSERT INTO t VALUES (1)"
+   ],
+   "action": "XA END 'x1'",
+   "variations": [
+    {
+     "axis": "后续",
+     "replace": "END 后 XA PREPARE 再 XA COMMIT（两阶段）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "后续",
+     "replace": "END 后 XA COMMIT ... ONE PHASE（单阶段）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "后续",
+     "replace": "END 后 XA ROLLBACK",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "XA END 是否成功",
+    "后续 PREPARE/ONE PHASE/ROLLBACK 是否被接受",
+    "写入是否在提交后可见",
+    "XA RECOVER 是否在 PREPARE 后列出分支"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      12,
+      13
+     ],
+     "proves": "XA END 后 XA PREPARE 成功、XA RECOVER 列出分支、XA COMMIT 后写入可见"
+    },
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "XA END 后 XA COMMIT ... ONE PHASE 成功且 XA RECOVER 为空"
+    },
+    {
+     "run": "work/evidence/F1/xa-recover2.json",
+     "seq": [
+      13,
+      14,
+      16,
+      17,
+      18
+     ],
+     "proves": "XA END 后直接 XA ROLLBACK（IDLE 状态）成功且写入被撤销"
+    },
+    {
+     "run": "work/evidence/F2/xa-supp.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "XA END 'gx','bx',7 后 XA RECOVER 为空（IDLE 不列出），XA PREPARE 后才出现 [7,2,2,'gxbx']；证明 END 只把分支置为 IDLE"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-XA-END#B1",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/xa-basic.json",
+      "seq": 8
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "XA END 'x1'"
+    ]
+   }
+  },
+  {
+   "form": "XA END xid SUSPEND / SUSPEND FOR MIGRATE",
+   "subject": "SUSPEND 系列子句在 ACTIVE 分支上的表现",
+   "preconditions": [
+    "分支处于 ACTIVE 状态"
+   ],
+   "setup": [
+    "XA START 'y1'",
+    "INSERT INTO t VALUES (1)"
+   ],
+   "action": "XA END 'y1' SUSPEND",
+   "variations": [
+    {
+     "axis": "子句",
+     "replace": "XA END 'y1' SUSPEND FOR MIGRATE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "不带子句的 XA END 'y1'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "后续",
+     "replace": "SUSPEND 失败后执行 XA START 'y1' RESUME",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "是否报 1398 XAER_INVAL",
+    "失败后分支是否仍为 ACTIVE（可继续 XA END/PREPARE/ROLLBACK）",
+    "不带子句是否成功"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-recover2.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "ACTIVE 分支上 XA END ... SUSPEND 与 XA START ... RESUME 均报 1398，失败后分支仍可正常 XA END、XA PREPARE、XA ROLLBACK"
+    },
+    {
+     "run": "work/evidence/F1/xa-recover2.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "XA END ... SUSPEND FOR MIGRATE 同样报 1398，随后正常 XA END 与 XA ROLLBACK 成功"
+    },
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      29,
+      30,
+      31
+     ],
+     "proves": "在分支不存在时 SUSPEND 系列子句同样报 1398，后续 XA END 报 1399 NON-EXISTING"
+    }
+   ],
+   "unknown": [
+    "手册称 SUSPEND 被识别但无效果，8.0.22 实测报 1398；更高小版本是否改为无效果需复核"
+   ],
+   "branch_id": "15.3-XA-END#B2",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/xa-recover2.json",
+      "seq": 7
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "XA END xid SUSPEND / SUSPEND FOR MIGRATE；动作：XA END 'y1' SUSPEND"
+    ]
+   }
+  },
+  {
+   "form": "XA END 的状态错误与 xid 不匹配",
+   "subject": "IDLE 重复 END、PREPARED 下 END、未知 xid",
+   "preconditions": [
+    "分支处于不同状态"
+   ],
+   "setup": [
+    "XA START 'z1'",
+    "INSERT INTO t VALUES (1)",
+    "XA END 'z1'"
+   ],
+   "action": "XA END 'z1'",
+   "variations": [
+    {
+     "axis": "状态",
+     "replace": "IDLE 状态重复 XA END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "PREPARED 状态下 XA END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "标识",
+     "replace": "未知 xid 的 XA END 'nope'",
+     "kind": "负例"
+    },
+    {
+     "axis": "前置",
+     "replace": "ACTIVE 状态下执行隐式提交语句（CREATE TABLE）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误码与错误信息中的状态名（IDLE/PREPARED/NON-EXISTING/ACTIVE）",
+    "失败后分支状态是否改变",
+    "ACTIVE 下 DDL 是否报 1399"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-states.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+     ],
+     "proves": "IDLE 状态重复 XA END 报 1399（IDLE 状态）；PREPARED 状态下 XA END 报 1399（PREPARED 状态）"
+    },
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      44,
+      45
+     ],
+     "proves": "未知 xid 的 XA END 与 XA PREPARE 报 1399（NON-EXISTING 状态）"
+    },
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      57,
+      58,
+      59,
+      60
+     ],
+     "proves": "ACTIVE 状态下 CREATE TABLE 报 1399，随后 XA END 与 XA ROLLBACK 正常"
+    }
+   ],
+   "unknown": [
+    "XA END 使用与 XA START 不完全一致的 xid（例如只少 formatID）时的错误码未单独测；本轮未构造该情形"
+   ],
+   "branch_id": "15.3-XA-END#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "XA END 的 xid 书写形式",
+   "subject": "三段 xid、十六进制、位值与 64 字节 bqual",
+   "preconditions": [
+    "分支处于 ACTIVE 状态"
+   ],
+   "setup": [
+    "XA START 'g1','b1',7"
+   ],
+   "action": "XA END 'g1','b1',7",
+   "variations": [
+    {
+     "axis": "书写形式",
+     "replace": "XA END X'7839'（十六进制 gtrid）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "书写形式",
+     "replace": "XA END b'01111000'（位值 gtrid）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "长度",
+     "replace": "bqual 取 64 字节",
+     "kind": "边界"
+    },
+    {
+     "axis": "formatID",
+     "replace": "formatID 取 4294967295",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "XA END 是否成功",
+    "后续 XA RECOVER 的四列输出是否与 XA START 时一致"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      14,
+      16,
+      17,
+      18
+     ],
+     "proves": "三段 xid 的 XA END/PREPARE 成功，XA RECOVER 显示 formatID=7、gtrid_length=2、bqual_length=2"
+    },
+    {
+     "run": "work/evidence/F1/xa-xid-forms.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      15,
+      16,
+      17,
+      18,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "十六进制、位值与 64 字节 bqual 的 XA END/PREPARE 均成功且 RECOVER 输出与 START 时一致"
+    },
+    {
+     "run": "work/evidence/F1/xa-formatid-max.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7
+     ],
+     "proves": "formatID 取 4294967295 时 XA END/PREPARE 成功"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-XA-END#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "IDLE 状态下的可执行与不可执行动作",
+   "subject": "XA END 之后的状态机分支",
+   "preconditions": [
+    "分支处于 IDLE 状态"
+   ],
+   "setup": [
+    "XA START 'x6'",
+    "XA END 'x6'"
+   ],
+   "action": "XA PREPARE 'x6'",
+   "variations": [
+    {
+     "axis": "后续",
+     "replace": "XA COMMIT 'x6'（无 ONE PHASE）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "后续",
+     "replace": "XA COMMIT 'x6' ONE PHASE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "后续",
+     "replace": "XA ROLLBACK 'x6'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "IDLE 下 PREPARE/ONE PHASE/ROLLBACK 是否成功",
+    "IDLE 下不带 ONE PHASE 的 COMMIT 是否报 1399（IDLE）",
+    "ACTIVE 下 ONE PHASE 是否报 1399"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      48,
+      52,
+      53,
+      54
+     ],
+     "proves": "IDLE 下不带 ONE PHASE 的 XA COMMIT 报 1399（IDLE 状态），XA ROLLBACK 成功"
+    },
+    {
+     "run": "work/evidence/F1/xa-states.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "ACTIVE 下 XA COMMIT ... ONE PHASE 报 1399（ACTIVE），XA END 之后 ONE PHASE 成功且写入可见"
+    },
+    {
+     "run": "work/evidence/F1/xa-states.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "PREPARED 下 XA COMMIT ... ONE PHASE 报 1399，XA RECOVER 仍列出分支，需 XA ROLLBACK 清理"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-XA-END#B5",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/xa-states.json",
+      "seq": 22
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "IDLE 状态下的可执行与不可执行动作；动作：XA PREPARE 'x6'"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "子句",
+   "normal": [
+    "无子句"
+   ],
+   "boundary": [
+    "SUSPEND",
+    "SUSPEND FOR MIGRATE"
+   ],
+   "abnormal": [
+    "8.0.22 上使用 SUSPEND 系列（1398）"
+   ],
+   "note": "手册称被识别但无效果，实测报 1398 且不改变状态"
+  },
+  {
+   "axis": "分支状态",
+   "normal": [
+    "ACTIVE（正常结束）"
+   ],
+   "boundary": [
+    "IDLE 重复 END",
+    "PREPARED 下 END"
+   ],
+   "abnormal": [
+    "未知 xid（1399 NON-EXISTING）",
+    "ACTIVE 下执行隐式提交语句（1399）"
+   ],
+   "note": "错误信息中带状态名"
+  },
+  {
+   "axis": "xid 形式",
+   "normal": [
+    "单段字符串",
+    "三段 xid"
+   ],
+   "boundary": [
+    "十六进制",
+    "位值",
+    "64 字节 bqual",
+    "formatID 上界"
+   ],
+   "abnormal": [
+    "与 XA START 不一致的 xid（未单独构造）"
+   ],
+   "note": "xid 必须与 XA START 完全一致"
+  },
+  {
+   "axis": "IDLE 后续动作",
+   "normal": [
+    "XA PREPARE",
+    "XA COMMIT ... ONE PHASE",
+    "XA ROLLBACK"
+   ],
+   "boundary": [
+    "PREPARE 后再 COMMIT/ROLLBACK"
+   ],
+   "abnormal": [
+    "IDLE 下不带 ONE PHASE 的 XA COMMIT（1399）"
+   ],
+   "note": "状态机由 XA PREPARE/XA COMMIT/XA ROLLBACK 条目展开"
+  }
+ ],
+ "combinable": [
+  "可与 XA START/XA PREPARE/XA COMMIT/XA ROLLBACK 组成完整状态机",
+  "可与 SAVEPOINT 组合（XA 事务内保存点可用）",
+  "可与 InnoDB DML 组合"
+ ],
+ "exclusive": [
+  "ACTIVE 状态下不能执行隐式提交语句（1399）",
+  "IDLE 状态下不能再次 XA END",
+  "PREPARED 状态下不能 XA END",
+  "不能用于非 InnoDB 引擎的两阶段语义"
+ ],
+ "version_limits": [
+  "15.3.8.1 手册未标注 XA END 在 8.0.23 及之后有新增语法项；本条目按 8.0.22 实测",
+  "8.0.22 实测 SUSPEND 与 SUSPEND FOR MIGRATE 报 1398 XAER_INVAL，与手册“被识别但无效果”的表述不一致",
+  "8.0.28 及之前同一连接内 XA 与本地事务互斥（手册 15.3.8.2）"
+ ],
+ "exclusions": [
+  {
+   "feature": "xa_detach_on_prepare 与 detached XA 事务",
+   "introduced": "8.0.29",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/xa-states.html",
+   "note": "8.0.22 实例无该变量（work/evidence/F1/_selfcheck.json seq 4 报 1193）"
+  },
+  {
+   "feature": "XA END 等语句不再受 --replicate-do-db / --replicate-ignore-db 过滤",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/xa-statements.html",
+   "note": "8.0.22 仍按默认数据库过滤"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F1/xa-basic.json",
+   "work/evidence/F1/xa-recover2.json",
+   "work/evidence/F1/xa-states.json",
+   "work/evidence/F1/xa-xid-forms.json",
+   "work/evidence/F1/xa-formatid-max.json",
+   "work/evidence/F2/xa-supp.json",
+   "work/evidence/F2/xa-supp3.json"
+  ],
+  "notes": "覆盖最小形式、SUSPEND 系列、状态错误、xid 形式与 IDLE 后续动作；xa-recover2.json 第 35 步之后 c1 长期持有 PREPARED 分支，仅引用其状态相关步骤"
+ },
+ "omissions": [
+  "未测：XA END 使用与 XA START 略有差异的 xid（如缺 formatID）时的错误码",
+  "未测：XA END 与 binlog 的关系",
+  "未测：非 InnoDB 引擎下 XA END 的行为（写入 MEMORY 表后 XA END 可成功，见 xa-basic.json seq 72-75）"
+ ],
+ "next": [
+  "补 xid 部分不一致（仅 gtrid / 仅 gtrid+bqual）时 XA END 的错误码",
+  "复核 SUSPEND 在更高小版本是否变为无效果"
+ ],
+ "notes_for_integrator": "需要复核：手册称 SUSPEND [FOR MIGRATE] 被识别但无效果，8.0.22 实测报 1398 XAER_INVAL（run xa-recover2.json seq 7/15、xa-basic.json seq 29/31）",
+ "card": {
+  "form": "XA END xid [SUSPEND [FOR MIGRATE]]",
+  "aliases": "-",
+  "axes": "子句=无|SUSPEND|SUSPEND FOR MIGRATE；分支状态=ACTIVE|IDLE|PREPARED|NON-EXISTING；xid 形式=单段字符串|三段|十六进制|位值|64 字节 bqual；IDLE 后续=XA PREPARE|XA COMMIT ONE PHASE|XA ROLLBACK|XA COMMIT 无 ONE PHASE",
+  "variants": "把子句由无改为 SUSPEND 与 SUSPEND FOR MIGRATE，观察是否报 1398 以及分支状态是否保持 ACTIVE；把分支状态由 ACTIVE 改为 IDLE、PREPARED 与未知 xid，观察 1399 错误信息中的状态名；把 xid 改为三段、十六进制、位值与 64 字节 bqual，观察 XA END 与后续 XA RECOVER 输出",
+  "check": "XA END 是否成功、错误码 1398/1399/1397 与状态名、失败后分支是否仍可继续 XA END/PREPARE/ROLLBACK、XA RECOVER 的四列输出",
+  "limits": "xid 必须与 XA START 一致；8.0.22 上 SUSPEND 系列报 1398；IDLE 与 PREPARED 状态下再 XA END 报 1399；ACTIVE 状态禁止隐式提交语句；IDLE 下不带 ONE PHASE 的 XA COMMIT 报 1399"
+ }
+}

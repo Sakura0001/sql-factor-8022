@@ -1,0 +1,918 @@
+{
+ "id": "13-TINYINT",
+ "name": "TINYINT",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "13.1.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/numeric-type-syntax.html",
+   "topic": "整数类型语法 TINYINT[(M)] [UNSIGNED] [ZEROFILL]、BOOL/BOOLEAN=TINYINT(1)、M 为显示宽度上限 255、ZEROFILL 自动加 UNSIGNED、8.0.17 起显示宽度/ZEROFILL/浮点 UNSIGNED 弃用"
+  },
+  {
+   "section": "13.1.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/integer-types.html",
+   "topic": "各整数类型的存储字节数与有符号/无符号取值范围表"
+  },
+  {
+   "section": "13.1.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/numeric-type-attributes.html",
+   "topic": "显示宽度不约束取值范围、ZEROFILL 在表达式与 UNION 中被忽略、AUTO_INCREMENT 语义"
+  },
+  {
+   "section": "13.1.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/out-of-range-and-overflow.html",
+   "topic": "严格模式越界报错、非严格模式裁剪到端点并给警告、表达式溢出 1690、NO_UNSIGNED_SUBTRACTION"
+  },
+  {
+   "section": "13.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/data-type-defaults.html",
+   "topic": "DEFAULT 字面量与表达式默认值、SERIAL DEFAULT VALUE 别名"
+  },
+  {
+   "section": "13.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/storage-requirements.html",
+   "topic": "各整数类型的存储字节数"
+  },
+  {
+   "section": "13.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/other-vendor-data-types.html",
+   "topic": "其他厂商类型映射 INT1/INT2/INT3/INT4/INT8、MIDDLEINT、BOOL/BOOLEAN"
+  }
+ ],
+ "syntax": "TINYINT[(M)] [UNSIGNED] [ZEROFILL]；等价写法：TINYINT[(M)] [SIGNED]（SIGNED 无效果）；同义类型 BOOL / BOOLEAN = TINYINT(1)；其他厂商映射 INT1 → TINYINT（映射在建表时完成，之后 DESCRIBE/SHOW CREATE TABLE 只显示 MySQL 类型）。书写顺序固定为 类型名 → (M) → UNSIGNED/SIGNED → ZEROFILL；M 为显示宽度（1..255，省略=1），不是取值范围限制；ZEROFILL 隐含 UNSIGNED。",
+ "optional_items": [
+  {
+   "item": "(M) 显示宽度",
+   "meaning": "结果集元数据中的最小显示宽度，不限制可存储范围",
+   "range": "1..255；省略为 1；0 被接受；256 报 1439",
+   "version": "8.0.17 起弃用，8.0.19 起输出语句不再回显（例外：TINYINT(1) 与带 ZEROFILL 的列）",
+   "source": "13.1.1 / 13.1.6 / 8.0.19 release notes"
+  },
+  {
+   "item": "UNSIGNED",
+   "meaning": "取值范围由 -128..127 平移为 0..255，存储字节数不变",
+   "range": "整数类型可用；FLOAT/DOUBLE/DECIMAL 的 UNSIGNED 自 8.0.17 起弃用",
+   "version": "8.0.22 可用",
+   "source": "13.1.6"
+  },
+  {
+   "item": "SIGNED",
+   "meaning": "显式有符号，默认即有符号，无效果",
+   "range": "-",
+   "version": "8.0.22 可用",
+   "source": "13.1.1"
+  },
+  {
+   "item": "ZEROFILL",
+   "meaning": "读取时用 0 左补到显示宽度，并自动附加 UNSIGNED",
+   "range": "数值类型可用；表达式与 UNION 中被忽略",
+   "version": "8.0.17 起弃用（弃用≠不可用，8.0.22 仍可建列）",
+   "source": "13.1.1 / 13.1.6"
+  },
+  {
+   "item": "DEFAULT / NOT NULL / AUTO_INCREMENT / CHECK",
+   "meaning": "列级约束与默认值；AUTO_INCREMENT 需索引列且不接受负值",
+   "range": "见 13.1.6 与 13.6",
+   "version": "8.0.22",
+   "source": "13.1.6 / 13.6"
+  }
+ ],
+ "branches": [
+  {
+   "form": "TINYINT",
+   "subject": "表 t 的列 a（InnoDB，可空，未指定字符集相关属性）",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认 sql_mode（含 STRICT_TRANS_TABLES）",
+    "连接字符集 utf8mb4"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(a TINYINT) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t VALUES (-128),(127),(0),(NULL)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES (TRUE),(FALSE)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "只插入 1 行 127",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "CREATE TABLE t(a TINYINT NOT NULL)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "information_schema.columns 的 COLUMN_TYPE / NUMERIC_PRECISION / IS_NULLABLE",
+    "SELECT a, CAST(a AS CHAR), HEX(a), a IS NULL, a IS TRUE, a = TRUE FROM t ORDER BY a",
+    "COUNT(*) 与 COUNT(a)、SUM(a IS NULL) 的差值",
+    "ORDER BY a DESC 中 NULL 的位置"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/tinyint.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "TINYINT 列在 8.0.22 默认严格模式下接受 -128/127/0/NULL 与 TRUE/FALSE；COLUMN_TYPE=tinyint、NUMERIC_PRECISION=3；读回 CAST/HEX/IS NULL/COUNT 与 ORDER BY 结果如记录，NULL 参与排序但不计入 COUNT(a)"
+    }
+   ],
+   "unknown": [
+    "HEX(a) 对负数返回 16 位补码形式（实测 -128 → FFFFFFFFFFFFFF80），13.1.2 手册未描述该函数行为，属观察而非类型语义"
+   ],
+   "branch_id": "13-TINYINT#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "TINYINT UNSIGNED",
+   "subject": "表 u 的列 a（无符号）",
+   "preconditions": [
+    "严格模式",
+    "同一实例内新建表"
+   ],
+   "setup": [
+    "CREATE TABLE u(a TINYINT UNSIGNED) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO u VALUES (0),(255)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO u VALUES (256)",
+     "kind": "越界负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO u VALUES (-1)",
+     "kind": "越界负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "TINYINT UNSIGNED NOT NULL DEFAULT 0",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE TABLE u 是否显示 unsigned",
+    "越界写入的 errno（1264）与警告级别",
+    "读回 CAST(a AS CHAR) 是否保持 0..255",
+    "非严格模式下是否裁剪到 255"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/tinyint.json",
+     "seq": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "无符号列范围 0..255；256 与 -1 在严格模式下均报 1264 且不写行；SHOW CREATE TABLE 显示 tinyint unsigned"
+    },
+    {
+     "run": "work/evidence/R2/types/tinyint.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+     ],
+     "proves": "R2 复测：TINYINT UNSIGNED 元数据、0/255 写入读回、越界 1264"
+    }
+   ],
+   "unknown": [
+    "非严格模式下无符号列的裁剪端点未单独实测（同一类型的有符号裁剪已测，见 branch 4）"
+   ],
+   "branch_id": "13-TINYINT#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "TINYINT UNSIGNED 元数据为 tinyint unsigned；0 与 255 写入并原样读回",
+     "256 与 -1 报 1264"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/tinyint.json",
+      "seq": 21
+     },
+     {
+      "run": "work/evidence/R2/types/tinyint.json",
+      "seq": 5
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types/tinyint.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R2/types/tinyint.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/types/tinyint.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/types/tinyint.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/types/tinyint.json",
+      "seq": 8
+     }
+    ],
+    "basis": "R2/types/tinyint.json 第4步 expect_rows 证明元数据；第5步 expect_errno=0 写入；第6步 expect_rows 读回；第7-8步 expect_errno=1264。旧 A/tinyint 第22-23步仅证明越界对照，不能证明目标写入读回。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "TINYINT(M) ZEROFILL",
+   "subject": "表 z 的列 a（显示宽度 3 + ZEROFILL）与 w0/w1/w3/w255（仅显示宽度）",
+   "preconditions": [
+    "记录建表时的弃用警告",
+    "严格模式"
+   ],
+   "setup": [
+    "CREATE TABLE z(a TINYINT(3) ZEROFILL) ENGINE=InnoDB",
+    "CREATE TABLE w1(a TINYINT(1))",
+    "CREATE TABLE w3(a TINYINT(3))",
+    "CREATE TABLE w255(a TINYINT(255))",
+    "CREATE TABLE w0(a TINYINT(0))"
+   ],
+   "action": "INSERT INTO z VALUES (5),(127)",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "TINYINT(3) 去掉 ZEROFILL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "TINYINT(1) 写入 127",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "SELECT a+0、CONCAT(a,'')、UNION 读回",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "ALTER TABLE t MODIFY a TINYINT(5)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "建表是否产生 1681 弃用警告（显示宽度 / ZEROFILL）",
+    "SHOW CREATE TABLE 与 information_schema 的 COLUMN_TYPE 是否保留 (M)",
+    "CAST(a AS CHAR) 的补零长度是否等于 M",
+    "ZEROFILL 列写入负值是否被拒（隐含 UNSIGNED）",
+    "表达式 / UNION 中补零是否消失"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/tinyint.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      36,
+      37
+     ],
+     "proves": "ZEROFILL 建表产生 1681 警告并把列变成 tinyint(3) unsigned zerofill；写入 5/127 读回 005/127；写入 -1 报 1264；仅指定显示宽度的列 COLUMN_TYPE 回落为 tinyint，但 TINYINT(1) 仍显示 tinyint(1)"
+    },
+    {
+     "run": "work/evidence/A/numeric-extra.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "ZEROFILL 列在 a+0 与 UNION 中不补零，CONCAT(a,'') 仍返回补零文本；ALTER TABLE 改显示宽度后 COLUMN_TYPE 不保留宽度"
+    },
+    {
+     "run": "work/evidence/R2/types/tinyint.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "R2 复测：TINYINT(3) ZEROFILL 元数据、补零读回、负值 1264、表达式与 UNION 不补零"
+    }
+   ],
+   "unknown": [
+    "CONCAT(a,'') 仍补零与 13.1.6“表达式中忽略 ZEROFILL”的表述不完全一致，需主模型复核：手册说的是表达式中忽略，实测数值运算与 UNION 忽略、字符串拼接保留"
+   ],
+   "branch_id": "13-TINYINT#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "TINYINT(3) ZEROFILL 元数据保留 tinyint(3) unsigned zerofill；写入 5/127 读回补零 '005'/'127'",
+     "ZEROFILL 隐含 UNSIGNED，写 -1 报 1264；a+0 与 UNION 不补零而 CONCAT 保留补零文本"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/tinyint.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/R2/types/tinyint.json",
+      "seq": 11
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types/tinyint.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/types/tinyint.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/types/tinyint.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/types/tinyint.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/types/tinyint.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R2/types/tinyint.json",
+      "seq": 15
+     }
+    ],
+    "basis": "R2/types/tinyint.json 第10步 expect_rows 证明 COLUMN_TYPE；第11步 expect_errno=0 写入；第12步 expect_rows 证明补零读回；第13步 expect_errno=1264；第14-15步 expect_rows 证明表达式/UNION 不补零。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "TINYINT ← 文本 / 空串 / 空格 / 小数 输入",
+   "subject": "表 t 的列 a（严格与非严格两种 sql_mode）",
+   "preconditions": [
+    "先在默认严格模式下执行，再 SET SESSION sql_mode=''",
+    "每步之后立刻 SHOW WARNINGS"
+   ],
+   "setup": [
+    "CREATE TABLE t(a TINYINT) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t(a) VALUES ('abc')",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t(a) VALUES ('')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t(a) VALUES ('   ')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t(a) VALUES (' 42 ')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t(a) VALUES (1.5),(-1.5)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "SET SESSION sql_mode='' 后重放同一批输入",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "INSERT IGNORE INTO t(a) VALUES (128)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "严格模式下的 errno（1366 非法整数值 / 1264 越界）与是否写行",
+    "非严格模式下的警告码（1366、1265 截断、1264 越界）与落库值",
+    "小数输入是舍入还是截断",
+    "INSERT IGNORE 是否仍然写行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/tinyint.json",
+     "seq": [
+      9,
+      14,
+      15,
+      16,
+      17
+     ],
+     "proves": "严格模式下 'abc' 报 1366 且不写行；非严格模式下 128/-129/255 被裁剪为 127/-128/127 并给 1264 警告，'abc' 落 0、'12abc' 落 12（1265 截断警告）"
+    },
+    {
+     "run": "work/evidence/A/numeric-extra.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      32,
+      33,
+      34
+     ],
+     "proves": "严格模式下空串与纯空格报 1366；' 42 ' 被接受为 42；1.5→2、-1.5→-2（向远离零方向舍入）；非严格模式空串/空格落 0 并给 1366 警告；INSERT IGNORE 越界值仍写行（裁剪为 127）并给 1264 警告"
+    }
+   ],
+   "unknown": [
+    "小数舍入规则手册只说“按比例转换”，未在 13.1.2 明确四舍五入方向；实测为 round half away from zero，仅覆盖 1.5/-1.5/2.5/-2.5/3.5"
+   ],
+   "branch_id": "13-TINYINT#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/A/tinyint.json",
+      "seq": 9
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/A/tinyint.json",
+      "seq": 9
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "TINYINT ← 文本 / 空串 / 空格 / 小数 输入；动作：INSERT INTO t(a) VALUES ('abc')"
+    ]
+   }
+  },
+  {
+   "form": "BOOL / BOOLEAN / INT1 列",
+   "subject": "表 b 的列 a(BOOL)、c(BOOLEAN)、e(INT1)",
+   "preconditions": [
+    "严格模式",
+    "记录 information_schema.columns"
+   ],
+   "setup": [
+    "CREATE TABLE b(a BOOL, c BOOLEAN, e INT1) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO b VALUES (2,2,2)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "写入 0 与 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "改成 TINYINT(1) 显式写法",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "比较 a IS TRUE 与 a = TRUE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "三列的 COLUMN_TYPE（BOOL/BOOLEAN→tinyint(1)，INT1→tinyint）",
+    "写入 2 后 a IS TRUE 与 a = TRUE 的差异",
+    "IF(a,'true','false') 的结果",
+    "列定义是否带任何布尔约束"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/tinyint.json",
+     "seq": [
+      38,
+      39,
+      40,
+      41
+     ],
+     "proves": "BOOL/BOOLEAN 建列后 COLUMN_TYPE=tinyint(1)、DATA_TYPE=tinyint，INT1 为 tinyint；写入 2 后 IS TRUE=1、a=TRUE 为 0、IF(a) 为 true，证明别名不限制取值为 0/1"
+    }
+   ],
+   "unknown": [
+    "封存样例 samples/smoke-20261215T093454Z-4f5c39 的 seq 186-194 同样证明 BOOL/BOOLEAN/INT1 的列类型映射，本轮未重跑该别名脚本"
+   ],
+   "branch_id": "13-TINYINT#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "TINYINT(256) / ZEROFILL 列写入负值 / TINYINT SIGNED（负例与边界）",
+   "subject": "w256（声明越界）、z（ZEROFILL 隐含 UNSIGNED）、sg（SIGNED 属性）",
+   "preconditions": [
+    "严格模式"
+   ],
+   "setup": [
+    "CREATE TABLE z(a TINYINT(3) ZEROFILL) ENGINE=InnoDB",
+    "CREATE TABLE sg(a TINYINT SIGNED) ENGINE=InnoDB"
+   ],
+   "action": "CREATE TABLE w256(a TINYINT(256)) ENGINE=InnoDB",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "TINYINT(0)",
+     "kind": "边界"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO z VALUES (-1)",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "TINYINT SIGNED",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "声明越界的 errno（1439 Display width out of range）",
+    "TINYINT(0) 是否被接受且 COLUMN_TYPE 回落为 tinyint",
+    "ZEROFILL 列写入 -1 是否报 1264",
+    "SIGNED 是否改变 SHOW CREATE TABLE 输出"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/tinyint.json",
+     "seq": [
+      35,
+      36,
+      37,
+      28,
+      42,
+      43
+     ],
+     "proves": "TINYINT(256) 报 1439（同时带 1681 弃用警告）；TINYINT(0) 可建且 COLUMN_TYPE=tinyint；ZEROFILL 列写 -1 报 1264；TINYINT SIGNED 的 SHOW CREATE TABLE 与默认有符号列完全一致"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-TINYINT#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/A/tinyint.json",
+      "seq": 35
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/A/tinyint.json",
+      "seq": 35
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "TINYINT(256) / ZEROFILL 列写入负值 / TINYINT SIGNED（负例与边界）；动作：CREATE TABLE w256(a TINYINT(256)) ENGINE=InnoDB"
+    ]
+   }
+  },
+  {
+   "form": "TINYINT 有符号 → UNSIGNED 的 ALTER（严格 / 非严格）",
+   "subject": "表 alt_tinyint 的列 a（含 -1 与 5 两行）",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "先默认严格模式，再 SET SESSION sql_mode=''"
+   ],
+   "setup": [
+    "CREATE TABLE alt_tinyint(a TINYINT)",
+    "INSERT INTO alt_tinyint VALUES (-1),(5)"
+   ],
+   "action": "ALTER TABLE alt_tinyint MODIFY a TINYINT UNSIGNED",
+   "variations": [
+    {
+     "axis": "语境",
+     "replace": "SET SESSION sql_mode='' 后重放同一 ALTER",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类型",
+     "replace": "对 SMALLINT/MEDIUMINT/INT/BIGINT 重复同一场景",
+     "kind": "跨类型对照"
+    },
+    {
+     "axis": "声明",
+     "replace": "CREATE TABLE nw_tinyint(a TINYINT(-1))",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "严格模式下 ALTER 报 1264 且原表两行仍为 -1、5（DDL 未生效）",
+    "非严格模式下 ALTER 成功、只给 1264 警告，-1 被裁剪为 0",
+    "TINYINT(-1) 报 1064 语法错误"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/numeric-deep.json",
+     "seq": [
+      4,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "seq 9-10 建表并写入 -1/5；seq 11 严格模式 ALTER 报 1264，seq 12 读回仍为 -1 与 5，说明 DDL 未改变表；seq 13 置 sql_mode=''，seq 14 ALTER 成功只给 Warning 1264，seq 15 读回 -1→0、5 保持；seq 4 负显示宽度 TINYINT(-1) 报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-TINYINT#B7",
+   "citation": "observed"
+  },
+  {
+   "form": "TINYINT AUTO_INCREMENT 上界与负值；UNSIGNED 非严格越界裁剪",
+   "subject": "表 ai1 / aneg（AUTO_INCREMENT）、tun（TINYINT UNSIGNED）",
+   "preconditions": [
+    "默认严格模式；后半段切 sql_mode=''"
+   ],
+   "setup": [
+    "CREATE TABLE ai1(a TINYINT AUTO_INCREMENT PRIMARY KEY)",
+    "CREATE TABLE aneg(a TINYINT AUTO_INCREMENT PRIMARY KEY)",
+    "CREATE TABLE tun(a TINYINT UNSIGNED)"
+   ],
+   "action": "INSERT INTO ai1 VALUES (NULL)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "先 INSERT 127 再 INSERT NULL（上界外自增）",
+     "kind": "边界"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO aneg VALUES (-1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "sql_mode='' 后 INSERT INTO tun VALUES (256),(-1),(0)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "显式写 127 后 INSERT NULL 报 1062 Duplicate entry '127'（表内仍只有一行）",
+    "AUTO_INCREMENT 列显式写 -1 是否被接受",
+    "非严格模式下 256→255、-1→0 的裁剪与两条 1264 警告"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/numeric-deep.json",
+     "seq": [
+      49,
+      50,
+      51,
+      52,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59
+     ],
+     "proves": "seq 54 建 TINYINT AUTO_INCREMENT 主键表；seq 55 写 127；seq 56 INSERT NULL 报 1062 Duplicate entry '127'，seq 57 表内仅一行 127；seq 58-59 AUTO_INCREMENT 列显式写 -1 成功；seq 49-52 非严格模式下 TINYINT UNSIGNED 写 256/-1/0 读回 255/0/0 并各带 1264 警告"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-TINYINT#B8",
+   "citation": "observed"
+  },
+  {
+   "form": "LOAD DATA 写入 TINYINT UNSIGNED（严格 / 非严格）",
+   "subject": "表 lint(a TINYINT UNSIGNED)",
+   "preconditions": [
+    "server 端 LOAD DATA，secure_file_priv 指向本次文件目录",
+    "文件 int.txt 三行：256 / -1 / 12abc"
+   ],
+   "setup": [
+    "CREATE TABLE lint(a TINYINT UNSIGNED)",
+    "文件 int.txt 内容 256\\n-1\\n12abc\\n"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/int.txt' INTO TABLE lint",
+   "variations": [
+    {
+     "axis": "语境",
+     "replace": "SET SESSION sql_mode='' 后 TRUNCATE 并重新 LOAD",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "严格模式 LOAD 的 errno 1264 与最终行数（0 行，整批未写入）",
+    "非严格模式警告序列（两条 1264 与一条 1265）与落库值 255、0、12",
+    "LOAD DATA 严格失败与单行 INSERT 失败在表状态上的差异"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/string-deep.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "seq 15 建表；seq 16 严格模式 LOAD 第 1 行 256 即报 1264，seq 17 表为空；seq 18 非严格模式，seq 19 TRUNCATE，seq 20 重跑 LOAD 给两条 1264 与一条 1265 警告，seq 21 读回 0、12、255"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-TINYINT#B9",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "省略 M",
+    "M=1",
+    "M=3",
+    "UNSIGNED",
+    "SIGNED"
+   ],
+   "boundary": [
+    "M=0",
+    "M=255",
+    "ZEROFILL"
+   ],
+   "abnormal": [
+    "M=256",
+    "ZEROFILL 列写负值",
+    "M 为负数（未测）"
+   ],
+   "note": "M 只影响显示宽度元数据，不限制范围；8.0.22 输出语句仅对 TINYINT(1) 与 ZEROFILL 列保留 (M)"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "-128",
+    "-1",
+    "0",
+    "1",
+    "127",
+    "NULL",
+    "TRUE",
+    "FALSE"
+   ],
+   "boundary": [
+    "255",
+    "256",
+    "-129",
+    "空串",
+    "纯空格",
+    "' 42 '",
+    "1.5"
+   ],
+   "abnormal": [
+    "'abc'",
+    "'12abc'",
+    "多字节数字（未测）",
+    "0x41 等十六进制字面量（未测）"
+   ],
+   "note": "严格/非严格模式与 INSERT IGNORE 三种语境分别记录"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "CAST(a AS CHAR)",
+    "a IS NULL",
+    "COUNT(a)",
+    "ORDER BY a",
+    "MIN/MAX"
+   ],
+   "boundary": [
+    "HEX(a)",
+    "a+0",
+    "ZEROFILL 补零文本"
+   ],
+   "abnormal": [
+    "HEX(负数) 的 16 位补码形式",
+    "表达式/UNION 中 ZEROFILL 消失"
+   ],
+   "note": "客户端驱动可能把整型读成 int，需用 CAST 文本对照"
+  },
+  {
+   "axis": "语境",
+   "normal": [
+    "默认严格模式",
+    "非严格模式 sql_mode=''"
+   ],
+   "boundary": [
+    "INSERT IGNORE",
+    "NO_UNSIGNED_SUBTRACTION"
+   ],
+   "abnormal": [
+    "ALTER TABLE 改 UNSIGNED 时已有负值行（见 13-MEDIUMINT 实测）"
+   ],
+   "note": "同一语句在不同 sql_mode 下的错误/警告/落库值不同"
+  }
+ ],
+ "combinable": [
+  "可与 PRIMARY KEY / UNIQUE / 索引、AUTO_INCREMENT、DEFAULT、CHECK、生成列、分区键组合",
+  "可与 UNSIGNED、ZEROFILL、SIGNED 组合",
+  "可作为外键列与 ENUM/SET 的序号比较对象"
+ ],
+ "exclusive": [
+  "显示宽度 M 不等价于取值范围，不能用 TINYINT(1) 断言只能存 0/1",
+  "BOOL/BOOLEAN 只是 TINYINT(1) 的同义词，建表后原类型名不保留",
+  "与 SMALLINT/MEDIUMINT/INT/BIGINT 的范围端点不可互换断言"
+ ],
+ "version_limits": [
+  "8.0.22：显示宽度与 ZEROFILL 自 8.0.17 起弃用但仍可用；建表会返回 1681 警告",
+  "8.0.19 起 SHOW CREATE TABLE / DESCRIBE / information_schema 不再回显整数显示宽度，例外为 TINYINT(1) 与 ZEROFILL 列（来源：8.0.19 release notes，13.1.1/13.1.6 滚动手册未写明）",
+  "8.0.22 仍支持 INT1/BOOL/BOOLEAN 等其他厂商类型映射（13.9）",
+  "无符号减法在 NO_UNSIGNED_SUBTRACTION 关闭时报 1690",
+  "8.0.22 实测显式写 TINYINT 上界后 INSERT NULL 报 1062（不是 1467）；负显示宽度 TINYINT(-1) 为 1064 语法错误"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/A/tinyint.json",
+   "work/evidence/A/numeric-extra.json",
+   "work/evidence/A/numeric-deep.json",
+   "work/evidence/A/string-deep.json"
+  ],
+  "notes": "覆盖声明（有符号/无符号/显示宽度/ZEROFILL/SIGNED）、输入（边界、越界、文本、空串、空格、小数、TRUE/FALSE）、读回（CAST/HEX/IS NULL/COUNT/排序/补零）、严格与非严格模式、别名列类型。手册与实测的两处差异：① 13.1.6 说 ZEROFILL 在表达式中忽略，实测 CONCAT(a,'') 仍补零（numeric-extra seq 23）；② 滚动手册未写 8.0.19 起显示宽度不再回显，实测 COLUMN_TYPE 回落（tinyint seq 37）。 深化：新增 numeric-deep（ALTER→UNSIGNED 严格/非严格、AUTO_INCREMENT 上界、负显示宽度、UNSIGNED 非严格裁剪）与 string-deep 的 LOAD DATA 证据。"
+ },
+ "omissions": [
+  "未测：多字节/十六进制字面量输入、分区与外键语境"
+ ],
+ "next": [
+  "补测多字节/十六进制数字串输入",
+  "补测 TINYINT 列参与分区键与外键时的越界行为",
+  "复核 CONCAT 与 ZEROFILL 的手册表述（现有观察已记录）"
+ ],
+ "notes_for_integrator": "13.1.6 与 8.0.19 release notes 需要补进 source/subpages.tsv（release notes 页面不属于 refman/8.0 章节树）；本条 exclusions 为空，因为滚动手册 13.1.x 未出现 8.0.23+ 的整数类型新增。 深化：新增 numeric-deep/string-deep 证据与 3 条分支；omissions 已收窄。",
+ "card": {
+  "form": "TINYINT[(M)] [UNSIGNED] [ZEROFILL]；同义 BOOL|BOOLEAN=TINYINT(1)；映射 INT1",
+  "aliases": "INT1|BOOL|BOOLEAN",
+  "axes": "声明=省略M|M=1|M=3|M=0|M=255|M=256|UNSIGNED|SIGNED|ZEROFILL；输入=-129|-128|-1|0|1|127|128|255|256|NULL|TRUE|FALSE|空串|纯空格|带空格数字串|小数|字母串；读回=CAST AS CHAR|HEX|IS NULL|COUNT|ORDER BY|IS TRUE|等于TRUE|ZEROFILL补零；语境=严格模式|非严格模式|INSERT IGNORE|表达式|UNION",
+  "variants": "把 BOOL 与 TINYINT(1) 写入 2 后分别求 IS TRUE 和与 TRUE 的等值比较；同一越界值对照严格模式、非严格模式与 INSERT IGNORE；把声明改为 TINYINT(3) ZEROFILL 后对照 CAST 补零与 a+0、UNION 的差异；把显示宽度从 3 改到 256 观察 1439 与 1681；把已有负值行的 TINYINT 列在严格/非严格模式下 ALTER 为 UNSIGNED；把 AUTO_INCREMENT 列写到 127 后再插入 NULL；用 LOAD DATA 分别载入 256/-1/12abc 对照严格与非严格",
+  "check": "核对 COLUMN_TYPE（含是否回显显示宽度）、实际落库值、CAST 文本长度、HEX、IS NULL、COUNT 差值、警告码 1264/1265/1366/1681、错误码 1439 与行数",
+  "limits": "取值范围 -128..127 与 0..255，存储 1 字节；M 是显示宽度不是范围限制，上限 255；显示宽度与 ZEROFILL 自 8.0.17 起弃用、8.0.19 起输出不回显（TINYINT(1) 与 ZEROFILL 除外）；BOOL/BOOLEAN 只是 TINYINT(1) 别名；越界行为随 sql_mode 变化；ALTER 有符号列为 UNSIGNED 时严格模式报 1264 且原表不变、非严格模式把 -1 裁为 0；AUTO_INCREMENT 达类型上界后 INSERT NULL 报 1062；TINYINT(-1) 报 1064；LOAD DATA 严格模式遇到越界整批不写入"
+ }
+}

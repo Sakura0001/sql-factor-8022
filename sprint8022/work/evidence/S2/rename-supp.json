@@ -1,0 +1,756 @@
+{
+ "label": "S2-RENAME-TABLE 补充：自动生成的 FK/CHECK 名跟随改名、改名后约束名冲突、分区表与全文索引表改名、源表限定名与大小写",
+ "run_id": "probe-20261215T102346Z-a3f2e0",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-lmtz3n_u/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.68
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "auto-fk-parent",
+   "sql": "CREATE TABLE par(id INT PRIMARY KEY) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.96
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "auto-fk-child",
+   "sql": "CREATE TABLE chi(id INT PRIMARY KEY, pid INT, FOREIGN KEY (pid) REFERENCES par(id)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.39
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "auto-fk-before",
+   "sql": "SELECT CONSTRAINT_NAME, TABLE_NAME, REFERENCED_TABLE_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "chi_ibfk_1",
+     "chi",
+     "par"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "TABLE_NAME",
+    "REFERENCED_TABLE_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 1.24
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "rename-child",
+   "sql": "RENAME TABLE chi TO chi2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.17
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "auto-fk-after-child-rename",
+   "sql": "SELECT CONSTRAINT_NAME, TABLE_NAME, REFERENCED_TABLE_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "chi2_ibfk_1",
+     "chi2",
+     "par"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "TABLE_NAME",
+    "REFERENCED_TABLE_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "rename-parent-too",
+   "sql": "RENAME TABLE par TO par2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.07
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "auto-fk-after-parent-rename",
+   "sql": "SELECT CONSTRAINT_NAME, TABLE_NAME, REFERENCED_TABLE_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "chi2_ibfk_1",
+     "chi2",
+     "par2"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "TABLE_NAME",
+    "REFERENCED_TABLE_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "show-create-chi2",
+   "sql": "SHOW CREATE TABLE chi2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "chi2",
+     "CREATE TABLE `chi2` (\n  `id` int NOT NULL,\n  `pid` int DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  KEY `pid` (`pid`),\n  CONSTRAINT `chi2_ibfk_1` FOREIGN KEY (`pid`) REFERENCES `par2` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "warnings": [],
+   "duration_ms": 2.38
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "conflict-setup",
+   "sql": "CREATE TABLE par3(id INT PRIMARY KEY) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.42
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "conflict-child",
+   "sql": "CREATE TABLE chi3(id INT PRIMARY KEY, pid INT, FOREIGN KEY (pid) REFERENCES par3(id)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.93
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "conflict-existing-name",
+   "sql": "CREATE TABLE chi2_ibfk_1(id INT PRIMARY KEY) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.14
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "conflict-rename",
+   "sql": "RENAME TABLE chi3 TO chi2_ibfk_1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1050,
+   "message": "Table 'chi2_ibfk_1' already exists",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1050,
+     "Table 'chi2_ibfk_1' already exists"
+    ]
+   ],
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "conflict-after",
+   "sql": "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' AND TABLE_NAME LIKE 'chi%' ORDER BY TABLE_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "chi2"
+    ],
+    [
+     "chi2_ibfk_1"
+    ],
+    [
+     "chi3"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 1.0
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "user-ibfk-name",
+   "sql": "CREATE TABLE u1(id INT PRIMARY KEY, pid INT, CONSTRAINT u1_ibfk_1 FOREIGN KEY (pid) REFERENCES par2(id)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.87
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "user-ibfk-before",
+   "sql": "SELECT CONSTRAINT_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='d' AND TABLE_NAME='u1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "u1_ibfk_1"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "user-ibfk-rename",
+   "sql": "RENAME TABLE u1 TO u2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.5
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "user-ibfk-after",
+   "sql": "SELECT CONSTRAINT_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='d' AND TABLE_NAME='u2'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "u2_ibfk_1"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "part-create",
+   "sql": "CREATE TABLE pt(id INT PRIMARY KEY, a INT) ENGINE=InnoDB PARTITION BY HASH(id) PARTITIONS 3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 3.18
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "part-rename",
+   "sql": "RENAME TABLE pt TO pt2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.46
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "part-after",
+   "sql": "SELECT PARTITION_NAME FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='pt2' ORDER BY PARTITION_ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "p0"
+    ],
+    [
+     "p1"
+    ],
+    [
+     "p2"
+    ]
+   ],
+   "columns": [
+    "PARTITION_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 0.85
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "part-old-gone",
+   "sql": "SELECT COUNT(*) FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='pt'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.47
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "ft-create",
+   "sql": "CREATE TABLE ft(id INT PRIMARY KEY, body TEXT, FULLTEXT KEY ftx(body)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 8.72
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "ft-rename",
+   "sql": "RENAME TABLE ft TO ft2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.21
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "ft-after",
+   "sql": "SHOW INDEX FROM ft2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "ft2",
+     0,
+     "PRIMARY",
+     1,
+     "id",
+     "A",
+     0,
+     null,
+     null,
+     "",
+     "BTREE",
+     "",
+     "",
+     "YES",
+     null
+    ],
+    [
+     "ft2",
+     1,
+     "ftx",
+     1,
+     "body",
+     null,
+     0,
+     null,
+     null,
+     "YES",
+     "FULLTEXT",
+     "",
+     "",
+     "YES",
+     null
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Non_unique",
+    "Key_name",
+    "Seq_in_index",
+    "Column_name",
+    "Collation",
+    "Cardinality",
+    "Sub_part",
+    "Packed",
+    "Null",
+    "Index_type",
+    "Comment",
+    "Index_comment",
+    "Visible",
+    "Expression"
+   ],
+   "warnings": [],
+   "duration_ms": 1.46
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "case-create",
+   "sql": "CREATE TABLE CaseT(id INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.34
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "case-rename-lower",
+   "sql": "RENAME TABLE caset TO caset2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.05
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "case-after",
+   "sql": "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' AND TABLE_NAME LIKE 'case%' ORDER BY TABLE_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "caset2"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "qualified-source",
+   "sql": "RENAME TABLE d.caset2 TO d2.caset2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.17
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "qualified-after",
+   "sql": "SELECT TABLE_SCHEMA, TABLE_NAME FROM information_schema.TABLES WHERE TABLE_NAME='caset2'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "d2",
+     "caset2"
+    ]
+   ],
+   "columns": [
+    "TABLE_SCHEMA",
+    "TABLE_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "reserved-word-target",
+   "sql": "RENAME TABLE d2.caset2 TO d.`select`",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.12
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "reserved-after",
+   "sql": "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' AND TABLE_NAME='select'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "select"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "rename-in-tx",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.05
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "rename-in-tx-do",
+   "sql": "RENAME TABLE ft2 TO ft3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.99
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "rollback",
+   "sql": "ROLLBACK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.06
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "after-rollback",
+   "sql": "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' AND TABLE_NAME IN ('ft2','ft3')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "ft3"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 0.28
+  }
+ ]
+}

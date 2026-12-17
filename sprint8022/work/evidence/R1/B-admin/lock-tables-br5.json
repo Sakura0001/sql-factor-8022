@@ -1,0 +1,630 @@
+{
+ "label": "R1 B-admin 复测：LOCK TABLES t READ 后 CREATE TABLE 报 1100（非 1192）；临时表、performance_schema 与存储过程边界",
+ "run_id": "probe-20261216T035027Z-209a55",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-hm68tnei/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.15
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE t(a INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.62
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "session",
+   "sql": "INSERT INTO t VALUES (1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 3.9
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "setup-lock-read",
+   "sql": "LOCK TABLES t READ",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.27,
+   "errno_ok": true
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "target-create-table-blocked",
+   "sql": "CREATE TABLE t5(a INT)",
+   "expect_errno": 1100,
+   "expect_rows": null,
+   "errno": 1100,
+   "message": "Table 't5' was not locked with LOCK TABLES",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1100,
+     "Table 't5' was not locked with LOCK TABLES"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.27,
+   "errno_ok": true
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "target-truncate-read-lock",
+   "sql": "TRUNCATE TABLE t",
+   "expect_errno": 1099,
+   "expect_rows": null,
+   "errno": 1099,
+   "message": "Table 't' was locked with a READ lock and can't be updated",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1099,
+     "Table 't' was locked with a READ lock and can't be updated"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.43,
+   "errno_ok": true
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "target-drop-read-lock",
+   "sql": "DROP TABLE t",
+   "expect_errno": 1099,
+   "expect_rows": null,
+   "errno": 1099,
+   "message": "Table 't' was locked with a READ lock and can't be updated",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1099,
+     "Table 't' was locked with a READ lock and can't be updated"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.22,
+   "errno_ok": true
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "setup-unlock",
+   "sql": "UNLOCK TABLES",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.24,
+   "errno_ok": true
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "setup-create-temp",
+   "sql": "CREATE TEMPORARY TABLE tt(a INT)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.75,
+   "errno_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "control-lock-temp",
+   "sql": "LOCK TABLES tt READ",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.25,
+   "errno_ok": true
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "target-insert-temp",
+   "sql": "INSERT INTO tt VALUES (1)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.27,
+   "errno_ok": true
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "target-select-temp",
+   "sql": "SELECT COUNT(*) FROM tt",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.38,
+   "errno_ok": true,
+   "rows_ok": true
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "setup-unlock2",
+   "sql": "UNLOCK TABLES",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.19,
+   "errno_ok": true
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "setup-lock-write",
+   "sql": "LOCK TABLES t WRITE",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.3,
+   "errno_ok": true
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "target-truncate-write-lock",
+   "sql": "TRUNCATE TABLE t",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.27,
+   "errno_ok": true
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "target-count-after-write-truncate",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     0
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.24,
+   "errno_ok": true,
+   "rows_ok": true
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "setup-unlock3",
+   "sql": "UNLOCK TABLES",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.17,
+   "errno_ok": true
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "negative-procedure-lock",
+   "sql": "CREATE PROCEDURE pl() BEGIN LOCK TABLES t READ; END",
+   "expect_errno": 1314,
+   "expect_rows": null,
+   "errno": 1314,
+   "message": "LOCK is not allowed in stored procedures",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1314,
+     "LOCK is not allowed in stored procedures"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.2,
+   "errno_ok": true
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "negative-nowait",
+   "sql": "LOCK TABLES t WRITE NOWAIT",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'NOWAIT' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'NOWAIT' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.21,
+   "errno_ok": true
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "target-lock-ps-threads",
+   "sql": "LOCK TABLES performance_schema.threads READ",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.58,
+   "errno_ok": true
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "target-read-ps-threads",
+   "sql": "SELECT COUNT(*) FROM performance_schema.threads",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     39
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.63
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "setup-unlock4",
+   "sql": "UNLOCK TABLES",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.19,
+   "errno_ok": true
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "target-lock-ps-setup-instruments",
+   "sql": "LOCK TABLES performance_schema.setup_instruments READ",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.36,
+   "errno_ok": true
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "target-read-ps-setup-instruments",
+   "sql": "SELECT COUNT(*) FROM performance_schema.setup_instruments",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1178
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "setup-unlock5",
+   "sql": "UNLOCK TABLES",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.17,
+   "errno_ok": true
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "target-lock-mysql-help-topic",
+   "sql": "LOCK TABLES mysql.help_topic READ",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.53,
+   "errno_ok": true
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "target-read-mysql-help-topic",
+   "sql": "SELECT COUNT(*) FROM mysql.help_topic",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     688
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.66
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "setup-unlock6",
+   "sql": "UNLOCK TABLES",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.17,
+   "errno_ok": true
+  }
+ ]
+}

@@ -1,0 +1,393 @@
+{
+ "id": "15.7-SHOW-PROCEDURE-CODE",
+ "name": "SHOW PROCEDURE CODE",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.7.7.27",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-procedure-code.html",
+   "topic": "SHOW PROCEDURE CODE proc_name；MySQL 扩展，仅在带调试支持（--with-debug）构建的服务器上可用；输出 Pos/Instruction 两列，每行一条指令；权限要求（DEFINER 本人、SHOW_ROUTINE 或全局 SELECT）；与 SHOW FUNCTION CODE 的关系"
+  }
+ ],
+ "syntax": "SHOW PROCEDURE CODE proc_name。proc_name 可写成 db.proc_name 或带反引号的标识符；没有 LIKE / WHERE / FROM 等可选子句。可用时输出两列：Pos（从 0 开始的指令序号）与 Instruction（内部表示的指令，或仅存储例程处理器认识的伪指令）。权限要求：必须是例程 DEFINER 本人，或有 SHOW_ROUTINE 权限，或有全局 SELECT 权限。",
+ "optional_items": [
+  {
+   "item": "proc_name",
+   "meaning": "目标存储过程名",
+   "range": "普通标识符、db.proc_name 限定形式、反引号包裹的名称；省略则 1064",
+   "version": "8.0.22",
+   "source": "15.7.7.27"
+  },
+  {
+   "item": "（无其它可选子句）",
+   "meaning": "不接受 LIKE / WHERE / FROM / IN / LIMIT / ORDER BY",
+   "range": "实测附加 LIKE 报 1064",
+   "version": "8.0.22",
+   "source": "15.7.7.27"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW PROCEDURE CODE p1（已存在的过程）",
+   "subject": "当前库 d 中已创建的过程 p1()",
+   "preconditions": [
+    "隔离实例",
+    "CREATE PROCEDURE p1() BEGIN SELECT 1; END 已成功"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE PROCEDURE p1() BEGIN SELECT 1; END"
+   ],
+   "action": "SHOW PROCEDURE CODE p1",
+   "variations": [
+    {
+     "axis": "名称",
+     "replace": "SHOW PROCEDURE CODE d.p1（库限定）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象类型",
+     "replace": "SHOW PROCEDURE CODE f1（把函数名当过程名）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "存在性",
+     "replace": "SHOW PROCEDURE CODE nosuch（不存在的过程）",
+     "kind": "边界"
+    },
+    {
+     "axis": "参数",
+     "replace": "带参数的 p2(IN a INT, OUT b INT) 与无参 p1 对照",
+     "kind": "候选"
+    }
+   ],
+   "observe": [
+    "8.0.22 官方发行版（非调试构建）是否返回结果集",
+    "错误码与文本是否随名称形式、对象类型、对象存在性变化",
+    "可用时的结果集列是否为 Pos / Instruction",
+    "实测结果：8.0.22 官方非调试构建上，已存在过程 p1、d.p1、带参数过程、函数名、不存在名、已 DROP 过程一律报 1289（feature disabled）",
+    "1289 先于对象存在性/类型检查，名称形式与函数/过程类型不影响错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/routines-code-status.json",
+     "seq": [
+      19,
+      20,
+      21,
+      22
+     ],
+     "proves": "8.0.22 非调试构建上 SHOW PROCEDURE CODE 对已存在过程、库限定名、函数名、不存在的名一律返回 errno 1289 “The 'SHOW PROCEDURE|FUNCTION CODE' feature is disabled; you need MySQL built with '--with-debug' to have it working”，没有结果集；错误先于对象存在性与类型检查"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch5.json",
+     "seq": [
+      53,
+      54,
+      55
+     ],
+     "proves": "已 DROP 的过程同样报 1289（先于存在性检查）"
+    }
+   ],
+   "unknown": [
+    "调试构建下 Pos/Instruction 的行数与指令文本无法在本工具链验证"
+   ],
+   "branch_id": "15.7-SHOW-PROCEDURE-CODE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW PROCEDURE CODE（缺参数）/ SHOW PROCEDURE CODE p1 LIKE 'x'",
+   "subject": "语句自身的语法边界",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE PROCEDURE p1() BEGIN SELECT 1; END"
+   ],
+   "action": "SHOW PROCEDURE CODE",
+   "variations": [
+    {
+     "axis": "语法",
+     "replace": "SHOW PROCEDURE CODE p1 LIKE 'x'",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "SHOW PROCEDURE CODE p1 WHERE 1=1",
+     "kind": "候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "SHOW PROCEDURE CODE p1 FROM d",
+     "kind": "候选"
+    },
+    {
+     "axis": "多余子句",
+     "replace": "SHOW PROCEDURE CODE p1 WHERE 1=1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "多余子句",
+     "replace": "SHOW PROCEDURE CODE p1 FROM d",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "缺参数与多余子句是否都是 1064",
+    "错误文本 near 片段",
+    "WHERE 与 FROM 子句都报 1064 语法错误（与 LIKE 同类）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/routines-code-status.json",
+     "seq": [
+      23,
+      18
+     ],
+     "proves": "缺过程名报 1064（near ''）；函数名后附加 LIKE 报 1064（near \"LIKE 'x'\"，同形态的过程名 + LIKE 在同一运行中以函数形式验证）"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch5.json",
+     "seq": [
+      51,
+      52
+     ],
+     "proves": "SHOW PROCEDURE CODE p1 WHERE 1=1 与 FROM d 均报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-PROCEDURE-CODE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "权限分支与调试构建分支",
+   "subject": "非 DEFINER 账户 / 带调试支持的构建",
+   "preconditions": [
+    "需要可切换账号的探针或调试构建"
+   ],
+   "setup": [
+    "（本轮未执行）"
+   ],
+   "action": "SHOW PROCEDURE CODE p1",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "以无 SHOW_ROUTINE、无全局 SELECT 的账户执行",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "以被授予 SHOW_ROUTINE 的账户执行",
+     "kind": "候选"
+    },
+    {
+     "axis": "构建",
+     "replace": "调试构建服务器上执行",
+     "kind": "候选"
+    }
+   ],
+   "observe": [
+    "无权限时的错误码是否与 1289 不同",
+    "调试构建下 Pos/Instruction 的内容"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "已实测（G5）：非调试构建上所有权限形态都先报 1289，权限差异不可观察；调试构建下仍未测"
+   ],
+   "branch_id": "15.7-SHOW-PROCEDURE-CODE#B3",
+   "citation": "candidate"
+  },
+  {
+   "form": "非调试构建上 SHOW PROCEDURE CODE 的 1289 优先级",
+   "subject": "不同权限账号、不同对象状态的 SHOW PROCEDURE CODE",
+   "preconditions": [
+    "8.0.22 官方发行版（未启用 --with-debug）",
+    "用 SQL SECURITY DEFINER 包装过程模拟不同权限"
+   ],
+   "setup": [
+    "u_pc_sr: SHOW_ROUTINE ON *.*；u_pc_gs: SELECT ON *.*；u_pc_cr: CREATE ROUTINE ON d.*；u_pc_def: 过程 p_def 的 DEFINER；u_pc_none: 无任何对象权限",
+    "分别 CREATE DEFINER=uX PROCEDURE w_X() SQL SECURITY DEFINER SHOW PROCEDURE CODE d.p1（或 p_def），并 GRANT EXECUTE ON PROCEDURE w_X TO uX"
+   ],
+   "action": "SHOW PROCEDURE CODE p1",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "SHOW_ROUTINE ON *.* 的 DEFINER 过程",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "全局 SELECT 的 DEFINER 过程",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "CREATE ROUTINE ON d.* 的 DEFINER 过程",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "被查看过程 DEFINER 本人的过程",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "无任何对象权限的 DEFINER 过程",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "五种权限形态全部报 1289，未出现 1142/1227",
+    "包括无任何对象权限的 u_pc_none 也得到 1289，证明非调试构建的 1289 检查先于权限检查"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch5.json",
+     "seq": [
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79
+     ],
+     "proves": "SHOW_ROUTINE、全局 SELECT、CREATE ROUTINE、过程 DEFINER、无权限五种账号全部得到 1289，1289 先于权限检查"
+    }
+   ],
+   "unknown": [
+    "调试构建下的权限判定与 Pos/Instruction 输出仍未测"
+   ],
+   "branch_id": "15.7-SHOW-PROCEDURE-CODE#B4",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "名称形式",
+   "normal": [
+    "p1",
+    "d.p1",
+    "反引号名"
+   ],
+   "boundary": [
+    "大小写不同的名字"
+   ],
+   "abnormal": [
+    "缺参数",
+    "不存在的名字",
+    "函数名"
+   ],
+   "note": "8.0.22 实测全部落在 1289"
+  },
+  {
+   "axis": "对象",
+   "normal": [
+    "无参过程",
+    "带参数过程"
+   ],
+   "boundary": [
+    "刚被 DROP 的过程"
+   ],
+   "abnormal": [
+    "从未创建",
+    "名字属于另一个库"
+   ],
+   "note": "非调试构建下存在性不影响错误码"
+  },
+  {
+   "axis": "服务器构建",
+   "normal": [
+    "官方发行版（非调试）"
+   ],
+   "boundary": [
+    "自编译带 --with-debug"
+   ],
+   "abnormal": [
+    "未知构建"
+   ],
+   "note": "本工具链只有官方 8.0.22 发行版"
+  },
+  {
+   "axis": "权限",
+   "normal": [
+    "DEFINER 本人",
+    "SHOW_ROUTINE",
+    "全局 SELECT"
+   ],
+   "boundary": [
+    "库级 SELECT"
+   ],
+   "abnormal": [
+    "无任何相关权限"
+   ],
+   "note": "手册的三种许可，本轮未实测"
+  }
+ ],
+ "combinable": [
+  "可与 SHOW FUNCTION CODE 对照（同一错误文本与构建开关）",
+  "可与 SHOW CREATE PROCEDURE 对照（后者在非调试构建上可用）",
+  "可与 information_schema.ROUTINES 对照"
+ ],
+ "exclusive": [
+  "与 SHOW CREATE PROCEDURE 不同：后者返回可读 DDL，不需要调试构建",
+  "与 information_schema.ROUTINES 不同：后者不暴露内部指令"
+ ],
+ "version_limits": [
+  "8.0.22 官方发行版（mysql-8.0.22-macos10.15-x86_64）不是调试构建，SHOW PROCEDURE CODE 恒返回 1289",
+  "手册 15.7.7.27 明确该语句是 MySQL 扩展且只在带调试支持的构建上可用",
+  "8.0.22 实测：非调试构建的 1289（feature disabled）先于权限与对象检查；WHERE/FROM 报 1064；已 DROP 过程也报 1289"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R5/routines-code-status.json",
+   "work/evidence/G2/g2-batch5.json"
+  ],
+  "notes": "已实测：非调试构建的 1289、名称形式与对象类型不影响错误、缺参与多余子句的 1064。未实测：权限分支、调试构建输出。手册未给版本差异说明，本条目没有需要排除的 8.0.23+ 能力。 G5 新增：非调试构建 1289 先于权限/对象检查；WHERE/FROM 1064。"
+ },
+ "omissions": [
+  "已实测（G5）：SHOW_ROUTINE/全局 SELECT/CREATE ROUTINE/过程 DEFINER/无权限全部先报 1289",
+  "仍未测：需要 --with-debug 构建",
+  "已实测（G5）：WHERE/FROM 报 1064"
+ ],
+ "next": [
+  "若有调试构建或可切换账号的探针，补 1289 之外的权限错误码与结果集结构"
+ ],
+ "notes_for_integrator": "与 SHOW FUNCTION CODE 同构；建议两条卡片共用同一条“8.0.22 发行版恒 1289”的 limits 表述。 G5 补充：SHOW PROCEDURE CODE 非调试构建 1289 覆盖所有权限形态；WHERE/FROM 1064。",
+ "card": {
+  "form": "SHOW PROCEDURE CODE 过程名",
+  "aliases": "-",
+  "axes": "名称=普通|库限定|反引号|不存在；对象=已创建|已删除|实为函数；构建=非调试|调试；语法=完整|缺参数|多余子句",
+  "variants": "把过程名换成库限定或反引号形式并比较错误码；对不存在的过程与函数名执行；省略过程名或附加 LIKE 观察语法错误",
+  "check": "记录错误码与文本、是否产生结果集、结果集列是否为 Pos 与 Instruction",
+  "limits": "仅调试构建可用；8.0.22 官方发行版实测恒报 1289；无 LIKE/WHERE/FROM 子句；需要 DEFINER 本人、SHOW_ROUTINE 或全局 SELECT"
+ }
+}

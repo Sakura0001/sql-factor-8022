@@ -1,0 +1,305 @@
+{
+ "id": "15.7-RESTART",
+ "name": "RESTART",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.8.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/restart.html",
+   "topic": "RESTART；停止并重启 MySQL 服务器；需 SHUTDOWN 权限；执行后当前连接会丢失，开启自动重连时服务器重启后自动重连；需要监控进程：Windows 服务/独立进程、Unix 的 systemd 或 mysqld_safe；可用 MYSQLD_PARENT_PID 与退出码 16（MYSQLD_RESTART_EXIT）配置监控循环；无监控进程时 RESTART 报错；--gdb 或 --no-monitor 下直接退出不重启；Com_restart 计数（成功重启后通常归零，失败可为非零）"
+  },
+  {
+   "section": "15.7.6.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/set-variable.html",
+   "topic": "SET PERSIST_ONLY 可保存仅启动时生效的变量，配合 RESTART 生效"
+  },
+  {
+   "section": "15.7.8.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/shutdown.html",
+   "topic": "SHUTDOWN 与 RESTART 的区别"
+  }
+ ],
+ "syntax": "RESTART；无参数、无其他子句。",
+ "optional_items": [
+  {
+   "item": "无参数",
+   "meaning": "语法仅 RESTART 一个关键字",
+   "range": "8.0.22 手册确认",
+   "version": "8.0.22",
+   "source": "15.7.8.8"
+  },
+  {
+   "item": "权限 SHUTDOWN",
+   "meaning": "需要全局 SHUTDOWN 权限",
+   "range": "未用受限账户测试",
+   "version": "8.0.22",
+   "source": "15.7.8.8"
+  },
+  {
+   "item": "监控进程环境",
+   "meaning": "由 systemd/mysqld_safe 或 Windows 服务等监控进程负责重新启动；可用 MYSQLD_PARENT_PID/退出码 16 自行配置",
+   "range": "无监控时 RESTART 失败",
+   "version": "8.0.22",
+   "source": "15.7.8.8"
+  }
+ ],
+ "branches": [
+  {
+   "form": "RESTART",
+   "subject": "服务器停机并重启",
+   "preconditions": [
+    "SHUTDOWN 权限",
+    "存在监控进程（systemd/mysqld_safe/Windows 服务或自建监控脚本）",
+    "mysqld 以可被监控的方式启动"
+   ],
+   "setup": [],
+   "action": "RESTART",
+   "variations": [
+    {
+     "axis": "有监控进程",
+     "replace": "服务器退出后由监控进程重新启动；客户端连接丢失",
+     "kind": "未执行"
+    },
+    {
+     "axis": "无监控进程",
+     "replace": "文档：RESTART 报错",
+     "kind": "未执行"
+    },
+    {
+     "axis": "自动重连",
+     "replace": "文档：连接被重新建立或需手动重连",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "当前连接是否断开",
+    "mysqld 是否以新 PID 重启",
+    "错误日志与退出码"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "按任务约束未在共享/现有环境执行 RESTART；probe 实例未用监控进程启动，未验证其失败/成功路径"
+   ],
+   "branch_id": "15.7-RESTART#B1",
+   "citation": "candidate"
+  },
+  {
+   "form": "RESTART 与 PERSIST_ONLY 配合",
+   "subject": "启动时变量生效",
+   "preconditions": [
+    "使用 SET PERSIST_ONLY 保存启动时读取的系统变量",
+    "随后 RESTART"
+   ],
+   "setup": [
+    "SET PERSIST_ONLY innodb_buffer_pool_size=...（示例）"
+   ],
+   "action": "RESTART",
+   "variations": [
+    {
+     "axis": "重启后生效",
+     "replace": "新进程读取 mysqld-auto.cnf 与启动参数",
+     "kind": "未执行"
+    },
+    {
+     "axis": "不重启",
+     "replace": "持久化值不影响当前运行时值",
+     "kind": "本批 RESET PERSIST/SET 证据间接支持：PERSIST_ONLY 只改持久化，不改运行时（G1/admin.json seq 58-60）"
+    }
+   ],
+   "observe": [
+    "重启前后变量值",
+    "性能/内存变化"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未实际重启验证持久化启动变量生效"
+   ],
+   "branch_id": "15.7-RESTART#B2",
+   "citation": "candidate"
+  },
+  {
+   "form": "RESTART 的监控进程配置与退出码",
+   "subject": "MYSQLD_PARENT_PID / 退出码 16 / --gdb / --no-monitor",
+   "preconditions": [
+    "由脚本/服务监控 mysqld",
+    "MYSQLD_PARENT_PID 指向启动者进程；MYSQLD_RESTART_EXIT=16（示例）"
+   ],
+   "setup": [],
+   "action": "RESTART（带监控循环）",
+   "variations": [
+    {
+     "axis": "退出码 16",
+     "replace": "监控脚本据此重新启动 mysqld；其他退出码则停止循环",
+     "kind": "单因素"
+    },
+    {
+     "axis": "--gdb 或 --no-monitor",
+     "replace": "RESTART 直接退出不重启",
+     "kind": "单因素"
+    },
+    {
+     "axis": "Com_restart",
+     "replace": "成功重启后状态变量随新进程初始化，通常为 0；失败可为非零",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "mysqld 退出码、新进程 PID、Com_restart 值"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未配置监控循环验证退出码 16 与自动重启",
+    "Com_restart 未测"
+   ],
+   "branch_id": "15.7-RESTART#B3",
+   "citation": "candidate"
+  },
+  {
+   "form": "RESTART 权限与客户端影响",
+   "subject": "权限与连接",
+   "preconditions": [
+    "需 SHUTDOWN 权限；当前连接在执行成功后丢失"
+   ],
+   "setup": [],
+   "action": "RESTART（权限/客户端场景）",
+   "variations": [
+    {
+     "axis": "权限不足",
+     "replace": "未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "已开启自动重连",
+     "replace": "客户端自动重连；未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "未开启自动重连",
+     "replace": "需手动重连；未执行",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "权限错误码",
+    "客户端连接状态"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 固定 root 且不开自动重连，权限/客户端分支未测"
+   ],
+   "branch_id": "15.7-RESTART#B4",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "监控进程",
+   "normal": [
+    "systemd",
+    "mysqld_safe",
+    "Windows 服务"
+   ],
+   "boundary": [
+    "自建监控循环（MYSQLD_PARENT_PID/退出码 16）"
+   ],
+   "abnormal": [
+    "无监控进程（RESTART 失败）"
+   ],
+   "note": "需监控进程才能自动重启"
+  },
+  {
+   "axis": "启动选项",
+   "normal": [
+    "正常运行"
+   ],
+   "boundary": [
+    "--gdb / --no-monitor（直接退出不重启）"
+   ],
+   "abnormal": [
+    "权限不足（未测）"
+   ],
+   "note": "调试/禁用监控模式行为不同"
+  },
+  {
+   "axis": "客户端连接",
+   "normal": [
+    "连接丢失"
+   ],
+   "boundary": [
+    "自动重连开启/关闭"
+   ],
+   "abnormal": [],
+   "note": "未实测"
+  },
+  {
+   "axis": "用途",
+   "normal": [
+    "配合 SET PERSIST_ONLY 使启动变量生效"
+   ],
+   "boundary": [
+    "配合持久化变量/权限变更"
+   ],
+   "abnormal": [
+    "持久化失败（SET PERSIST_ONLY 错误 1238）"
+   ],
+   "note": "PERSIST_ONLY 不改运行时值已在本批其他条目验证"
+  },
+  {
+   "axis": "版本",
+   "normal": [
+    "8.0.22 手册含 RESTART"
+   ],
+   "boundary": [
+    "Windows/Unix 平台差异"
+   ],
+   "abnormal": [],
+   "note": "未发现 8.0.23+ 语法差异"
+  }
+ ],
+ "combinable": [
+  "与 SET PERSIST_ONLY、RESET PERSIST、mysqld-auto.cnf、系统服务管理、--gdb/--no-monitor 启动参数组合",
+  "与 SHUTDOWN、Com_restart 状态变量交互"
+ ],
+ "exclusive": [
+  "RESTART 无任何参数",
+  "无监控进程时 RESTART 失败",
+  "--gdb/--no-monitor 下只退出不重启",
+  "需要 SHUTDOWN 权限"
+ ],
+ "version_limits": [
+  "8.0.22 手册包含 RESTART 语句；需 SHUTDOWN 权限与监控进程环境",
+  "手册未给出 8.0.23+ 新增 RESTART 语法；无排除项",
+  "本批未执行（会改变实例运行状态）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "candidate",
+  "runs": [],
+  "notes": "未执行 RESTART（会停止并重启实例，按任务约束不在共享环境执行）；仅按官方手册整理，状态为 candidate。PERSIST_ONLY 不改运行时值已在 SET/RESET PERSIST 证据中验证"
+ },
+ "omissions": [
+  "未验证 RESTART 成功/失败路径",
+  "未验证监控进程（systemd/mysqld_safe）与退出码 16",
+  "未验证权限不足与客户端自动重连",
+  "未验证 Com_restart"
+ ],
+ "next": [
+  "在独立一次性实例用自建监控脚本验证退出码 16 与自动重启",
+  "验证无监控进程时报错",
+  "验证 --no-monitor/--gdb 行为"
+ ],
+ "notes_for_integrator": "①RESTART 需 SHUTDOWN 权限且依赖监控进程，无监控进程会失败；②按任务约束不在共享实例执行，保持 candidate；③与 SET PERSIST_ONLY 配合是主要用途；④不要在验证中误把 probe 实例启动方式当作有监控进程。",
+ "card": {
+  "form": "RESTART",
+  "aliases": "-",
+  "axes": "监控进程=systemd|mysqld_safe|Windows 服务|自建监控|无监控；启动选项=正常|--gdb|--no-monitor；客户端=连接丢失|自动重连|手动重连；权限=root|SHUTDOWN 权限|无权限；用途=配合 PERSIST_ONLY|普通重启",
+  "variants": "在有监控进程环境执行 RESTART 观察进程重启与连接断开；无监控进程观察失败；加 --gdb/--no-monitor 观察只退出不重启；配合 SET PERSIST_ONLY 后 RESTART 观察启动变量生效；权限不足执行观察错误",
+  "check": "mysqld 是否以新 PID 启动、退出码（16）、当前连接是否断开、Com_restart、启动后变量值",
+  "limits": "无参数；需 SHUTDOWN 权限；依赖监控进程；--gdb/--no-monitor 直接退出；当前连接会丢失"
+ }
+}

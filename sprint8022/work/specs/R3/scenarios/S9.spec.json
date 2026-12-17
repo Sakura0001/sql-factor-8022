@@ -1,0 +1,175 @@
+{
+ "label": "R3 scenario S9: UPDATE/DELETE 带 ORDER BY/LIMIT、子查询和种子数据时要注意什么？",
+ "connect": {
+  "autocommit": true
+ },
+ "steps": [
+  {
+   "label": "setup.db",
+   "sql": "CREATE DATABASE r3s9",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.use",
+   "sql": "USE r3s9",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t",
+   "sql": "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, v INT, KEY k(v)) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "action.seed",
+   "sql": "INSERT INTO t(v) VALUES (10),(20),(30),(40),(50),(60)",
+   "expect_errno": 0
+  },
+  {
+   "label": "action.update1",
+   "sql": "UPDATE t SET v=11 WHERE id=1",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.after_update1",
+   "sql": "SELECT id,v FROM t ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1,
+     11
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     4,
+     40
+    ],
+    [
+     5,
+     50
+    ],
+    [
+     6,
+     60
+    ]
+   ]
+  },
+  {
+   "label": "action.delete1",
+   "sql": "DELETE FROM t WHERE id=1",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.after_delete1",
+   "sql": "SELECT id,v FROM t ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     4,
+     40
+    ],
+    [
+     5,
+     50
+    ],
+    [
+     6,
+     60
+    ]
+   ]
+  },
+  {
+   "label": "setup.s",
+   "sql": "CREATE TABLE s(id INT PRIMARY KEY) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "action.s_seed",
+   "sql": "INSERT INTO s VALUES (5),(6)",
+   "expect_errno": 0
+  },
+  {
+   "label": "action.delete_in",
+   "sql": "DELETE FROM t WHERE id IN (SELECT id FROM s)",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.after_delete_in",
+   "sql": "SELECT id,v FROM t ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     4,
+     40
+    ]
+   ]
+  },
+  {
+   "label": "action.delete_same_table",
+   "sql": "DELETE FROM t WHERE id IN (SELECT id FROM t)",
+   "expect_errno": 1093
+  },
+  {
+   "label": "action.delete_limit",
+   "sql": "DELETE FROM t ORDER BY id DESC LIMIT 1",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.after_delete_limit",
+   "sql": "SELECT id,v FROM t ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ]
+   ]
+  },
+  {
+   "label": "variation.update_limit",
+   "sql": "UPDATE t SET v=v+1 ORDER BY id DESC LIMIT 1",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.after_update_limit",
+   "sql": "SELECT id,v FROM t ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     31
+    ]
+   ]
+  }
+ ]
+}

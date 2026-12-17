@@ -1,0 +1,892 @@
+{
+ "id": "15.6-GET-DIAGNOSTICS",
+ "name": "GET DIAGNOSTICS",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.6.7.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/get-diagnostics.html",
+   "topic": "GET [CURRENT|STACKED] DIAGNOSTICS {statement_info | CONDITION n condition_info} 语法；NUMBER/ROW_COUNT 与 13 个条件信息项；目标可为例程参数/局部变量/用户变量；条件号可为参数/局部变量/用户变量/系统变量/字面量；无效条件号产生 1753（本实例实测 1758）警告且不清空诊断区；GET DIAGNOSTICS 不清空诊断区；CURRENT 在处理器外也可用、STACKED 仅处理器内"
+  },
+  {
+   "section": "15.6.7.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/diagnostics-area.html",
+   "topic": "诊断区结构：语句信息 NUMBER/ROW_COUNT 与条件信息；条件项定义与未填充时的默认空串/0；语句如何清空与填充；处理器压栈/弹栈；SIGNAL 设置 NUMBER=1、ROW_COUNT=-1（错误）/0（非错误）；max_error_count、warning_count、error_count；非诊断语句清空、GET DIAGNOSTICS/SHOW WARNINGS/SHOW ERRORS 不清空"
+  },
+  {
+   "section": "15.6.7.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/declare-handler.html",
+   "topic": "处理器激活时诊断区压栈与复制；处理器内 CURRENT 可被后续语句修改，STACKED 保存激活条件"
+  },
+  {
+   "section": "15.6.7.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/signal.html",
+   "topic": "SIGNAL 设置的条件项与 NUMBER/ROW_COUNT；SET 子句可设置除 RETURNED_SQLSTATE 外的项"
+  },
+  {
+   "section": "15.6.7.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/resignal.html",
+   "topic": "RESIGNAL 改变诊断区栈；带条件值时向诊断区追加条件"
+  },
+  {
+   "section": "27.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/stored-program-restrictions.html",
+   "topic": "GET DIAGNOSTICS 不可作为预处理语句，但在存储程序内允许"
+  }
+ ],
+ "syntax": "GET [CURRENT | STACKED] DIAGNOSTICS { statement_information_item [, statement_information_item] ... | CONDITION condition_number condition_information_item [, condition_information_item] ... }；statement_information_item: target = {NUMBER | ROW_COUNT}；condition_information_item: target = {CLASS_ORIGIN | SUBCLASS_ORIGIN | RETURNED_SQLSTATE | MESSAGE_TEXT | MYSQL_ERRNO | CONSTRAINT_CATALOG | CONSTRAINT_SCHEMA | CONSTRAINT_NAME | CATALOG_NAME | SCHEMA_NAME | TABLE_NAME | COLUMN_NAME | CURSOR_NAME}。同一条语句不能混取语句信息与条件信息。CURRENT 为默认；STACKED 仅在条件处理器上下文可用。target 可为用户变量、局部变量、例程参数；condition_number 可为字面量、局部变量、用户变量、例程参数（不支持表达式）。",
+ "optional_items": [
+  {
+   "item": "[CURRENT]",
+   "meaning": "读取当前诊断区；省略关键字与 CURRENT 同义",
+   "range": "处理器外仅 CURRENT 形式可用（MySQL 扩展）；在存储程序与处理器内可读取当前区",
+   "version": "8.0.22",
+   "source": "15.6.7.3"
+  },
+  {
+   "item": "STACKED",
+   "meaning": "读取第二个（被压栈的）诊断区",
+   "range": "仅在条件处理器执行期间可用；处理器外报 3004 GET STACKED DIAGNOSTICS when handler not active；不受处理器内后续语句修改（除 RESIGNAL）",
+   "version": "8.0.22",
+   "source": "15.6.7.3"
+  },
+  {
+   "item": "statement_information_item",
+   "meaning": "NUMBER（条件区个数）与 ROW_COUNT（受影响行数）",
+   "range": "NUMBER 可为 0；ROW_COUNT 与 ROW_COUNT() 同值；成功 DML 后可为 1，无命中行 UPDATE 为 0，SELECT INTO 无行时 NUMBER=1 且 ROW_COUNT=0（伴随 1329 警告）",
+   "version": "8.0.22",
+   "source": "15.6.7.3"
+  },
+  {
+   "item": "condition_information_item",
+   "meaning": "13 个条件信息项",
+   "range": "非 SIGNAL 条件只填充 RETURNED_SQLSTATE/MESSAGE_TEXT/MYSQL_ERRNO/CLASS_ORIGIN/SUBCLASS_ORIGIN，约束/目录/模式/表/列/游标项为空串；SIGNAL SET 可设置除 RETURNED_SQLSTATE 外任意项",
+   "version": "8.0.22",
+   "source": "15.6.7.3"
+  },
+  {
+   "item": "condition_number",
+   "meaning": "要读取的条件区编号（1..NUMBER）",
+   "range": "可为字面量、局部变量、用户变量、例程参数；表达式（如 1+0）在 CREATE 时 1064；越界或 0 产生 1758 Invalid condition number 警告并追加到诊断区，目标变量不被赋值",
+   "version": "8.0.22",
+   "source": "15.6.7.3"
+  },
+  {
+   "item": "target",
+   "meaning": "赋值目标",
+   "range": "用户变量、局部变量、例程参数（含 OUT 参数）；系统变量 target 报 1064；一条语句不能同时出现 statement 与 condition 项（1064）",
+   "version": "8.0.22",
+   "source": "15.6.7.3"
+  },
+  {
+   "item": "诊断区生命周期",
+   "meaning": "语句清空/填充、处理器压栈弹栈、DECLARE 清空当前区、GET DIAGNOSTICS 不清空",
+   "range": "GET DIAGNOSTICS/SHOW WARNINGS/SHOW ERRORS 不清空；SET 等非诊断语句清空；处理器内 DECLARE 自 5.7.2 起清空当前区；STACKED 保留激活条件",
+   "version": "8.0.22",
+   "source": "15.6.7.7"
+  },
+  {
+   "item": "max_error_count 系统变量",
+   "meaning": "限制诊断区最多保存的条件区数",
+   "range": "超过时多余条件被丢弃，NUMBER 封顶而 warning_count 继续增长；实测 max_error_count=2 时 4 条重复键警告下 NUMBER=2、warning_count=4、error_count=0",
+   "version": "8.0.22",
+   "source": "15.6.7.7"
+  }
+ ],
+ "branches": [
+  {
+   "form": "GET DIAGNOSTICS @n = NUMBER, @rc = ROW_COUNT",
+   "subject": "语句信息 NUMBER/ROW_COUNT 在 DML、SELECT INTO、DDL/DO 后的取值",
+   "preconditions": [
+    "在存储过程内执行以获得同一诊断区",
+    "会话 sql_mode 默认严格模式"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT) ENGINE=InnoDB",
+    "INSERT INTO t VALUES (1,10),(2,20)"
+   ],
+   "action": "CREATE PROCEDURE dg_stmt() BEGIN INSERT INTO t VALUES (3,30); GET DIAGNOSTICS @s1_num=NUMBER, @s1_rc=ROW_COUNT; SELECT 1 INTO @v1; GET DIAGNOSTICS @s2_num=NUMBER, @s2_rc=ROW_COUNT; UPDATE t SET a=a WHERE id=3; GET DIAGNOSTICS @s3_num=NUMBER, @s3_rc=ROW_COUNT; SELECT a INTO @v2 FROM t WHERE id=999; GET DIAGNOSTICS @s4_num=NUMBER, @s4_rc=ROW_COUNT; DO 0; GET DIAGNOSTICS @s5_num=NUMBER, @s5_rc=ROW_COUNT; END",
+   "variations": [
+    {
+     "axis": "语句类型",
+     "replace": "INSERT 后读取 NUMBER/ROW_COUNT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句类型",
+     "replace": "SELECT 1 INTO @v 后读取",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句类型",
+     "replace": "UPDATE 命中 0 行后读取",
+     "kind": "边界"
+    },
+    {
+     "axis": "语句类型",
+     "replace": "SELECT ... INTO 无行后读取（伴随 1329 警告）",
+     "kind": "边界"
+    },
+    {
+     "axis": "语句类型",
+     "replace": "DO 0 后读取",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "成功 INSERT 后 NUMBER=0、ROW_COUNT=1",
+    "SELECT INTO 后 NUMBER=0、ROW_COUNT=1",
+    "UPDATE 无命中后 NUMBER=0、ROW_COUNT=0",
+    "SELECT INTO 无行后 NUMBER=1、ROW_COUNT=0",
+    "DO 后 NUMBER=0、ROW_COUNT=0"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/diagnostics-supp.json",
+     "seq": [
+      14,
+      15,
+      16
+     ],
+     "proves": "dg_stmt 返回 @s1_num=0,@s1_rc=1（INSERT）；@s2_num=0,@s2_rc=1（SELECT INTO）；@s3_num=0,@s3_rc=0（UPDATE 无命中行）；@s4_num=1,@s4_rc=0（SELECT INTO 无行）；@s5_num=0,@s5_rc=0（DO）"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics-supp.json",
+     "seq": [
+      23,
+      24,
+      25
+     ],
+     "proves": "SELECT a INTO 无行后 NUMBER=1、MYSQL_ERRNO=1329、RETURNED_SQLSTATE='02000'、随后语句继续执行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-GET-DIAGNOSTICS#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "GET DIAGNOSTICS CONDITION 1（CURRENT 与 STACKED 初始相同）",
+   "subject": "错误处理器内读取条件信息：RETURNED_SQLSTATE/MYSQL_ERRNO/MESSAGE_TEXT/CLASS_ORIGIN/SUBCLASS_ORIGIN 与空项",
+   "preconditions": [
+    "处理器声明在 EXIT/CONTINUE 处理器内读取诊断区",
+    "条件由 DROP TABLE 不存在表触发"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT) ENGINE=InnoDB"
+   ],
+   "action": "CREATE PROCEDURE dg_err() BEGIN DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN GET DIAGNOSTICS CONDITION 1 @e_state=RETURNED_SQLSTATE, @e_errno=MYSQL_ERRNO, @e_msg=MESSAGE_TEXT, @e_class=CLASS_ORIGIN, @e_sub=SUBCLASS_ORIGIN, @e_ccat=CONSTRAINT_CATALOG, @e_cschema=CONSTRAINT_SCHEMA, @e_cname=CONSTRAINT_NAME, @e_cat=CATALOG_NAME, @e_schema=SCHEMA_NAME, @e_table=TABLE_NAME, @e_col=COLUMN_NAME, @e_cur=CURSOR_NAME; GET DIAGNOSTICS @e_num=NUMBER, @e_rc=ROW_COUNT; GET STACKED DIAGNOSTICS CONDITION 1 @es_state=RETURNED_SQLSTATE, @es_errno=MYSQL_ERRNO, @es_msg=MESSAGE_TEXT; GET STACKED DIAGNOSTICS @es_num=NUMBER, @es_rc=ROW_COUNT; END; DROP TABLE no_such; END",
+   "variations": [
+    {
+     "axis": "区域",
+     "replace": "处理器内先 GET CURRENT 再 GET STACKED（无其他语句时两者相同）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件来源",
+     "replace": "由 SIGNAL '45000' 触发处理器",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件来源",
+     "replace": "由重复键 1062 触发处理器",
+     "kind": "边界"
+    },
+    {
+     "axis": "条件项",
+     "replace": "读取未填充的 CONSTRAINT_SCHEMA/TABLE_NAME/CURSOR_NAME 等项",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "CURRENT 与 STACKED 初始均返回 42S02/1051/message",
+    "CLASS_ORIGIN/SUBCLASS_ORIGIN 为 ISO 9075（42S02 标准类）",
+    "约束/目录/模式/表/列/游标项为空字符串",
+    "NUMBER=1、ROW_COUNT=-1"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "DROP TABLE 不存在表触发 EXIT 处理器：CURRENT 与 STACKED 均返回 NUMBER=1、ROW_COUNT=-1、RETURNED_SQLSTATE=42S02、MYSQL_ERRNO=1051、MESSAGE_TEXT=\"Unknown table 'd.no_such'\"、CLASS_ORIGIN/SUBCLASS_ORIGIN='ISO 9075'；CONSTRAINT_*/CATALOG/SCHEMA/TABLE/COLUMN/CURSOR 项全为空串"
+    }
+   ],
+   "unknown": [
+    "未测：非标准 SQLSTATE（如 45000）的 CLASS_ORIGIN/SUBCLASS_ORIGIN 默认值（SIGNAL 默认空串，见 diagnostics.json s_items）"
+   ],
+   "branch_id": "15.6-GET-DIAGNOSTICS#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "GET CURRENT 与 GET STACKED 在处理器内语句后的差异；DECLARE 清空当前诊断区",
+   "subject": "处理器执行 SET/DECLARE 后当前区被清空/替换，STACKED 保留原始条件",
+   "preconditions": [
+    "处理器内执行非诊断语句或 DECLARE 声明"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE dg_clear() BEGIN DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN GET CURRENT DIAGNOSTICS CONDITION 1 @c_state=RETURNED_SQLSTATE, @c_errno=MYSQL_ERRNO; GET STACKED DIAGNOSTICS CONDITION 1 @s_state=RETURNED_SQLSTATE, @s_errno=MYSQL_ERRNO; SET @x=1; GET CURRENT DIAGNOSTICS @c_num=NUMBER; GET STACKED DIAGNOSTICS @s_num=NUMBER; GET STACKED DIAGNOSTICS CONDITION 1 @s2_state=RETURNED_SQLSTATE, @s2_errno=MYSQL_ERRNO; GET CURRENT DIAGNOSTICS CONDITION 1 @c2_state=RETURNED_SQLSTATE, @c2_errno=MYSQL_ERRNO; END; DROP TABLE no_such; END",
+   "variations": [
+    {
+     "axis": "语句",
+     "replace": "处理器内执行 SET @x=1 后再读 CURRENT 与 STACKED",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句",
+     "replace": "处理器块首 DECLARE errcount INT; 等声明后再 GET CURRENT 与 GET STACKED",
+     "kind": "单因素"
+    },
+    {
+     "axis": "区域",
+     "replace": "在处理器外执行 GET STACKED DIAGNOSTICS",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "区域",
+     "replace": "处理器外执行 GET CURRENT DIAGNOSTICS（语法可用）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SET 后 CURRENT NUMBER=0，GET CURRENT CONDITION 1 触发 1758 且变量保持未赋值",
+    "STACKED NUMBER=1 仍返回原始 42S02/1051",
+    "DECLARE 后 CURRENT 的 errno/message 为空（变量保持默认值），STACKED 仍为 1051",
+    "处理器外 GET STACKED 报 3004"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      27,
+      28,
+      29
+     ],
+     "proves": "SET 后 GET CURRENT NUMBER=0 且 GET CURRENT CONDITION 1 触发 1758（@c2_* 为 NULL）；GET STACKED NUMBER=1 并保留 42S02/1051"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      30,
+      31,
+      32
+     ],
+     "proves": "处理器块首 DECLARE 清空当前诊断区：GET CURRENT 未取到 errno（变量保持默认 -1、message 为空），GET STACKED 取到 1051/Unknown table"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      65,
+      68
+     ],
+     "proves": "处理器外执行 GET STACKED DIAGNOSTICS 报 3004 GET STACKED DIAGNOSTICS when handler not active"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      66,
+      67
+     ],
+     "proves": "处理器外 GET CURRENT DIAGNOSTICS 与省略关键字的 GET DIAGNOSTICS 语法均被接受（errno=0）"
+    }
+   ],
+   "unknown": [
+    "probe 在每步后执行 SELECT 读取行数会清空顶层诊断区，故“处理器外 GET DIAGNOSTICS 读取刚发生的错误”未能直接保留观察，只验证了语法接受"
+   ],
+   "branch_id": "15.6-GET-DIAGNOSTICS#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "条件号与 target 的合法形式、无效条件号与语法边界",
+   "subject": "条件号字面量/局部变量/用户变量/参数/OUT 参数；表达式、系统变量 target、混取两类信息；无效编号 0/越界",
+   "preconditions": [
+    "在存储过程内准备条件区后再读取"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT) ENGINE=InnoDB",
+    "INSERT INTO t VALUES (1,10),(2,20)"
+   ],
+   "action": "CREATE PROCEDURE dg_condnum(p INT) BEGIN DECLARE lv INT DEFAULT 1; INSERT IGNORE INTO t VALUES (1,1),(2,2); GET DIAGNOSTICS CONDITION lv @k_lv_errno=MYSQL_ERRNO; GET DIAGNOSTICS CONDITION p @k_p_errno=MYSQL_ERRNO; GET DIAGNOSTICS CONDITION 2 @k_lit_errno=MYSQL_ERRNO; END",
+   "variations": [
+    {
+     "axis": "条件号",
+     "replace": "SET @cn=2 后 INSERT IGNORE 两条重复再 GET DIAGNOSTICS CONDITION @cn @cu_errno=MYSQL_ERRNO",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件号",
+     "replace": "GET DIAGNOSTICS CONDITION 2 但只有 1 个条件区",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "条件号",
+     "replace": "GET DIAGNOSTICS CONDITION 0",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "条件号",
+     "replace": "GET DIAGNOSTICS CONDITION 1+0 @x=MYSQL_ERRNO",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "target",
+     "replace": "GET DIAGNOSTICS CONDITION 1 o = MYSQL_ERRNO（OUT 参数作目标）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "混取",
+     "replace": "GET DIAGNOSTICS @n=NUMBER, CONDITION 1 @v=MESSAGE_TEXT",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "target",
+     "replace": "GET DIAGNOSTICS @@max_error_count = NUMBER",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "局部变量/参数/字面量/用户变量作为条件号均可用",
+    "用户变量必须在触发条件前设置，否则 SET 清空诊断区",
+    "条件号越界或 0 产生 1758 警告并追加条件（NUMBER 变为 2）",
+    "表达式条件号、系统变量 target、混取两类信息均 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      45,
+      46,
+      47
+     ],
+     "proves": "局部变量、过程参数、字面量三种条件号都读到 1062"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics-supp2.json",
+     "seq": [
+      11,
+      12,
+      13
+     ],
+     "proves": "先 SET @cn=2 再 INSERT IGNORE 两条重复，GET DIAGNOSTICS CONDITION @cn 读到第二条的 1062 与消息"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      39,
+      40,
+      41
+     ],
+     "proves": "只有 1 个条件区时 GET DIAGNOSTICS CONDITION 2 产生 1758 Invalid condition number 警告并追加条件；之后 NUMBER=2、条件 2 的 MYSQL_ERRNO=1758，目标变量保持 NULL"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      42,
+      43,
+      44
+     ],
+     "proves": "GET DIAGNOSTICS CONDITION 0 同样产生 1758 并追加条件，NUMBER=2"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      48
+     ],
+     "proves": "条件号写表达式 1+0 在 CREATE PROCEDURE 时报 1064"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics-supp2.json",
+     "seq": [
+      14,
+      15,
+      16
+     ],
+     "proves": "OUT 参数可作为 GET DIAGNOSTICS 目标，CALL dg_out(@oerr) 后 @oerr=1062"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      64
+     ],
+     "proves": "GET DIAGNOSTICS @mix_n = NUMBER, CONDITION 1 @mix_v = MESSAGE_TEXT 报 1064（不能同时读取语句信息与条件信息）"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      69,
+      70,
+      71
+     ],
+     "proves": "系统变量作 target 报 1064；语句/条件项未知名称报 1064"
+    }
+   ],
+   "unknown": [
+    "未测：条件号使用系统变量（手册列为允许的 designator）的行为"
+   ],
+   "branch_id": "15.6-GET-DIAGNOSTICS#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "多条件、max_error_count 与诊断区清空/保留",
+   "subject": "GET DIAGNOSTICS 不清理诊断区、重复读取同一条件区、max_error_count 截断 NUMBER 而 warning_count 继续增长",
+   "preconditions": [
+    "INSERT IGNORE 产生多条重复键警告",
+    "会话可设置 max_error_count"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT) ENGINE=InnoDB",
+    "INSERT INTO t VALUES (1,10),(2,20)"
+   ],
+   "action": "CREATE PROCEDURE dg_multi() BEGIN INSERT IGNORE INTO t VALUES (1,99),(1,98),(2,88),(2,87); GET DIAGNOSTICS @m_num=NUMBER, @m_rc=ROW_COUNT; GET DIAGNOSTICS CONDITION 1 @m1_errno=MYSQL_ERRNO, @m1_msg=MESSAGE_TEXT; GET DIAGNOSTICS CONDITION 2 @m2_errno=MYSQL_ERRNO, @m2_msg=MESSAGE_TEXT; SET @m_cond=2; GET DIAGNOSTICS CONDITION @m_cond @m2b_errno=MYSQL_ERRNO, @m2b_msg=MESSAGE_TEXT; SET @m_wc=@@warning_count, @m_ec=@@error_count; GET DIAGNOSTICS @m_num_after_clear=NUMBER; END",
+   "variations": [
+    {
+     "axis": "条件数",
+     "replace": "INSERT IGNORE 4 条重复键后读 NUMBER",
+     "kind": "边界"
+    },
+    {
+     "axis": "保留",
+     "replace": "连续多次 GET DIAGNOSTICS 读取条件 1/2（中间无 SET）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "系统变量",
+     "replace": "SET @m_wc=@@warning_count 后再读 NUMBER",
+     "kind": "单因素"
+    },
+    {
+     "axis": "max_error_count",
+     "replace": "SET SESSION max_error_count=2 后再执行 4 条重复键 INSERT IGNORE",
+     "kind": "边界"
+    },
+    {
+     "axis": "DDL 提示",
+     "replace": "DROP TABLE IF EXISTS 不存在表后读条件项",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "4 条重复键产生 NUMBER=4，条件 1/2 均为 1062",
+    "条件号用变量 @m_cond 可重复读取",
+    "SET 清空诊断区后 NUMBER=0",
+    "max_error_count=2 时 NUMBER=2 但 warning_count=4、error_count=0",
+    "DROP TABLE IF EXISTS 产生 NUMBER=1、MYSQL_ERRNO=1051、RETURNED_SQLSTATE=42S02、warning_count=1、error_count=0"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      36,
+      37,
+      38
+     ],
+     "proves": "4 条重复键 INSERT IGNORE 后 NUMBER=4；条件 1/2 均读到 1062；用变量 @m_cond=2 读到相同条件 1062；之后 SET 清空诊断区，NUMBER=0"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics-supp.json",
+     "seq": [
+      17,
+      18,
+      19
+     ],
+     "proves": "干净过程内 4 条重复键警告后 @@warning_count=4、@@error_count=0"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      51,
+      52,
+      53
+     ],
+     "proves": "SET SESSION max_error_count=2 后 4 条重复键：NUMBER=2、warning_count=4、error_count=0，说明诊断区只保存 2 个条件区但警告计数继续增长"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      54,
+      55,
+      56
+     ],
+     "proves": "DROP TABLE IF EXISTS 不存在表后 NUMBER=1、MYSQL_ERRNO=1051、RETURNED_SQLSTATE=42S02、warning_count=1、error_count=0"
+    }
+   ],
+   "unknown": [
+    "max_error_count=0 的行为未测",
+    "warning_count 与 NUMBER 在大量条件及 RESIGNAL 追加条件时的交互未完整测"
+   ],
+   "branch_id": "15.6-GET-DIAGNOSTICS#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "SIGNAL 填充诊断区：默认项、SET 全部条件项、NUMBER/ROW_COUNT",
+   "subject": "SIGNAL 后由处理器用 GET STACKED DIAGNOSTICS 读取默认项与 SET 项",
+   "preconditions": [
+    "处理器按条件类捕获 SIGNAL；在处理器内读取 STACKED 区"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE s_defaults(p INT) BEGIN DECLARE CONTINUE HANDLER FOR SQLWARNING BEGIN GET STACKED DIAGNOSTICS @d_w_num=NUMBER, @d_w_rc=ROW_COUNT; GET STACKED DIAGNOSTICS CONDITION 1 @d_w_msg=MESSAGE_TEXT, @d_w_errno=MYSQL_ERRNO, @d_w_cls=CLASS_ORIGIN, @d_w_scls=SUBCLASS_ORIGIN, @d_w_tbl=TABLE_NAME; END; DECLARE CONTINUE HANDLER FOR NOT FOUND BEGIN GET STACKED DIAGNOSTICS @d_n_num=NUMBER, @d_n_rc=ROW_COUNT; GET STACKED DIAGNOSTICS CONDITION 1 @d_n_msg=MESSAGE_TEXT, @d_n_errno=MYSQL_ERRNO; END; DECLARE CONTINUE HANDLER FOR SQLEXCEPTION BEGIN GET STACKED DIAGNOSTICS @d_e_num=NUMBER, @d_e_rc=ROW_COUNT; GET STACKED DIAGNOSTICS CONDITION 1 @d_e_msg=MESSAGE_TEXT, @d_e_errno=MYSQL_ERRNO; END; IF p=1 THEN SIGNAL SQLSTATE '01000'; ELSEIF p=2 THEN SIGNAL SQLSTATE '02000'; ELSEIF p=3 THEN SIGNAL SQLSTATE '45000'; ELSEIF p=4 THEN SIGNAL SQLSTATE '40000'; END IF; END",
+   "variations": [
+    {
+     "axis": "类",
+     "replace": "SIGNAL '01000'（警告类）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类",
+     "replace": "SIGNAL '02000'（未找到类）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类",
+     "replace": "SIGNAL '45000'（异常类）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类",
+     "replace": "SIGNAL '40000'（40 类按普通异常）",
+     "kind": "边界"
+    },
+    {
+     "axis": "SET 项",
+     "replace": "SIGNAL SQLSTATE '45000' SET 全部 12 个可设置项并用 GET STACKED 读回",
+     "kind": "单因素"
+    },
+    {
+     "axis": "默认项",
+     "replace": "MESSAGE_TEXT 128/129 字符边界",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "默认 MESSAGE_TEXT/MYSQL_ERRNO：01→'Unhandled user-defined warning condition'/1642；02→'... not found ...'/1643；>02→'... exception ...'/1644",
+    "NUMBER=1；ROW_COUNT 在 01 为 0，在 02 与 45 类为 -1（与手册“仅错误为 -1”表述有差异）",
+    "SET 的 CLASS_ORIGIN/SUBCLASS_ORIGIN/CONSTRAINT_*/CATALOG_NAME/SCHEMA_NAME/TABLE_NAME/COLUMN_NAME/CURSOR_NAME 可保留并在 STACKED 读回",
+    "MESSAGE_TEXT 128 字符成功，129 触发 1648 Data too long for condition item 'MESSAGE_TEXT'"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      8,
+      9,
+      10
+     ],
+     "proves": "SIGNAL '01000' 的 STACKED 默认项：MESSAGE_TEXT='Unhandled user-defined warning condition'、MYSQL_ERRNO=1642、CLASS_ORIGIN/SUBCLASS_ORIGIN/TABLE_NAME 为空、NUMBER=1、ROW_COUNT=0"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      11,
+      12
+     ],
+     "proves": "SIGNAL '02000' 默认消息与 MYSQL_ERRNO=1643、NUMBER=1、ROW_COUNT=-1"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "SIGNAL '45000' 与 '40000' 均落入 SQLEXCEPTION 处理器，默认 MESSAGE_TEXT='Unhandled user-defined exception condition'、MYSQL_ERRNO=1644、NUMBER=1、ROW_COUNT=-1"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      5,
+      6,
+      7
+     ],
+     "proves": "SIGNAL 设置全部 12 个条件项后，STACKED 读回 @i_cnt=1、@i_num=-1、@i_state='45000'、@i_errno=1234、@i_msg='all' 及其余 SET 项的完整取值"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics-supp2.json",
+     "seq": [
+      5,
+      6,
+      7
+     ],
+     "proves": "本地变量中 128 字符的 MESSAGE_TEXT 可通过，处理器读到 @m128_errno=1644、长度 128"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics-supp2.json",
+     "seq": [
+      8,
+      9,
+      10
+     ],
+     "proves": "129 字符 MESSAGE_TEXT 触发 1648 Data too long for condition item 'MESSAGE_TEXT'，消息被作为处理器捕获到的条件"
+    }
+   ],
+   "unknown": [
+    "未测：SIGNAL 后 ROW_COUNT 对 01/02/>02 各类的完整规则细节（手册写仅错误 -1，8.0.22 实测 02 也是 -1）",
+    "未测：GET STACKED 读取语句信息在 RESIGNAL 修改后的行为"
+   ],
+   "branch_id": "15.6-GET-DIAGNOSTICS#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "上下文与语法负例：GET STACKED 位置、混取、未知项、预处理",
+   "subject": "GET DIAGNOSTICS 的非法语法与预处理限制",
+   "preconditions": [
+    "会话已连接，必要时在存储程序内"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "GET STACKED DIAGNOSTICS @st_n = NUMBER",
+   "variations": [
+    {
+     "axis": "上下文",
+     "replace": "处理器外 GET STACKED DIAGNOSTICS CONDITION 1 @st_v = MESSAGE_TEXT",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "GET DIAGNOSTICS @mix_n = NUMBER, CONDITION 1 @mix_v = MESSAGE_TEXT",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "GET DIAGNOSTICS @bad = NOSUCH_ITEM",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "预处理",
+     "replace": "PREPARE s FROM 'GET DIAGNOSTICS @n = NUMBER'",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "处理器外 GET STACKED 报 3004",
+    "混取语句/条件信息报 1064",
+    "未知项报 1064",
+    "GET DIAGNOSTICS 作为预处理语句报 1295"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      65,
+      68
+     ],
+     "proves": "处理器外 GET STACKED DIAGNOSTICS 报 3004"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      64,
+      70,
+      71
+     ],
+     "proves": "混取语句与条件信息、未知语句项、未知条件项均报 1064"
+    },
+    {
+     "run": "work/evidence/F2/prepared-supp.json",
+     "seq": [
+      21,
+      22
+     ],
+     "proves": "PREPARE s FROM 'GET DIAGNOSTICS @n = NUMBER' 报 1295 This command is not supported in the prepared statement protocol yet"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-GET-DIAGNOSTICS#B7",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "诊断区区域",
+   "normal": [
+    "CURRENT（默认）",
+    "STACKED（处理器内）"
+   ],
+   "boundary": [
+    "处理器内先 CURRENT 后 STACKED",
+    "处理器内语句修改 CURRENT 后再读"
+   ],
+   "abnormal": [
+    "处理器外 GET STACKED（3004）"
+   ],
+   "note": "CURRENT 可被处理器内后续语句修改/清空；STACKED 保留激活条件"
+  },
+  {
+   "axis": "读取内容",
+   "normal": [
+    "语句信息 NUMBER",
+    "语句信息 ROW_COUNT",
+    "条件信息 13 项"
+   ],
+   "boundary": [
+    "多条件区 CONDITION 1..N"
+   ],
+   "abnormal": [
+    "同一语句混取语句与条件信息（1064）",
+    "未知信息项名（1064）"
+   ],
+   "note": "一次只能读语句信息或条件信息之一"
+  },
+  {
+   "axis": "condition_number",
+   "normal": [
+    "字面量",
+    "局部变量",
+    "用户变量",
+    "过程参数"
+   ],
+   "boundary": [
+    "0 或超过 NUMBER"
+   ],
+   "abnormal": [
+    "表达式（1064）",
+    "系统变量写法（未测）"
+   ],
+   "note": "越界/0 产生 1758 警告并追加到诊断区，目标不被赋值"
+  },
+  {
+   "axis": "target",
+   "normal": [
+    "用户变量",
+    "局部变量",
+    "过程参数（含 OUT）"
+   ],
+   "boundary": [
+    "参数作为条件号目标"
+   ],
+   "abnormal": [
+    "系统变量 target（1064）"
+   ],
+   "note": "目标类型必须可接收对应项数据类型"
+  },
+  {
+   "axis": "诊断区生命周期",
+   "normal": [
+    "非诊断语句清空",
+    "GET DIAGNOSTICS/SHOW WARNINGS/SHOW ERRORS 不清空"
+   ],
+   "boundary": [
+    "处理器内 SET 后 CURRENT 清空",
+    "处理器内 DECLARE 清空 CURRENT"
+   ],
+   "abnormal": [
+    "SET 后再读旧条件（NUMBER=0/1758）"
+   ],
+   "note": "STACKED 不受处理器内语句影响，仅 RESIGNAL 可修改"
+  },
+  {
+   "axis": "错误计数",
+   "normal": [
+    "NUMBER 与 warning_count 相等"
+   ],
+   "boundary": [
+    "max_error_count 截断 NUMBER",
+    "warning_count 超过 NUMBER"
+   ],
+   "abnormal": [
+    "max_error_count=0（未测）"
+   ],
+   "note": "error_count 不含警告/注释"
+  },
+  {
+   "axis": "条件来源",
+   "normal": [
+    "普通错误",
+    "DROP IF EXISTS 提示",
+    "重复键警告",
+    "SIGNAL 默认项",
+    "SIGNAL SET 项"
+   ],
+   "boundary": [
+    "MESSAGE_TEXT 128/129 边界"
+   ],
+   "abnormal": [
+    "RESIGNAL 追加条件"
+   ],
+   "note": "SIGNAL 设置 NUMBER=1、ROW_COUNT=-1（错误）/0（非错误）"
+  }
+ ],
+ "combinable": [
+  "与 DECLARE HANDLER 组合，在 CONTINUE/EXIT 处理器中读取 CURRENT/STACKED 诊断区",
+  "与 SIGNAL/RESIGNAL 组合，验证条件信息项、NUMBER、ROW_COUNT 以及 RESIGNAL 追加条件",
+  "与 DECLARE CONDITION、游标 NOT FOUND、重复键等条件组合",
+  "与 max_error_count / warning_count / error_count 会话变量组合观察条件区上限",
+  "可在存储函数/触发器内使用（8.0.22 实测存储函数内 GET DIAGNOSTICS 可创建并运行，F2 stored-restrictions seq 29-30）"
+ ],
+ "exclusive": [
+  "GET STACKED DIAGNOSTICS 只能在条件处理器活动时使用，否则 3004",
+  "同一条 GET DIAGNOSTICS 不能同时读取语句信息与条件信息（1064）",
+  "condition_number 不能是表达式（1064）",
+  "target 不能是系统变量（1064）",
+  "GET DIAGNOSTICS 不能作为预处理语句（1295），但可在存储程序内使用"
+ ],
+ "version_limits": [
+  "摆动手册 15.6.7.3 未标注 8.0.23 及之后新增语法，本条目按 8.0.22 实测",
+  "8.0.22 实测：无效条件号警告为 1758 Invalid condition number（手册 15.6.7.7 示例写 1753，版本/文案差异已记录）",
+  "8.0.22 实测：处理器外 GET STACKED 报 3004；条件号写表达式报 1064；系统变量作 target 报 1064",
+  "8.0.22 实测：SIGNAL '02000' 的 ROW_COUNT=-1（手册文字称仅错误为 -1），01 类为 0",
+  "8.0.22 实测：GET DIAGNOSTICS 不可预处理（1295），但可在存储程序内使用（27.8 例外清单）",
+  "手册 15.6.7.3 说明自 MySQL 5.7.2 起处理器内 DECLARE 会清空当前诊断区，本条目按 8.0.22 实测"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F2/diagnostics.json",
+   "work/evidence/F2/diagnostics-supp.json",
+   "work/evidence/F2/diagnostics-supp2.json",
+   "work/evidence/F2/signal.json",
+   "work/evidence/F2/prepared-supp.json"
+  ],
+  "notes": "已实测：语句信息 NUMBER/ROW_COUNT 在 INSERT/SELECT INTO/UPDATE/无行 SELECT/DO 后；条件信息在错误处理器内 CURRENT/STACKED；SET 与 DECLARE 对当前区的清空；条件号字面量/局部变量/用户变量/参数/OUT 参数、0/越界 1758、表达式 1064；多条件与 max_error_count；SIGNAL 默认项与全部 SET 项、MESSAGE_TEXT 128/129；GET STACKED 处理器外 3004、混取/未知项 1064、预处理 1295。未实测：处理器外 GET DIAGNOSTICS 保留顶层错误（probe 每步后的 SELECT 会清空诊断区）、系统变量作条件号、max_error_count=0。"
+ },
+ "omissions": [
+  "未直接验证：处理器外（顶层 SQL 之间）GET DIAGNOSTICS 读取刚发生的错误，probe 的每步后 SELECT 会清空诊断区，仅验证语法可用",
+  "未测：condition_number 使用系统变量作为 designator",
+  "未测：max_error_count=0 行为及海量条件区",
+  "未测：触发器/事件体内的 GET DIAGNOSTICS（存储函数已测可运行）",
+  "未测：RESIGNAL 修改 STACKED 后 GET STACKED 的具体可见值（仅验证 GET STACKED 保留原始条件）"
+ ],
+ "next": [
+  "使用不插入 SELECT 的执行器验证顶层 GET DIAGNOSTICS 读取当前区",
+  "补 condition_number 系统变量、max_error_count=0、触发器/事件宿主",
+  "补 RESIGNAL 后 STACKED 区变化的精细验证"
+ ],
+ "notes_for_integrator": "15.6.7.3 get-diagnostics.html 与 15.6.7.7 diagnostics-area.html 已在 source/subpages.tsv；15.6.7.6 handler-scope.html 若引用需补 subpages。重要实测差异：手册 15.6.7.7 示例中的无效条件号错误码为 1753，而 8.0.22 实测为 1758 Invalid condition number；手册称 SIGNAL 仅错误时 ROW_COUNT=-1，但实测 02000 类也是 -1。",
+ "card": {
+  "form": "GET [CURRENT|STACKED] DIAGNOSTICS {NUMBER|ROW_COUNT} [, ...] | CONDITION condition_number condition_info [, ...]",
+  "aliases": "-",
+  "axes": "区域=CURRENT|STACKED|省略；内容=语句NUMBER|语句ROW_COUNT|条件信息13项；条件号=字面量|局部变量|用户变量|参数|0|越界|表达式；目标=用户变量|局部变量|参数|OUT参数|系统变量；上下文=处理器内|处理器外；条件数=0|1|多条|超过max_error_count；来源=普通错误|DROP提示|重复键|SIGNAL默认|SIGNAL SET",
+  "variants": "在处理器内先 GET CURRENT 再用 SET 后 GET CURRENT 与 GET STACKED，对比清空与保留；把条件号由字面量改为用户变量/局部变量/参数；用只有 1 个条件区的语句读 CONDITION 2 观察 1758 警告追加；SET max_error_count=2 后观察 NUMBER 与 warning_count 分离；用 SIGNAL 设置全部条件项后 GET STACKED 读回；处理器外执行 GET STACKED 观察 3004",
+  "check": "CREATE/CALL 的 errno 与消息、NUMBER/ROW_COUNT、RETURNED_SQLSTATE/MYSQL_ERRNO/MESSAGE_TEXT/CLASS_ORIGIN 等条件项、目标变量取值、warning_count/error_count、1758/3004/1064/1295",
+  "limits": "STACKED 仅处理器内；不能混取两类信息；条件号不能是表达式；target 不能是系统变量；GET DIAGNOSTICS 不清空诊断区、非诊断语句清空；不能预处理"
+ }
+}

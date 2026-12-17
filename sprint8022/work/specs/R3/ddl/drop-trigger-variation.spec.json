@@ -1,0 +1,33 @@
+{
+ "label": "R3 content DDL DROP TRIGGER variation: schema-qualified removal of AFTER INSERT trigger, unqualified/wrong schema 1360, DROP TABLE removes trigger, view name 1360",
+ "connect": {"autocommit": true},
+ "steps": [
+  {"label": "setup.default_db", "sql": "CREATE DATABASE r3dt2", "expect_errno": 0},
+  {"label": "setup.use_default", "sql": "USE r3dt2", "expect_errno": 0},
+  {"label": "setup.other_db", "sql": "CREATE DATABASE r3dt2b", "expect_errno": 0},
+  {"label": "setup.table", "sql": "CREATE TABLE r3dt2b.t(id INT PRIMARY KEY AUTO_INCREMENT, a INT) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "setup.log", "sql": "CREATE TABLE r3dt2b.log(id INT AUTO_INCREMENT PRIMARY KEY, a INT) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "setup.trigger_after_insert", "sql": "CREATE TRIGGER r3dt2b.trg_ai AFTER INSERT ON r3dt2b.t FOR EACH ROW INSERT INTO r3dt2b.log(a) VALUES (NEW.a + 100)", "expect_errno": 0},
+  {"label": "pre.insert_through_trigger", "sql": "INSERT INTO r3dt2b.t(a) VALUES (5)", "expect_errno": 0},
+  {"label": "pre.trigger_effect", "sql": "SELECT a FROM r3dt2b.log", "expect_errno": 0, "expect_rows": [[105]]},
+  {"label": "negative.unqualified_other_db", "sql": "DROP TRIGGER trg_ai", "expect_errno": 1360},
+  {"label": "negative.wrong_schema", "sql": "DROP TRIGGER r3dt2.trg_ai", "expect_errno": 1360},
+  {"label": "action.drop_qualified", "sql": "DROP TRIGGER r3dt2b.trg_ai", "expect_errno": 0},
+  {"label": "post.trigger_gone", "sql": "SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='r3dt2b' AND TRIGGER_NAME='trg_ai'", "expect_errno": 0, "expect_rows": [[0]]},
+  {"label": "post.insert_without_trigger", "sql": "INSERT INTO r3dt2b.t(a) VALUES (7)", "expect_errno": 0},
+  {"label": "post.log_unchanged", "sql": "SELECT COUNT(*) FROM r3dt2b.log", "expect_errno": 0, "expect_rows": [[1]]},
+  {"label": "setup.table_for_cascade", "sql": "CREATE TABLE r3dt2b.t2(id INT PRIMARY KEY, a INT) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "setup.trigger_before_delete", "sql": "CREATE TRIGGER r3dt2b.trg_t2 BEFORE DELETE ON r3dt2b.t2 FOR EACH ROW SET @x=1", "expect_errno": 0},
+  {"label": "setup.cascade_rows", "sql": "INSERT INTO r3dt2b.t2 VALUES (1,1)", "expect_errno": 0},
+  {"label": "pre.cascade_trigger_fires", "sql": "SET @x=0", "expect_errno": 0},
+  {"label": "pre.cascade_delete", "sql": "DELETE FROM r3dt2b.t2 WHERE id=1", "expect_errno": 0},
+  {"label": "pre.cascade_effect", "sql": "SELECT @x", "expect_errno": 0, "expect_rows": [[1]]},
+  {"label": "pre.cascade_trigger_count", "sql": "SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='r3dt2b' AND TRIGGER_NAME='trg_t2'", "expect_errno": 0, "expect_rows": [[1]]},
+  {"label": "action.drop_table", "sql": "DROP TABLE r3dt2b.t2", "expect_errno": 0},
+  {"label": "post.cascade_trigger_gone", "sql": "SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='r3dt2b' AND TRIGGER_NAME='trg_t2'", "expect_errno": 0, "expect_rows": [[0]]},
+  {"label": "negative.drop_after_table", "sql": "DROP TRIGGER r3dt2b.trg_t2", "expect_errno": 1360},
+  {"label": "action.if_exists_after_table", "sql": "DROP TRIGGER IF EXISTS r3dt2b.trg_t2", "expect_errno": 0},
+  {"label": "setup.view", "sql": "CREATE VIEW r3dt2b.v AS SELECT a FROM r3dt2b.t", "expect_errno": 0},
+  {"label": "negative.view_name", "sql": "DROP TRIGGER r3dt2b.v", "expect_errno": 1360}
+ ]
+}

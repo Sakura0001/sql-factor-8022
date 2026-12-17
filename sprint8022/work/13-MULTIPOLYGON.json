@@ -1,0 +1,988 @@
+{
+ "id": "13-MULTIPOLYGON",
+ "name": "MULTIPOLYGON",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "13.4.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-type-overview.html",
+   "topic": "集合类型只接受特定成员类型；列级 SRID 属性与空间索引可用性的关系"
+  },
+  {
+   "section": "13.4.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/opengis-geometry-model.html",
+   "topic": "MultiPolygon 是 Polygon 的集合，面由环组成"
+  },
+  {
+   "section": "13.4.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-data-formats.html",
+   "topic": "MULTIPOLYGON 的三层括号 WKT 写法；内部存储 = 4 字节 SRID + WKB"
+  },
+  {
+   "section": "13.4.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/geometry-well-formedness-validity.html",
+   "topic": "面至少一个环、环必须闭合且至少四点、集合不能为空、多面之间不得重叠等良构/有效条件；无效几何可存取，需自行用 ST_IsValid 检查"
+  },
+  {
+   "section": "13.4.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/populating-spatial-columns.html",
+   "topic": "写入空间列"
+  },
+  {
+   "section": "13.4.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/fetching-spatial-data.html",
+   "topic": "ST_AsText()/ST_AsBinary() 读回"
+  },
+  {
+   "section": "13.4.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/creating-spatial-indexes.html",
+   "topic": "SPATIAL INDEX 要求 NOT NULL；优化器只能使用 SRID 受限列上的空间索引"
+  },
+  {
+   "section": "13.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/data-type-defaults.html",
+   "topic": "空间类型只能用表达式默认值"
+  },
+  {
+   "section": "13.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/storage-requirements.html",
+   "topic": "空间值 = 4 字节 SRID + WKB"
+  },
+  {
+   "section": "14.16.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-wkt-functions.html",
+   "topic": "ST_MPolyFromText/ST_MultiPolygonFromText、srid 与 options 参数"
+  },
+  {
+   "section": "14.16.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-wkb-functions.html",
+   "topic": "ST_MPolyFromWKB/ST_MultiPolygonFromWKB"
+  },
+  {
+   "section": "14.16.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-mysql-specific-functions.html",
+   "topic": "MultiPolygon(poly[,poly]...) 构造函数（Polygon 或 WKB 参数）"
+  },
+  {
+   "section": "14.16.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-format-conversion-functions.html",
+   "topic": "ST_AsText/ST_AsWKB 与 axis-order 选项"
+  },
+  {
+   "section": "14.16.7.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-general-property-functions.html",
+   "topic": "ST_Dimension/ST_GeometryType/ST_IsEmpty/ST_IsSimple/ST_IsValid/ST_SRID"
+  },
+  {
+   "section": "14.16.7.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-polygon-property-functions.html",
+   "topic": "ST_Area/ST_ExteriorRing/ST_NumInteriorRing(s)/ST_InteriorRingN 只对 Polygon 有定义"
+  },
+  {
+   "section": "14.16.7.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-geometrycollection-property-functions.html",
+   "topic": "ST_GeometryN/ST_NumGeometries"
+  },
+  {
+   "section": "14.16.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-convenience-functions.html",
+   "topic": "ST_Validate：良构且有效时原样返回，否则返回 NULL"
+  },
+  {
+   "section": "14.16.12",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-aggregate-functions.html",
+   "topic": "ST_Collect() 空间聚合函数，滚动 8.0 手册标注 added in MySQL 8.0.24（8.0.22 报 1305）"
+  },
+  {
+   "section": "14.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/cast-functions.html",
+   "topic": "空间类型之间的 CAST/CONVERT 自 8.0.24 起支持；8.0.22 报 1064"
+  },
+  {
+   "section": "13.4.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-reference-systems.html",
+   "topic": "SRS 定义与列级 SRID 属性；SRID 0 表示笛卡尔 SRS"
+  },
+  {
+   "section": "13.4.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/creating-spatial-columns.html",
+   "topic": "在 CREATE TABLE 中声明空间列类型、列级 SRID 属性与 NOT NULL；空间列默认值为表达式"
+  }
+ ],
+ "syntax": "MULTIPOLYGON [SRID srid] [NOT NULL] [DEFAULT (expr)]。列只接受 MULTIPOLYGON 几何，其它几何类型或非几何文本写入报 1416。WKT 为三层括号：MULTIPOLYGON(((x y,...),(x y,...)),((...)))，每个成员是 Polygon（外环可带内环）。写入入口：ST_GeomFromText、ST_MPolyFromText/ST_MultiPolygonFromText(wkt[,srid[,options]])、ST_GeomFromWKB、ST_MPolyFromWKB/ST_MultiPolygonFromWKB、MultiPolygon(poly[,poly]...)（参数必须是 Polygon 几何）。读回：ST_AsText、ST_AsWKB/HEX、ST_SRID、ST_GeometryType='MULTIPOLYGON'、ST_Dimension=2、ST_NumGeometries、ST_GeometryN(g,N)→POLYGON、ST_IsEmpty/ST_IsSimple/ST_IsValid、ST_Area。成员属性函数（ST_ExteriorRing/ST_NumInteriorRings/ST_InteriorRingN）必须作用在 ST_GeometryN 取出的 Polygon 上，直接作用于 MULTIPOLYGON 返回 NULL。写入成功只保证语法良构，不保证几何有效：重叠、嵌套、完全重复的成员面都能写入，但 ST_IsValid=0、ST_Validate 返回 NULL。",
+ "optional_items": [
+  {
+   "item": "SRID n",
+   "meaning": "列级 SRS 约束",
+   "range": "只能存该 SRID 的值，不匹配报 3643",
+   "version": "8.0.22",
+   "source": "13.4.1"
+  },
+  {
+   "item": "NOT NULL",
+   "meaning": "列可空性，空间索引前提",
+   "range": "NOT NULL 违例报 3673；SPATIAL INDEX 列必须 NOT NULL",
+   "version": "8.0.22",
+   "source": "13.4.10"
+  },
+  {
+   "item": "DEFAULT (expr)",
+   "meaning": "表达式默认值",
+   "range": "DEFAULT (ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 0)))')) 可用",
+   "version": "8.0.13 起",
+   "source": "13.6"
+  },
+  {
+   "item": "SPATIAL INDEX",
+   "meaning": "R-tree 空间索引",
+   "range": "SRID 4326 NOT NULL 列上 EXPLAIN type=range、key_len=34",
+   "version": "8.0.22",
+   "source": "13.4.10"
+  },
+  {
+   "item": "options 参数",
+   "meaning": "axis-order=lat-long|long-lat|srid-defined",
+   "range": "构造函数与 ST_AsText 均可用",
+   "version": "8.0.14 起",
+   "source": "14.16.3 / 14.16.6"
+  },
+  {
+   "item": "函数别名",
+   "meaning": "WKT/WKB 构造函数名",
+   "range": "ST_MPolyFromText 与 ST_MultiPolygonFromText 可用；收到 POLYGON 的 WKT 报 3516",
+   "version": "8.0.22",
+   "source": "14.16.3 / 14.16.4"
+  }
+ ],
+ "branches": [
+  {
+   "form": "MULTIPOLYGON",
+   "subject": "表 mpoly 的列 g（id 为主键）",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例（probe.py）",
+    "默认严格 sql_mode",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE mpoly(id INT AUTO_INCREMENT PRIMARY KEY, g MULTIPOLYGON) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO mpoly(g) VALUES (ST_GeomFromText('MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0)),((5 5,7 5,7 7,5 7,5 5)))')); SELECT id, ST_AsText(g), HEX(ST_AsWKB(g)), LENGTH(g), ST_SRID(g), ST_GeometryType(g), ST_Dimension(g), ST_NumGeometries(g), ST_IsEmpty(g), ST_IsSimple(g), ST_IsValid(g), ST_Area(g) FROM mpoly ORDER BY id",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "成员带内环 'MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0),(2 2,4 2,4 4,2 4,2 2)))'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "单成员三角形 'MULTIPOLYGON(((0 0,1 0,1 1,0 0)))'",
+     "kind": "边界"
+    },
+    {
+     "axis": "输入",
+     "replace": "两个成员面重叠",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "两个成员面完全重复",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "ST_MPolyFromText / ST_MultiPolygonFromText / ST_MPolyFromWKB / ST_MultiPolygonFromWKB",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "MultiPolygon(Polygon(LineString(...)), Polygon(LineString(...)))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "POINT / POLYGON / MULTILINESTRING 写入列",
+     "kind": "负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "单层括号、环未闭合、环只有三点、MULTIPOLYGON EMPTY、三维坐标、成员类型混合",
+     "kind": "负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "ST_MPolyFromText('POLYGON(...)')（类型专用函数收到错误类型）",
+     "kind": "负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "MultiPolygon() 无参 / 含 LineString / 含原始 WKB 字面量",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "COLUMN_TYPE/DATA_TYPE 为 multipolygon，无 SRID 属性时 SRS_ID 为 NULL",
+    "ST_AsText 读回三层括号；WKB 类型码 6（HEX 以 0106 开头）；LENGTH=4+WKB（两成员各五点为 199，单成员四点为 90，带孔单成员为 190）",
+    "ST_SRID=0、ST_GeometryType='MULTIPOLYGON'、ST_Dimension=2、ST_NumGeometries=成员数、ST_IsEmpty=0、ST_IsSimple=1（重叠/重复也为 1）",
+    "ST_IsValid：成员嵌套、成员重叠、成员完全重复三种为 0；带孔单成员与单成员三角形为 1",
+    "ST_Validate：无效的三种返回 NULL，有效的两种原样返回",
+    "ST_Area 仍会计算（104.0 / 96.0 / 0.5 / 200.0 / 1.0），对无效几何不能当作可信面积",
+    "其它几何类型写入报 1416；单层括号、未闭合环、三点环、EMPTY、三维坐标、成员类型混合报 3037；ST_MPolyFromText 收到 POLYGON 报 3516",
+    "MultiPolygon() 无参报 1064；含 LineString 报 1210；含原始 WKB 字面量报 1367"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/spatial-multi-b.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28
+     ],
+     "proves": "MULTIPOLYGON 列元数据；五种成员关系输入的读回属性（含 ST_IsValid=0 的三种无效情形与 ST_Validate 返回 NULL）；ST_Area；其它类型 1416；3037 系列负例；ST_MPolyFromText 收到 POLYGON 报 3516；WKB 往返；MultiPolygon 构造函数的 1064/1210"
+    },
+    {
+     "run": "work/evidence/R1/spatial-multi-c.json",
+     "seq": [
+      7,
+      29
+     ],
+     "proves": "ST_IsValid 与 ST_Validate 的对应关系；MultiPolygon(原始 WKB 字面量) 报 1367"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-MULTIPOLYGON#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "MULTIPOLYGON 的成员访问与面属性函数",
+   "subject": "表 mpoly 的列 g 与 ST_GeometryN / ST_ExteriorRing / ST_NumInteriorRings / ST_InteriorRingN / ST_IsClosed",
+   "preconditions": [
+    "mpoly 含两成员、带孔单成员、单成员三行（见分支一与 spatial-multi-c.json 的 setup）"
+   ],
+   "setup": [
+    "CREATE TABLE mpoly(id INT AUTO_INCREMENT PRIMARY KEY, g MULTIPOLYGON) ENGINE=InnoDB",
+    "INSERT 两行：两成员无孔、带孔单成员"
+   ],
+   "action": "SELECT id, ST_AsText(ST_ExteriorRing(ST_GeometryN(g,1))), ST_NumInteriorRings(ST_GeometryN(g,1)), ST_IsClosed(ST_GeometryN(g,1)), ST_AsText(ST_InteriorRingN(ST_GeometryN(g,1),1)) FROM mpoly ORDER BY id",
+   "variations": [
+    {
+     "axis": "读回",
+     "replace": "ST_GeometryN 的 N 取 1、2、0、超出成员数",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "ST_InteriorRingN 的 N 取 1（存在）与 2（不存在）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "ST_NumInteriorRing 与 ST_NumInteriorRings 两种函数名",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "ST_ExteriorRing 直接作用于 MULTIPOLYGON（不经 ST_GeometryN）",
+     "kind": "负例"
+    },
+    {
+     "axis": "读回",
+     "replace": "ST_IsClosed 作用于成员 Polygon",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ST_GeometryN(g,1)/(g,2) 返回 POLYGON，N=0 或越界返回 NULL",
+    "ST_ExteriorRing(成员) 返回外环 LINESTRING；ST_NumInteriorRings(成员) 为 0 或 1；ST_InteriorRingN(成员,1) 在带孔行返回内环 LINESTRING，N=2 返回 NULL",
+    "ST_NumInteriorRing 与 ST_NumInteriorRings 结果相同（0 / 1）",
+    "ST_ExteriorRing 直接作用于 MULTIPOLYGON 返回 NULL（不是错误）",
+    "ST_IsClosed 作用于 Polygon 成员返回 NULL（该函数只对 LineString/MultiLineString 有定义）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/spatial-multi-b.json",
+     "seq": [
+      11
+     ],
+     "proves": "ST_GeometryN 返回 POLYGON 以及 N=0/越界返回 NULL"
+    },
+    {
+     "run": "work/evidence/R1/spatial-multi-c.json",
+     "seq": [
+      5,
+      6,
+      8
+     ],
+     "proves": "成员外环/内环属性函数的结果与越界 NULL；ST_ExteriorRing 直接作用于 MULTIPOLYGON 返回 NULL"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-MULTIPOLYGON#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "MULTIPOLYGON SRID n、axis-order、空间索引、默认值与 ALTER",
+   "subject": "表 mpolys（SRID 4326 NOT NULL）、mpolyd（默认值）、mpolym（GEOMETRY 改窄）",
+   "preconditions": [
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE mpolys(g MULTIPOLYGON SRID 4326 NOT NULL) ENGINE=InnoDB",
+    "CREATE TABLE mpolyd(g MULTIPOLYGON DEFAULT (ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 0)))'))) ENGINE=InnoDB",
+    "CREATE TABLE mpolym(g GEOMETRY) ENGINE=InnoDB",
+    "INSERT INTO mpolym VALUES (ST_GeomFromText('POINT(1 1)'))"
+   ],
+   "action": "INSERT INTO mpolys VALUES (ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 0)))',4326)); INSERT INTO mpolys VALUES (ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 0)))',4326,'axis-order=long-lat')); SELECT ST_AsText(g), ST_AsText(g,'axis-order=long-lat'), ST_SRID(g) FROM mpolys; ALTER TABLE mpolys ADD SPATIAL INDEX(g); EXPLAIN SELECT COUNT(*) FROM mpolys WHERE MBRContains(ST_GeomFromText('POLYGON((0 0,2 0,2 2,0 2,0 0))',4326), g)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "srid 参数取 0（与列 SRID 不一致）",
+     "kind": "负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "options 参数 axis-order=long-lat 与默认 srid-defined",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "DEFAULT (ST_GeomFromText(...))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "GEOMETRY 列含 POINT 时 ALTER MODIFY g MULTIPOLYGON",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "axis-order=long-lat 写入后默认读回为 'MULTIPOLYGON(((0 0,0 1,1 1,0 0)))'，带 long-lat 选项读回又换回；ST_SRID=4326",
+    "SRID 不匹配报 3643",
+    "空间索引可用：EXPLAIN type=range、key=g、key_len=34",
+    "表达式默认值可建表成功",
+    "GEOMETRY 列含非 MULTIPOLYGON 值时 ALTER 改窄报 1416，表不变"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/spatial-multi-b.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+     ],
+     "proves": "SRID 4326 列的两种 axis-order 读写、3643、空间索引 EXPLAIN、表达式默认值、ALTER 改窄 1416"
+    }
+   ],
+   "unknown": [
+    "可空列/前缀/UNIQUE 空间索引负例只在 MULTIPOINT 列上实测，MULTIPOLYGON 未单独复测"
+   ],
+   "branch_id": "13-MULTIPOLYGON#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "MULTIPOLYGON：8.0.22 可用的空间函数与 ST_Collect 缺失",
+   "subject": "无需表；函数存在性探测",
+   "preconditions": [
+    "8.0.22 隔离实例；滚动 8.0 手册在 14.16.12 标注 ST_Collect 为 8.0.24 新增"
+   ],
+   "setup": [],
+   "action": "SELECT ST_Validate(NULL)",
+   "variations": [
+    {
+     "axis": "函数",
+     "replace": "SELECT ST_Simplify(NULL,1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "函数",
+     "replace": "SELECT ST_Transform(NULL,3857)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "函数",
+     "replace": "SELECT ST_Collect(NULL)",
+     "kind": "负例"
+    },
+    {
+     "axis": "函数",
+     "replace": "SELECT ST_IsValid(NULL)、ST_Area(NULL)、ST_AsGeoJSON(NULL)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ST_Validate/ST_Simplify/ST_Transform 在 8.0.22 已存在（返回 NULL 或结果，不报 1305）",
+    "ST_Collect 在 8.0.22 不存在，报 1305 FUNCTION ... does not exist"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/spatial-deep.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7
+     ],
+     "proves": "seq 4 ST_Validate(NULL) 可用；seq 5 ST_Simplify(NULL,1) 可用；seq 6 ST_Collect(NULL) 报 1305（FUNCTION d.ST_Collect does not exist）；seq 7 ST_Transform(NULL,3857) 可用；seq 8-10 ST_IsValid/ST_Area/ST_AsGeoJSON 均可用"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-MULTIPOLYGON#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "MULTIPOLYGON：空间类型之间的 CAST 在 8.0.22 不支持（8.0.24 新增）",
+   "subject": "CAST 表达式；不同空间类型间转换",
+   "preconditions": [
+    "8.0.22 隔离实例；滚动手册 14.10 标注 spatial_type CAST 自 8.0.24 起支持"
+   ],
+   "setup": [],
+   "action": "SELECT CAST(ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 1,0 0))') AS MULTIPOLYGON)",
+   "variations": [
+    {
+     "axis": "目标类型",
+     "replace": "换另一组空间类型（如 POINT→POINT、LINESTRING→POLYGON、MULTIPOINT→POINT）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "8.0.22 对所有空间类型 CAST 均报 1064 语法错误（CAST 尚不接受空间类型作为目标）",
+    "8.0.24 起才支持部分空间类型间转换"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/misc-deep.json",
+     "seq": [
+      45
+     ],
+     "proves": "misc-deep seq 42-46：CAST(POINT AS MULTIPOINT/POINT)、CAST(LINESTRING AS POLYGON)、CAST(POLYGON AS MULTIPOLYGON)、CAST(MULTIPOINT AS POINT) 在 8.0.22 全部报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-MULTIPOLYGON#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "MULTIPOLYGON 重叠面的 ST_IsValid/ST_Area 与 MyISAM/InnoDB 空间索引",
+   "subject": "MULTIPOLYGON WKT 值（无需表）与表 my_multipolygon / gi_multipolygon",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "MyISAM 支持 SRID 0；InnoDB 支持 SRID 0 与地理 SRID"
+   ],
+   "setup": [
+    "沿用前述各类型的几何值"
+   ],
+   "action": "SELECT ST_IsValid(ST_GeomFromText('MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((1 1,3 1,3 3,1 3,1 1)))')), ST_Area(ST_GeomFromText('MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((1 1,3 1,3 3,1 3,1 1)))'))",
+   "variations": [
+    {
+     "axis": "引擎",
+     "replace": "把同类型列在 MyISAM（SRID 0）与 InnoDB（SRID 4326）上各建 SPATIAL INDEX",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "对应几何/索引操作的结果如证据记录"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/spatial-deep.json",
+     "seq": [
+      18,
+      32,
+      40
+     ],
+     "proves": "seq 18：重叠 MULTIPOLYGON 的 ST_IsValid=0、ST_Area=8.0（两面面积相加，不因重叠扣减）；seq 32：MyISAM 上 MULTIPOLYGON NOT NULL SRID 0 空间索引可建；seq 40：InnoDB 上 SRID 4326 空间索引可建"
+    }
+   ],
+   "unknown": [
+    "重叠的多面仍可写入，ST_IsValid=0 说明几何无效"
+   ],
+   "branch_id": "13-MULTIPOLYGON#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "MULTIPOLYGON 基础形态：列声明、两成员（分离）/单成员/带孔写入、属性与面属性读回、类型/良构负例",
+   "subject": "表 mpoly_basic 的列 g（id 为自增主键）",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例（tools/probe.py）",
+    "默认严格 sql_mode",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE mpoly_basic(id INT AUTO_INCREMENT PRIMARY KEY, g MULTIPOLYGON) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO mpoly_basic 三行（两分离成员面/单成员三角形/带孔单成员）；SELECT id, ST_AsText(g), LENGTH(g), ST_SRID(g), ST_GeometryType(g), ST_Dimension(g), ST_NumGeometries(g), ST_IsEmpty(g), ST_IsSimple(g), ST_IsValid(g), ST_Area(g) FROM mpoly_basic ORDER BY id",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "两成员分离面 / 单成员三角形 / 带内环的单成员面",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "SUBSTRING(HEX(ST_AsWKB(g)),1,8)；ST_GeometryN(g,1..3)；ST_ExteriorRing(ST_GeometryN(g,1)) 与 ST_NumInteriorRings",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "向列写 POLYGON；MULTIPOLYGON EMPTY；三点环；ST_MPolyFromText 收到 POLYGON",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "COLUMN_TYPE/DATA_TYPE=multipolygon、IS_NULLABLE=YES、无 SRID 属性时 SRS_ID=NULL",
+    "两分离成员行 LENGTH=199、ST_Area=104.0、ST_NumGeometries=2、ST_IsSimple=1、ST_IsValid=1；单成员三角形 LENGTH=90、ST_Area=0.5；带孔单成员 LENGTH=190、ST_Area=96.0、ST_IsSimple=1、ST_IsValid=1",
+    "三行 ST_SRID=0、ST_GeometryType=MULTIPOLYGON、ST_Dimension=2、ST_IsEmpty=0",
+    "HEX(ST_AsWKB(g)) 前缀 01060000（WKB 类型码 6）；ST_GeometryN(g,1)/(g,2) 返回 POLYGON，越界 NULL；ST_ExteriorRing(ST_GeometryN(g,1)) 返回外环 LINESTRING，ST_NumInteriorRings=1",
+    "POLYGON 写入报 1416；MULTIPOLYGON EMPTY 与三点环报 3037；ST_MPolyFromText 收到 POLYGON 报 3516"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "seq3-6 建表与三种成员输入写入；seq7 元数据；seq8 属性与 ST_Area 读回；seq9 WKB 类型码；seq10 成员访问；seq11 成员外环/内环函数；seq12-15 类型与良构负例"
+    }
+   ],
+   "unknown": [],
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "MULTIPOLYGON 列 COLUMN_TYPE/DATA_TYPE=multipolygon、可空、无 SRID 属性时 SRS_ID=NULL",
+     "两分离成员面 LENGTH=199、ST_Area=104.0、ST_NumGeometries=2、ST_IsValid=1；单成员三角形 LENGTH=90、ST_Area=0.5；带孔单成员 LENGTH=190、ST_Area=96.0；三行 ST_IsSimple=1、ST_Dimension=2、ST_IsEmpty=0、ST_SRID=0",
+     "ST_AsWKB 前缀 01060000（类型码 6）；ST_GeometryN 返回 POLYGON 且越界 NULL；ST_ExteriorRing(ST_GeometryN(g,1)) 返回外环 LINESTRING，ST_NumInteriorRings=1",
+     "POLYGON 写入 1416；MULTIPOLYGON EMPTY 与三点环 3037；ST_MPolyFromText 收到 POLYGON 报 3516"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+      "seq": 15
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-basic.json",
+      "seq": 15
+     }
+    ],
+    "basis": "seq3-6 显式 expect_errno=0 证明三种成员输入写入；seq7/8/9/10/11 显式 expect_rows 证明元数据、属性与面积、WKB 类型码、成员访问与面属性函数；seq12 expect_errno=1416、seq13/14 expect_errno=3037、seq15 expect_errno=3516 逐条命中",
+    "reviewed": "r3-content-spatial",
+    "source": "review"
+   },
+   "branch_id": "13-MULTIPOLYGON#B7"
+  },
+  {
+   "form": "MULTIPOLYGON 变化形态：成员分离/重叠/重复/嵌套对 ST_IsValid、ST_Validate、ST_IsSimple、ST_Area 的影响",
+   "subject": "表 mpoly_rel 的列 g（id 为自增主键）",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例（tools/probe.py）",
+    "默认严格 sql_mode",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE mpoly_rel(id INT AUTO_INCREMENT PRIMARY KEY, g MULTIPOLYGON) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO mpoly_rel 四行（成员面分离/重叠/完全重复/嵌套）；SELECT id, ST_IsSimple(g), ST_IsValid(g), ST_Validate(g) IS NULL, ST_Area(g) FROM mpoly_rel ORDER BY id",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "两成员面从分离改为重叠、完全重复、嵌套（内含小面）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "ST_IsValid 与 ST_Validate(g) IS NULL 对照；ST_Area 是否仍求和",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "成员类型混合（LINESTRING 成员）；单层括号 MULTIPOLYGON((...))",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "分离成员面：ST_IsSimple=1、ST_IsValid=1、ST_Validate(g) IS NULL=0、ST_Area=8.0",
+    "重叠成员面：ST_IsSimple=1、ST_IsValid=0、ST_Validate(g) IS NULL=1、ST_Area=8.0（两面面积相加）",
+    "完全重复成员面：ST_IsSimple=1、ST_IsValid=0、ST_Validate(g) IS NULL=1、ST_Area=1.0",
+    "嵌套成员面：ST_IsSimple=1、ST_IsValid=0、ST_Validate(g) IS NULL=1、ST_Area=104.0",
+    "有效行的 ST_Validate(g) 返回原几何；成员类型混合与单层括号均报 3037；重复成员的标量 ST_IsValid=0"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/spatial/multipolygon-variation.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "seq3-7 建表与四种成员关系写入；seq8 显式读回逐行 ST_IsSimple/ST_IsValid/ST_Validate NULL/ST_Area；seq9 有效行 ST_Validate 原样返回；seq10/11 3037 负例；seq12 标量无效断言"
+    }
+   ],
+   "unknown": [],
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "分离成员面的 MULTIPOLYGON ST_IsValid=1、ST_Validate 原样返回、ST_Area=8.0",
+     "重叠、完全重复、嵌套成员面的 MULTIPOLYGON ST_IsValid=0、ST_Validate 返回 NULL",
+     "无效成员面关系下 ST_IsSimple 仍为 1；ST_Area 不因无效或重叠而拒绝计算（重叠 8.0、重复 1.0、嵌套 104.0）",
+     "成员类型混合与单层括号 WKT 报 3037"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-variation.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-variation.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-variation.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-variation.json",
+      "seq": 12
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-variation.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-variation.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-variation.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-variation.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-variation.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-variation.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-variation.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-variation.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-variation.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R3/spatial/multipolygon-variation.json",
+      "seq": 12
+     }
+    ],
+    "basis": "seq3-7 显式 expect_errno=0 证明四种成员关系都可写入；seq8 显式 expect_rows 逐行证明 ST_IsSimple/ST_IsValid/ST_Validate 判空/ST_Area；seq9 显式 expect_rows 证明有效行 ST_Validate 返回原几何；seq10/11 expect_errno=3037 与 seq12 expect_rows=[[0]] 证明负例与标量无效",
+    "reviewed": "r3-content-spatial",
+    "source": "review"
+   },
+   "branch_id": "13-MULTIPOLYGON#B8"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "MULTIPOLYGON",
+    "MULTIPOLYGON SRID 4326",
+    "NOT NULL",
+    "SPATIAL INDEX",
+    "DEFAULT (expr)"
+   ],
+   "boundary": [
+    "无 SRID 属性但 NOT NULL 的列"
+   ],
+   "abnormal": [
+    "可空列建 SPATIAL INDEX",
+    "SPATIAL 前缀索引",
+    "UNIQUE 空间索引",
+    "字面量默认值"
+   ],
+   "note": "空间列 NOT NULL 违例报 3673"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "ST_GeomFromText 三层括号 WKT",
+    "ST_MPolyFromText",
+    "ST_MultiPolygonFromText",
+    "ST_GeomFromWKB",
+    "ST_MPolyFromWKB",
+    "MultiPolygon(Polygon(),...)",
+    "NULL"
+   ],
+   "boundary": [
+    "单成员",
+    "成员带内环",
+    "成员重叠",
+    "成员嵌套",
+    "成员完全重复",
+    "axis-order 选项"
+   ],
+   "abnormal": [
+    "POINT/POLYGON/MULTILINESTRING 写入",
+    "单层括号",
+    "环未闭合",
+    "三点环",
+    "MULTIPOLYGON EMPTY",
+    "带 Z/M 坐标",
+    "成员类型混合",
+    "MultiPolygon() 无参/含非面几何/含原始 WKB 字面量"
+   ],
+   "note": "类型不匹配 1416；类型专用函数收到错误类型 3516；不良构 WKT 3037；构造函数 1064/1210/1367"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "ST_AsText",
+    "ST_AsWKB/HEX",
+    "LENGTH",
+    "ST_SRID",
+    "ST_GeometryType",
+    "ST_Dimension",
+    "ST_NumGeometries",
+    "ST_GeometryN",
+    "ST_IsEmpty/ST_IsSimple/ST_IsValid",
+    "ST_Area",
+    "ST_Validate"
+   ],
+   "boundary": [
+    "ST_AsText 带 axis-order",
+    "ST_GeometryN 越界",
+    "成员外环/内环函数",
+    "ST_InteriorRingN 越界"
+   ],
+   "abnormal": [
+    "ST_ExteriorRing 直接作用于 MULTIPOLYGON",
+    "ST_IsClosed 作用于 Polygon 成员"
+   ],
+   "note": "写入成功只证明良构；有效性必须用 ST_IsValid/ST_Validate 判断"
+  },
+  {
+   "axis": "语境",
+   "normal": [
+    "InnoDB",
+    "严格模式",
+    "SRID 受限列 + 空间索引"
+   ],
+   "boundary": [
+    "MyISAM 笛卡尔 SRS"
+   ],
+   "abnormal": [
+    "MyISAM 地理 SRS",
+    "含空间列的分区表"
+   ],
+   "note": "后两项以 MULTIPOINT 实测（1178），MULTIPOLYGON 未单独复测"
+  }
+ ],
+ "combinable": [
+  "可与 SRID 属性、NOT NULL、SPATIAL INDEX、表达式默认值、生成列组合",
+  "成员可用 ST_GeometryN 取出后交给面属性函数或 ST_Union/ST_Intersection 等运算符",
+  "可写入 GEOMETRY / GEOMETRYCOLLECTION 列"
+ ],
+ "exclusive": [
+  "MULTIPOLYGON 列只接受 MULTIPOLYGON 几何（1416），单个 POLYGON 也要写成 MULTIPOLYGON(((...)))",
+  "不支持空几何与 Z/M 坐标（3037）",
+  "面属性函数（ST_ExteriorRing/ST_NumInteriorRings/ST_InteriorRingN）不能直接作用于 MULTIPOLYGON（返回 NULL）",
+  "重叠/嵌套/重复成员面可写入但几何无效，ST_Area 等计算结果不可作为有效面积断言"
+ ],
+ "version_limits": [
+  "8.0.22：ST_MPolyFromText 收到 POLYGON 的 WKT 报 3516（不是 1416）",
+  "8.0.22：MultiPolygon() 构造函数不接受原始 WKB 字面量（1367）",
+  "8.0.22：成员重叠/嵌套/重复的 MULTIPOLYGON 可写入，ST_IsSimple 仍为 1，ST_IsValid 为 0",
+  "8.0.22：ST_ExteriorRing(MULTIPOLYGON) 返回 NULL，ST_IsClosed(Polygon 成员) 返回 NULL",
+  "8.0.13 起空间类型只能使用表达式默认值",
+  "8.0.22 实测 ST_Validate/ST_Simplify/ST_Transform 已存在；ST_Collect 为 8.0.24 新增（8.0.22 报 1305）；空间类型 CAST 为 8.0.24 新增（8.0.22 报 1064）",
+  "MyISAM 仅支持笛卡尔 SRS 的空间索引；InnoDB 支持笛卡尔与地理 SRID（13.4.1）",
+  "8.0.22：分离成员面的 MULTIPOLYGON ST_IsValid=1；重叠/完全重复/嵌套成员面 ST_IsValid=0、ST_Validate 返回 NULL，而 ST_IsSimple 仍为 1（R3）",
+  "8.0.22：ST_Area 对无效 MULTIPOLYGON 仍按各面面积求和（重叠 8.0、重复 1.0、嵌套 104.0），不能把无效几何面积当有效结果（R3）"
+ ],
+ "exclusions": [
+  {
+   "feature": "CAST/CONVERT 在空间类型之间转换（如 CAST(g AS MULTIPOLYGON)）",
+   "introduced": "8.0.24",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/cast-functions.html",
+   "note": "8.0.22 实测 1064（spatial-multi-c.json seq 42/43）"
+  },
+  {
+   "feature": "ST_HausdorffDistance()、ST_FrechetDistance()",
+   "introduced": "滚动手册未标注引入版本；8.0.22 实测不存在（1305）",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/spatial-relation-functions-object-shapes.html",
+   "note": "spatial-multi-c.json seq 50/51/56/65"
+  },
+  {
+   "feature": "ST_Collect()（标量与聚合两种用法）",
+   "introduced": "8.0.24",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/spatial-aggregate-functions.html",
+   "note": "8.0.22 实测 1305（spatial-deep.json seq 6）；14.16.12 标注 added in MySQL 8.0.24"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R1/spatial-multi-b.json",
+   "work/evidence/R1/spatial-multi-c.json",
+   "work/evidence/A/spatial-deep.json",
+   "work/evidence/A/misc-deep.json",
+   "work/evidence/R3/spatial/multipolygon-basic.json",
+   "work/evidence/R3/spatial/multipolygon-variation.json"
+  ],
+  "notes": "已实测：列元数据、五种成员关系输入的读回属性、无效几何可写入（ST_IsValid=0、ST_Validate=NULL）与 ST_Area、成员访问与面属性函数、类型拒绝与不良构 WKT、函数别名与 3516、WKB 往返、构造函数、SRID/axis-order、空间索引 EXPLAIN、默认值、ALTER 改窄。手册与实测差异：手册 14.16.5 写 MultiPolygon() 接受 “Polygon or WKB” 参数，实测原始 WKB 字面量报 1367；手册 14.16.7.4 的面属性函数在 MULTIPOLYGON 上直接调用时实测返回 NULL（手册未说明）。 深化：新增 spatial-deep/misc-deep：函数可用性、ST_Collect 缺失、空间类型 CAST 1064（8.0.24 新增）、MyISAM 空间索引、其他几何/索引行为。 R3 补强：新增 multipolygon-basic/variation 两运行（8.0.22 隔离实例，全部显式预期匹配），覆盖基础读写、成员与环属性、分离/重叠/重复/嵌套成员关系对 ST_IsValid/ST_Validate/ST_IsSimple/ST_Area 的影响；新分支 citation=behavior，既有分支分级未改。"
+ },
+ "omissions": [
+  "R3 已补：基础读写（work/evidence/R3/spatial/multipolygon-basic.json）与成员关系变化（multipolygon-variation.json）。未测：成员数上限与超多环的 WKB 长度边界、地理 SRS 下 MULTIPOLYGON 的 ST_Area/ST_IsValid、可空列/前缀/UNIQUE 空间索引在本类型列上的错误码"
+ ],
+ "next": [
+  "补测地理 SRS（4326）下的有效性判断与面积",
+  "补测成员数/环数上限"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：13.4.2、13.4.3、13.4.4、13.4.7、13.4.8、13.4.10、13.7、14.16.3、14.16.4、14.16.5、14.16.6、14.16.7.1、14.16.7.4、14.16.7.5、14.16.13。 深化：新增 MULTIPOLYGON 的版本边界与空间函数/索引分支；exclusions 补充 8.0.24 空间 CAST 与 ST_Collect。 R3：追加两个 behavior 分支（未写 branch_id，由主集成分配）；新增证据 work/evidence/R3/spatial/multipolygon-basic.json 与 multipolygon-variation.json，spec 在 work/specs/R3/spatial/；新增官方章节 13.4.5、13.4.6 需补 source/subpages.tsv。",
+ "card": {
+  "form": "MULTIPOLYGON [SRID n]",
+  "aliases": "-",
+  "axes": "声明=MULTIPOLYGON|MULTIPOLYGON SRID 4326|NOT NULL|SPATIAL INDEX|DEFAULT表达式；输入=三层括号WKT|单成员|带内环成员|成员重叠|成员重复|ST_MPolyFromText|ST_MPolyFromWKB|MultiPolygon函数|NULL|其它几何类型|单层括号|未闭合环|EMPTY与Z坐标；读回=ST_AsText|ST_AsWKB与HEX|LENGTH|ST_NumGeometries|ST_GeometryN|ST_IsSimple|ST_IsValid|ST_Validate|ST_Area|成员环函数；语境=InnoDB|严格模式|空间索引|生成列",
+  "variants": "用 ST_GeomFromText、ST_MPolyFromText、ST_MultiPolygonFromText、ST_MPolyFromWKB、MultiPolygon() 写入同一组面，对照 ST_AsText/HEX(ST_AsWKB)/LENGTH/ST_NumGeometries；把两个成员面从分离改成嵌套、重叠、完全重复，对照 ST_IsValid/ST_Validate/ST_IsSimple/ST_Area；向列写入 POINT、POLYGON、MULTILINESTRING 与单层括号、未闭合环、三点环、EMPTY、三维坐标，观察 1416/3037/3516；用 ST_GeometryN 取出成员后调用外环/内环函数并对照直接作用于 MULTIPOLYGON 的 NULL；探测 ST_Validate/ST_Simplify/ST_Transform/ST_Collect 的存在性；对空间类型做 CAST 观察 1064；在 MyISAM 上建 SRID 0 空间索引并在 InnoDB 上建 SRID 4326 空间索引对照",
+  "check": "核对 COLUMN_TYPE 与 SRS_ID、ST_AsText 三层括号、HEX(ST_AsWKB) 类型码 6、LENGTH=4+WKB、ST_NumGeometries/ST_GeometryN 越界、ST_IsSimple 与 ST_IsValid 的差异、ST_Validate 是否返回 NULL、ST_Area、成员环函数结果、警告与错误码（1416/3037/3516/3643/1367/1210/1064/3673）",
+  "limits": "只接受 MULTIPOLYGON 几何；不支持空几何与 Z/M 坐标；写入成功只保证良构，重叠或重复成员面无效；面属性函数需先取成员；SPATIAL INDEX 要求 NOT NULL 且优化器只在 SRID 受限列上使用；8.0.22 已存在 ST_Validate/ST_Simplify/ST_Transform；ST_Collect 与空间类型 CAST 均为 8.0.24 新增（8.0.22 分别报 1305/1064）；MyISAM 仅支持 SRID 0 空间索引，地理 SRID 需 InnoDB"
+ }
+}

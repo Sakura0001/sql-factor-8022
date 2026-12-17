@@ -1,0 +1,2453 @@
+{
+ "label": "CREATE TABLE 派生形态加深：LIKE / AS SELECT / 显式列+查询 / IGNORE / REPLACE / TEMPORARY / 原子性 / 权限维度（DEFINER 例程模拟低权限账号）",
+ "run_id": "probe-20261216T012258Z-b46eb1",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ],
+   "c2": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-hfxc0aqv/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.86
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "src",
+   "sql": "CREATE TABLE parent(id INT PRIMARY KEY) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.61
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "src-rows",
+   "sql": "INSERT INTO parent VALUES (1),(2),(3)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 3,
+   "duration_ms": 2.92
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "src-table",
+   "sql": "CREATE TABLE src(id INT NOT NULL AUTO_INCREMENT, v INT NOT NULL DEFAULT 7, s VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'abc', d TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, g1 INT GENERATED ALWAYS AS (v*2) VIRTUAL, g2 INT GENERATED ALWAYS AS (v+1) STORED, c CHAR(5) COMMENT 'col comment', PRIMARY KEY (id), UNIQUE KEY uk_v (v), KEY idx_s (s(5)), KEY idx_expr ((v+100)), FULLTEXT KEY ft_s (s), CONSTRAINT chk_v CHECK (v > 0), CONSTRAINT fk_src_parent FOREIGN KEY (v) REFERENCES parent(id)) ENGINE=InnoDB COMMENT='src table' AUTO_INCREMENT=100 ROW_FORMAT=DYNAMIC",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 11.23
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "src-data",
+   "sql": "INSERT INTO src(v,s,c) VALUES (1,'a','x'),(2,'b','y')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 0.74
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "src-create",
+   "sql": "SHOW CREATE TABLE src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "src",
+     "CREATE TABLE `src` (\n  `id` int NOT NULL AUTO_INCREMENT,\n  `v` int NOT NULL DEFAULT '7',\n  `s` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'abc',\n  `d` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `g1` int GENERATED ALWAYS AS ((`v` * 2)) VIRTUAL,\n  `g2` int GENERATED ALWAYS AS ((`v` + 1)) STORED,\n  `c` char(5) DEFAULT NULL COMMENT 'col comment',\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `uk_v` (`v`),\n  KEY `idx_s` (`s`(5)),\n  KEY `idx_expr` (((`v` + 100))),\n  FULLTEXT KEY `ft_s` (`s`),\n  CONSTRAINT `fk_src_parent` FOREIGN KEY (`v`) REFERENCES `parent` (`id`),\n  CONSTRAINT `chk_v` CHECK ((`v` > 0))\n) ENGINE=InnoDB AUTO_INCREMENT=102 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci ROW_FORMAT=DYNAMIC COMMENT='src table'"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "psrc",
+   "sql": "CREATE TABLE psrc(id INT, v INT) ENGINE=InnoDB PARTITION BY RANGE(id) (PARTITION p0 VALUES LESS THAN (10), PARTITION p1 VALUES LESS THAN MAXVALUE)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.8
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "like",
+   "sql": "CREATE TABLE l1 LIKE src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 9.17
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "like-create",
+   "sql": "SHOW CREATE TABLE l1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "l1",
+     "CREATE TABLE `l1` (\n  `id` int NOT NULL AUTO_INCREMENT,\n  `v` int NOT NULL DEFAULT '7',\n  `s` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'abc',\n  `d` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `g1` int GENERATED ALWAYS AS ((`v` * 2)) VIRTUAL,\n  `g2` int GENERATED ALWAYS AS ((`v` + 1)) STORED,\n  `c` char(5) DEFAULT NULL COMMENT 'col comment',\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `uk_v` (`v`),\n  KEY `idx_s` (`s`(5)),\n  KEY `idx_expr` (((`v` + 100))),\n  FULLTEXT KEY `ft_s` (`s`),\n  CONSTRAINT `l1_chk_1` CHECK ((`v` > 0))\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci ROW_FORMAT=DYNAMIC COMMENT='src table'"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.51
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "like-fk",
+   "sql": "SELECT CONSTRAINT_NAME, TABLE_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "fk_src_parent",
+     "src"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "TABLE_NAME"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.04
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "like-chk",
+   "sql": "SELECT CONSTRAINT_NAME, CHECK_CLAUSE FROM information_schema.CHECK_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "chk_v",
+     "(`v` > 0)"
+    ],
+    [
+     "l1_chk_1",
+     "(`v` > 0)"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "CHECK_CLAUSE"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "like-auto",
+   "sql": "SELECT TABLE_NAME, AUTO_INCREMENT, TABLE_COMMENT, ROW_FORMAT, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' AND TABLE_NAME IN ('src','l1')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "l1",
+     1,
+     "src table",
+     "Dynamic",
+     "InnoDB"
+    ],
+    [
+     "src",
+     102,
+     "src table",
+     "Dynamic",
+     "InnoDB"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "AUTO_INCREMENT",
+    "TABLE_COMMENT",
+    "ROW_FORMAT",
+    "ENGINE"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.08
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "like-cols",
+   "sql": "SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, EXTRA, GENERATION_EXPRESSION, CHARACTER_SET_NAME, COLLATION_NAME, COLUMN_COMMENT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME IN ('src','l1') ORDER BY TABLE_NAME, ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 14,
+   "rows": [
+    [
+     "l1",
+     "id",
+     "int",
+     "NO",
+     null,
+     "auto_increment",
+     "",
+     null,
+     null,
+     ""
+    ],
+    [
+     "l1",
+     "v",
+     "int",
+     "NO",
+     "7",
+     "",
+     "",
+     null,
+     null,
+     ""
+    ],
+    [
+     "l1",
+     "s",
+     "varchar(20)",
+     "YES",
+     "abc",
+     "",
+     "",
+     "utf8mb4",
+     "utf8mb4_unicode_ci",
+     ""
+    ],
+    [
+     "l1",
+     "d",
+     "timestamp",
+     "YES",
+     "CURRENT_TIMESTAMP",
+     "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     "",
+     null,
+     null,
+     ""
+    ],
+    [
+     "l1",
+     "g1",
+     "int",
+     "YES",
+     null,
+     "VIRTUAL GENERATED",
+     "(`v` * 2)",
+     null,
+     null,
+     ""
+    ],
+    [
+     "l1",
+     "g2",
+     "int",
+     "YES",
+     null,
+     "STORED GENERATED",
+     "(`v` + 1)",
+     null,
+     null,
+     ""
+    ],
+    [
+     "l1",
+     "c",
+     "char(5)",
+     "YES",
+     null,
+     "",
+     "",
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "col comment"
+    ],
+    [
+     "src",
+     "id",
+     "int",
+     "NO",
+     null,
+     "auto_increment",
+     "",
+     null,
+     null,
+     ""
+    ],
+    [
+     "src",
+     "v",
+     "int",
+     "NO",
+     "7",
+     "",
+     "",
+     null,
+     null,
+     ""
+    ],
+    [
+     "src",
+     "s",
+     "varchar(20)",
+     "YES",
+     "abc",
+     "",
+     "",
+     "utf8mb4",
+     "utf8mb4_unicode_ci",
+     ""
+    ],
+    [
+     "src",
+     "d",
+     "timestamp",
+     "YES",
+     "CURRENT_TIMESTAMP",
+     "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     "",
+     null,
+     null,
+     ""
+    ],
+    [
+     "src",
+     "g1",
+     "int",
+     "YES",
+     null,
+     "VIRTUAL GENERATED",
+     "(`v` * 2)",
+     null,
+     null,
+     ""
+    ],
+    [
+     "src",
+     "g2",
+     "int",
+     "YES",
+     null,
+     "STORED GENERATED",
+     "(`v` + 1)",
+     null,
+     null,
+     ""
+    ],
+    [
+     "src",
+     "c",
+     "char(5)",
+     "YES",
+     null,
+     "",
+     "",
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "col comment"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "COLUMN_NAME",
+    "COLUMN_TYPE",
+    "IS_NULLABLE",
+    "COLUMN_DEFAULT",
+    "EXTRA",
+    "GENERATION_EXPRESSION",
+    "CHARACTER_SET_NAME",
+    "COLLATION_NAME",
+    "COLUMN_COMMENT"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.02
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "like-idx",
+   "sql": "SELECT TABLE_NAME, INDEX_NAME, INDEX_TYPE, SEQ_IN_INDEX, COLUMN_NAME, SUB_PART, EXPRESSION, IS_VISIBLE FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='d' AND TABLE_NAME IN ('src','l1') ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 10,
+   "rows": [
+    [
+     "l1",
+     "ft_s",
+     "FULLTEXT",
+     1,
+     "s",
+     null,
+     null,
+     "YES"
+    ],
+    [
+     "l1",
+     "idx_expr",
+     "BTREE",
+     1,
+     null,
+     null,
+     "(`v` + 100)",
+     "YES"
+    ],
+    [
+     "l1",
+     "idx_s",
+     "BTREE",
+     1,
+     "s",
+     5,
+     null,
+     "YES"
+    ],
+    [
+     "l1",
+     "PRIMARY",
+     "BTREE",
+     1,
+     "id",
+     null,
+     null,
+     "YES"
+    ],
+    [
+     "l1",
+     "uk_v",
+     "BTREE",
+     1,
+     "v",
+     null,
+     null,
+     "YES"
+    ],
+    [
+     "src",
+     "ft_s",
+     "FULLTEXT",
+     1,
+     "s",
+     null,
+     null,
+     "YES"
+    ],
+    [
+     "src",
+     "idx_expr",
+     "BTREE",
+     1,
+     null,
+     null,
+     "(`v` + 100)",
+     "YES"
+    ],
+    [
+     "src",
+     "idx_s",
+     "BTREE",
+     1,
+     "s",
+     5,
+     null,
+     "YES"
+    ],
+    [
+     "src",
+     "PRIMARY",
+     "BTREE",
+     1,
+     "id",
+     null,
+     null,
+     "YES"
+    ],
+    [
+     "src",
+     "uk_v",
+     "BTREE",
+     1,
+     "v",
+     null,
+     null,
+     "YES"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "INDEX_NAME",
+    "INDEX_TYPE",
+    "SEQ_IN_INDEX",
+    "COLUMN_NAME",
+    "SUB_PART",
+    "EXPRESSION",
+    "IS_VISIBLE"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.13
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "like-part",
+   "sql": "CREATE TABLE l2 LIKE psrc",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.96
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "like-part-meta",
+   "sql": "SELECT TABLE_NAME, PARTITION_NAME, PARTITION_METHOD, PARTITION_EXPRESSION, PARTITION_DESCRIPTION FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA='d' AND TABLE_NAME IN ('psrc','l2') ORDER BY TABLE_NAME, PARTITION_ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": [
+    [
+     "l2",
+     "p0",
+     "RANGE",
+     "`id`",
+     "10"
+    ],
+    [
+     "l2",
+     "p1",
+     "RANGE",
+     "`id`",
+     "MAXVALUE"
+    ],
+    [
+     "psrc",
+     "p0",
+     "RANGE",
+     "`id`",
+     "10"
+    ],
+    [
+     "psrc",
+     "p1",
+     "RANGE",
+     "`id`",
+     "MAXVALUE"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "PARTITION_NAME",
+    "PARTITION_METHOD",
+    "PARTITION_EXPRESSION",
+    "PARTITION_DESCRIPTION"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.85
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "like-data",
+   "sql": "SELECT COUNT(*) FROM l1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "as-select",
+   "sql": "CREATE TABLE s1 AS SELECT * FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 1.99
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "as-select-create",
+   "sql": "SHOW CREATE TABLE s1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "s1",
+     "CREATE TABLE `s1` (\n  `id` int NOT NULL DEFAULT '0',\n  `v` int NOT NULL DEFAULT '7',\n  `s` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'abc',\n  `d` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `g1` int DEFAULT NULL,\n  `g2` int DEFAULT NULL,\n  `c` char(5) DEFAULT NULL COMMENT 'col comment'\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "as-select-cols",
+   "sql": "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, EXTRA, GENERATION_EXPRESSION, CHARACTER_SET_NAME, COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='s1' ORDER BY ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 7,
+   "rows": [
+    [
+     "id",
+     "int",
+     "NO",
+     "0",
+     "",
+     "",
+     null,
+     null
+    ],
+    [
+     "v",
+     "int",
+     "NO",
+     "7",
+     "",
+     "",
+     null,
+     null
+    ],
+    [
+     "s",
+     "varchar(20)",
+     "YES",
+     "abc",
+     "",
+     "",
+     "utf8mb4",
+     "utf8mb4_unicode_ci"
+    ],
+    [
+     "d",
+     "timestamp",
+     "YES",
+     "CURRENT_TIMESTAMP",
+     "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     "",
+     null,
+     null
+    ],
+    [
+     "g1",
+     "int",
+     "YES",
+     null,
+     "",
+     "",
+     null,
+     null
+    ],
+    [
+     "g2",
+     "int",
+     "YES",
+     null,
+     "",
+     "",
+     null,
+     null
+    ],
+    [
+     "c",
+     "char(5)",
+     "YES",
+     null,
+     "",
+     "",
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME",
+    "COLUMN_TYPE",
+    "IS_NULLABLE",
+    "COLUMN_DEFAULT",
+    "EXTRA",
+    "GENERATION_EXPRESSION",
+    "CHARACTER_SET_NAME",
+    "COLLATION_NAME"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.49
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "as-select-idx",
+   "sql": "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='s1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.33
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "as-select-rows",
+   "sql": "SELECT id, v, s, g1, g2, c FROM s1 ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     100,
+     1,
+     "a",
+     2,
+     2,
+     "x"
+    ],
+    [
+     101,
+     2,
+     "b",
+     4,
+     3,
+     "y"
+    ]
+   ],
+   "columns": [
+    "id",
+    "v",
+    "s",
+    "g1",
+    "g2",
+    "c"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "as-select-charset",
+   "sql": "CREATE TABLE s_latin1 (a VARCHAR(10) CHARACTER SET latin1) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.41
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "as-select-charset-ins",
+   "sql": "INSERT INTO s_latin1 VALUES ('café')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.43
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "as-select-charset-ctas",
+   "sql": "CREATE TABLE s_latin1_copy AS SELECT a FROM s_latin1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.37
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "as-select-charset-cols",
+   "sql": "SELECT TABLE_NAME, COLUMN_NAME, CHARACTER_SET_NAME, COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME IN ('s_latin1','s_latin1_copy')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "s_latin1",
+     "a",
+     "latin1",
+     "latin1_swedish_ci"
+    ],
+    [
+     "s_latin1_copy",
+     "a",
+     "latin1",
+     "latin1_swedish_ci"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "COLUMN_NAME",
+    "CHARACTER_SET_NAME",
+    "COLLATION_NAME"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.51
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "explicit-cols",
+   "sql": "CREATE TABLE s2 (id INT PRIMARY KEY, x VARCHAR(10) NOT NULL DEFAULT 'q') AS SELECT id, s FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 1.53
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "explicit-cols-create",
+   "sql": "SHOW CREATE TABLE s2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "s2",
+     "CREATE TABLE `s2` (\n  `x` varchar(10) NOT NULL DEFAULT 'q',\n  `id` int NOT NULL,\n  `s` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'abc',\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "explicit-cols-rows",
+   "sql": "SELECT * FROM s2 ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "q",
+     100,
+     "a"
+    ],
+    [
+     "q",
+     101,
+     "b"
+    ]
+   ],
+   "columns": [
+    "x",
+    "id",
+    "s"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "explicit-cols-mismatch",
+   "sql": "CREATE TABLE s2b (id INT) AS SELECT id, s FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 1.38
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "explicit-cols-mismatch-cols",
+   "sql": "SELECT COLUMN_NAME, COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='s2b' ORDER BY ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "id",
+     "int"
+    ],
+    [
+     "s",
+     "varchar(20)"
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME",
+    "COLUMN_TYPE"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "expr-types",
+   "sql": "CREATE TABLE s3 AS SELECT id, v+1 AS x, CONCAT(s,'x') AS y, NULL AS z, NOW() AS n FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 1.45
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "expr-types-cols",
+   "sql": "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='s3' ORDER BY ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 5,
+   "rows": [
+    [
+     "id",
+     "int",
+     "NO",
+     "0"
+    ],
+    [
+     "x",
+     "bigint",
+     "NO",
+     "0"
+    ],
+    [
+     "y",
+     "varchar(21)",
+     "YES",
+     null
+    ],
+    [
+     "z",
+     "binary(0)",
+     "YES",
+     null
+    ],
+    [
+     "n",
+     "datetime",
+     "NO",
+     null
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME",
+    "COLUMN_TYPE",
+    "IS_NULLABLE",
+    "COLUMN_DEFAULT"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.57
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "dup-no-modifier",
+   "sql": "CREATE TABLE s4 (id INT PRIMARY KEY) AS SELECT 1 AS id UNION ALL SELECT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1062,
+   "message": "Duplicate entry '1' for key 's4.PRIMARY'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1062,
+     "Duplicate entry '1' for key 's4.PRIMARY'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 1.87
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "dup-no-modifier-exists",
+   "sql": "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' AND TABLE_NAME='s4'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "dup-ignore",
+   "sql": "CREATE TABLE s5 (id INT PRIMARY KEY) IGNORE AS SELECT 1 AS id UNION ALL SELECT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Warning",
+     1062,
+     "Duplicate entry '1' for key 's5.PRIMARY'"
+    ]
+   ],
+   "row_count": 1,
+   "duration_ms": 1.24
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "dup-ignore-rows",
+   "sql": "SELECT * FROM s5",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "dup-replace",
+   "sql": "CREATE TABLE s6 (id INT PRIMARY KEY, v INT) REPLACE AS SELECT 1 AS id, 1 AS v UNION ALL SELECT 1, 2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 3,
+   "duration_ms": 1.31
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "dup-replace-rows",
+   "sql": "SELECT * FROM s6",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     2
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "empty-result",
+   "sql": "CREATE TABLE s7 AS SELECT * FROM src WHERE 1=0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.48
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "empty-result-rows",
+   "sql": "SELECT COUNT(*) FROM s7",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "atomic-bad-source",
+   "sql": "CREATE TABLE s8 AS SELECT * FROM nosuch",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.nosuch' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.nosuch' doesn't exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "atomic-bad-source-exists",
+   "sql": "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' AND TABLE_NAME='s8'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "atomic-mid-fail",
+   "sql": "CREATE TABLE s9 (id INT PRIMARY KEY) AS SELECT id FROM src UNION ALL SELECT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 3,
+   "duration_ms": 1.29
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "atomic-mid-fail-exists",
+   "sql": "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' AND TABLE_NAME='s9'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.39
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "like-missing",
+   "sql": "CREATE TABLE l3 LIKE nosuch",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.nosuch' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.nosuch' doesn't exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "ine-like",
+   "sql": "CREATE TABLE IF NOT EXISTS l1 LIKE src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Note",
+     1050,
+     "Table 'l1' already exists"
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "ine-like-warn",
+   "sql": "SHOW WARNINGS",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "Level",
+    "Code",
+    "Message"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "temp-like",
+   "sql": "CREATE TEMPORARY TABLE tt LIKE src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1796,
+   "message": "Cannot create FULLTEXT index on temporary InnoDB table",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1796,
+     "Cannot create FULLTEXT index on temporary InnoDB table"
+    ],
+    [
+     "Error",
+     1031,
+     "Table storage engine for 'tt' doesn't have this option"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "temp-show-tables",
+   "sql": "SHOW TABLES",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 15,
+   "rows": [
+    [
+     "l1"
+    ],
+    [
+     "l2"
+    ],
+    [
+     "parent"
+    ],
+    [
+     "psrc"
+    ],
+    [
+     "s1"
+    ],
+    [
+     "s2"
+    ],
+    [
+     "s2b"
+    ],
+    [
+     "s3"
+    ],
+    [
+     "s5"
+    ],
+    [
+     "s6"
+    ],
+    [
+     "s7"
+    ],
+    [
+     "s9"
+    ],
+    [
+     "s_latin1"
+    ],
+    [
+     "s_latin1_copy"
+    ],
+    [
+     "src"
+    ]
+   ],
+   "columns": [
+    "Tables_in_d"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.49
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "temp-is",
+   "sql": "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' AND TABLE_NAME='tt'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 53,
+   "conn": "c1",
+   "label": "temp-insert",
+   "sql": "INSERT INTO tt(v,s,c) VALUES (9,'t','z')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.tt' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.tt' doesn't exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 54,
+   "conn": "c1",
+   "label": "temp-select",
+   "sql": "SELECT id, v, s, g1, g2 FROM tt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.tt' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.tt' doesn't exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 55,
+   "conn": "c2",
+   "label": "temp-other-conn",
+   "sql": "SELECT COUNT(*) FROM tt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1046,
+   "message": "No database selected",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1046,
+     "No database selected"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 56,
+   "conn": "c1",
+   "label": "temp-as-select",
+   "sql": "CREATE TEMPORARY TABLE tt2 AS SELECT * FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 57,
+   "conn": "c1",
+   "label": "temp-as-select-rows",
+   "sql": "SELECT COUNT(*) FROM tt2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.33
+  },
+  {
+   "seq": 58,
+   "conn": "c1",
+   "label": "temp-shadow",
+   "sql": "CREATE TEMPORARY TABLE src (a INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 59,
+   "conn": "c1",
+   "label": "temp-shadow-desc",
+   "sql": "SHOW CREATE TABLE src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "src",
+     "CREATE TEMPORARY TABLE `src` (\n  `a` int DEFAULT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 60,
+   "conn": "c1",
+   "label": "temp-shadow-drop",
+   "sql": "DROP TEMPORARY TABLE src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 61,
+   "conn": "c1",
+   "label": "after-shadow",
+   "sql": "SHOW CREATE TABLE src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "src",
+     "CREATE TABLE `src` (\n  `id` int NOT NULL AUTO_INCREMENT,\n  `v` int NOT NULL DEFAULT '7',\n  `s` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT 'abc',\n  `d` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n  `g1` int GENERATED ALWAYS AS ((`v` * 2)) VIRTUAL,\n  `g2` int GENERATED ALWAYS AS ((`v` + 1)) STORED,\n  `c` char(5) DEFAULT NULL COMMENT 'col comment',\n  PRIMARY KEY (`id`),\n  UNIQUE KEY `uk_v` (`v`),\n  KEY `idx_s` (`s`(5)),\n  KEY `idx_expr` (((`v` + 100))),\n  FULLTEXT KEY `ft_s` (`s`),\n  CONSTRAINT `fk_src_parent` FOREIGN KEY (`v`) REFERENCES `parent` (`id`),\n  CONSTRAINT `chk_v` CHECK ((`v` > 0))\n) ENGINE=InnoDB AUTO_INCREMENT=102 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci ROW_FORMAT=DYNAMIC COMMENT='src table'"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 62,
+   "conn": "c1",
+   "label": "temp-in-tx",
+   "sql": "BEGIN",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 63,
+   "conn": "c1",
+   "label": "temp-in-tx-create",
+   "sql": "CREATE TEMPORARY TABLE tt3 (a INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 64,
+   "conn": "c1",
+   "label": "temp-in-tx-insert",
+   "sql": "INSERT INTO tt3 VALUES (1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 65,
+   "conn": "c1",
+   "label": "temp-in-tx-rollback",
+   "sql": "ROLLBACK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Warning",
+     1751,
+     "The creation of some temporary tables could not be rolled back."
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 66,
+   "conn": "c1",
+   "label": "temp-in-tx-select",
+   "sql": "SELECT * FROM tt3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "a"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 67,
+   "conn": "c1",
+   "label": "temp-in-tx-insert2",
+   "sql": "INSERT INTO tt3 VALUES (2)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 68,
+   "conn": "c1",
+   "label": "temp-in-tx-rollback2",
+   "sql": "ROLLBACK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 69,
+   "conn": "c1",
+   "label": "temp-in-tx-select2",
+   "sql": "SELECT * FROM tt3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 70,
+   "conn": "c1",
+   "label": "temp-partition",
+   "sql": "CREATE TEMPORARY TABLE ttp (a INT) PARTITION BY HASH(a) PARTITIONS 2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1562,
+   "message": "Cannot create temporary table with partitions",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1562,
+     "Cannot create temporary table with partitions"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 71,
+   "conn": "c1",
+   "label": "temp-fk",
+   "sql": "CREATE TEMPORARY TABLE ttf (a INT, FOREIGN KEY (a) REFERENCES parent(id))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1215,
+   "message": "Cannot add foreign key constraint",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1215,
+     "Cannot add foreign key constraint"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 72,
+   "conn": "c1",
+   "label": "temp-engine",
+   "sql": "CREATE TEMPORARY TABLE ttm (a INT) ENGINE=MEMORY",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 73,
+   "conn": "c1",
+   "label": "priv-user",
+   "sql": "CREATE USER 'u1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.19
+  },
+  {
+   "seq": 74,
+   "conn": "c1",
+   "label": "priv-grant-exec",
+   "sql": "GRANT EXECUTE ON d.* TO 'u1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 75,
+   "conn": "c1",
+   "label": "priv-like-proc",
+   "sql": "CREATE DEFINER='u1'@'localhost' PROCEDURE d.p_like() CREATE TABLE d.perm_like LIKE d.src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 76,
+   "conn": "c1",
+   "label": "priv-like-call",
+   "sql": "CALL d.p_like()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1142,
+   "message": "CREATE command denied to user 'u1'@'localhost' for table 'perm_like'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1142,
+     "CREATE command denied to user 'u1'@'localhost' for table 'perm_like'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 77,
+   "conn": "c1",
+   "label": "priv-grant-create",
+   "sql": "GRANT CREATE, SELECT ON d.* TO 'u1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 78,
+   "conn": "c1",
+   "label": "priv-like-call2",
+   "sql": "CALL d.p_like()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 10.02
+  },
+  {
+   "seq": 79,
+   "conn": "c1",
+   "label": "priv-like-exists",
+   "sql": "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' AND TABLE_NAME='perm_like'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.45
+  },
+  {
+   "seq": 80,
+   "conn": "c1",
+   "label": "priv-ctas-proc",
+   "sql": "CREATE DEFINER='u1'@'localhost' PROCEDURE d.p_ctas() CREATE TABLE d.perm_ctas AS SELECT * FROM d.src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 81,
+   "conn": "c1",
+   "label": "priv-ctas-call",
+   "sql": "CALL d.p_ctas()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1142,
+   "message": "INSERT command denied to user 'u1'@'localhost' for table 'perm_ctas'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1142,
+     "INSERT command denied to user 'u1'@'localhost' for table 'perm_ctas'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 82,
+   "conn": "c1",
+   "label": "priv-revoke-select",
+   "sql": "REVOKE SELECT ON d.* FROM 'u1'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 83,
+   "conn": "c1",
+   "label": "priv-ctas-call2",
+   "sql": "CALL d.p_ctas()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1142,
+   "message": "INSERT command denied to user 'u1'@'localhost' for table 'perm_ctas'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1142,
+     "INSERT command denied to user 'u1'@'localhost' for table 'perm_ctas'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 84,
+   "conn": "c1",
+   "label": "priv-ctas-exists",
+   "sql": "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' AND TABLE_NAME='perm_ctas'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 85,
+   "conn": "c1",
+   "label": "final-tables",
+   "sql": "SELECT TABLE_NAME, ENGINE, TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' ORDER BY TABLE_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 16,
+   "rows": [
+    [
+     "l1",
+     "InnoDB",
+     "BASE TABLE"
+    ],
+    [
+     "l2",
+     "InnoDB",
+     "BASE TABLE"
+    ],
+    [
+     "parent",
+     "InnoDB",
+     "BASE TABLE"
+    ],
+    [
+     "perm_like",
+     "InnoDB",
+     "BASE TABLE"
+    ],
+    [
+     "psrc",
+     "InnoDB",
+     "BASE TABLE"
+    ],
+    [
+     "s1",
+     "InnoDB",
+     "BASE TABLE"
+    ],
+    [
+     "s2",
+     "InnoDB",
+     "BASE TABLE"
+    ],
+    [
+     "s2b",
+     "InnoDB",
+     "BASE TABLE"
+    ],
+    [
+     "s3",
+     "InnoDB",
+     "BASE TABLE"
+    ],
+    [
+     "s5",
+     "InnoDB",
+     "BASE TABLE"
+    ],
+    [
+     "s6",
+     "InnoDB",
+     "BASE TABLE"
+    ],
+    [
+     "s7",
+     "InnoDB",
+     "BASE TABLE"
+    ],
+    [
+     "s9",
+     "InnoDB",
+     "BASE TABLE"
+    ],
+    [
+     "s_latin1",
+     "InnoDB",
+     "BASE TABLE"
+    ],
+    [
+     "s_latin1_copy",
+     "InnoDB",
+     "BASE TABLE"
+    ],
+    [
+     "src",
+     "InnoDB",
+     "BASE TABLE"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "ENGINE",
+    "TABLE_TYPE"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.51
+  }
+ ]
+}

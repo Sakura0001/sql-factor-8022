@@ -1,0 +1,861 @@
+{
+ "id": "15.7-SHOW-TABLES",
+ "name": "SHOW TABLES",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.7.39",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-tables.html",
+   "topic": "SHOW [EXTENDED] [FULL] TABLES [{FROM|IN} db_name] [LIKE 'pattern' | WHERE expr] 语法；列出非 TEMPORARY 表与视图；FULL 增加 BASE TABLE/VIEW/SYSTEM VIEW 列；EXTENDED 列出失败 ALTER TABLE 留下的 #sql 隐藏表；无权限的表不出现在输出中；LIKE 匹配受 lower_case_table_names 影响"
+  },
+  {
+   "section": "28.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/extended-show.html",
+   "topic": "SHOW 语句的 WHERE 扩展：可对输出列做一般条件过滤；INFORMATION_SCHEMA 自身也可用 SHOW TABLES 列出（未单独引用）"
+  },
+  {
+   "section": "7.1.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/server-system-variables.html",
+   "topic": "lower_case_table_names 对表名比较与 LIKE 匹配的影响（本实例为 2）"
+  }
+ ],
+ "syntax": "SHOW [EXTENDED] [FULL] TABLES [{FROM | IN} db_name] [LIKE 'pattern' | WHERE expr]；EXTENDED 与 FULL 可同时出现且顺序为 EXTENDED 在前；LIKE 与 WHERE 二选一，不能同时出现；不支持 ORDER BY / LIMIT；输出列名随库名生成（Tables_in_<db>），带 LIKE 时列名追加 (模式)",
+ "optional_items": [
+  {
+   "item": "EXTENDED",
+   "meaning": "额外列出失败 ALTER TABLE 产生的 #sql 开头隐藏表",
+   "range": "可与 FULL 同用",
+   "version": "8.0.22",
+   "source": "15.7.7.39"
+  },
+  {
+   "item": "FULL",
+   "meaning": "增加第二列 Table_type，取值 BASE TABLE / VIEW / SYSTEM VIEW",
+   "range": "省略时只有一列",
+   "version": "8.0.22",
+   "source": "15.7.7.39"
+  },
+  {
+   "item": "FROM | IN db_name",
+   "meaning": "指定库；两者等价",
+   "range": "库名可用反引号；未知库报 1049；不能写 db.table",
+   "version": "8.0.22",
+   "source": "15.7.7.39"
+  },
+  {
+   "item": "LIKE 'pattern'",
+   "meaning": "按表名匹配，% 与 _ 为通配，\\_ 转义",
+   "range": "8.0.22 实测：带 LIKE 时输出列名变为 Tables_in_<db> (模式)",
+   "version": "8.0.22",
+   "source": "15.7.7.39"
+  },
+  {
+   "item": "WHERE expr",
+   "meaning": "对输出列做一般条件过滤",
+   "range": "8.0.22 实测：无 FULL 时没有 Table_type 列（1054）；不支持 ORDER BY / LIMIT",
+   "version": "8.0.22",
+   "source": "28.8"
+  },
+  {
+   "item": "临时表",
+   "meaning": "TEMPORARY 表不列出",
+   "range": "8.0.22 实测：SHOW TABLES 与 SHOW FULL TABLES 都不含临时表",
+   "version": "8.0.22",
+   "source": "15.7.7.39"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW TABLES",
+   "subject": "默认库 d 中的表、视图与临时表",
+   "preconditions": [
+    "USE d",
+    "d 中有 t1、t2、T3、t_1、tx1、v1（视图）与临时表 tmp1",
+    "lower_case_table_names=2"
+   ],
+   "setup": [
+    "CREATE TABLE d.t1(a INT)",
+    "CREATE TABLE d.T3(a INT)",
+    "CREATE VIEW d.v1 AS SELECT * FROM d.t1",
+    "CREATE TEMPORARY TABLE d.tmp1(a INT)"
+   ],
+   "action": "SHOW TABLES",
+   "variations": [
+    {
+     "axis": "修饰",
+     "replace": "SHOW FULL TABLES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "库限定",
+     "replace": "SHOW TABLES FROM d / SHOW TABLES IN d",
+     "kind": "单因素"
+    },
+    {
+     "axis": "库限定",
+     "replace": "SHOW TABLES FROM e（空库）",
+     "kind": "边界"
+    },
+    {
+     "axis": "修饰",
+     "replace": "SHOW EXTENDED TABLES",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "行数与表名集合",
+    "临时表 tmp1 是否出现",
+    "视图 v1 是否出现",
+    "FULL 的第二列取值",
+    "输出列名"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-tables.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      32,
+      33,
+      34,
+      35
+     ],
+     "proves": "默认库列出 6 个对象且不含临时表 tmp1；FULL 增加 Table_type 列（v1=VIEW，其余 BASE TABLE）；FROM/IN 等价；EXTENDED 在无隐藏表时输出与不带 EXTENDED 相同"
+    },
+    {
+     "run": "work/evidence/R6/show-tables2.json",
+     "seq": [
+      9,
+      10,
+      11
+     ],
+     "proves": "空库 e 返回空结果集（不是 NULL、不是错误），列名仍为 Tables_in_e"
+    }
+   ],
+   "unknown": [
+    "失败 ALTER TABLE 产生的真实 #sql 隐藏表无法在隔离实例中构造，EXTENDED 的实际差异未验证"
+   ],
+   "branch_id": "15.7-SHOW-TABLES#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW TABLES LIKE '模式'",
+   "subject": "d 库的表名匹配",
+   "preconditions": [
+    "d 中有 t1、t2、T3、t_1、tx1、v1"
+   ],
+   "setup": [
+    "CREATE TABLE d.`t_1`(a INT)",
+    "CREATE TABLE d.tx1(a INT)"
+   ],
+   "action": "SHOW TABLES LIKE 't%'",
+   "variations": [
+    {
+     "axis": "模式",
+     "replace": "SHOW TABLES LIKE 'T%'（大写模式）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW TABLES LIKE 't_'（_ 匹配单字符）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW TABLES LIKE 't_1'（_ 通配，命中 t_1 与 tx1）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW TABLES LIKE 't\\_1'（转义后只命中 t_1）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW TABLES LIKE 'zz%'（空集）",
+     "kind": "边界"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW TABLES LIKE ''（空串）",
+     "kind": "边界"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW TABLES LIKE NULL",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "命中集合",
+    "是否区分大小写",
+    "输出列名是否带 (模式)",
+    "空集与语法错误的区别"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-tables.json",
+     "seq": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "'t%' 与 'T%' 命中同一集合（本实例 lower_case_table_names=2，不区分大小写）；'t_' 命中 t1/t2/T3；'t_1' 命中 t_1 与 tx1；'t\\_1' 只命中 t_1；'zz%' 返回空集"
+    },
+    {
+     "run": "work/evidence/R6/show-tables2.json",
+     "seq": [
+      36,
+      37
+     ],
+     "proves": "LIKE '' 返回空集；LIKE NULL 是 1064 语法错误"
+    }
+   ],
+   "unknown": [
+    "lower_case_table_names=0/1 实例上的大小写匹配行为未测"
+   ],
+   "branch_id": "15.7-SHOW-TABLES#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW TABLES WHERE 条件",
+   "subject": "输出列 Tables_in_d / Table_type",
+   "preconditions": [
+    "d 中有 t1 与视图 v1"
+   ],
+   "setup": [
+    "CREATE TABLE d.t1(a INT)",
+    "CREATE VIEW d.v1 AS SELECT * FROM d.t1"
+   ],
+   "action": "SHOW TABLES WHERE Tables_in_d = 't1'",
+   "variations": [
+    {
+     "axis": "列",
+     "replace": "SHOW FULL TABLES WHERE Table_type = 'VIEW'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "比较",
+     "replace": "SHOW TABLES WHERE Tables_in_d = 'T1'（大写字面量）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "比较",
+     "replace": "SHOW TABLES WHERE Tables_in_d = 'T1' COLLATE utf8mb4_bin",
+     "kind": "单因素"
+    },
+    {
+     "axis": "比较",
+     "replace": "SHOW FULL TABLES WHERE Table_type = 'base table'（小写）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "比较",
+     "replace": "SHOW FULL TABLES WHERE Table_type = 'base table' COLLATE utf8mb4_0900_ai_ci",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表达式",
+     "replace": "SHOW TABLES WHERE UPPER(Tables_in_d)='T1' / IN (SELECT 't1') / = @p",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列",
+     "replace": "SHOW TABLES WHERE Table_type = 'BASE TABLE'（无 FULL）",
+     "kind": "负例"
+    },
+    {
+     "axis": "列",
+     "replace": "SHOW TABLES WHERE nosuch = 1",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "命中行",
+    "表名列与 Table_type 的比较是否区分大小写",
+    "未知列错误码",
+    "是否支持函数/子查询/用户变量"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-tables.json",
+     "seq": [
+      26,
+      27,
+      28,
+      36
+     ],
+     "proves": "等值与 LIKE 过滤生效；WHERE 未知列报 1054"
+    },
+    {
+     "run": "work/evidence/R6/show-tables2.json",
+     "seq": [
+      12,
+      13,
+      28,
+      29,
+      30,
+      31,
+      32,
+      38
+     ],
+     "proves": "information_schema 下 Table_type='SYSTEM VIEW' 命中；'system view' 小写不命中；Tables_in_d='T1' 命中 t1；Table_type='base table' 不命中；恒假/恒真/NULL 比较行为正常"
+    },
+    {
+     "run": "work/evidence/R6/show-tables3.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      22,
+      23,
+      25,
+      26
+     ],
+     "proves": "表名列比较即使显式 COLLATE utf8mb4_bin / utf8mb4_0900_as_cs 仍不区分大小写；Table_type 默认区分大小写、显式 ai_ci 时不区分、显式 bin 时区分；无 FULL 时引用 Table_type 报 1054；支持 UPPER()、IN (SELECT ...) 与用户变量；未知函数报 1305"
+    }
+   ],
+   "unknown": [
+    "表名列忽略显式 COLLATE 的机制未查明，可能与 lower_case_table_names=2 的表名比较有关，需在 lctn=0/1 上复核"
+   ],
+   "branch_id": "15.7-SHOW-TABLES#B3",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/R6/show-tables.json",
+      "seq": 26
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "SHOW TABLES WHERE 条件；动作：SHOW TABLES WHERE Tables_in_d = 't1'"
+    ]
+   }
+  },
+  {
+   "form": "SHOW [FULL] TABLES FROM 库",
+   "subject": "库限定与库名书写",
+   "preconditions": [
+    "d、e、`d-2` 三个库"
+   ],
+   "setup": [
+    "CREATE DATABASE `d-2`",
+    "CREATE TABLE `d-2`.x(a INT)"
+   ],
+   "action": "SHOW TABLES FROM d",
+   "variations": [
+    {
+     "axis": "库名",
+     "replace": "SHOW TABLES FROM `d`",
+     "kind": "单因素"
+    },
+    {
+     "axis": "库名",
+     "replace": "SHOW TABLES FROM D（大写）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "库名",
+     "replace": "SHOW TABLES FROM `d-2`（需反引号）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "库名",
+     "replace": "SHOW TABLES FROM d-2（不加引号）",
+     "kind": "负例"
+    },
+    {
+     "axis": "库名",
+     "replace": "SHOW TABLES FROM 'd'（字符串）",
+     "kind": "负例"
+    },
+    {
+     "axis": "库名",
+     "replace": "SHOW TABLES FROM d.t1（带表名）",
+     "kind": "负例"
+    },
+    {
+     "axis": "库名",
+     "replace": "SHOW TABLES FROM nosuchdb",
+     "kind": "负例"
+    },
+    {
+     "axis": "库名",
+     "replace": "SHOW TABLES FROM INFORMATION_SCHEMA（大写）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "结果集与错误码",
+    "输出列名里的库名是否随书写大小写变化",
+    "带 LIKE 时列名是否追加模式"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-tables.json",
+     "seq": [
+      14,
+      15,
+      30,
+      31,
+      40,
+      46,
+      47,
+      48
+     ],
+     "proves": "FROM/IN 等价；information_schema 列出 SYSTEM VIEW；未知库 1049；反引号与大小写库名可用；FROM d.t1 是 1064"
+    },
+    {
+     "run": "work/evidence/R6/show-tables2.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "`d-2` 需反引号（否则 1064）；字符串库名 1064；72 字符库名的输出列名未被截断（Tables_in_<72 字符库名>）"
+    },
+    {
+     "run": "work/evidence/R6/show-tables3.json",
+     "seq": [
+      5,
+      6,
+      7,
+      18,
+      19
+     ],
+     "proves": "列名中的库名使用规范名（写 INFORMATION_SCHEMA 也得到 Tables_in_information_schema），不随书写大小写变化"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-TABLES#B4",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/R6/show-tables.json",
+      "seq": 14
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "SHOW [FULL] TABLES FROM 库；动作：SHOW TABLES FROM d"
+    ]
+   }
+  },
+  {
+   "form": "SHOW EXTENDED [FULL] TABLES",
+   "subject": "失败 ALTER TABLE 遗留的 #sql 隐藏表",
+   "preconditions": [
+    "无法在隔离实例中稳定构造失败 ALTER 的隐藏表"
+   ],
+   "setup": [
+    "CREATE TABLE d.`#sql-1`(a INT)（手工建同名前缀表，仅用于观察可见性）"
+   ],
+   "action": "SHOW EXTENDED TABLES",
+   "variations": [
+    {
+     "axis": "修饰",
+     "replace": "SHOW TABLES（不带 EXTENDED）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "修饰",
+     "replace": "SHOW EXTENDED FULL TABLES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "过滤",
+     "replace": "SHOW EXTENDED TABLES LIKE '#%'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "手工 #sql 表在两种形式下是否可见",
+    "真实隐藏表是否只在 EXTENDED 下出现"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-tables2.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "手工创建的 `#sql-1` 表在 SHOW TABLES 与 SHOW EXTENDED TABLES 中都可见（均报 BASE TABLE），DROP 后消失；即 EXTENDED 对普通 #sql 命名表没有额外效果"
+    }
+   ],
+   "unknown": [
+    "真实的失败 ALTER TABLE 隐藏表未构造，EXTENDED 的手册语义（只在此处出现）未验证"
+   ],
+   "branch_id": "15.7-SHOW-TABLES#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW TABLES 在无默认库 / 不同权限下的输出",
+   "subject": "第二连接 c2",
+   "preconditions": [
+    "c2 未执行 USE"
+   ],
+   "setup": [],
+   "action": "SHOW TABLES",
+   "variations": [
+    {
+     "axis": "会话",
+     "replace": "c2 执行 SHOW TABLES FROM d",
+     "kind": "单因素"
+    },
+    {
+     "axis": "会话",
+     "replace": "c2 执行 SHOW FULL TABLES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "会话",
+     "replace": "c2 执行 SHOW TABLES FROM nosuchdb",
+     "kind": "负例"
+    },
+    {
+     "axis": "权限",
+     "replace": "只 GRANT SELECT ON d.t1 与 d.v1 的 DEFINER 过程执行 SHOW FULL TABLES FROM d",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "无任何表权限的 DEFINER 过程执行 SHOW FULL TABLES FROM d",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "1046 与 1049 的区分",
+    "带库限定时是否绕过无默认库",
+    "只对 t1 与 v1 有 SELECT：SHOW FULL TABLES FROM d 只返回 t1(BASE TABLE) 与 v1(VIEW) 两行",
+    "无任何表权限：返回空结果集（0 行），errno=0，不报权限错误",
+    "与手册“If you have no privileges for a base table or view, it does not show up”一致"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-tables.json",
+     "seq": [
+      41,
+      42,
+      43,
+      44,
+      45
+     ],
+     "proves": "无默认库时 SHOW TABLES / SHOW FULL TABLES 报 1046；带 FROM d 时正常返回；未知库报 1049"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch7.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "u_tab 只看到 t1 与 v1；无权限的 u_none 得到空结果集（不报错）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-TABLES#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R6/show-tables.json",
+      "seq": 41
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R6/show-tables.json",
+      "seq": 41
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "SHOW TABLES 在无默认库 / 不同权限下的输出"
+    ]
+   }
+  },
+  {
+   "form": "不支持的子句",
+   "subject": "SHOW TABLES 的语法边界",
+   "preconditions": [
+    "默认库 d"
+   ],
+   "setup": [],
+   "action": "SHOW TABLES ORDER BY Tables_in_d DESC",
+   "variations": [
+    {
+     "axis": "子句",
+     "replace": "SHOW TABLES LIMIT 1",
+     "kind": "负例"
+    },
+    {
+     "axis": "子句",
+     "replace": "SHOW TABLES LIKE 't%' WHERE 1=1",
+     "kind": "负例"
+    },
+    {
+     "axis": "子句",
+     "replace": "SHOW FULL TABLES FROM information_schema WHERE Table_type='SYSTEM VIEW' LIMIT 3",
+     "kind": "负例"
+    },
+    {
+     "axis": "子句",
+     "replace": "SHOW TABLE（单数）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "是否 1064",
+    "错误信息里指向的 token"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-tables.json",
+     "seq": [
+      29,
+      37,
+      38,
+      39,
+      49
+     ],
+     "proves": "ORDER BY、LIMIT、LIKE+WHERE 同用、SHOW TABLE 全部是 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-TABLES#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R6/show-tables.json",
+      "seq": 38
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R6/show-tables.json",
+      "seq": 38
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "不支持的子句；动作：SHOW TABLES ORDER BY Tables_in_d DESC"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "过滤方式",
+   "normal": [
+    "省略",
+    "LIKE",
+    "WHERE"
+   ],
+   "boundary": [
+    "LIKE 空串",
+    "LIKE '%'",
+    "WHERE 恒假"
+   ],
+   "abnormal": [
+    "LIKE NULL（1064）",
+    "LIKE 与 WHERE 同用（1064）",
+    "ORDER BY / LIMIT（1064）"
+   ],
+   "note": "LIKE 会改变输出列名"
+  },
+  {
+   "axis": "库限定",
+   "normal": [
+    "默认库",
+    "FROM 库",
+    "IN 库"
+   ],
+   "boundary": [
+    "空库",
+    "反引号库名",
+    "大小写库名",
+    "information_schema"
+   ],
+   "abnormal": [
+    "未知库（1049）",
+    "无默认库（1046）",
+    "FROM db.table（1064）",
+    "字符串库名（1064）"
+   ],
+   "note": "列名中的库名取规范名"
+  },
+  {
+   "axis": "修饰符",
+   "normal": [
+    "无",
+    "FULL"
+   ],
+   "boundary": [
+    "EXTENDED",
+    "EXTENDED FULL"
+   ],
+   "abnormal": [
+    "FULL 与 EXTENDED 顺序颠倒"
+   ],
+   "note": "8.0.22 实测 EXTENDED 对普通 #sql 表无效"
+  },
+  {
+   "axis": "模式匹配",
+   "normal": [
+    "精确名",
+    "前缀 %",
+    "后缀 %",
+    "中间 %"
+   ],
+   "boundary": [
+    "_ 单字符",
+    "\\_ 转义",
+    "空集"
+   ],
+   "abnormal": [
+    "NULL 模式（1064）"
+   ],
+   "note": "本实例 lctn=2 下模式不区分大小写"
+  },
+  {
+   "axis": "对象类型",
+   "normal": [
+    "基表",
+    "视图"
+   ],
+   "boundary": [
+    "SYSTEM VIEW",
+    "临时表（不列出）",
+    "手工 #sql 表"
+   ],
+   "abnormal": [
+    "无权限对象（未测）"
+   ],
+   "note": "FULL 的 Table_type 三种取值"
+  },
+  {
+   "axis": "WHERE 比较",
+   "normal": [
+    "等值",
+    "LIKE",
+    "范围",
+    "函数/子查询/用户变量"
+   ],
+   "boundary": [
+    "显式 COLLATE",
+    "恒真/恒假",
+    "NULL"
+   ],
+   "abnormal": [
+    "未知列（1054）",
+    "未知函数（1305）",
+    "无 FULL 引用 Table_type（1054）"
+   ],
+   "note": "表名列比较不区分大小写，Table_type 区分大小写"
+  }
+ ],
+ "combinable": [
+  "可与 SHOW FULL TABLES / SHOW EXTENDED 组合",
+  "可与 FROM/IN 库限定组合",
+  "可与 information_schema.TABLES 对照查询",
+  "可在存储过程、预处理语句与事务内执行"
+ ],
+ "exclusive": [
+  "LIKE 与 WHERE 不能同时出现",
+  "不支持 ORDER BY 与 LIMIT",
+  "不列出 TEMPORARY 表",
+  "无权限的表与视图不出现在输出中（手册条款，未实测）"
+ ],
+ "version_limits": [
+  "15.7.7.39 手册页未标注 8.0.23 及之后的新增语法；本条目按 8.0.22 实测",
+  "8.0.22 实测：带 LIKE 时输出列名为 Tables_in_<db> (模式)，滚动手册未说明",
+  "8.0.22 实测：EXTENDED 不会隐藏手工创建的 #sql 表，真实失败 ALTER 隐藏表未构造",
+  "8.0.22 实测（本实例 lower_case_table_names=2）：表名列的 WHERE 比较即使显式 COLLATE utf8mb4_bin 也命中不同大小写，Table_type 则遵循显式 COLLATE",
+  "8.0.22 实测：SHOW TABLES / SHOW FULL TABLES 按调用者对基表/视图的表权限过滤行，无权限表不显示；全部无权返回空结果集"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R6/show-tables.json",
+   "work/evidence/R6/show-tables2.json",
+   "work/evidence/R6/show-tables3.json",
+   "work/evidence/G2/g2-batch7.json"
+  ],
+  "notes": "覆盖最小形式、FULL、FROM/IN、LIKE（含转义与大小写）、WHERE（含排序规则差异）、空库、information_schema、临时表与视图、无默认库、未知库与语法负例；权限分支与真实 #sql 隐藏表未测 G7 新增：权限过滤分支（SELECT ON t1/v1 只看到这两行；无权限空结果集）。"
+ },
+ "omissions": [
+  "已实测（G7）：按表权限过滤，无权限表不显示；全部无权为空结果集",
+  "未测：失败 ALTER TABLE 遗留隐藏表与 EXTENDED 的真实差异",
+  "未测：lower_case_table_names=0/1 实例上的大小写匹配与排序"
+ ],
+ "next": [
+  "在 lctn=0/1 实例上复核表名列比较与 LIKE 大小写",
+  "构造失败 ALTER TABLE 场景验证 EXTENDED",
+  "用非 root 账号验证权限过滤"
+ ],
+ "notes_for_integrator": "①需要补 source/subpages.tsv：28.8 Extensions to SHOW Statements → extended-show.html（SHOW ... WHERE 的依据页）；②带 LIKE 时输出列名变为 Tables_in_<db> (模式)，写自动化断言时不能按固定列名取值；③表名列 WHERE 比较忽略显式 COLLATE 的现象需复核（可能与 lower_case_table_names=2 相关） G7 补充：SHOW TABLES 权限过滤分支已实测（按表权限过滤，无权限空集）。",
+ "card": {
+  "form": "SHOW [EXTENDED] [FULL] TABLES [{FROM|IN} 库名] [LIKE '模式' | WHERE 条件]",
+  "aliases": "-",
+  "axes": "过滤=省略|LIKE|WHERE；库限定=默认库|FROM 库|IN 库|未知库|无默认库；修饰=无|FULL|EXTENDED|EXTENDED FULL；模式=精确|%|_|转义下划线|空串|空集；对象=基表|视图|SYSTEM VIEW|临时表|#sql 表；比较=等值|LIKE|范围|显式 COLLATE|函数|子查询",
+  "variants": "把过滤由省略改为 LIKE 与 WHERE，观察命中集合、输出列名与未知列错误；把修饰由无改为 FULL 与 EXTENDED，观察第二列取值与 #sql 表是否出现；把库限定由默认库改为 FROM/IN、大小写库名、空库与未知库，观察 1046/1049 与列名",
+  "check": "表名集合与行数、FULL 的 Table_type 取值、临时表是否被排除、输出列名（带 LIKE 时追加模式）、错误码 1046/1049/1054/1064/1305、WHERE 比较是否区分大小写",
+  "limits": "LIKE 与 WHERE 互斥；不支持 ORDER BY/LIMIT；不列出 TEMPORARY 表；无权限对象不出现；列名随库名与 LIKE 模式变化；大小写行为受 lower_case_table_names 影响；EXTENDED 只对失败 ALTER 的隐藏表有效"
+ }
+}

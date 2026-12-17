@@ -1,0 +1,498 @@
+{
+ "id": "15.1-ALTER-TABLESPACE",
+ "name": "ALTER TABLESPACE",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.1.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/alter-tablespace.html",
+   "topic": "ALTER TABLESPACE 的 NDB/InnoDB 子句、版本标注、权限与加密约束"
+  }
+ ],
+ "syntax": "ALTER [UNDO] TABLESPACE tablespace_name <子句>。NDB only: {ADD|DROP} DATAFILE 'file_name' [INITIAL_SIZE [=] size] [WAIT]；InnoDB and NDB: [RENAME TO tablespace_name]；InnoDB only: [AUTOEXTEND_SIZE [=] 'value']（8.0.23 起）、[SET {ACTIVE|INACTIVE}]（配合 UNDO 关键字，8.0.14 起）、[ENCRYPTION [=] {'Y'|'N'}]；InnoDB and NDB: [ENGINE [=] engine_name]（已弃用）；保留: [ENGINE_ATTRIBUTE [=] 'string']（8.0.21 起）。",
+ "optional_items": [
+  {
+   "item": "UNDO",
+   "meaning": "标识 InnoDB undo 表空间",
+   "range": "8.0.14 引入，与 SET {ACTIVE|INACTIVE} 配合",
+   "version": "8.0.14（8.0.22 可用）",
+   "source": "15.1.10"
+  },
+  {
+   "item": "{ADD|DROP} DATAFILE 'file_name' [INITIAL_SIZE [=] size] [WAIT]",
+   "meaning": "NDB 表空间增减数据文件",
+   "range": "仅 NDB；InnoDB 不支持；INITIAL_SIZE 默认 128MB，32 位上限 4GB；WAIT 被解析后忽略",
+   "version": "8.0.22",
+   "source": "15.1.10"
+  },
+  {
+   "item": "RENAME TO tablespace_name",
+   "meaning": "改名（NDB Disk Data 表空间或 InnoDB 通用表空间）",
+   "range": "隐式 autocommit；LOCK TABLES / FLUSH TABLES WITH READ LOCK 生效期间不能执行；会对表空间中的表加排他元数据锁；InnoDB 通用表空间改名需要 CREATE TABLESPACE 权限",
+   "version": "8.0.22",
+   "source": "15.1.10"
+  },
+  {
+   "item": "SET {ACTIVE|INACTIVE}",
+   "meaning": "把 InnoDB undo 表空间标记为活动/非活动",
+   "range": "需 UNDO 关键字",
+   "version": "8.0.14（8.0.22 可用）",
+   "source": "15.1.10"
+  },
+  {
+   "item": "ENCRYPTION [=] {'Y'|'N'}",
+   "meaning": "通用表空间或 mysql 系统表空间加密开关",
+   "range": "通用表空间加密自 8.0.13、mysql 系统表空间自 8.0.16；需 keyring；table_encryption_privilege_check 打开时需 TABLE_ENCRYPTION_ADMIN；表空间内表的库默认加密不一致时失败；用 INPLACE 算法并阻塞并发 DDL",
+   "version": "8.0.13/8.0.16（8.0.22 可用）",
+   "source": "15.1.10"
+  },
+  {
+   "item": "AUTOEXTEND_SIZE [=] 'value'",
+   "meaning": "InnoDB 表空间自动扩展步长",
+   "range": "8.0.23 引入，8.0.22 不支持；必须为 4MB 的倍数，默认 0",
+   "version": "8.0.23（8.0.22 不支持）",
+   "source": "15.1.10"
+  },
+  {
+   "item": "ENGINE [=] engine_name",
+   "meaning": "表空间引擎",
+   "range": "已弃用；若给出必须与数据字典中的引擎一致，NDB 只接受 NDB/NDBCLUSTER",
+   "version": "8.0.22",
+   "source": "15.1.10"
+  },
+  {
+   "item": "ENGINE_ATTRIBUTE [=] 'string'",
+   "meaning": "表空间属性（保留）",
+   "range": "8.0.21 起；必须是合法 JSON 或空串；可重复，最后一个生效；不校验内容",
+   "version": "8.0.21（8.0.22 可用）",
+   "source": "15.1.10"
+  }
+ ],
+ "branches": [
+  {
+   "form": "ALTER TABLESPACE ts1 RENAME TO ts2",
+   "subject": "InnoDB 通用表空间 ts1",
+   "preconditions": [
+    "ts1 已由 CREATE TABLESPACE 创建",
+    "执行者有 CREATE TABLESPACE 权限"
+   ],
+   "setup": [
+    "CREATE TABLESPACE ts1 ADD DATAFILE 'ts1.ibd' ENGINE=InnoDB",
+    "CREATE TABLE t1(a INT) TABLESPACE ts1"
+   ],
+   "action": "ALTER TABLESPACE ts1 RENAME TO ts2",
+   "variations": [
+    {
+     "axis": "依赖对象",
+     "replace": "表空间中有表时改名，观察表的 TABLESPACE 归属",
+     "kind": "单因素"
+    },
+    {
+     "axis": "锁",
+     "replace": "在 LOCK TABLES 或 FLUSH TABLES WITH READ LOCK 生效期间改名",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "并发",
+     "replace": "改名期间并发 DDL / 并发 DML",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "负例",
+     "replace": "改名到已存在的表空间名 / 改不存在的表空间",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "information_schema.INNODB_TABLESPACES / INNODB_DATAFILES 的名称变化",
+    "表 t1 的 CREATE_OPTIONS 与 SHOW CREATE TABLE 中的 TABLESPACE",
+    "并发 DDL 是否被排他元数据锁阻塞",
+    "错误码"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/alter-table-instance-gates.json",
+     "seq": [
+      42,
+      44,
+      46
+     ],
+     "proves": "seq 42 创建 InnoDB 通用表空间 ts1、seq 44 改名 ts2 成功、seq 46 删除成功；本 run 表空间内没有表，未验证表归属更新"
+    }
+   ],
+   "unknown": [
+    "依赖通用表空间与文件创建，按分工本次只做文档整理；未在隔离实例执行"
+   ],
+   "branch_id": "15.1-ALTER-TABLESPACE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER UNDO TABLESPACE undo_1 SET INACTIVE",
+   "subject": "InnoDB undo 表空间的状态",
+   "preconditions": [
+    "存在可用的 undo 表空间",
+    "记录 information_schema.INNODB_TABLESPACES.STATE"
+   ],
+   "setup": [
+    "查看 information_schema.INNODB_TABLESPACES 中 undo 表空间"
+   ],
+   "action": "ALTER UNDO TABLESPACE undo_1 SET INACTIVE",
+   "variations": [
+    {
+     "axis": "方向",
+     "replace": "SET ACTIVE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "对非 undo 表空间执行 SET ACTIVE/INACTIVE",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "关键字",
+     "replace": "省略 UNDO 关键字",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "INNODB_TABLESPACES.STATE 的变化（ACTIVE/INACTIVE）",
+    "被标记 INACTIVE 后是否可被清除",
+    "错误码"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "依赖实例的 undo 表空间配置，未实测"
+   ],
+   "branch_id": "15.1-ALTER-TABLESPACE#B2",
+   "citation": "candidate"
+  },
+  {
+   "form": "ALTER TABLESPACE ts1 ENCRYPTION='Y'",
+   "subject": "通用表空间加密状态",
+   "preconditions": [
+    "已安装 keyring 插件",
+    "表空间内没有属于 DEFAULT ENCRYPTION='N' 库的表"
+   ],
+   "setup": [
+    "CREATE TABLESPACE ts1 ADD DATAFILE 'ts1.ibd' ENGINE=InnoDB",
+    "CREATE TABLE t1(a INT) TABLESPACE ts1"
+   ],
+   "action": "ALTER TABLESPACE ts1 ENCRYPTION='Y'",
+   "variations": [
+    {
+     "axis": "方向",
+     "replace": "ENCRYPTION='N'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "依赖",
+     "replace": "表空间内有属于 DEFAULT ENCRYPTION='N' 库的表时启用加密",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "table_encryption_privilege_check=1 且无 TABLE_ENCRYPTION_ADMIN",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "并发",
+     "replace": "加密期间并发 DML / 并发 DDL",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "INNODB_TABLESPACES.ENCRYPTION 字段",
+    "无 keyring 时的错误码",
+    "失败时是否保持原加密状态",
+    "并发 DDL 是否被阻塞"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/alter-table-instance-gates.json",
+     "seq": [
+      45
+     ],
+     "proves": "seq 45 在未装 keyring 的 8.0.22 实例执行 ALTER TABLESPACE ts2 ENCRYPTION='N' 报 3185 主密钥不可用，并伴随 1533/1030；加密开启 'Y' 与 keyring 环境语义未测"
+    }
+   ],
+   "unknown": [
+    "依赖 keyring 与通用表空间，未实测"
+   ],
+   "branch_id": "15.1-ALTER-TABLESPACE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER TABLESPACE ts1 ADD DATAFILE 'ts1b.ibd' INITIAL_SIZE=32M ENGINE=NDBCLUSTER",
+   "subject": "NDB Disk Data 表空间的数据文件",
+   "preconditions": [
+    "NDB Cluster 环境",
+    "ts1 已存在"
+   ],
+   "setup": [
+    "CREATE TABLESPACE ts1 ADD DATAFILE 'ts1a.dat' USE LOGFILE GROUP lg1 INITIAL_SIZE=16M ENGINE=NDBCLUSTER"
+   ],
+   "action": "ALTER TABLESPACE ts1 ADD DATAFILE 'ts1b.dat' INITIAL_SIZE=32M ENGINE=NDBCLUSTER",
+   "variations": [
+    {
+     "axis": "方向",
+     "replace": "DROP DATAFILE 'ts1b.dat'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "大小",
+     "replace": "省略 INITIAL_SIZE（默认 128MB）/ 32 位系统超过 4GB",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "引擎",
+     "replace": "ENGINE=InnoDB（ADD DATAFILE 不支持 InnoDB）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "依赖",
+     "replace": "删除仍被表使用的数据文件",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "information_schema.FILES 中的文件行",
+    "INITIAL_SIZE 是否被取整",
+    "InnoDB 表空间执行 ADD/DROP DATAFILE 的报错",
+    "删除非空数据文件的报错"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "依赖 NDB Cluster，未实测"
+   ],
+   "branch_id": "15.1-ALTER-TABLESPACE#B4",
+   "citation": "candidate"
+  },
+  {
+   "form": "ALTER TABLESPACE ts1 ENGINE_ATTRIBUTE='{\"key\":\"value\"}'",
+   "subject": "表空间属性（保留特性）",
+   "preconditions": [
+    "ts1 存在"
+   ],
+   "setup": [
+    "CREATE TABLESPACE ts1 ADD DATAFILE 'ts1.ibd' ENGINE=InnoDB"
+   ],
+   "action": "ALTER TABLESPACE ts1 ENGINE_ATTRIBUTE='{\"key\":\"value\"}'",
+   "variations": [
+    {
+     "axis": "取值",
+     "replace": "非法 JSON / 空字符串 ''",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "重复",
+     "replace": "同一条语句写两次 ENGINE_ATTRIBUTE",
+     "kind": "单因素候选"
+    },
+    {
+     "axis": "引擎",
+     "replace": "带已弃用的 ENGINE=InnoDB 子句",
+     "kind": "单因素候选"
+    }
+   ],
+   "observe": [
+    "非法 JSON 是否被拒",
+    "重复给出时是否取最后一个",
+    "ENGINE 子句与数据字典不一致时的报错"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未实测"
+   ],
+   "branch_id": "15.1-ALTER-TABLESPACE#B5",
+   "citation": "candidate"
+  },
+  {
+   "form": "ALTER TABLESPACE ts1 AUTOEXTEND_SIZE=4M",
+   "subject": "AUTOEXTEND_SIZE 版本门（8.0.23）",
+   "preconditions": [
+    "已创建 InnoDB 通用表空间 ts1",
+    "无 keyring 的隔离实例"
+   ],
+   "setup": [
+    "CREATE TABLESPACE ts1 ADD DATAFILE 'ts1.ibd' ENGINE=InnoDB"
+   ],
+   "action": "ALTER TABLESPACE ts1 AUTOEXTEND_SIZE=4M",
+   "variations": [
+    {
+     "axis": "版本",
+     "replace": "在 8.0.22 上执行 AUTOEXTEND_SIZE",
+     "kind": "版本排除候选"
+    },
+    {
+     "axis": "值",
+     "replace": "加引号 '4M' 或非 4MB 倍数",
+     "kind": "候选"
+    }
+   ],
+   "observe": [
+    "手册标注 AUTOEXTEND_SIZE 自 8.0.23 引入",
+    "8.0.22 实测该语句未被语法直接拒绝，而是因无 keyring 报 3185 并伴随 1533/1030、errno 为 3185；无法据此认为 8.0.22 已实现该功能，仍按 8.0.23 版本排除"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/alter-table-instance-gates.json",
+     "seq": [
+      42,
+      43
+     ],
+     "proves": "seq 42 创建 ts1；seq 43 执行 AUTOEXTEND_SIZE=4M 报 3185（keyring）而非 1064，说明 8.0.22 的解析/执行路径与该选项有交集，但无 keyring 环境未能验证其语义，按手册 8.0.23 做版本排除"
+    }
+   ],
+   "unknown": [
+    "装有 keyring 时该语句是否真正生效未测；按目标版本不作正例"
+   ],
+   "branch_id": "15.1-ALTER-TABLESPACE#B6",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "表空间类型",
+   "normal": [
+    "InnoDB 通用表空间",
+    "InnoDB undo 表空间",
+    "mysql 系统表空间"
+   ],
+   "boundary": [
+    "NDB Disk Data 表空间"
+   ],
+   "abnormal": [
+    "file-per-table 表空间",
+    "不存在的表空间"
+   ],
+   "note": "不同类型支持的子句不同"
+  },
+  {
+   "axis": "动作",
+   "normal": [
+    "RENAME TO",
+    "ENCRYPTION",
+    "SET ACTIVE|INACTIVE",
+    "ENGINE_ATTRIBUTE"
+   ],
+   "boundary": [
+    "ADD DATAFILE",
+    "DROP DATAFILE"
+   ],
+   "abnormal": [
+    "AUTOEXTEND_SIZE（8.0.23）",
+    "跨类型混用子句"
+   ],
+   "note": "AUTOEXTEND_SIZE 在 8.0.22 不存在"
+  },
+  {
+   "axis": "依赖",
+   "normal": [
+    "keyring 已安装",
+    "权限齐备"
+   ],
+   "boundary": [
+    "表空间内有表",
+    "库默认加密与表空间不一致",
+    "LOCK TABLES 生效"
+   ],
+   "abnormal": [
+    "无 keyring",
+    "缺 CREATE TABLESPACE / TABLE_ENCRYPTION_ADMIN"
+   ],
+   "note": "加密与改名都有前置条件"
+  },
+  {
+   "axis": "并发",
+   "normal": [
+    "并发 DML 允许"
+   ],
+   "boundary": [
+    "并发 DDL 被排他元数据锁阻塞"
+   ],
+   "abnormal": [
+    "改名与 DDL 冲突"
+   ],
+   "note": "改名对表空间中的表加排他 MDL"
+  },
+  {
+   "axis": "变更后状态",
+   "normal": [
+    "INNODB_TABLESPACES/INNODB_DATAFILES 反映新状态"
+   ],
+   "boundary": [
+    "表仍归属改名后的表空间"
+   ],
+   "abnormal": [
+    "失败后保持原状态"
+   ],
+   "note": "DDL 要分清变更前后对象状态"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE TABLESPACE / DROP TABLESPACE 组合观察生命周期",
+  "可与 information_schema.INNODB_TABLESPACES、INNODB_DATAFILES、FILES 对照",
+  "可与 ALTER TABLE ... TABLESPACE 的表迁移组合"
+ ],
+ "exclusive": [
+  "ADD/DROP DATAFILE 只支持 NDB，InnoDB 不支持",
+  "SET {ACTIVE|INACTIVE} 需要 UNDO 关键字",
+  "RENAME TO 在 LOCK TABLES / FLUSH TABLES WITH READ LOCK 生效期间不能执行",
+  "ENGINE 子句已弃用且必须与数据字典一致",
+  "通用表空间与其中表的加密状态必须一致"
+ ],
+ "version_limits": [
+  "UNDO 关键字与 SET {ACTIVE|INACTIVE} 自 MySQL 8.0.14 引入，8.0.22 可用",
+  "通用表空间加密自 8.0.13、mysql 系统表空间加密自 8.0.16 引入，8.0.22 可用",
+  "ENGINE_ATTRIBUTE 自 8.0.21 引入，8.0.22 可用",
+  "AUTOEXTEND_SIZE 自 8.0.23 引入，8.0.22 不支持",
+  "RENAME TO 隐式以 autocommit 执行，与会话 autocommit 设置无关",
+  "修改 ENCRYPTION 使用 INPLACE 算法，允许并发 DML 但阻塞并发 DDL"
+ ],
+ "exclusions": [
+  {
+   "feature": "ALTER TABLESPACE ... AUTOEXTEND_SIZE",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/alter-tablespace.html",
+   "note": "手册明确 Introduced in MySQL 8.0.23，8.0.22 不支持"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/C2/alter-table-instance-gates.json"
+  ],
+  "notes": "C2 新增：空通用表空间 RENAME TO 成功；无 keyring 时 ENCRYPTION 报 3185（即使值 'N'）；8.0.22 对 AUTOEXTEND_SIZE 未报 1064 而报 3185，语义未能验证，仍按 8.0.23 排除。UNDO SET INACTIVE、NDB ADD/DROP DATAFILE、ENGINE_ATTRIBUTE 未测。"
+ },
+ "omissions": [
+  "未实测任何分支",
+  "未展开：改名期间并发 DDL 的阻塞行为",
+  "未展开：加密失败时表空间是否保持原状态",
+  "未测含表的通用表空间改名后的表归属",
+  "未测 UNDO 表空间 SET ACTIVE/INACTIVE",
+  "未测 NDB 的 ADD/DROP DATAFILE 与 ENGINE_ATTRIBUTE"
+ ],
+ "next": [
+  "在隔离实例中创建通用表空间验证 RENAME TO 与 information_schema 变化",
+  "用带 keyring 的实例验证 ENCRYPTION",
+  "在带 keyring 的实例复核 AUTOEXTEND_SIZE 在 8.0.22 的真实行为（当前仍按手册 8.0.23 排除）",
+  "补测 general tablespace 内表改名与 UNDO INACTIVE"
+ ],
+ "notes_for_integrator": "- C2 注意：8.0.22 上 AUTOEXTEND_SIZE 未报 1064 而报 3185（keyring），与手册 8.0.23 引入不一致；仍保留 8.0.23 排除并在分支标记 observed，需集成人复核。",
+ "card": {
+  "form": "ALTER [UNDO] TABLESPACE ts 动作 [ENGINE=引擎]",
+  "aliases": "-",
+  "axes": "空间=InnoDB 通用|InnoDB UNDO|mysql 系统|NDB；动作=RENAME TO|ENCRYPTION|SET ACTIVE|SET INACTIVE|ADD DATAFILE|DROP DATAFILE|ENGINE_ATTRIBUTE；依赖=keyring|权限|表空间内有表|LOCK TABLES；并发=DML|DDL",
+  "variants": "通用空间改名并核对表归属与 INNODB_TABLESPACES；UNDO 空间比较 ACTIVE 与 INACTIVE 状态切换；NDB 单列文件增减并对照 FILES；表空间内表的库默认加密不一致时启用加密作负例",
+  "check": "检查表空间名称、加密与状态字段、INNODB_DATAFILES/FILES 文件映射以及依赖表的 TABLESPACE 归属",
+  "limits": "不同空间动作不可自由组合；AUTOEXTEND_SIZE 自 8.0.23 起才有，8.0.22 排除；ADD/DROP DATAFILE 仅 NDB；ENGINE 子句已弃用"
+ }
+}

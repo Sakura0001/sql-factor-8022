@@ -1,0 +1,61 @@
+{
+  "id": "q02",
+  "title": "VARBINARY(4) 输入空串，排除 NULL、单个空格和 X'00'",
+  "intent": "用例级输入因子为空串，实体级要求被测列同时是 VARBINARY(4) 且是存储列；显式排除 NULL、单个空格与全零字节输入。",
+  "hit": {
+    "args": [
+      "--case-cond", "fac.T-type-varbinary.atom-input-value-type=lvl.T-type-varbinary.atom-input-value-type.empty-string",
+      "--case-cond", "fac.T-type-varbinary.atom-operation=lvl.T-type-varbinary.atom-operation.insert",
+      "--binding-cond", "subject:fac.T-type-varbinary.atom-decl-length=lvl.T-type-varbinary.atom-decl-length.m4",
+      "--binding-cond", "subject:fac.T-type-varbinary.atom-object-role=lvl.T-type-varbinary.atom-object-role.storage-column",
+      "--same-binding",
+      "--not-case-cond", "fac.T-type-varbinary.atom-input-value-type=lvl.T-type-varbinary.atom-input-value-type.sql-null",
+      "--not-case-cond", "fac.T-type-varbinary.atom-input-value-type=lvl.T-type-varbinary.atom-input-value-type.space",
+      "--not-case-cond", "fac.T-type-varbinary.atom-input-value-type=lvl.T-type-varbinary.atom-input-value-type.zero-only",
+      "--with-steps"
+    ],
+    "must_include": ["cas.T-type-varbinary.input-empty.1011"],
+    "must_exclude": [
+      "cas.T-type-varbinary.input-null.1010",
+      "cas.T-type-varbinary.input-space.1012",
+      "cas.T-type-varbinary.input-zero-byte.1014"
+    ],
+    "expect_empty": false,
+    "binding_sets": [
+      {
+        "name": "VARBINARY(4) 存储列",
+        "factors": [
+          ["fac.T-type-varbinary.atom-decl-length", "lvl.T-type-varbinary.atom-decl-length.m4"],
+          ["fac.T-type-varbinary.atom-object-role", "lvl.T-type-varbinary.atom-object-role.storage-column"]
+        ]
+      }
+    ],
+    "present": [
+      {"factor_id": "fac.T-type-varbinary.atom-input-value-type", "level_id": "lvl.T-type-varbinary.atom-input-value-type.empty-string"}
+    ],
+    "absent": [
+      {"factor_id": "fac.T-type-varbinary.atom-input-value-type", "level_id": "lvl.T-type-varbinary.atom-input-value-type.sql-null"},
+      {"factor_id": "fac.T-type-varbinary.atom-input-value-type", "level_id": "lvl.T-type-varbinary.atom-input-value-type.space"},
+      {"factor_id": "fac.T-type-varbinary.atom-input-value-type", "level_id": "lvl.T-type-varbinary.atom-input-value-type.zero-only"}
+    ],
+    "step_facts": [
+      {"step_id_endswith": ".s02", "phase": "write", "errno": 0},
+      {"step_id_endswith": ".s03", "phase": "read"}
+    ]
+  },
+  "miss": {
+    "args": [
+      "--case-cond", "fac.T-type-varbinary.atom-input-value-type=lvl.T-type-varbinary.atom-input-value-type.space",
+      "--case-cond", "fac.T-type-varbinary.atom-operation=lvl.T-type-varbinary.atom-operation.insert",
+      "--binding-cond", "subject:fac.T-type-varbinary.atom-decl-length=lvl.T-type-varbinary.atom-decl-length.m4",
+      "--binding-cond", "subject:fac.T-type-varbinary.atom-object-role=lvl.T-type-varbinary.atom-object-role.storage-column",
+      "--same-binding"
+    ],
+    "must_exclude": ["cas.T-type-varbinary.input-empty.1011"],
+    "expect_empty": false
+  },
+  "reverse": {"case_ids": ["cas.T-type-varbinary.input-empty.1011"]},
+  "exclusion_basis": "把输入值类型换成 space 后只返回 cas.T-type-varbinary.input-space.1012，不含空串用例；--not-case-cond 保证命中的用例不同时带 NULL / 空格 / 全零输入（用 coverage 逐条复核为 0）。",
+  "cannot_conclude": "该例只有 VARBINARY(4) 单列、instance-default sql_mode 下的单行 INSERT；不能推出 NOT NULL 列、唯一键、索引或非默认 sql_mode 下空串的行为，也不能推出空串与 X'00' 在比较时的等价性（本库未覆盖该组合）。",
+  "notes": "input-empty.1011 的输入值没有绑定级原子因子（只有用例级），因此输入条件用 --case-cond 表达；该用例只有一个输入值与一个被测列，用例级共现不会拼出伪组合，但 CLI 本身不能证明这一点，引用时需核对 steps。"
+}

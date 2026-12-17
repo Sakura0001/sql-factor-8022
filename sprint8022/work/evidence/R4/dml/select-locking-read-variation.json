@@ -1,0 +1,415 @@
+{
+ "label": "R4 SELECT LOCKING READ 变化：FOR SHARE / LOCK IN SHARE MODE / SKIP LOCKED 无竞争、NULL/空集与语法边界",
+ "run_id": "probe-20261216T061201Z-e2930e",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-pp4lqzyd/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE r4dml_lock_var",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.45
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE r4dml_lock_var",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.43
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "create_t",
+   "sql": "CREATE TABLE t(i INT PRIMARY KEY, v INT NULL) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.53,
+   "errno_ok": true
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "insert_t",
+   "sql": "INSERT INTO t VALUES (1,10),(2,NULL),(3,30)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 3,
+   "duration_ms": 3.82,
+   "errno_ok": true
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "start_transaction",
+   "sql": "START TRANSACTION",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.26,
+   "errno_ok": true
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "for_share_null",
+   "sql": "SELECT i,v FROM t WHERE v IS NULL FOR SHARE",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     2,
+     null
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2,
+     null
+    ]
+   ],
+   "columns": [
+    "i",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.53,
+   "rows_ok": true
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "lock_in_share_mode",
+   "sql": "SELECT i,v FROM t WHERE i=2 LOCK IN SHARE MODE",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     2,
+     null
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2,
+     null
+    ]
+   ],
+   "columns": [
+    "i",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.46,
+   "rows_ok": true
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "for_update_empty",
+   "sql": "SELECT i,v FROM t WHERE i=99 FOR UPDATE",
+   "expect_errno": null,
+   "expect_rows": [],
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "i",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.43,
+   "rows_ok": true
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "skip_locked_all",
+   "sql": "SELECT i,v FROM t ORDER BY i FOR UPDATE SKIP LOCKED",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     null
+    ],
+    [
+     3,
+     30
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     null
+    ],
+    [
+     3,
+     30
+    ]
+   ],
+   "columns": [
+    "i",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.27,
+   "rows_ok": true
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "for_share_skip_locked",
+   "sql": "SELECT i,v FROM t WHERE i>=2 ORDER BY i FOR SHARE SKIP LOCKED",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     2,
+     null
+    ],
+    [
+     3,
+     30
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     2,
+     null
+    ],
+    [
+     3,
+     30
+    ]
+   ],
+   "columns": [
+    "i",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.44,
+   "rows_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "for_share_nowait",
+   "sql": "SELECT i,v FROM t WHERE i=2 FOR SHARE NOWAIT",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     2,
+     null
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2,
+     null
+    ]
+   ],
+   "columns": [
+    "i",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.24,
+   "rows_ok": true
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "lock_in_share_mode_skip_locked_bad",
+   "sql": "SELECT i,v FROM t ORDER BY i LOCK IN SHARE MODE SKIP LOCKED",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'SKIP LOCKED' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'SKIP LOCKED' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.27,
+   "errno_ok": true
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "commit",
+   "sql": "COMMIT",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.22,
+   "errno_ok": true
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "readback",
+   "sql": "SELECT i,v FROM t ORDER BY i",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     null
+    ],
+    [
+     3,
+     30
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     null
+    ],
+    [
+     3,
+     30
+    ]
+   ],
+   "columns": [
+    "i",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.26,
+   "rows_ok": true
+  }
+ ]
+}

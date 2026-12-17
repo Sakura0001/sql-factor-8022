@@ -1,0 +1,970 @@
+{
+ "label": "C-ALTER-TABLE 外键与约束补测：合法数据下 ADD/DROP FOREIGN KEY、命名规则、约束名歧义、ALTER CONSTRAINT",
+ "run_id": "probe-20261215T100615Z-614172",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-9a2_ufv5/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.52
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "parent",
+   "sql": "CREATE TABLE p(id INT PRIMARY KEY) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.13
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "parent-fill",
+   "sql": "INSERT INTO p VALUES (1),(2),(3)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.42
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "child",
+   "sql": "CREATE TABLE c(id INT PRIMARY KEY, pid INT, v VARCHAR(10)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.46
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "child-fill",
+   "sql": "INSERT INTO c VALUES (10,1,'a'),(20,2,'b')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "add-fk",
+   "sql": "ALTER TABLE c ADD CONSTRAINT fk_p FOREIGN KEY (pid) REFERENCES p(id)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 5.6
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "show-fk",
+   "sql": "SHOW CREATE TABLE c",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "c",
+     "CREATE TABLE `c` (\n  `id` int NOT NULL,\n  `pid` int DEFAULT NULL,\n  `v` varchar(10) DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  KEY `fk_p` (`pid`),\n  CONSTRAINT `fk_p` FOREIGN KEY (`pid`) REFERENCES `p` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "is-fk",
+   "sql": "SELECT CONSTRAINT_NAME, TABLE_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA='d' AND TABLE_NAME='c' AND REFERENCED_TABLE_NAME IS NOT NULL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "fk_p",
+     "c",
+     "pid",
+     "p",
+     "id"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "TABLE_NAME",
+    "COLUMN_NAME",
+    "REFERENCED_TABLE_NAME",
+    "REFERENCED_COLUMN_NAME"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.3
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "is-ref",
+   "sql": "SELECT CONSTRAINT_NAME, UPDATE_RULE, DELETE_RULE, TABLE_NAME, REFERENCED_TABLE_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "fk_p",
+     "NO ACTION",
+     "NO ACTION",
+     "c",
+     "p"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "UPDATE_RULE",
+    "DELETE_RULE",
+    "TABLE_NAME",
+    "REFERENCED_TABLE_NAME"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.47
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "fk-violation",
+   "sql": "INSERT INTO c VALUES (30,99,'z')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1452,
+   "message": "Cannot add or update a child row: a foreign key constraint fails (`d`.`c`, CONSTRAINT `fk_p` FOREIGN KEY (`pid`) REFERENCES `p` (`id`))",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1452,
+     "Cannot add or update a child row: a foreign key constraint fails (`d`.`c`, CONSTRAINT `fk_p` FOREIGN KEY (`pid`) REFERENCES `p` (`id`))"
+    ]
+   ],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "fk-index",
+   "sql": "SHOW INDEX FROM c",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     "c",
+     0,
+     "PRIMARY",
+     1,
+     "id",
+     "A",
+     2,
+     null,
+     null,
+     "",
+     "BTREE",
+     "",
+     "",
+     "YES",
+     null
+    ],
+    [
+     "c",
+     1,
+     "fk_p",
+     1,
+     "pid",
+     "A",
+     2,
+     null,
+     null,
+     "YES",
+     "BTREE",
+     "",
+     "",
+     "YES",
+     null
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Non_unique",
+    "Key_name",
+    "Seq_in_index",
+    "Column_name",
+    "Collation",
+    "Cardinality",
+    "Sub_part",
+    "Packed",
+    "Null",
+    "Index_type",
+    "Comment",
+    "Index_comment",
+    "Visible",
+    "Expression"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.95
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "add-fk-with-index-name",
+   "sql": "ALTER TABLE c ADD CONSTRAINT fk_p2 FOREIGN KEY idx_named (pid) REFERENCES p(id)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 4.27
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "is-fk-2",
+   "sql": "SELECT CONSTRAINT_NAME, TABLE_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA='d' AND TABLE_NAME='c' AND REFERENCED_TABLE_NAME IS NOT NULL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     "fk_p",
+     "c",
+     "pid",
+     "p"
+    ],
+    [
+     "fk_p2",
+     "c",
+     "pid",
+     "p"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "TABLE_NAME",
+    "COLUMN_NAME",
+    "REFERENCED_TABLE_NAME"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "add-fk-no-constraint-clause",
+   "sql": "ALTER TABLE c ADD FOREIGN KEY (pid) REFERENCES p(id)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 4.64
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "is-fk-3",
+   "sql": "SELECT CONSTRAINT_NAME, TABLE_NAME, REFERENCED_TABLE_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA='d' AND TABLE_NAME='c' AND REFERENCED_TABLE_NAME IS NOT NULL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     "c_ibfk_1",
+     "c",
+     "p"
+    ],
+    [
+     "fk_p",
+     "c",
+     "p"
+    ],
+    [
+     "fk_p2",
+     "c",
+     "p"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "TABLE_NAME",
+    "REFERENCED_TABLE_NAME"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.5
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "fk-self",
+   "sql": "ALTER TABLE c ADD CONSTRAINT fk_self FOREIGN KEY (id) REFERENCES c(id)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1822,
+   "message": "Failed to add the foreign key constraint. Missing index for constraint 'fk_self' in the referenced table 'c'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1822,
+     "Failed to add the foreign key constraint. Missing index for constraint 'fk_self' in the referenced table 'c'"
+    ]
+   ],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "fk-on-delete",
+   "sql": "ALTER TABLE c ADD CONSTRAINT fk_cascade FOREIGN KEY (pid) REFERENCES p(id) ON DELETE CASCADE ON UPDATE SET NULL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 4.72
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "is-ref-2",
+   "sql": "SELECT CONSTRAINT_NAME, UPDATE_RULE, DELETE_RULE FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='d' ORDER BY CONSTRAINT_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": [
+    [
+     "c_ibfk_1",
+     "NO ACTION",
+     "NO ACTION"
+    ],
+    [
+     "fk_cascade",
+     "SET NULL",
+     "CASCADE"
+    ],
+    [
+     "fk_p",
+     "NO ACTION",
+     "NO ACTION"
+    ],
+    [
+     "fk_p2",
+     "NO ACTION",
+     "NO ACTION"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "UPDATE_RULE",
+    "DELETE_RULE"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "fk-cascade-test",
+   "sql": "DELETE FROM p WHERE id=1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1451,
+   "message": "Cannot delete or update a parent row: a foreign key constraint fails (`d`.`c`, CONSTRAINT `c_ibfk_1` FOREIGN KEY (`pid`) REFERENCES `p` (`id`))",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1451,
+     "Cannot delete or update a parent row: a foreign key constraint fails (`d`.`c`, CONSTRAINT `c_ibfk_1` FOREIGN KEY (`pid`) REFERENCES `p` (`id`))"
+    ]
+   ],
+   "duration_ms": 0.8
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "c-after-cascade",
+   "sql": "SELECT * FROM c ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     10,
+     1,
+     "a"
+    ],
+    [
+     20,
+     2,
+     "b"
+    ]
+   ],
+   "columns": [
+    "id",
+    "pid",
+    "v"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "rename-table-fk",
+   "sql": "ALTER TABLE c RENAME TO c2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.95
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "is-fk-after-rename",
+   "sql": "SELECT CONSTRAINT_NAME, TABLE_NAME, REFERENCED_TABLE_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA='d' AND REFERENCED_TABLE_NAME IS NOT NULL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": [
+    [
+     "c2_ibfk_1",
+     "c2",
+     "p"
+    ],
+    [
+     "fk_cascade",
+     "c2",
+     "p"
+    ],
+    [
+     "fk_p",
+     "c2",
+     "p"
+    ],
+    [
+     "fk_p2",
+     "c2",
+     "p"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "TABLE_NAME",
+    "REFERENCED_TABLE_NAME"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.37
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "drop-fk",
+   "sql": "ALTER TABLE c2 DROP FOREIGN KEY fk_p",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.98
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "drop-fk-missing",
+   "sql": "ALTER TABLE c2 DROP FOREIGN KEY nosuch",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1091,
+   "message": "Can't DROP 'nosuch'; check that column/key exists",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1091,
+     "Can't DROP 'nosuch'; check that column/key exists"
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "is-fk-after-drop",
+   "sql": "SELECT CONSTRAINT_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='d' ORDER BY CONSTRAINT_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     "c2_ibfk_1"
+    ],
+    [
+     "fk_cascade"
+    ],
+    [
+     "fk_p2"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "drop-parent",
+   "sql": "DROP TABLE p",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3730,
+   "message": "Cannot drop table 'p' referenced by a foreign key constraint 'c2_ibfk_1' on table 'c2'.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3730,
+     "Cannot drop table 'p' referenced by a foreign key constraint 'c2_ibfk_1' on table 'c2'."
+    ]
+   ],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "c2-after-parent-drop",
+   "sql": "SHOW CREATE TABLE c2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "c2",
+     "CREATE TABLE `c2` (\n  `id` int NOT NULL,\n  `pid` int DEFAULT NULL,\n  `v` varchar(10) DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  KEY `fk_cascade` (`pid`),\n  CONSTRAINT `c2_ibfk_1` FOREIGN KEY (`pid`) REFERENCES `p` (`id`),\n  CONSTRAINT `fk_cascade` FOREIGN KEY (`pid`) REFERENCES `p` (`id`) ON DELETE CASCADE ON UPDATE SET NULL,\n  CONSTRAINT `fk_p2` FOREIGN KEY (`pid`) REFERENCES `p` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "check-add",
+   "sql": "ALTER TABLE c2 ADD CONSTRAINT chk1 CHECK (id > 0)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.96
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "dup-name",
+   "sql": "ALTER TABLE c2 ADD CONSTRAINT chk1 UNIQUE (v)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.93
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "is-constraints",
+   "sql": "SELECT CONSTRAINT_NAME, CONSTRAINT_TYPE, ENFORCED FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='d' AND TABLE_NAME='c2' ORDER BY CONSTRAINT_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 6,
+   "rows": [
+    [
+     "c2_ibfk_1",
+     "FOREIGN KEY",
+     "YES"
+    ],
+    [
+     "chk1",
+     "UNIQUE",
+     "YES"
+    ],
+    [
+     "chk1",
+     "CHECK",
+     "YES"
+    ],
+    [
+     "fk_cascade",
+     "FOREIGN KEY",
+     "YES"
+    ],
+    [
+     "fk_p2",
+     "FOREIGN KEY",
+     "YES"
+    ],
+    [
+     "PRIMARY",
+     "PRIMARY KEY",
+     "YES"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "CONSTRAINT_TYPE",
+    "ENFORCED"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.46
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "drop-ambiguous",
+   "sql": "ALTER TABLE c2 DROP CONSTRAINT chk1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3939,
+   "message": "Table has multiple constraints with the name 'chk1'. Please use constraint specific 'DROP' clause.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3939,
+     "Table has multiple constraints with the name 'chk1'. Please use constraint specific 'DROP' clause."
+    ]
+   ],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "is-constraints-2",
+   "sql": "SELECT CONSTRAINT_NAME, CONSTRAINT_TYPE FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='d' AND TABLE_NAME='c2' ORDER BY CONSTRAINT_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 6,
+   "rows": [
+    [
+     "c2_ibfk_1",
+     "FOREIGN KEY"
+    ],
+    [
+     "chk1",
+     "UNIQUE"
+    ],
+    [
+     "chk1",
+     "CHECK"
+    ],
+    [
+     "fk_cascade",
+     "FOREIGN KEY"
+    ],
+    [
+     "fk_p2",
+     "FOREIGN KEY"
+    ],
+    [
+     "PRIMARY",
+     "PRIMARY KEY"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "CONSTRAINT_TYPE"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "drop-check-named",
+   "sql": "ALTER TABLE c2 DROP CHECK chk1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.95
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "alter-constraint-noncheck",
+   "sql": "ALTER TABLE c2 ADD CONSTRAINT uq_v UNIQUE (v)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     1831,
+     "Duplicate index 'uq_v' defined on the table 'd.c2'. This is deprecated and will be disallowed in a future release."
+    ]
+   ],
+   "duration_ms": 1.6
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "alter-constraint-uq",
+   "sql": "ALTER TABLE c2 ALTER CONSTRAINT uq_v NOT ENFORCED",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3941,
+   "message": "Altering constraint enforcement is not supported for the constraint 'uq_v'. Enforcement state alter is not supported for the PRIMARY, UNIQUE and FOREIGN KEY type constraints.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3941,
+     "Altering constraint enforcement is not supported for the constraint 'uq_v'. Enforcement state alter is not supported for the PRIMARY, UNIQUE and FOREIGN KEY type constraints."
+    ]
+   ],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "drop-column-in-check",
+   "sql": "ALTER TABLE c2 ADD CONSTRAINT chk2 CHECK (id > 0)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 4.76
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "drop-checked-col",
+   "sql": "ALTER TABLE c2 DROP COLUMN id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 4.14
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "is-constraints-3",
+   "sql": "SELECT CONSTRAINT_NAME, CONSTRAINT_TYPE FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='d' AND TABLE_NAME='c2' ORDER BY CONSTRAINT_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 5,
+   "rows": [
+    [
+     "c2_ibfk_1",
+     "FOREIGN KEY"
+    ],
+    [
+     "chk1",
+     "UNIQUE"
+    ],
+    [
+     "fk_cascade",
+     "FOREIGN KEY"
+    ],
+    [
+     "fk_p2",
+     "FOREIGN KEY"
+    ],
+    [
+     "uq_v",
+     "UNIQUE"
+    ]
+   ],
+   "columns": [
+    "CONSTRAINT_NAME",
+    "CONSTRAINT_TYPE"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "show-final",
+   "sql": "SHOW CREATE TABLE c2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "c2",
+     "CREATE TABLE `c2` (\n  `pid` int DEFAULT NULL,\n  `v` varchar(10) DEFAULT NULL,\n  UNIQUE KEY `chk1` (`v`),\n  UNIQUE KEY `uq_v` (`v`),\n  KEY `fk_cascade` (`pid`),\n  CONSTRAINT `c2_ibfk_1` FOREIGN KEY (`pid`) REFERENCES `p` (`id`),\n  CONSTRAINT `fk_cascade` FOREIGN KEY (`pid`) REFERENCES `p` (`id`) ON DELETE CASCADE ON UPDATE SET NULL,\n  CONSTRAINT `fk_p2` FOREIGN KEY (`pid`) REFERENCES `p` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.1
+  }
+ ]
+}

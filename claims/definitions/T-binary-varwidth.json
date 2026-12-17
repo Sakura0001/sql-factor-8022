@@ -1,0 +1,289 @@
+{
+  "package": "T-binary-varwidth",
+  "claims": [
+    {
+      "claim_id": "clm.T-binary-varwidth.small-widths",
+      "statement": "VARBINARY(M) 在 M ∈ {0,1,255,256,32766} 时，可空与非空声明均可建表并写满，OCTET_LENGTH 等于 M 且与同宽输入等值，COLUMN_TYPE 为 varbinary(M)。",
+      "conditions": {
+        "table": "InnoDB DYNAMIC 单列无显式主键",
+        "widths": "0、1、255、256、32766",
+        "nullability": "NULL / NOT NULL",
+        "sql_mode": "实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "声明宽度与写满长度可独立推出：s03 的 rows 判据断言 OCTET_LENGTH(b)=M 且 b 与 REPEAT('A', M) 等值；s04 的 rows 判据断言 COLUMN_TYPE=varbinary(M) 与 IS_NULLABLE。",
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-binary-varwidth.declared-width": [
+                "lvl.T-binary-varwidth.declared-width.w0",
+                "lvl.T-binary-varwidth.declared-width.w1",
+                "lvl.T-binary-varwidth.declared-width.w255",
+                "lvl.T-binary-varwidth.declared-width.w256",
+                "lvl.T-binary-varwidth.declared-width.w32766"
+              ]
+            },
+            "expect": "success",
+            "scenario_ids": [
+              "scn.T-binary-varwidth.varwidth-nullable",
+              "scn.T-binary-varwidth.varwidth-not-null"
+            ]
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b VARBINARY(",
+              "actual_errno": 0
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES (REPEAT('A',",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT OCTET_LENGTH(b), b = REPEAT('A', OCTET_LENGTH(b)) FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s04",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT COLUMN_TYPE, IS_NULLABLE, CHARACTER_MAXIMUM_LENGTH, CHARACTER_OCTET_LENGTH FROM information_schema.COLUMNS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "10 个用例（5 个宽度 × 可空/非空）：s01 建表、s02 写入均 errno=0；s03 rows 判据为 (M, 1)；s04 rows 判据为 (varbinary(M), YES/NO, M, M)。"
+        }
+      ],
+      "notes": [
+        "fix-04 A06：选择器补 scenario_ids，限定为既有 varwidth 场景；新增的诊断观测用例虽然同样声明 VARBINARY(1)，不参与本结论证据"
+      ]
+    },
+    {
+      "claim_id": "clm.T-binary-varwidth.omitted-rejected",
+      "statement": "省略长度的 VARBINARY 声明在 8.0.22 上被语法拒绝（错误号 1064），可空与非空均如此。",
+      "conditions": {
+        "declared": "VARBINARY（省略 M）",
+        "nullability": "NULL / NOT NULL",
+        "table": "InnoDB DYNAMIC 单列"
+      },
+      "status": "observed",
+      "independent_criterion": false,
+      "assertion_scope": "declaration",
+      "criterion_note": "计划阶段按 either 记录，s01 的 expected 为 null，无独立判据；按观察记录实测错误号 1064。手册语法中 VARBINARY(M) 的 M 非可选，可作为补判据的候选来源（reviews/diagnostics-review-8022 P-VARWIDTH-01），本结论不据此升级。",
+      "evidence": [
+        {
+          "select": {
+            "factors": {
+              "fac.T-binary-varwidth.declared-width": "lvl.T-binary-varwidth.declared-width.omitted"
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b VARBINARY ",
+              "actual_errno": 1064
+            }
+          ],
+          "note": "2 个用例（可空/非空）：s01 CREATE TABLE t (b VARBINARY [NOT] NULL) 实测 errno=1064（You have an error in your SQL syntax…）；s02–s04 因依赖步骤未成功被跳过。"
+        }
+      ]
+    },
+    {
+      "claim_id": "clm.T-binary-varwidth.boundary-nullable",
+      "statement": "可空 VARBINARY 在 8.0.22 上的边界观察：65531、65532 的建表与写满成功（errno=0，回读 OCTET_LENGTH 为 65531/65532）；65533、65534、65535 的建表被拒绝（1118 Row size too large）；65536 报 1074（max = 65535）。",
+      "conditions": {
+        "nullability": "NULL",
+        "widths": "65531–65536",
+        "table": "InnoDB DYNAMIC 单列无显式主键"
+      },
+      "status": "observed",
+      "independent_criterion": false,
+      "assertion_scope": "behavior",
+      "criterion_note": "边界点没有独立判据（计划 expect=either，s01–s04 的 expected 均为 null），按相邻成败点记录。1118 的边界取决于行格式与列数，属实测边界，不得写成手册结论。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-binary-varwidth.varwidth-nullable",
+            "factors_in": {
+              "fac.T-binary-varwidth.declared-width": [
+                "lvl.T-binary-varwidth.declared-width.w65531",
+                "lvl.T-binary-varwidth.declared-width.w65532"
+              ]
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b VARBINARY(",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT OCTET_LENGTH(b), HEX(b) FROM t"
+            }
+          ],
+          "note": "65531、65532：s01 建表 errno=0；s03 实测 OCTET_LENGTH 为 65531/65532（无判据）。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.T-binary-varwidth.varwidth-nullable",
+            "factors_in": {
+              "fac.T-binary-varwidth.declared-width": [
+                "lvl.T-binary-varwidth.declared-width.w65533",
+                "lvl.T-binary-varwidth.declared-width.w65534",
+                "lvl.T-binary-varwidth.declared-width.w65535"
+              ]
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b VARBINARY(",
+              "actual_errno": 1118
+            }
+          ],
+          "note": "65533、65534、65535：s01 实测 errno=1118（Row size too large…）；s02–s04 被跳过。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.T-binary-varwidth.varwidth-nullable",
+            "factors_in": {
+              "fac.T-binary-varwidth.declared-width": [
+                "lvl.T-binary-varwidth.declared-width.w65536"
+              ]
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b VARBINARY(",
+              "actual_errno": 1074
+            }
+          ],
+          "note": "65536：s01 实测 errno=1074（Column length too big for column 'b' (max = 65535)…）；s02–s04 被跳过。"
+        }
+      ],
+      "notes": [
+        "被拒绝用例的依赖步骤被正确跳过并写明原因；s04（information_schema 状态回查）因 requires 链一并被跳过，未取得「表未建成」的独立回查证据。"
+      ]
+    },
+    {
+      "claim_id": "clm.T-binary-varwidth.boundary-not-null",
+      "statement": "非空 VARBINARY 在 8.0.22 上的边界观察：65531、65532、65533 的建表与写满成功（errno=0，回读 OCTET_LENGTH 为 65531/65532/65533）；65534、65535 的建表被拒绝（1118）；65536 报 1074。可空与非空的成败点相差一位（65533）。",
+      "conditions": {
+        "nullability": "NOT NULL",
+        "widths": "65531–65536",
+        "table": "InnoDB DYNAMIC 单列无显式主键"
+      },
+      "status": "observed",
+      "independent_criterion": false,
+      "assertion_scope": "behavior",
+      "criterion_note": "边界点没有独立判据（计划 expect=either，s01–s04 的 expected 均为 null），按相邻成败点记录。1118 的边界取决于行格式与列数，属实测边界，不得写成手册结论。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-binary-varwidth.varwidth-not-null",
+            "factors_in": {
+              "fac.T-binary-varwidth.declared-width": [
+                "lvl.T-binary-varwidth.declared-width.w65531",
+                "lvl.T-binary-varwidth.declared-width.w65532",
+                "lvl.T-binary-varwidth.declared-width.w65533"
+              ]
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b VARBINARY(",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT OCTET_LENGTH(b), HEX(b) FROM t"
+            }
+          ],
+          "note": "65531、65532、65533：s01 建表 errno=0；s03 实测 OCTET_LENGTH 为 65531/65532/65533（无判据）。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.T-binary-varwidth.varwidth-not-null",
+            "factors_in": {
+              "fac.T-binary-varwidth.declared-width": [
+                "lvl.T-binary-varwidth.declared-width.w65534",
+                "lvl.T-binary-varwidth.declared-width.w65535"
+              ]
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b VARBINARY(",
+              "actual_errno": 1118
+            }
+          ],
+          "note": "65534、65535：s01 实测 errno=1118（Row size too large…）；s02–s04 被跳过。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.T-binary-varwidth.varwidth-not-null",
+            "factors_in": {
+              "fac.T-binary-varwidth.declared-width": [
+                "lvl.T-binary-varwidth.declared-width.w65536"
+              ]
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b VARBINARY(",
+              "actual_errno": 1074
+            }
+          ],
+          "note": "65536：s01 实测 errno=1074（Column length too big for column 'b' (max = 65535)…）；s02–s04 被跳过。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.T-binary-varwidth.varwidth-nullable",
+            "factors_in": {
+              "fac.T-binary-varwidth.declared-width": [
+                "lvl.T-binary-varwidth.declared-width.w65533"
+              ]
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b VARBINARY(",
+              "actual_errno": 1118
+            }
+          ],
+          "note": "对照点：可空 VARBINARY(65533) 的 s01 实测 errno=1118，与非空 65533 的 errno=0 构成「相差一位」的观察。"
+        }
+      ],
+      "notes": [
+        "被拒绝用例的依赖步骤被正确跳过并写明原因；s04（information_schema 状态回查）因 requires 链一并被跳过，未取得「表未建成」的独立回查证据。"
+      ]
+    }
+  ]
+}

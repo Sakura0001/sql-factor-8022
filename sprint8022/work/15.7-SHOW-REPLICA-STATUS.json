@@ -1,0 +1,354 @@
+{
+ "id": "15.7-SHOW-REPLICA-STATUS",
+ "name": "SHOW REPLICA STATUS",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.7.7.35",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-replica-status.html",
+   "topic": "SHOW REPLICA STATUS [FOR CHANNEL channel]；自 8.0.22 起取代已弃用的 SHOW SLAVE STATUS（SLAVE 关键字在 8.0.22 被 REPLICA 取代）；需要 REPLICATION CLIENT 权限（或已弃用的 SUPER）；字段清单与含义；与 CHANGE REPLICATION SOURCE（8.0.23 起）/ CHANGE MASTER（8.0.22 之前）选项的对应"
+  }
+ ],
+ "syntax": "SHOW REPLICA STATUS [FOR CHANNEL channel]。没有任何过滤子句（不接受 WHERE / LIKE / LIMIT）。返回一行，描述副本线程的关键状态：IO/SQL 线程状态、源服务器连接信息、日志坐标、中继日志、复制过滤规则、错误信息、SSL 配置、GTID 集合、通道名等。需要 REPLICATION CLIENT 权限（或已弃用的 SUPER）。旧写法 SHOW SLAVE STATUS 自 8.0.22 起弃用，字段名用 Master_*/Slave_* 系列。",
+ "optional_items": [
+  {
+   "item": "FOR CHANNEL channel",
+   "meaning": "指定要查看的复制通道",
+   "range": "实测未配置的通道名报 3074 Slave channel 'c1' does not exist.；空串 ''（默认通道）返回空结果集；缺通道名报 1064",
+   "version": "8.0.22",
+   "source": "15.7.7.35"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW REPLICA STATUS（未配置复制的实例）",
+   "subject": "没有复制通道的隔离实例",
+   "preconditions": [
+    "probe.py 实例不配置复制"
+   ],
+   "setup": [
+    "（无）"
+   ],
+   "action": "SHOW REPLICA STATUS",
+   "variations": [
+    {
+     "axis": "别名",
+     "replace": "SHOW SLAVE STATUS（已弃用）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "通道",
+     "replace": "FOR CHANNEL ''（默认通道）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "通道",
+     "replace": "FOR CHANNEL 'c1'（未配置通道）",
+     "kind": "边界"
+    },
+    {
+     "axis": "通道",
+     "replace": "FOR CHANNEL（缺参数）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "WHERE Source_Host='x' / LIKE 'x'",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "对照",
+     "replace": "performance_schema.replication_connection_status / replication_applier_status",
+     "kind": "单因素"
+    },
+    {
+     "axis": "缺参数",
+     "replace": "SHOW REPLICA STATUS FOR CHANNEL（缺通道名）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "8.0.22 的字段清单与数量（实测 60 列，首列 Replica_IO_State，末列 Network_Namespace）",
+    "未配置复制时是空结果集还是错误（实测空结果集、errno 0）",
+    "SHOW SLAVE STATUS 的字段名与弃用告警（实测同样 60 列，其中 29 个字段名是 Master_*/Slave_* 旧名）",
+    "未配置通道名的错误码与文案（实测 3074，文案仍写 Slave channel）",
+    "空串通道是否等价默认通道",
+    "附加子句的错误码（实测 1064）",
+    "FOR CHANNEL 缺通道名报 1064 语法错误"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-replication-statements.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      36,
+      37,
+      38
+     ],
+     "proves": "SHOW REPLICA STATUS 返回 60 列空结果集；SHOW SLAVE STATUS 同样 60 列空结果集并带 Warning 1287（\"'SHOW SLAVE STATUS' is deprecated ... Please use SHOW REPLICA STATUS instead\"）；两者有 29 个字段名不同（Replica_IO_State↔Slave_IO_State、Source_Host↔Master_Host、…、Get_Source_public_key↔Get_master_public_key），其余 31 个字段名相同；FOR CHANNEL 'c1' 报 3074 Slave channel 'c1' does not exist.（旧写法同时带 1287 与 3074）；FOR CHANNEL '' 返回空结果集；FOR CHANNEL 缺参数报 1064；WHERE 与 LIKE 报 1064；performance_schema 的三张复制表都存在且为空"
+    },
+    {
+     "run": "work/evidence/R5/env-baseline.json",
+     "seq": [
+      17,
+      18
+     ],
+     "proves": "独立基线运行中两种写法的 60 列字段清单与上述一致"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch6.json",
+     "seq": [
+      58
+     ],
+     "proves": "SHOW REPLICA STATUS FOR CHANNEL 缺参数报 1064"
+    }
+   ],
+   "unknown": [
+    "有复制通道时的字段取值（Replica_IO_Running、Seconds_Behind_Source、Relay_Log_Pos 等）无法在本工具链验证"
+   ],
+   "branch_id": "15.7-SHOW-REPLICA-STATUS#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW REPLICA STATUS 与 SHOW SLAVE STATUS 的字段名对照",
+   "subject": "同一组状态信息的两种命名",
+   "preconditions": [
+    "无复制配置（只比较字段名）"
+   ],
+   "setup": [
+    "（无）"
+   ],
+   "action": "SHOW SLAVE STATUS",
+   "variations": [
+    {
+     "axis": "命名",
+     "replace": "SHOW REPLICA STATUS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "通道",
+     "replace": "两种写法各自加 FOR CHANNEL 'c1'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "告警",
+     "replace": "SHOW WARNINGS 查看 1287 与 3074 的组合",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "60 个字段中哪些改名（实测 29 个）、哪些保持不变（31 个，如 Relay_Log_File、Replicate_Do_DB、Last_Errno、Channel_Name、Network_Namespace）",
+    "旧写法加 FOR CHANNEL 时是否同时产生弃用告警与通道错误"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-replication-statements.json",
+     "seq": [
+      27,
+      28,
+      34
+     ],
+     "proves": "两种写法字段数相同（60），29 个字段名不同；SHOW SLAVE STATUS FOR CHANNEL 'c1' 的告警区同时含 Warning 1287 与 Error 3074"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-REPLICA-STATUS#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "权限分支：缺少 REPLICATION CLIENT 的账户",
+   "subject": "非 root 账户",
+   "preconditions": [
+    "需要可切换账号的探针"
+   ],
+   "setup": [
+    "（本轮未执行）"
+   ],
+   "action": "SHOW REPLICA STATUS",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "无 REPLICATION CLIENT 的账户",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "仅有已弃用 SUPER 的账户",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "GRANT REPLICATION CLIENT ON *.* 后由 DEFINER 过程执行 SHOW REPLICA STATUS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "GRANT SUPER ON *.*（已弃用）后由 DEFINER 过程执行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "无相关权限的 DEFINER 过程执行",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "错误码（预期 1227 Access denied; you need REPLICATION CLIENT privilege）",
+    "REPLICATION CLIENT：未配置复制时返回空结果集（0 行），errno=0",
+    "SUPER（已弃用）：同样返回空结果集；GRANT SUPER 产生 Warning 1287 弃用警告",
+    "无权限：报 1227 Access denied; you need (at least one of) the SUPER, REPLICATION CLIENT privilege(s) for this operation"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch6.json",
+     "seq": [
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54
+     ],
+     "proves": "REPLICATION CLIENT 与 SUPER 可通过权限检查（空结果集）；无权限报 1227 点名 SUPER 与 REPLICATION CLIENT"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-REPLICA-STATUS#B3",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "写法",
+   "normal": [
+    "SHOW REPLICA STATUS"
+   ],
+   "boundary": [
+    "SHOW SLAVE STATUS（弃用）"
+   ],
+   "abnormal": [
+    "加 WHERE",
+    "加 LIKE",
+    "加 LIMIT"
+   ],
+   "note": "附加过滤子句一律 1064"
+  },
+  {
+   "axis": "通道",
+   "normal": [
+    "省略（默认通道）",
+    "FOR CHANNEL ''"
+   ],
+   "boundary": [
+    "已配置的多通道"
+   ],
+   "abnormal": [
+    "未配置通道（3074）",
+    "FOR CHANNEL 缺参数（1064）"
+   ],
+   "note": "错误文案仍用 Slave 措辞"
+  },
+  {
+   "axis": "拓扑状态",
+   "normal": [
+    "IO/SQL 线程运行中"
+   ],
+   "boundary": [
+    "线程停止",
+    "连接错误"
+   ],
+   "abnormal": [
+    "未配置复制（本工具链）"
+   ],
+   "note": "无拓扑时为空结果集"
+  },
+  {
+   "axis": "字段集合",
+   "normal": [
+    "60 个字段"
+   ],
+   "boundary": [
+    "两种写法的 29 个改名字段"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "8.0.22 字段清单与滚动手册一致"
+  }
+ ],
+ "combinable": [
+  "可与 SHOW REPLICAS / SHOW SLAVE HOSTS 对照",
+  "可与 performance_schema.replication_connection_status、replication_applier_status、replication_applier_status_by_coordinator 对照",
+  "可与 SHOW MASTER STATUS 的 Executed_Gtid_Set 对照"
+ ],
+ "exclusive": [
+  "没有过滤子句",
+  "未配置复制时返回空结果集（不是错误）"
+ ],
+ "version_limits": [
+  "手册 15.7.7.35 明确：自 MySQL 8.0.22 起使用 SHOW REPLICA STATUS，SHOW SLAVE STATUS 自该版本起弃用，SLAVE 关键字在 8.0.22 被 REPLICA 取代；8.0.22 实测两种写法都可用",
+  "8.0.22 实测 60 个字段（含 Source_TLS_Version、Get_Source_public_key、Network_Namespace），与滚动手册字段清单逐项一致",
+  "手册在字段说明中提到的 CHANGE REPLICATION SOURCE TO（from MySQL 8.0.23）与 GTID_ONLY（from MySQL 8.0.27）属于 8.0.23+ 能力，不影响 8.0.22 的输出列",
+  "8.0.22 实测：SHOW REPLICA STATUS 需要 REPLICATION CLIENT 或 SUPER，缺权限报 1227；FOR CHANNEL 缺参数为 1064"
+ ],
+ "exclusions": [
+  {
+   "feature": "字段说明中引用的 CHANGE REPLICATION SOURCE TO 语句及其 SOURCE_* 选项",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/show-replica-status.html",
+   "note": "滚动手册在 Source_Log_File、Source_SSL_* 等字段说明里写 “from MySQL 8.0.23”；8.0.22 只能配合 CHANGE MASTER TO，不得当作 8.0.22 的因子"
+  },
+  {
+   "feature": "CHANGE REPLICATION SOURCE TO 的 GTID_ONLY 选项（影响副本状态语义）",
+   "introduced": "8.0.27",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/show-replica-status.html",
+   "note": "手册写 “From MySQL 8.0.27, you can set the GTID_ONLY option”；8.0.22 不支持"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R5/show-replication-statements.json",
+   "work/evidence/R5/env-baseline.json",
+   "work/evidence/G2/g2-batch6.json"
+  ],
+  "notes": "已实测：60 列字段清单、无拓扑时空结果集、旧写法的字段改名与 1287 告警、FOR CHANNEL 的 3074/空串/缺参数三种行为、WHERE/LIKE 的 1064、与 performance_schema 复制表的对照。未实测：有复制通道时的字段取值、权限分支。字段清单与滚动手册逐项比对未发现 8.0.23+ 新增列（唯一差异是手册在字段说明里引用了 8.0.23 的 CHANGE REPLICATION SOURCE）。 G6 新增：权限分支（REPLICATION CLIENT/SUPER/1227）；FOR CHANNEL 缺参数 1064。"
+ },
+ "omissions": [
+  "有复制通道时的全部字段取值",
+  "多通道下不带 FOR CHANNEL 的报错",
+  "已实测（G6）：REPLICATION CLIENT/SUPER 成功（空结果集），无权限 1227",
+  "Seconds_Behind_Source 为 NULL 的场景"
+ ],
+ "next": [
+  "若探针可配置复制，补 IO/SQL 线程状态、Relay_Log_Pos、Seconds_Behind_Source 等字段取值"
+ ],
+ "notes_for_integrator": "手册 15.7.7.35 的字段清单与 8.0.22 实测的 60 列逐项一致，不需要按版本裁剪；需要注意的是手册在字段说明里引用了 8.0.23 的 CHANGE REPLICATION SOURCE TO，已写入 exclusions 以免误导。卡片原 axes 是“通道/状态”，建议补“写法/字段集合”。 G6 补充：REPLICA STATUS 权限分支与 FOR CHANNEL 缺参数已实测。",
+ "card": {
+  "form": "SHOW REPLICA STATUS [FOR CHANNEL 通道]",
+  "aliases": "SHOW SLAVE STATUS",
+  "axes": "写法=SHOW REPLICA STATUS|SHOW SLAVE STATUS；通道=省略|空串|未配置通道|缺参数；拓扑=已配置复制|未配置复制；语法=裸语句|加WHERE|加LIKE",
+  "variants": "在同一实例上分别用两种写法比较字段名与告警；对未配置与空串通道加 FOR CHANNEL 比较错误码；附加 WHERE 或 LIKE 观察语法错误；对照 performance_schema 复制表",
+  "check": "记录 60 个字段名与顺序、返回行数、两种写法的改名字段、弃用告警 1287 与错误码（1064/3074）",
+  "limits": "无 WHERE/LIKE/LIMIT 子句；需 REPLICATION CLIENT 或已弃用的 SUPER；未配置复制时为空结果集；SHOW SLAVE STATUS 自 8.0.22 起弃用；手册引用的 CHANGE REPLICATION SOURCE TO 属 8.0.23+"
+ }
+}

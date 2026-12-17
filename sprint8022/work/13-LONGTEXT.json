@@ -1,0 +1,564 @@
+{
+ "id": "13-LONGTEXT",
+ "name": "LONGTEXT",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "13.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/string-type-syntax.html",
+   "topic": "字符串类型语法：BLOB/TEXT 的字节与字符长度单位、四档容量与长度前缀字节数、BLOB[(M)]/TEXT[(M)] 的 M 含义、TEXT 可带 CHARACTER SET/COLLATE 而 BLOB 不行、CHARACTER SET binary 使 TEXT 变 BLOB、BINARY 属性自 8.0.17 起弃用、ASCII/UNICODE 自 8.0.28 起弃用"
+  },
+  {
+   "section": "13.3.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/blob.html",
+   "topic": "BLOB/TEXT 四档容量、二进制串与非二进制串的比较排序、非严格模式截断警告、TEXT 尾部空格截断恒给警告、插入不补齐读出不剥离、索引必须给前缀、TEXT 索引比较补空格、不能有 DEFAULT、max_sort_length、内部临时表落盘、max_allowed_packet"
+  },
+  {
+   "section": "13.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/data-type-defaults.html",
+   "topic": "8.0.13 起的表达式默认值：BLOB/TEXT/GEOMETRY/JSON 只能写表达式默认值，DEFAULT(col) 不适用于表达式默认值列"
+  },
+  {
+   "section": "13.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/storage-requirements.html",
+   "topic": "BLOB/TEXT 的 L+1/L+2/L+3/L+4 字节存储与行大小只计 9~12 字节"
+  },
+  {
+   "section": "10.3.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/column-indexes.html",
+   "topic": "BLOB/TEXT 索引必须指定前缀长度；前缀长度对 TEXT 按字符、对 BLOB 按字节；InnoDB DYNAMIC/COMPRESSED 前缀上限 3072 字节"
+  },
+  {
+   "section": "15.1.15",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-index.html",
+   "topic": "BLOB/TEXT 前缀键值、只能用于 InnoDB/MyISAM/BLACKHOLE、FULLTEXT 只支持 CHAR/VARCHAR/TEXT 且不支持前缀"
+  },
+  {
+   "section": "15.1.20.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/silent-column-changes.html",
+   "topic": "静默列变更：CHARACTER SET binary 把 TEXT 变 BLOB；非严格模式下超长 VARCHAR/VARBINARY 转 TEXT/BLOB"
+  },
+  {
+   "section": "7.1.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/server-system-variables.html",
+   "topic": "max_allowed_packet（全局与会话，会话值只读）与 max_sort_length（会话可改）"
+  },
+  {
+   "section": "7.1.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/sql-mode.html",
+   "topic": "严格模式决定超长写入是报错还是截断警告"
+  },
+  {
+   "section": "13.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/other-vendor-data-types.html",
+   "topic": "LONG VARBINARY→MEDIUMBLOB、LONG VARCHAR/LONG→MEDIUMTEXT 的映射"
+  },
+  {
+   "section": "12.3.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/charset-column.html",
+   "topic": "列字符集与排序规则的推导：列级 > 表级 > 库级 > 服务器默认"
+  },
+  {
+   "section": "28.3.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-collations-table.html",
+   "topic": "COLLATIONS.PAD_ATTRIBUTE：PAD SPACE 与 NO PAD 决定尾部空格是否影响比较"
+  },
+  {
+   "section": "14.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/fulltext-search.html",
+   "topic": "FULLTEXT 只支持 CHAR/VARCHAR/TEXT，且不支持前缀索引"
+  }
+ ],
+ "syntax": "LONGTEXT [CHARACTER SET charset_name] [COLLATE collation_name]。最大 4,294,967,295（2^32-1）字节，4 字节长度前缀；实际可传输的最大值取决于 max_allowed_packet 与可用内存。不接受 (M)（LONGTEXT(10) 报 1064）。实测边界按字节判定。",
+ "optional_items": [
+  {
+   "item": "CHARACTER SET / CHARSET",
+   "meaning": "列字符集",
+   "range": "任意支持字符集；写 CHARACTER SET binary 会把 TEXT 静默变成 BLOB",
+   "version": "8.0.22",
+   "source": "13.3.1 / 15.1.20.7"
+  },
+  {
+   "item": "COLLATE",
+   "meaning": "列排序规则",
+   "range": "必须是该字符集的排序规则；latin1_general_cs/utf8mb4_bin 为 PAD SPACE，utf8mb4_0900_ai_ci 为 NO PAD",
+   "version": "8.0.22",
+   "source": "13.3.1 / 28.3.6"
+  },
+  {
+   "item": "BINARY 属性",
+   "meaning": "等价于该字符集的 _bin 排序规则",
+   "range": "8.0.17 起弃用，8.0.22 可用并给 1287 警告",
+   "version": "8.0.22（弃用未移除）",
+   "source": "13.3.1"
+  },
+  {
+   "item": "DEFAULT (expr)",
+   "meaning": "表达式默认值",
+   "range": "DEFAULT 'abc' 报 1101；DEFAULT ('abc') 可用；DEFAULT(col) 报 3773",
+   "version": "8.0.13 起",
+   "source": "13.6"
+  },
+  {
+   "item": "索引前缀 col(N)",
+   "meaning": "必须给前缀，N 按字符",
+   "range": "无前缀报 1170；utf8mb4 下 N=768 可建（768×4=3072 字节），N=769 报 1071",
+   "version": "8.0.22",
+   "source": "10.3.5 / 15.1.15"
+  },
+  {
+   "item": "FULLTEXT",
+   "meaning": "全文索引",
+   "range": "TEXT 支持；写前缀 v(10) 被接受但前缀被静默丢弃（SHOW CREATE 为 FULLTEXT KEY `v` (`v`)，SUB_PART 为 NULL）",
+   "version": "8.0.22",
+   "source": "15.1.15 / 14.9"
+  },
+  {
+   "item": "max_allowed_packet",
+   "meaning": "决定可传输的最大值",
+   "range": "默认 67108864；会话值只读，在连接建立时固定",
+   "version": "8.0.22",
+   "source": "7.1.8"
+  }
+ ],
+ "branches": [
+  {
+   "form": "LONGTEXT",
+   "subject": "表 tt4 的列 v",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "连接字符集 utf8mb4",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE tt4(v LONGTEXT) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO tt4 VALUES (REPEAT('c',16777216))",
+   "variations": [
+    {
+     "axis": "读回",
+     "replace": "SELECT CHAR_LENGTH(v), OCTET_LENGTH(v), MD5(v) FROM tt4",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "LONGTEXT(10)",
+     "kind": "负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "空串 / NULL / 多字节字符",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "information_schema 报 longtext、utf8mb4/utf8mb4_0900_ai_ci、CHARACTER_MAXIMUM_LENGTH=4294967295",
+    "16777216 字节（超过 MEDIUMTEXT 上限）写入成功",
+    "LONGTEXT(10) 报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/text-family.json",
+     "seq": [
+      6,
+      7,
+      35,
+      36,
+      25
+     ],
+     "proves": "LONGTEXT 元数据为 longtext/utf8mb4/utf8mb4_0900_ai_ci/4294967295；16777216 字节值写入并读回；LONGTEXT(10) 报 1064"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/text-rest.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "proves": "R2 复测：LONGTEXT 元数据 utf8mb4/utf8mb4_0900_ai_ci、最大长度/字节长度 4294967295；16777216 字符写入成功并按 MD5 读回；LONGTEXT(10) 报 1064"
+    }
+   ],
+   "unknown": [
+    "4GB 级值无法在本工具内实测（受 max_allowed_packet 与内存限制）"
+   ],
+   "branch_id": "13-LONGTEXT#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "LONGTEXT 元数据 utf8mb4/utf8mb4_0900_ai_ci、最大长度/字节长度 4294967295；16777216 字符写入成功并按 MD5 读回；LONGTEXT(10) 报 1064"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/text-family.json",
+      "seq": 35
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 7
+     }
+    ],
+    "basis": "R2/types-rest/text-rest.json 第4步 expect_rows 证明 LONGTEXT 元数据，第5-6步 expect 证明 16MB 字符写入成功并按 MD5 读回，第7步 expect_errno=1064 证明 LONGTEXT(10) 被拒；旧 S1 第35步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LONGTEXT 与 max_allowed_packet",
+   "subject": "表 big 的 LONGBLOB 列 v（包大小行为与 LONGTEXT 同族）",
+   "preconditions": [
+    "会话在 SET GLOBAL 之前已建立",
+    "session max_allowed_packet 只读"
+   ],
+   "setup": [
+    "CREATE TABLE big(v LONGBLOB) ENGINE=InnoDB",
+    "INSERT INTO big VALUES (REPEAT(X'41',2097152))"
+   ],
+   "action": "SET GLOBAL max_allowed_packet=1048576; SELECT @@global.max_allowed_packet, @@session.max_allowed_packet",
+   "variations": [
+    {
+     "axis": "语境",
+     "replace": "把全局值改小后再写 2MB 值",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "恢复全局值 67108864",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "全局值变为 1048576 而会话值仍为 67108864",
+    "改小全局值后 2MB 写入仍然成功，未出现 1153"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/blob-text-extra.json",
+     "seq": [
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54
+     ],
+     "proves": "会话 max_allowed_packet 在连接建立时固定为 67108864 且不受后续 SET GLOBAL 影响；改小全局值后 2MB 写入仍成功（以 LONGBLOB 列为载体）"
+    }
+   ],
+   "unknown": [
+    "未能触发 1153：本工具所有连接在步骤开始前建立且会话 max_allowed_packet 只读；LONGTEXT 未单独复测，以同族 LONGBLOB 列类推"
+   ],
+   "branch_id": "13-LONGTEXT#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "LONGTEXT 的索引、默认值与字符集",
+   "subject": "表 ix1/df1/df2/cs4 的列 v",
+   "preconditions": [
+    "InnoDB DYNAMIC 行格式"
+   ],
+   "setup": [
+    "CREATE TABLE ix1(v TEXT, KEY(v)) ENGINE=InnoDB",
+    "CREATE TABLE df1(v TEXT DEFAULT 'abc') ENGINE=InnoDB",
+    "CREATE TABLE df2(v TEXT DEFAULT ('abc')) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO df2 () VALUES (); SELECT v, CHAR_LENGTH(v) FROM df2",
+   "variations": [
+    {
+     "axis": "索引",
+     "replace": "LONGTEXT 列建无前缀索引",
+     "kind": "负例"
+    },
+    {
+     "axis": "默认值",
+     "replace": "DEFAULT 'abc' 字面量 / DEFAULT(col)",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "CHARACTER SET binary",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "无前缀索引报 1170",
+    "字面量默认值报 1101，表达式默认值可用，DEFAULT(col) 报 3773",
+    "CHARACTER SET binary 把列变成 BLOB 族"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/text-family.json",
+     "seq": [
+      52,
+      65,
+      66,
+      67,
+      68,
+      69,
+      40,
+      42
+     ],
+     "proves": "TEXT 族索引无前缀报 1170；字面量默认值报 1101、表达式默认值可用、DEFAULT(col) 报 3773；CHARACTER SET binary 把 TEXT 建成 blob（以同族 TEXT 列实测，LONGTEXT 行为类推）"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/text-rest.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "R2 复测：LONGTEXT 无前缀索引报 1170；字面量默认值 1101、表达式默认值可建并读回 abc/3；DEFAULT(v) 报 3773；CHARACTER SET binary 建成 longblob（字符集 NULL）"
+    }
+   ],
+   "unknown": [
+    "LONGTEXT 声明下的前缀索引、默认值与字符集未单独复测"
+   ],
+   "branch_id": "13-LONGTEXT#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "LONGTEXT 无前缀索引报 1170；字面量默认值 1101、表达式默认值可建并读回 abc/3；DEFAULT(v) 报 3773；CHARACTER SET binary 建成 longblob（字符集 NULL）"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/text-family.json",
+      "seq": 67
+     },
+     {
+      "run": "work/evidence/S1/text-family.json",
+      "seq": 68
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 15
+     }
+    ],
+    "basis": "R2/types-rest/text-rest.json 第8步 expect_errno=1170 证明无前缀索引被拒，第9-13步 expect 证明默认值规则与 DEFAULT(v) 3773，第14-15步 expect 证明 CHARACTER SET binary 建成 longblob；旧 S1 第67/68步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LONGTEXT 的前缀上限与收缩 ALTER（LONGTEXT → TINYTEXT）",
+   "subject": "表 rf9(v LONGTEXT, KEY(v(768))) ROW_FORMAT=REDUNDANT、sh_l",
+   "preconditions": [
+    "InnoDB REDUNDANT 行格式；默认严格模式"
+   ],
+   "setup": [
+    "CREATE TABLE rf9(v LONGTEXT, KEY(v(768))) ENGINE=InnoDB ROW_FORMAT=REDUNDANT",
+    "CREATE TABLE sh_l(v LONGTEXT)"
+   ],
+   "action": "ALTER TABLE sh_l MODIFY v TINYTEXT",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "LONGTEXT 上 KEY(v(768)) REDUNDANT",
+     "kind": "负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "向 sh_l 写 300 字符后 ALTER 为 TINYTEXT",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "LONGTEXT 的 KEY(v(768)) 在 REDUNDANT 下报 1071 max 767（utf8mb4 下按字符数计）",
+    "LONGTEXT 存 300 字符后收缩为 TINYTEXT 在严格模式报 1406"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/string-deep.json",
+     "seq": [
+      46,
+      47,
+      66,
+      67,
+      68
+     ],
+     "proves": "seq 46-47 LONGTEXT KEY(v(768)) REDUNDANT 报 1071 max 767；seq 66-68 建 LONGTEXT 表存 300 字符后 ALTER 为 TINYTEXT 报 1406"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-LONGTEXT#B4",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "LONGTEXT",
+    "CHARACTER SET / COLLATE"
+   ],
+   "boundary": [
+    "CHARACTER_MAXIMUM_LENGTH=4294967295"
+   ],
+   "abnormal": [
+    "LONGTEXT(10)",
+    "CHARACTER SET binary",
+    "无前缀索引",
+    "字面量默认值"
+   ],
+   "note": "不接受 (M)"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "'c'",
+    "''",
+    "NULL",
+    "2MB 值",
+    "16777216 字节"
+   ],
+   "boundary": [
+    "16777216 字节（刚好超过 MEDIUMTEXT）"
+   ],
+   "abnormal": [
+    "超 max_allowed_packet 的值"
+   ],
+   "note": "实际上限受包大小与内存限制"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "CHAR_LENGTH",
+    "OCTET_LENGTH",
+    "MD5",
+    "IS NULL"
+   ],
+   "boundary": [
+    "16MB 值的 MD5"
+   ],
+   "abnormal": [
+    "把 GB 级原文整列读出"
+   ],
+   "note": "禁止整列读回大值"
+  },
+  {
+   "axis": "语境",
+   "normal": [
+    "严格模式",
+    "前缀索引",
+    "表达式默认值"
+   ],
+   "boundary": [
+    "max_allowed_packet 全局与会话",
+    "FULLTEXT 索引"
+   ],
+   "abnormal": [
+    "DEFAULT(col)",
+    "MEMORY 引擎"
+   ],
+   "note": "会话 max_allowed_packet 只读"
+  }
+ ],
+ "combinable": [
+  "可与 CHARACTER SET/COLLATE/BINARY 属性组合",
+  "可与前缀索引、FULLTEXT 索引、CHECK、生成列、分区键组合",
+  "可与 TEXT/MEDIUMTEXT 互相 ALTER"
+ ],
+ "exclusive": [
+  "LONGTEXT 不接受 (M)，与 TEXT[(M)] 写法不同",
+  "4GB 是类型上限，不是常见连接能传输的上限"
+ ],
+ "version_limits": [
+  "8.0.22：LONGTEXT 上限 4294967295 字节，4 字节长度前缀；实际受 max_allowed_packet 与内存限制",
+  "8.0.13 起可用表达式默认值",
+  "8.0.17 起 BINARY 属性弃用但可用（1287 警告）",
+  "ASCII / UNICODE 列属性弃用（8.0.28 起）：8.0.22 仍可用，本轮未实测"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S1/text-family.json",
+   "work/evidence/S1/blob-text-extra.json",
+   "work/evidence/A/string-deep.json"
+  ],
+  "notes": "已实测：元数据、16777216 字节写入、LONGTEXT(10) 报 1064；max_allowed_packet 会话/全局分离现象（记 observed，以 LONGBLOB 列为载体）。索引与默认值分支以同族 TEXT 列实测类推。手册与实测分歧：13.3.4 的“不能有 DEFAULT”与 13.6 冲突，实测以后者为准。1153 超包场景未能构造。 深化：新增 string-deep：LONGTEXT 的 768 字符前缀越限与收缩 ALTER。"
+ },
+ "omissions": [
+  "未测：1153 超包错误（工具无法新建连接）、4GB 级值、LONGTEXT 声明下的正向前缀索引与默认值、OUTFILE、分区键"
+ ],
+ "next": [
+  "补测 LONGTEXT 声明下的正向前缀索引（767 字节）与默认值",
+  "补测分区键与 OUTFILE"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：13.6、13.7、10.3.5、15.1.15、15.1.20.7、7.1.8、12.3.5、28.3.6、14.9。 深化：新增 LONGTEXT 分支与 string-deep 证据。",
+ "card": {
+  "form": "LONGTEXT [CHARACTER SET cs] [COLLATE co]",
+  "aliases": "-",
+  "axes": "声明=LONGTEXT|CHARACTER SET utf8mb4|CHARACTER SET binary|LONGTEXT(10)；输入=空串|NULL|2MB值|16777216字节|超包值；读回=CHAR_LENGTH|OCTET_LENGTH|MD5|IS NULL；语境=严格模式|max_allowed_packet全局|max_allowed_packet会话|前缀索引|表达式默认值",
+  "variants": "写入 16777216 字节与 2MB 值观察是否成功并用 OCTET_LENGTH/MD5 读回；把声明换成 LONGTEXT(10) 观察 1064；把全局 max_allowed_packet 改到 1MB 后观察会话值与写入是否受影响；把索引写成无前缀与有前缀对照 1170；在 REDUNDANT 表上给 LONGTEXT 建 768 字符前缀索引；把 300 字符 LONGTEXT 收缩为 TINYTEXT",
+  "check": "核对 COLUMN_TYPE/CHARACTER_SET_NAME/COLLATION_NAME/CHARACTER_MAXIMUM_LENGTH、CHAR_LENGTH 与 OCTET_LENGTH、MD5、@@global 与 @@session max_allowed_packet、警告与错误码（1064/1170/1101/3773/1153/1163）",
+  "limits": "类型上限 4294967295 字节，实际受 max_allowed_packet 与内存限制；不接受 (M)；索引必须给前缀且按字符计；字面量默认值被拒；会话 max_allowed_packet 只读；LONGTEXT 在 utf8mb4 下的索引前缀按字符数计（768 字符已超 REDUNDANT 的 767 字节上限并报 1071）；收缩为 TINYTEXT 严格模式 1406"
+ }
+}

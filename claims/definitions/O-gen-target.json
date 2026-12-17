@@ -1,0 +1,94 @@
+{
+  "package": "O-gen-target",
+  "claims": [
+    {
+      "claim_id": "clm.O-gen-target.types-and-storage",
+      "statement": "源列 VARBINARY(4) 的生成列 g 在 BINARY(4) 与 VARBINARY(4) 两种结果类型、VIRTUAL/STORED/省略三种存储方式下均可建表并写入；输入 'A'、空串与 NULL 时，回读的 HEX(b)、HEX(g)、OCTET_LENGTH(b)、OCTET_LENGTH(g) 符合结果类型的补齐规则（BINARY(4) 右补 0x00 至 4 字节，VARBINARY(4) 按原字节），NULL 输入时四项均为 NULL。",
+      "conditions": {
+        "source_column": "b VARBINARY(4)",
+        "expression": "(b)",
+        "inputs": "'A'、''、NULL",
+        "result_types": "BINARY(4) / VARBINARY(4)",
+        "storage": "VIRTUAL / STORED / 省略",
+        "table": "InnoDB ROW_FORMAT=DYNAMIC",
+        "sql_mode": "实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "预期由结果类型独立推出：BINARY(4) 右补 0x00 至 4 字节，VARBINARY(4) 按原字节，NULL 传播为 NULL（计划 step.basis 记为手册 create-table-generated-columns）。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_ids": [
+              "scn.O-gen-target.target-binary-4",
+              "scn.O-gen-target.target-varbinary-4"
+            ]
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "GENERATED ALWAYS AS (b)",
+              "actual_errno": 0
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t(b) VALUES",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(b), HEX(g), OCTET_LENGTH(b), OCTET_LENGTH(g) FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "18 个用例（2 结果类型 × 3 存储方式 × 3 输入）：s01 建表、s02 写入均 errno=0；s03 的 rows 判据断言 HEX 与字节数（BINARY(4)：'A'→41/41000000/1/4、''→''/00000000/0/4；VARBINARY(4)：'A'→41/41/1/1、''→''/''/0/0；NULL→四项均 null）。"
+        }
+      ]
+    },
+    {
+      "claim_id": "clm.O-gen-target.omitted-is-virtual",
+      "statement": "省略存储词时，建表被接受，且 information_schema.COLUMNS 中该生成列的 EXTRA 为 VIRTUAL GENERATED（默认 VIRTUAL）。",
+      "conditions": {
+        "storage": "省略",
+        "g_decl": "g BINARY(4) / VARBINARY(4) GENERATED ALWAYS AS (b)",
+        "table": "InnoDB ROW_FORMAT=DYNAMIC"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "declaration",
+      "criterion_note": "手册规定省略存储方式时默认为 VIRTUAL；s04 的 rows 判据断言 EXTRA='VIRTUAL GENERATED'。仅覆盖声明与元数据，不推断写入或读取行为。",
+      "evidence": [
+        {
+          "select": {
+            "factors": {
+              "fac.O-gen-target.storage": "lvl.O-gen-target.storage.omitted"
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "GENERATED ALWAYS AS (b)) ENGINE=InnoDB",
+              "actual_errno": 0
+            },
+            {
+              "step": "s04",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT EXTRA FROM information_schema.COLUMNS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "6 个省略存储词的用例（2 结果类型 × 3 输入）：s01 建表 errno=0，s04 的 EXTRA rows 判据为 VIRTUAL GENERATED。"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,310 @@
+{
+  "task_id": "E-V03",
+  "wave": "B",
+  "status": "done",
+  "target": "8.0.22",
+  "dependencies": [
+    "T-VARBINARY"
+  ],
+  "sources": [
+    "phase2-work/b01r2/logs/preserved.json",
+    "phase2-work/b01r2/logs/command-results.json",
+    "phase2-work/b01r2/logs/inspect-b01r2.json",
+    "phase2-work/b01r2/logs/clean-artifacts/output__p2__b01-checks.json",
+    "phase2-work/b01r2/logs/clean-artifacts/output__p2__b01-negative.json",
+    "phase2-work/b01r2/logs/clean-artifacts/output__p2__reverse-validation.json",
+    "phase2-work/b01r2/logs/clean-artifacts/output__p2__audit.json",
+    "phase2-work/b01r2/logs/clean-artifacts/output__p2__binding-checks.json",
+    "phase2-work/candidate-b01r2/sprint8022/phase2/records.jsonl",
+    "phase2-work/candidate-b01r2/sprint8022/phase2/fact-bindings.json",
+    "phase2-work/candidate-b01r2/sprint8022/phase2/e-reviews.json",
+    "phase2-work/candidate-b01r2/sprint8022/output/r4/binary-varbinary-factors.tsv",
+    "phase2-work/candidate-b01r2/sprint8022/work/evidence/A/varbinary.json",
+    "phase2-work/candidate-b01r2/sprint8022/work/evidence/A/varbinary.json",
+    "phase2-work/candidate-b01r2/sprint8022/work/evidence/A/varbinary.json",
+    "phase2-work/candidate-b01r2/sprint8022/work/evidence/A/varbinary.json",
+    "claims/8022/T-type-varbinary.json"
+  ],
+  "changes": [
+    "B01R2 小修：深库写大写 A 前已有一行空串，写 A 被拒后 COUNT 为 1；保留与 R6 混合写入/小写 a 的区别。"
+  ],
+  "evidence": {
+    "record_id": "P2-E-V03",
+    "factor_id": "V03",
+    "old_level": "observed",
+    "verdict": "observed",
+    "citable": false,
+    "r6_factor": {
+      "factor_id": "V03",
+      "type": "VARBINARY",
+      "fact_citation": "observed",
+      "factor": "长度声明：VARBINARY(0)",
+      "fact": "VARBINARY(0) 可存 X'' 与 NULL；写 'a' 报 1406 Data too long",
+      "conditions": "默认严格模式；最后一条为负例",
+      "candidate_sql": "CREATE TABLE vz(a VARBINARY(0)) ENGINE=InnoDB; INSERT INTO vz VALUES (X''),(NULL); SELECT HEX(a),OCTET_LENGTH(a),a IS NULL FROM vz; INSERT INTO vz VALUES ('a');",
+      "observed_result": "X'' 与 NULL 均可存（HEX ''/NULL、OCTET_LENGTH 0）；写 'a' errno 1406",
+      "measured": "实测",
+      "gap": "无；旧运行无显式判据。",
+      "basis": "仅 A/varbinary.json 观察。",
+      "branch_ids": "13-VARBINARY#B2",
+      "observation_refs": "work/evidence/A/varbinary.json#5;work/evidence/A/varbinary.json#17;work/evidence/A/varbinary.json#18;work/evidence/A/varbinary.json#19",
+      "criteria_refs": "无"
+    },
+    "findings": [
+      {
+        "item": "VARBINARY(0) DDL",
+        "scope": "r6_condition",
+        "observation_refs": [
+          "work/evidence/A/varbinary.json#5"
+        ],
+        "verdict": "observed",
+        "match_type": "related",
+        "claim_ids": [
+          "clm.T-type-varbinary.deep-len-m0-empty-and-overlong"
+        ],
+        "fact_ids": [],
+        "r6_condition": "CREATE TABLE vz(a VARBINARY(0)) ENGINE=InnoDB；表名 vz、列名 a、未显式 ROW_FORMAT。",
+        "deep_condition": "CREATE TABLE t (b VARBINARY(0)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC。",
+        "note": "同为 VARBINARY(0) 声明，但表名/列名与显式 ROW_FORMAT 不同；保留相关/观察。"
+      },
+      {
+        "item": "empty X'' in mixed insert",
+        "scope": "r6_condition",
+        "observation_refs": [
+          "work/evidence/A/varbinary.json#17",
+          "work/evidence/A/varbinary.json#19"
+        ],
+        "verdict": "observed",
+        "match_type": "related",
+        "claim_ids": [
+          "clm.T-type-varbinary.deep-len-m0-empty-and-overlong"
+        ],
+        "fact_ids": [],
+        "r6_condition": "INSERT INTO vz VALUES (X''),(NULL) 混合写；读回两行：X'' 与 SQL NULL。",
+        "deep_condition": "空表单条 INSERT INTO t VALUES ('')；读回一行 X''。",
+        "note": "R6 混合写+两行 vs 深库单行空串；条件不同，保留相关/观察。"
+      },
+      {
+        "item": "NULL row in mixed insert",
+        "scope": "r6_condition",
+        "observation_refs": [
+          "work/evidence/A/varbinary.json#17",
+          "work/evidence/A/varbinary.json#19"
+        ],
+        "verdict": "observed",
+        "match_type": "none",
+        "claim_ids": [],
+        "fact_ids": [],
+        "r6_condition": "INSERT INTO vz VALUES (X''),(NULL)；读回 NULL 行。",
+        "deep_condition": "所选深库 claim 未包含 NULL 行。",
+        "note": "无同条件深库依据；保留观察。"
+      },
+      {
+        "item": "overlong lowercase a rejected 1406",
+        "scope": "r6_condition",
+        "observation_refs": [
+          "work/evidence/A/varbinary.json#18"
+        ],
+        "verdict": "observed",
+        "match_type": "related",
+        "claim_ids": [
+          "clm.T-type-varbinary.deep-len-m0-empty-and-overlong"
+        ],
+        "fact_ids": [],
+        "r6_condition": "INSERT INTO vz VALUES ('a')，字节 0x61，严格模式报 1406；表内保留前两行。",
+        "deep_condition": "深库先 INSERT INTO t VALUES ('') 并读回空串（s03/s04）；再 INSERT INTO t VALUES ('A')（0x41）报 data_too_long（s05）；s06 COUNT(*)=1（已有一行空串，写 A 被拒后仍为 1）。",
+        "note": "小写 a(61) vs 大写 A(41)、前置行不同；深库写 A 前已有一行空串，写 A 被拒后 COUNT 为 1；保留相关/观察。"
+      }
+    ],
+    "retained_observed": [
+      "VARBINARY(0) DDL",
+      "empty X'' in mixed insert",
+      "NULL row in mixed insert",
+      "overlong lowercase a rejected 1406"
+    ],
+    "citable_claim_ids": [],
+    "citable_fact_ids": [],
+    "related_claim_ids": [
+      "clm.T-type-varbinary.deep-len-m0-empty-and-overlong"
+    ],
+    "citable_claims": [],
+    "related_claims": [
+      {
+        "claim_id": "clm.T-type-varbinary.deep-len-m0-empty-and-overlong",
+        "status": "verified",
+        "statement": "VARBINARY(0) 接受空串（HEX 为空、OCTET_LENGTH 0、非 NULL），严格模式写入 'A' 被拒，表内仍为 1 行。"
+      }
+    ],
+    "citable_facts": [],
+    "e_review_binding": {
+      "record_id": "P2-E-V03",
+      "factor_id": "V03",
+      "old_level": "observed",
+      "overall_verdict": "observed",
+      "observation_refs": [
+        "work/evidence/A/varbinary.json#5",
+        "work/evidence/A/varbinary.json#17",
+        "work/evidence/A/varbinary.json#18",
+        "work/evidence/A/varbinary.json#19"
+      ],
+      "items": [
+        {
+          "item": "VARBINARY(0) DDL",
+          "scope": "r6_condition",
+          "observation_refs": [
+            "work/evidence/A/varbinary.json#5"
+          ],
+          "verdict": "observed",
+          "match_type": "related",
+          "claim_ids": [
+            "clm.T-type-varbinary.deep-len-m0-empty-and-overlong"
+          ],
+          "fact_ids": [],
+          "r6_condition": "CREATE TABLE vz(a VARBINARY(0)) ENGINE=InnoDB；表名 vz、列名 a、未显式 ROW_FORMAT。",
+          "deep_condition": "CREATE TABLE t (b VARBINARY(0)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC。",
+          "note": "同为 VARBINARY(0) 声明，但表名/列名与显式 ROW_FORMAT 不同；保留相关/观察。"
+        },
+        {
+          "item": "empty X'' in mixed insert",
+          "scope": "r6_condition",
+          "observation_refs": [
+            "work/evidence/A/varbinary.json#17",
+            "work/evidence/A/varbinary.json#19"
+          ],
+          "verdict": "observed",
+          "match_type": "related",
+          "claim_ids": [
+            "clm.T-type-varbinary.deep-len-m0-empty-and-overlong"
+          ],
+          "fact_ids": [],
+          "r6_condition": "INSERT INTO vz VALUES (X''),(NULL) 混合写；读回两行：X'' 与 SQL NULL。",
+          "deep_condition": "空表单条 INSERT INTO t VALUES ('')；读回一行 X''。",
+          "note": "R6 混合写+两行 vs 深库单行空串；条件不同，保留相关/观察。"
+        },
+        {
+          "item": "NULL row in mixed insert",
+          "scope": "r6_condition",
+          "observation_refs": [
+            "work/evidence/A/varbinary.json#17",
+            "work/evidence/A/varbinary.json#19"
+          ],
+          "verdict": "observed",
+          "match_type": "none",
+          "claim_ids": [],
+          "fact_ids": [],
+          "r6_condition": "INSERT INTO vz VALUES (X''),(NULL)；读回 NULL 行。",
+          "deep_condition": "所选深库 claim 未包含 NULL 行。",
+          "note": "无同条件深库依据；保留观察。"
+        },
+        {
+          "item": "overlong lowercase a rejected 1406",
+          "scope": "r6_condition",
+          "observation_refs": [
+            "work/evidence/A/varbinary.json#18"
+          ],
+          "verdict": "observed",
+          "match_type": "related",
+          "claim_ids": [
+            "clm.T-type-varbinary.deep-len-m0-empty-and-overlong"
+          ],
+          "fact_ids": [],
+          "r6_condition": "INSERT INTO vz VALUES ('a')，字节 0x61，严格模式报 1406；表内保留前两行。",
+          "deep_condition": "深库先 INSERT INTO t VALUES ('') 并读回空串（s03/s04）；再 INSERT INTO t VALUES ('A')（0x41）报 data_too_long（s05）；s06 COUNT(*)=1（已有一行空串，写 A 被拒后仍为 1）。",
+          "note": "小写 a(61) vs 大写 A(41)、前置行不同；深库写 A 前已有一行空串，写 A 被拒后 COUNT 为 1；保留相关/观察。"
+        }
+      ],
+      "retained_observed": [
+        "VARBINARY(0) DDL",
+        "empty X'' in mixed insert",
+        "NULL row in mixed insert",
+        "overlong lowercase a rejected 1406"
+      ],
+      "citable_claim_ids": [],
+      "citable_fact_ids": [],
+      "related_claim_ids": [
+        "clm.T-type-varbinary.deep-len-m0-empty-and-overlong"
+      ]
+    },
+    "b01_check": {
+      "record": "P2-E-V03",
+      "old_level": "observed",
+      "verdict": "observed",
+      "citable_claims": 0,
+      "citable_facts": 0,
+      "related_claims": 1,
+      "observed_items": 4
+    },
+    "findings_summary": {
+      "total": 26,
+      "citable": 5,
+      "observed": 21
+    },
+    "gaps": [
+      "旧 R6 等级 observed 保留；未匹配同条件判据的项不升级。",
+      "VARBINARY(0) DDL: 同为 VARBINARY(0) 声明，但表名/列名与显式 ROW_FORMAT 不同；保留相关/观察。",
+      "empty X'' in mixed insert: R6 混合写+两行 vs 深库单行空串；条件不同，保留相关/观察。",
+      "NULL row in mixed insert: 无同条件深库依据；保留观察。",
+      "overlong lowercase a rejected 1406: 小写 a(61) vs 大写 A(41)、前置行不同；深库写 A 前已有一行空串，写 A 被拒后 COUNT 为 1；保留相关/观察。"
+    ]
+  },
+  "acceptance": {
+    "findings": 4,
+    "citable_items": 0,
+    "observed_items": 4,
+    "old_level_observed": true,
+    "same_condition_claims": 0,
+    "same_condition_p2_facts": 0,
+    "related_claims": 1
+  },
+  "verification": [
+    {
+      "id": "clean.lookup.E-V03",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B lookup.py E-V03 --proof",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"mysql\": \"8.0.22\", \"rule\": \"候选值与变化方向未逐项验证。基础样例 sample_steps 与深化证据 evidence 分开；evidence 只支持对应 SQL 在记录条件下的结果；未命中不代表不支持。字符集/排序规则按名查询来自实际 8.0.22 构建库存与 R5 逐字符集实测。\", \"count\": 1, \"offset\": 0, \"next\": null, \"excluded\": [], \"items\": [{\"id\": \"P2-E-V03\", \"name\": \"E-V03\", \"category\": \"观察复核\", \"aliases\": [\"E-V03"
+    },
+    {
+      "id": "clean.p2_b01_checks",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_b01_checks.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"status\": \"PASS\", \"types\": 9, \"e_reviews\": 17, \"findings\": {\"total\": 26, \"citable\": 5, \"observed\": 21}, \"comparisons\": {\"comparisons\": 46, \"refs\": 60, \"unique_refs\": 36}, \"x06_runs\": {\"a\": \"probe-20261216T134759Z-d10878\", \"b\": \"probe-20261216T134807Z-c7f464\"}, \"q09\": \"P2-Q09\", \"new_cards\": 27, \"cla"
+    },
+    {
+      "id": "clean.p2_b01_negative",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_b01_negative.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "PASS: 15/15 B01R2 injections rejected"
+    },
+    {
+      "id": "clean.check_links",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B '/Users/yuyu/Documents/ChatGPT/sql因子/reviews/phase2-8022/B01R1/check_links.py'",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "}"
+    },
+    {
+      "id": "clean.p2_reverse_validation",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_reverse_validation.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"checked_steps\": 27443, \"branch_ref_mismatch_steps\": 0, \"factor_ref_mismatch_steps\": 0, \"binding_manifest_mismatches\": 0, \"missing_branch_steps\": 0, \"p2_records_checked\": 40, \"p2_record_errors\": 0, \"p2_claims_checked\": 87, \"p2_claim_errors\": 0, \"p2_binding_coverage_errors\": 0, \"p2_evidence_pairs\": "
+    },
+    {
+      "id": "clean.r6_audit",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/r6_audit.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"branches\": 1646, \"citation\": {\"observed\": 777, \"behavior\": 669, \"candidate\": 119, \"restricted\": 12, \"pending\": 69}, \"status\": {\"verified\": 1476, \"observed\": 51, \"candidate\": 119}, \"runs\": 636, \"steps\": 27443, \"registries\": {\"r1\": 108, \"r2\": 50, \"r3\": 26, \"r4\": 31, \"r5\": 2}, \"baseline_files\": 419, "
+    }
+  ],
+  "untested_reasons": [
+    "旧 R6 等级 observed 保留；未匹配同条件判据的项不升级。",
+    "VARBINARY(0) DDL: 同为 VARBINARY(0) 声明，但表名/列名与显式 ROW_FORMAT 不同；保留相关/观察。",
+    "empty X'' in mixed insert: R6 混合写+两行 vs 深库单行空串；条件不同，保留相关/观察。",
+    "NULL row in mixed insert: 无同条件深库依据；保留观察。",
+    "overlong lowercase a rejected 1406: 小写 a(61) vs 大写 A(41)、前置行不同；深库写 A 前已有一行空串，写 A 被拒后 COUNT 为 1；保留相关/观察。"
+  ]
+}

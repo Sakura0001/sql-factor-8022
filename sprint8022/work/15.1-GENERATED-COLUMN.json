@@ -1,0 +1,1285 @@
+{
+ "id": "15.1-GENERATED-COLUMN",
+ "name": "GENERATED COLUMN",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 4,
+ "manual": [
+  {
+   "section": "15.1.20.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-table-generated-columns.html",
+   "topic": "生成列语法 col_name data_type [GENERATED ALWAYS] AS (expr) [VIRTUAL|STORED] [NOT NULL|NULL] [UNIQUE [KEY]] [[PRIMARY] KEY] [COMMENT 'string']；VIRTUAL 不存储、读行时计算，STORED 在插入或更新时计算并存储，默认 VIRTUAL，可混用；表达式规则（字面量、确定性内建函数、运算符可用；存储函数与可加载函数、参数、变量、子查询禁用；NOW()/CONNECTION_ID()/CURRENT_USER() 等非确定性函数禁用）；可引用定义在前的其他生成列，可引用任意基列（无论定义先后）；生成列不能用 AUTO_INCREMENT，也不能以 AUTO_INCREMENT 列为基列；表达式求值导致截断或函数输入非法时 CREATE TABLE 报错；类型不同则按常规规则隐式转换；TIMESTAMP 生成列忽略 explicit_defaults_for_timestamp，8.0.22 起若声明 NOT NULL 则插入 NULL 明确报 ER_BAD_NULL_ERROR；LIKE 保留生成列信息，SELECT 不保留；可按生成列分区；外键不能引用虚拟生成列，存储生成列及其基列上的引用动作受限；触发器不能用 NEW/OLD 引用生成列；INSERT/REPLACE/UPDATE 显式写生成列时只允许 DEFAULT；视图中的生成列被视为可更新但只能赋 DEFAULT"
+  },
+  {
+   "section": "15.1.20.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-table-secondary-indexes.html",
+   "topic": "InnoDB 支持在虚拟生成列上建二级索引（虚拟索引），可与普通列或存储生成列组合，可为 UNIQUE；索引记录中物化生成列值；覆盖索引可直接取物化值；虚拟列索引值做 MVCC 日志，长度受行格式键长限制（COMPACT/REDUNDANT 767 字节，DYNAMIC/COMPRESSED 3072 字节）；增删虚拟列索引是原地操作；用生成列为 JSON 列提供索引的示例"
+  }
+ ],
+ "syntax": "col_name data_type [GENERATED ALWAYS] AS (expr) [VIRTUAL | STORED] [NOT NULL | NULL] [UNIQUE [KEY]] [[PRIMARY] KEY] [COMMENT 'string']",
+ "optional_items": [
+  {
+   "item": "GENERATED ALWAYS",
+   "meaning": "显式声明为生成列，可省略",
+   "range": "可选",
+   "version": "8.0.22",
+   "source": "15.1.20.8"
+  },
+  {
+   "item": "AS (expr)",
+   "meaning": "生成表达式，必须加括号",
+   "range": "必填",
+   "version": "8.0.22",
+   "source": "15.1.20.8"
+  },
+  {
+   "item": "VIRTUAL | STORED",
+   "meaning": "存储方式；省略为 VIRTUAL",
+   "range": "二选一或省略",
+   "version": "8.0.22",
+   "source": "15.1.20.8"
+  },
+  {
+   "item": "NOT NULL | NULL",
+   "meaning": "可空性",
+   "range": "二选一或省略",
+   "version": "8.0.22",
+   "source": "15.1.20.8"
+  },
+  {
+   "item": "UNIQUE [KEY] / [PRIMARY] KEY",
+   "meaning": "生成列上的唯一/主键；虚拟生成列不能做主键",
+   "range": "可选",
+   "version": "8.0.22",
+   "source": "15.1.20.8"
+  },
+  {
+   "item": "COMMENT 'string'",
+   "meaning": "列注释",
+   "range": "最长 1024 字符",
+   "version": "8.0.22",
+   "source": "15.1.20.8"
+  }
+ ],
+ "branches": [
+  {
+   "form": "col INT AS (expr)（最小形式，默认 VIRTUAL）",
+   "subject": "表 d.t1 的生成列 c",
+   "preconditions": [
+    "InnoDB",
+    "记录 @@sql_mode 与 @@explicit_defaults_for_timestamp"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE TABLE t1(a INT, b INT, c INT AS (a+b))",
+   "variations": [
+    {
+     "axis": "存储",
+     "replace": "GENERATED ALWAYS ... STORED 与 VIRTUAL 并存",
+     "kind": "单因素"
+    },
+    {
+     "axis": "写入",
+     "replace": "只写基列 / 显式写生成列 / 写 DEFAULT",
+     "kind": "单因素 + 负例（3105）"
+    },
+    {
+     "axis": "更新",
+     "replace": "更新基列 / 更新生成列 / 更新为 DEFAULT",
+     "kind": "单因素 + 负例（3105）"
+    }
+   ],
+   "observe": [
+    "COLUMNS 的 EXTRA 与 GENERATION_EXPRESSION",
+    "SHOW CREATE TABLE 的生成列写法",
+    "插入与更新后生成列的计算值",
+    "显式赋值与更新生成列的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/generated-column.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "省略存储方式时 EXTRA=VIRTUAL GENERATED、表达式为 (`a` + `b`)；STORED 与 VIRTUAL 可在同一表并存并分别落 STORED GENERATED / VIRTUAL GENERATED；插入与更新基列后生成列重新计算；显式写生成列或更新生成列报 3105，写 DEFAULT 可以"
+    },
+    {
+     "run": "work/evidence/R2/readback/generated.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "R2 读回复测：生成列元数据、计算值与显式写入/更新限制"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-GENERATED-COLUMN#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "默认生成列 c 的 COLUMNS 元数据为 EXTRA=VIRTUAL GENERATED、GENERATION_EXPRESSION=(`a` + `b`)",
+     "插入基列后读回计算值 [[1,2,3],[3,4,7]]，更新基列 a=10 后读回 [[10,2,12]]",
+     "显式写入/更新生成列报 3105；写 DEFAULT 成功"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/readback/generated.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R2/readback/generated.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/readback/generated.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/readback/generated.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/readback/generated.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/readback/generated.json",
+      "seq": 13
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/readback/generated.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R2/readback/generated.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/readback/generated.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/readback/generated.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/readback/generated.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/readback/generated.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/readback/generated.json",
+      "seq": 14
+     }
+    ],
+    "basis": "R2/readback/generated.json#3 创建目标 t1；#4 读 t1 COLUMNS 显式元数据；#5 插入基列后 #6 读 a,b,c 显式计算值；#10/#12 显式 3105，#11 写 DEFAULT 显式 0，#13 更新基列、#14 读回显式 [[10,2,12]]。旧 #14 读的是 t2，不能证明目标 t1，已不作为本分支判据。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "表达式引用：其他生成列、基列、AUTO_INCREMENT",
+   "subject": "t3 / t4 / t5 / t6 / t7",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE TABLE t3(a INT, g1 INT AS (a+1) VIRTUAL, g2 INT AS (g1*2) STORED)",
+   "variations": [
+    {
+     "axis": "引用",
+     "replace": "引用定义在后的生成列",
+     "kind": "负例（3107）"
+    },
+    {
+     "axis": "引用",
+     "replace": "引用定义在后的基列",
+     "kind": "单因素（允许）"
+    },
+    {
+     "axis": "自增",
+     "replace": "生成列带 AUTO_INCREMENT",
+     "kind": "负例（1221）"
+    },
+    {
+     "axis": "自增",
+     "replace": "以 AUTO_INCREMENT 列为基列",
+     "kind": "负例（3109）"
+    }
+   ],
+   "observe": [
+    "生成列之间的引用顺序限制",
+    "基列定义顺序是否影响",
+    "AUTO_INCREMENT 相关的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/generated-column.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "生成列可引用定义在前的其他生成列；引用定义在后的生成列报 3107；引用定义在后的基列被允许；生成列带 AUTO_INCREMENT 报 1221；以 AUTO_INCREMENT 列为基列报 3109"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：生成列可引用定义在前的其他生成列；引用定义在后的生成列报 3107；引用定义在后的基列被允许；生成列带 AUTO_INCREMENT 报 1221；以 AUTO_INCREMENT 列为基列报 3109"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-GENERATED-COLUMN#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/generated-column.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+      "seq": 20
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+      "seq": 20
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "表达式引用：其他生成列、基列、AUTO_INCREMENT；动作：CREATE TABLE t3(a INT, g1 INT AS (a+1) VIRTUAL, g2 INT AS (g1*2) STORED)"
+    ]
+   }
+  },
+  {
+   "form": "表达式限制：非确定性函数、子查询、变量、存储函数",
+   "subject": "t8..t12 / t23",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1",
+    "CREATE FUNCTION f_gen() RETURNS INT DETERMINISTIC RETURN 1"
+   ],
+   "action": "CREATE TABLE t8(a INT, g DATETIME AS (NOW()) VIRTUAL)",
+   "variations": [
+    {
+     "axis": "函数",
+     "replace": "CONNECTION_ID()",
+     "kind": "负例（3763）"
+    },
+    {
+     "axis": "表达式",
+     "replace": "子查询",
+     "kind": "负例（3102）"
+    },
+    {
+     "axis": "表达式",
+     "replace": "用户变量",
+     "kind": "负例（3772）"
+    },
+    {
+     "axis": "表达式",
+     "replace": "存储函数",
+     "kind": "负例（3763）"
+    },
+    {
+     "axis": "类型",
+     "replace": "TIMESTAMP 生成列",
+     "kind": "负例（3763）"
+    }
+   ],
+   "observe": [
+    "各分支的 errno 与消息"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/generated-column.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      55
+     ],
+     "proves": "NOW()、CONNECTION_ID()、存储函数都报 3763；子查询报 3102；用户变量报 3772；TIMESTAMP 生成列用 NOW() 同样报 3763"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      55
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：NOW()、CONNECTION_ID()、存储函数都报 3763；子查询报 3102；用户变量报 3772；TIMESTAMP 生成列用 NOW() 同样报 3763"
+    }
+   ],
+   "unknown": [
+    "可加载函数未测",
+    "表达式求值导致截断或函数输入非法时的 CREATE TABLE 报错未单独构造"
+   ],
+   "branch_id": "15.1-GENERATED-COLUMN#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/generated-column.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+      "seq": 27
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+      "seq": 27
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "表达式限制：非确定性函数、子查询、变量、存储函数；动作：CREATE TABLE t8(a INT, g DATETIME AS (NOW()) VIRTUAL)"
+    ]
+   }
+  },
+  {
+   "form": "列属性：NOT NULL、UNIQUE、PRIMARY KEY、COMMENT",
+   "subject": "t13 / t14 / t15 / t16 / t24",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE TABLE t13(a INT, g INT AS (a+1) VIRTUAL NOT NULL, s INT AS (a+1) STORED NOT NULL)",
+   "variations": [
+    {
+     "axis": "可空性",
+     "replace": "向 NOT NULL 生成列的基列写 NULL",
+     "kind": "负例（1048）"
+    },
+    {
+     "axis": "唯一",
+     "replace": "VIRTUAL 与 STORED 上的 UNIQUE KEY",
+     "kind": "单因素 + 负例（1062）"
+    },
+    {
+     "axis": "主键",
+     "replace": "VIRTUAL 主键与 STORED 主键",
+     "kind": "负例（3106）与单因素"
+    },
+    {
+     "axis": "注释",
+     "replace": "COMMENT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "NOT NULL 生成列的写入检查",
+    "唯一约束在虚拟与存储列上的行为",
+    "虚拟列能否做主键",
+    "注释是否落 COLUMN_COMMENT"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/generated-column.json",
+     "seq": [
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      56,
+      57
+     ],
+     "proves": "NOT NULL 生成列在基列为 NULL 时报 1048；虚拟与存储列上的 UNIQUE 都生效（重复报 1062）；虚拟列做主键报 3106，存储列可做主键；注释落 COLUMN_COMMENT"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+     "seq": [
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      56,
+      57
+     ],
+     "proves": "R1 独立隔离实例自包含复测：对旧证据同序号步骤设置显式 expect_errno/expect_rows 并全部匹配；原判据：NOT NULL 生成列写 NULL 报 1048；虚拟/存储列上的 UNIQUE 重复报 1062；虚拟列做主键报 3106、存储列可做主键；COLUMN_COMMENT 落 information_schema.COLUMNS"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-GENERATED-COLUMN#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CREATE TABLE t13 定义 VIRTUAL/STORED NOT NULL 生成列成功（expect_errno=0）",
+     "NOT NULL 生成列在基列写 NULL 时 INSERT 报 1048",
+     "虚拟/存储生成列上的 UNIQUE 约束对重复值报 1062",
+     "虚拟生成列做 PRIMARY KEY 报 3106；存储生成列可做 PRIMARY KEY 并插入成功",
+     "生成列 COMMENT 落 information_schema.COLUMNS（显式期望行匹配）"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+      "seq": 33
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+      "seq": 33
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+      "seq": 34
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+      "seq": 37
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+      "seq": 38
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+      "seq": 39
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+      "seq": 40
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+      "seq": 57
+     }
+    ],
+    "basis": "R1 隔离实例复测 repl-generated-column 对目标 DDL（第 33 步 expect_errno=0）与其负例/元数据步骤设置显式 expect_errno/expect_rows，全部匹配；34/37/38/39/40 证明 NOT NULL、UNIQUE、PK 行为，57 用显式期望行证明 COMMENT 落库。",
+    "reviewed": "r2-highfreq-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "生成列上的索引与 JSON 索引",
+   "subject": "t17 / t18 / t19 / t20 / t21",
+   "preconditions": [
+    "同 B1",
+    "InnoDB 支持虚拟列二级索引"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE TABLE t17(a INT, g INT AS (a+1) VIRTUAL, INDEX idx_g (g))",
+   "variations": [
+    {
+     "axis": "索引",
+     "replace": "STORED 列上的索引",
+     "kind": "单因素"
+    },
+    {
+     "axis": "索引",
+     "replace": "FULLTEXT 在虚拟生成列上",
+     "kind": "负例（3106）"
+    },
+    {
+     "axis": "索引",
+     "replace": "SPATIAL 在存储生成列上",
+     "kind": "负例（1252）"
+    },
+    {
+     "axis": "JSON",
+     "replace": "JSON 提取生成列 + 索引",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "EXPLAIN 是否使用生成列索引",
+    "FULLTEXT/SPATIAL 的 errno",
+    "JSON 生成列索引是否被查询使用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/generated-column.json",
+     "seq": [
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51
+     ],
+     "proves": "虚拟生成列上的二级索引可建且被 EXPLAIN 使用；存储列索引同样可建；FULLTEXT 在虚拟生成列上报 3106；SPATIAL 在存储生成列上报 1252（要求 NOT NULL）；JSON 提取生成列加索引后 WHERE g > 1 使用 range 访问并返回预期行"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+     "seq": [
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：虚拟生成列上的二级索引可建且被 EXPLAIN 使用；存储列索引同样可建；FULLTEXT 在虚拟生成列上报 3106；SPATIAL 在存储生成列上报 1252（要求 NOT NULL）；JSON 提取生成列加索引后 WHERE g > 1 使用 range 访问并返回预期行"
+    }
+   ],
+   "unknown": [
+    "虚拟列索引的 767/3072 字节键长限制未测",
+    "覆盖索引是否直接取物化值未单独验证"
+   ],
+   "branch_id": "15.1-GENERATED-COLUMN#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/generated-column.json",
+      "seq": 41
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+      "seq": 41
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+      "seq": 41
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "生成列上的索引与 JSON 索引；动作：CREATE TABLE t17(a INT, g INT AS (a+1) VIRTUAL, INDEX idx_g (g))"
+    ]
+   }
+  },
+  {
+   "form": "类型转换、分区、触发器、外键、视图、LIKE/SELECT",
+   "subject": "t22 / t25 / trg_gen / c_gen / c_gen2 / v_gen / t26 / t27",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1",
+    "CREATE TABLE p_gen(id INT NOT NULL PRIMARY KEY)"
+   ],
+   "action": "CREATE TABLE t22(a INT, g INT AS (a/2) VIRTUAL, h VARCHAR(10) AS (a) VIRTUAL)",
+   "variations": [
+    {
+     "axis": "类型",
+     "replace": "INT 表达式写入 VARCHAR 列",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分区",
+     "replace": "按生成列分区",
+     "kind": "单因素"
+    },
+    {
+     "axis": "触发器",
+     "replace": "触发器中 SET NEW.<生成列>",
+     "kind": "边界"
+    },
+    {
+     "axis": "外键",
+     "replace": "外键引用虚拟生成列 / 存储生成列",
+     "kind": "负例（3733）与单因素"
+    },
+    {
+     "axis": "视图",
+     "replace": "通过视图更新生成列",
+     "kind": "负例（3105）与单因素"
+    },
+    {
+     "axis": "派生",
+     "replace": "CREATE TABLE LIKE 与 CREATE TABLE SELECT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "类型转换后的值",
+    "按生成列分区是否可建可写",
+    "触发器对生成列的赋值是否生效",
+    "外键引用虚拟列的 errno",
+    "视图更新生成列的 errno",
+    "LIKE 与 SELECT 是否保留生成列信息"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/generated-column.json",
+     "seq": [
+      52,
+      53,
+      54,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73
+     ],
+     "proves": "INT 表达式写入 VARCHAR 生成列得到 '5'，a/2 的 INT 生成列得到 3；按生成列分区可建可写；触发器中 SET NEW.<生成列> 可创建且赋值被忽略（生成值仍为 a+1）；外键引用虚拟生成列报 3733、引用存储生成列可建；通过视图更新生成列报 3105、写 DEFAULT 可以；LIKE 保留生成列信息而 SELECT 不保留"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+     "seq": [
+      52,
+      53,
+      54,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：INT 表达式写入 VARCHAR 生成列得到 '5'，a/2 的 INT 生成列得到 3；按生成列分区可建可写；触发器中 SET NEW.<生成列> 可创建且赋值被忽略（生成值仍为 a+1）；外键引用虚拟生成列报 3733、引用存储生成列可建；通过视图更新生成列报 3105、写 DEFAULT 可以；LIKE 保留生成列信息而 SELECT 不保留"
+    }
+   ],
+   "unknown": [
+    "手册称触发器不能用 NEW/OLD 引用生成列，实测 8.0.22 触发器可创建、赋值被静默忽略；该分歧需主模型复核",
+    "存储生成列及其基列上的外键引用动作限制已由 B2 验证（基列 1215、存储生成列受限动作 3104、引用虚拟列 3733）"
+   ],
+   "branch_id": "15.1-GENERATED-COLUMN#B6",
+   "citation": "observed",
+   "claim_review": {
+    "verdict": "observed",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/generated-column.json",
+      "seq": 52
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+      "seq": 52
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-column.json",
+      "seq": 52
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "invalidated": "R2 auto behavior cannot upgrade an R1 observed/restricted branch"
+   }
+  },
+  {
+   "form": "TIMESTAMP 生成列、explicit_defaults_for_timestamp 与 NULL 写入",
+   "subject": "gts_on/gts_off/gts_off_nn/gts_n/gts1/gts2",
+   "preconditions": [
+    "InnoDB",
+    "可切换 @@explicit_defaults_for_timestamp"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE TABLE gts_on(a DATETIME NULL, ts TIMESTAMP AS (a) STORED)",
+   "variations": [
+    {
+     "axis": "可空性",
+     "replace": "SET explicit_defaults_for_timestamp=OFF 后同一定义",
+     "kind": "边界（隐含 NOT NULL）"
+    },
+    {
+     "axis": "显式 NOT NULL",
+     "replace": "ts TIMESTAMP AS (a) STORED NOT NULL 后写基列 NULL",
+     "kind": "负例（1048）"
+    },
+    {
+     "axis": "显式写入",
+     "replace": "INSERT INTO gts1(a,ts) VALUES ('2020-01-01', NULL)",
+     "kind": "负例（3105）"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE TABLE 中生成 TIMESTAMP 的 NULL/NOT NULL",
+    "向基列写 NULL 的 errno",
+    "生成列值为 NULL 时是否成功",
+    "显式给生成列 NULL 的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/generated-check-event.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "explicit_defaults_for_timestamp=ON 时 CREATE TABLE gts_on 的 SHOW CREATE TABLE 显示 ts 为 GENERATED ... STORED NULL，写入基列 NULL 成功且 ts 为 NULL；设为 OFF 后同定义在 SHOW CREATE TABLE 中变为 STORED NOT NULL，写入 NULL 报 1048；显式 NOT NULL 版本写 NULL 也报 1048"
+    },
+    {
+     "run": "work/evidence/B2/core-ddl.json",
+     "seq": [
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93
+     ],
+     "proves": "NOT NULL 的生成 TIMESTAMP 在 ON/OFF 两种设置下写基列 NULL 都报 1048；显式向生成列写 NULL 报 3105；nullable 版本在 OFF 下创建后插入 NULL 也失败（后续 SELECT 无行）"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-generated-check-event.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：explicit_defaults_for_timestamp=ON 时 CREATE TABLE gts_on 的 SHOW CREATE TABLE 显示 ts 为 GENERATED ... STORED NULL，写入基列 NULL 成功且 ts 为 NULL；设为 OFF 后同定义在 SHOW CREATE TABLE 中变为 STORED NOT NULL，写入 NULL 报 1048；显式 NOT NULL 版本写 NULL 也报 1048"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+     "seq": [
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：NOT NULL 的生成 TIMESTAMP 在 ON/OFF 两种设置下写基列 NULL 都报 1048；显式向生成列写 NULL 报 3105；nullable 版本在 OFF 下创建后插入 NULL 也失败（后续 SELECT 无行）"
+    }
+   ],
+   "unknown": [
+    "8.0.22 手册称生成 TIMESTAMP 忽略 explicit_defaults_for_timestamp，但实测 OFF 会使其隐含 NOT NULL，差异需主模型复核",
+    "其他时间类型生成列的可空性未测"
+   ],
+   "branch_id": "15.1-GENERATED-COLUMN#B7",
+   "citation": "observed",
+   "claim_review": {
+    "verdict": "observed",
+    "target_steps": [
+     {
+      "run": "work/evidence/B2/generated-check-event.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-check-event.json",
+      "seq": 12
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-check-event.json",
+      "seq": 12
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "invalidated": "R2 auto behavior cannot upgrade an R1 observed/restricted branch"
+   }
+  },
+  {
+   "form": "生成列与外键：可引用对象与引用动作限制",
+   "subject": "gp、gsp/gsch、gvp/gvch、g_c1/g_c1b/g_c2/g_c3/gc_ok",
+   "preconditions": [
+    "InnoDB",
+    "父表 gp(id INT PRIMARY KEY)"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE gp(id INT PRIMARY KEY)"
+   ],
+   "action": "CREATE TABLE g_c2(p INT, s INT AS (p+1) STORED, CONSTRAINT fk2 FOREIGN KEY (s) REFERENCES gp(id) ON UPDATE CASCADE)",
+   "variations": [
+    {
+     "axis": "引用对象",
+     "replace": "引用存储生成列 / 引用虚拟生成列",
+     "kind": "对照（虚拟列 3733）"
+    },
+    {
+     "axis": "动作",
+     "replace": "基列 ON UPDATE CASCADE / ON DELETE CASCADE / ON DELETE SET NULL",
+     "kind": "负例（1215）"
+    },
+    {
+     "axis": "动作",
+     "replace": "存储生成列 ON UPDATE CASCADE / ON DELETE SET NULL",
+     "kind": "负例（3104）"
+    }
+   ],
+   "observe": [
+    "建表 errno",
+    "可引用与不可引用对象",
+    "允许的引用动作组合"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/core-ddl.json",
+     "seq": [
+      95,
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102
+     ],
+     "proves": "基列 ON UPDATE CASCADE 报 1215；存储生成列 ON DELETE CASCADE 被接受；基列默认 RESTRICT 外键成功；引用存储生成列成功；引用虚拟生成列报 3733"
+    },
+    {
+     "run": "work/evidence/B2/generated-check-event.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28,
+      29
+     ],
+     "proves": "基列 ON DELETE CASCADE/SET NULL 均报 1215；存储生成列 ON UPDATE CASCADE 与 ON DELETE SET NULL 均报 3104"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+     "seq": [
+      95,
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：基列 ON UPDATE CASCADE 报 1215；存储生成列 ON DELETE CASCADE 被接受；基列默认 RESTRICT 外键成功；引用存储生成列成功；引用虚拟生成列报 3733"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-generated-check-event.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28,
+      29
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：基列 ON DELETE CASCADE/SET NULL 均报 1215；存储生成列 ON UPDATE CASCADE 与 ON DELETE SET NULL 均报 3104"
+    }
+   ],
+   "unknown": [
+    "存储生成列 ON DELETE CASCADE 的运行时级联顺序未测",
+    "NDB 的生成列外键限制未测"
+   ],
+   "branch_id": "15.1-GENERATED-COLUMN#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B2/generated-check-event.json",
+      "seq": 28
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-check-event.json",
+      "seq": 28
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-generated-check-event.json",
+      "seq": 28
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "生成列与外键：可引用对象与引用动作限制；动作：CREATE TABLE g_c2(p INT, s INT AS (p+1) STORED, CONSTRAINT fk2 FOREIGN KEY (s) REFERENCES gp(id) ON UPDATE CASCADE)"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE 增/改/删生成列与显式赋值拒绝",
+   "subject": "表 d.tg 的生成列 g/gs 与数据",
+   "preconditions": [
+    "InnoDB 表有 2 行",
+    "记录 COLUMNS.EXTRA 与 GENERATION_EXPRESSION"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE tg(a INT) ENGINE=InnoDB",
+    "INSERT INTO tg VALUES (1),(2)"
+   ],
+   "action": "ALTER TABLE tg ADD COLUMN g INT AS (a*2) VIRTUAL",
+   "variations": [
+    {
+     "axis": "表达式",
+     "replace": "MODIFY COLUMN g INT AS (a*3) VIRTUAL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "存储方式",
+     "replace": "MODIFY COLUMN g INT AS (a*3) STORED（VIRTUAL→STORED）",
+     "kind": "负例（3106）"
+    },
+    {
+     "axis": "显式赋值",
+     "replace": "INSERT INTO tg(a,g) VALUES (3,9)",
+     "kind": "负例（3105）"
+    },
+    {
+     "axis": "新增存储列",
+     "replace": "ADD COLUMN gs INT AS (a+1) STORED",
+     "kind": "单因素"
+    },
+    {
+     "axis": "删除",
+     "replace": "DROP COLUMN g",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "COLUMNS 的 EXTRA/GENERATION_EXPRESSION",
+    "重算后的 g 值",
+    "显式写入生成列的 3105",
+    "改存储方式 3106",
+    "删列后 COLUMNS 计数"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-ddl/generated-column-new.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "R1 显式断言：ADD VIRTUAL 后 g=(2,4) 且 EXTRA=VIRTUAL GENERATED；MODIFY 改 STORED 报 3106 且值不变；改为新表达式 VIRTUAL 后 g=(3,6)；显式写 g 报 3105；ADD STORED gs 成功、EXTRA=STORED GENERATED；DROP COLUMN g 后列计数 0 且 gs 值 (2,3)"
+    }
+   ],
+   "unknown": [
+    "生成列上的索引、外键与分区限制在本条目其余分支验证"
+   ],
+   "citation": "behavior",
+   "branch_id": "15.1-GENERATED-COLUMN#B9",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/generated-column-new.json",
+      "seq": 7
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/generated-column-new.json",
+      "seq": 7
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE 增/改/删生成列与显式赋值拒绝；动作：ALTER TABLE tg ADD COLUMN g INT AS (a*2) VIRTUAL"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "存储方式",
+   "normal": [
+    "省略（VIRTUAL）",
+    "VIRTUAL",
+    "STORED",
+    "两者混用"
+   ],
+   "boundary": [
+    "无"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "EXTRA 分别为 VIRTUAL GENERATED / STORED GENERATED"
+  },
+  {
+   "axis": "表达式引用",
+   "normal": [
+    "基列",
+    "定义在前的生成列",
+    "定义在后的基列"
+   ],
+   "boundary": [
+    "定义在后的生成列（3107）"
+   ],
+   "abnormal": [
+    "AUTO_INCREMENT 列（3109）",
+    "子查询（3102）",
+    "变量（3772）",
+    "非确定性函数与存储函数（3763）"
+   ],
+   "note": "生成列之间只能引用定义在前的"
+  },
+  {
+   "axis": "赋值",
+   "normal": [
+    "省略",
+    "DEFAULT"
+   ],
+   "boundary": [
+    "视图中间接赋值"
+   ],
+   "abnormal": [
+    "显式值（3105）",
+    "更新生成列（3105）",
+    "触发器赋值（被忽略）"
+   ],
+   "note": "只允许 DEFAULT"
+  },
+  {
+   "axis": "列属性",
+   "normal": [
+    "NOT NULL",
+    "UNIQUE KEY",
+    "COMMENT",
+    "STORED 主键"
+   ],
+   "boundary": [
+    "无"
+   ],
+   "abnormal": [
+    "VIRTUAL 主键（3106）",
+    "AUTO_INCREMENT 属性（1221）"
+   ],
+   "note": "虚拟列不能做主键"
+  },
+  {
+   "axis": "索引",
+   "normal": [
+    "虚拟列二级索引",
+    "存储列索引",
+    "JSON 提取列索引"
+   ],
+   "boundary": [
+    "覆盖索引（候选）"
+   ],
+   "abnormal": [
+    "FULLTEXT 在虚拟列（3106）",
+    "SPATIAL 要求 NOT NULL（1252）"
+   ],
+   "note": "InnoDB 虚拟索引"
+  },
+  {
+   "axis": "派生与依赖",
+   "normal": [
+    "LIKE 保留",
+    "SELECT 不保留",
+    "分区",
+    "外键引用存储列"
+   ],
+   "boundary": [
+    "触发器赋值被忽略"
+   ],
+   "abnormal": [
+    "外键引用虚拟列（3733）"
+   ],
+   "note": "LIKE 与 SELECT 行为相反"
+  }
+ ],
+ "combinable": [
+  "可与函数式索引（15.1.15）对照（表达式索引以隐藏虚拟生成列实现）",
+  "可与二级索引、分区、外键、触发器、视图组合",
+  "可与 CREATE TABLE LIKE / SELECT 对照保留行为"
+ ],
+ "exclusive": [
+  "生成列不能带 AUTO_INCREMENT，也不能以 AUTO_INCREMENT 列为基列",
+  "不能引用定义在后的生成列",
+  "表达式禁用子查询、变量、存储函数、可加载函数与非确定性函数",
+  "虚拟生成列不能做主键",
+  "外键不能引用虚拟生成列",
+  "显式写入只允许 DEFAULT"
+ ],
+ "version_limits": [
+  "8.0.22 起 TIMESTAMP 生成列声明 NOT NULL 时插入 NULL 明确报 ER_BAD_NULL_ERROR",
+  "手册未标注 8.0.23+ 专属语法项",
+  "InnoDB 虚拟列索引值长度受行格式键长限制（767 / 3072 字节）",
+  "增删虚拟列索引是原地操作",
+  "8.0.22 实测 explicit_defaults_for_timestamp=OFF 时省略 NULL/NOT NULL 的生成 TIMESTAMP 列在 SHOW CREATE TABLE 中为 NOT NULL；ON 时保持 NULL（手册“设置被忽略”的表述存在细化差异）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/B/generated-column.json",
+   "work/evidence/B2/core-ddl.json",
+   "work/evidence/B2/generated-check-event.json"
+  ],
+  "notes": "覆盖存储方式、表达式引用与限制、列属性、索引与 JSON 索引、类型转换、分区、触发器、外键、视图与 LIKE/SELECT 保留；实测发现触发器中对生成列的 NEW 赋值可创建但被静默忽略，与手册“不允许引用”的表述不一致 B2 新增：TIMESTAMP 生成列在 explicit_defaults_for_timestamp ON/OFF 下的可空性与 NULL 写入、生成列外键引用动作限制。"
+ },
+ "omissions": [
+  "虚拟列索引的键长上限未测",
+  "覆盖索引取物化值未单独验证",
+  "可加载函数未测",
+  "表达式求值截断导致 CREATE TABLE 报错的分支未构造",
+  "生成列外键动作限制已由 B2 验证；ON DELETE CASCADE 的运行时级联顺序未测"
+ ],
+ "next": [
+  "补虚拟列索引键长与覆盖索引取物化值的验证",
+  "补表达式求值截断导致 CREATE TABLE 报错的分支",
+  "补可加载函数在生成列表达式中的拒绝"
+ ],
+ "notes_for_integrator": "手册与实测分歧：15.1.20.8 称触发器不能用 NEW.col_name 或 OLD.col_name 引用生成列，实测 8.0.22 触发器可创建、插入时赋值被静默忽略、生成值仍按表达式计算 B2 补充：生成 TIMESTAMP 列在 explicit_defaults_for_timestamp=OFF 时隐含 NOT NULL 并导致 NULL 写入 1048，ON 时可为 NULL；生成列外键基列动作 1215、存储生成列 ON UPDATE CASCADE/ON DELETE SET NULL 3104、引用虚拟列 3733。",
+ "card": {
+  "form": "col_name data_type [GENERATED ALWAYS] AS (expr) [VIRTUAL|STORED] [NOT NULL|NULL] [UNIQUE [KEY]] [[PRIMARY] KEY] [COMMENT 's']",
+  "aliases": "生成列|VIRTUAL|STORED",
+  "axes": "存储=省略|VIRTUAL|STORED；来源=同表基列|定义在前的生成列|定义在后的基列|定义在后的生成列|AUTO_INCREMENT 列；赋值=省略|DEFAULT|普通值|触发器赋值；属性=NOT NULL|UNIQUE|PRIMARY KEY|COMMENT；索引=虚拟列二级索引|存储列索引|JSON 提取列|FULLTEXT|SPATIAL；派生=LIKE|SELECT|视图；时间戳可空性=explicit_defaults_for_timestamp ON|OFF；外键动作=基列 CASCADE/SET NULL|存储生成列 ON UPDATE CASCADE/ON DELETE SET NULL|引用虚拟列",
+  "variants": "改变表达式依赖次序（基列在前、在后、生成列在前、在后）；对照更新基列和直接写生成列；把存储方式在省略、VIRTUAL、STORED 间切换并分别建索引；把派生方式在 LIKE 与 SELECT 间切换对照生成列信息是否保留；生成 TIMESTAMP 列在 explicit_defaults_for_timestamp ON/OFF 下对照 SHOW CREATE TABLE 与写 NULL 的 1048；生成列外键动作对照 1215/3104/3733",
+  "check": "查 COLUMNS 的 EXTRA 与 GENERATION_EXPRESSION、SHOW CREATE TABLE 的生成列写法、计算值与最终持久状态、显式赋值的错误码、EXPLAIN 是否使用生成列索引、LIKE/SELECT 后生成列是否仍为生成列；新增核对生成 TIMESTAMP 的 NULL/NOT NULL、写基列 NULL 的错误、外键动作与引用对象错误码",
+  "limits": "声明、表达式执行和可写性分开判定；显式写入只允许 DEFAULT；虚拟列不能做主键、外键不能引用虚拟列；表达式禁用子查询、变量、存储函数与非确定性函数；触发器对生成列的赋值实测被忽略；8.0.22 实测 explicit_defaults_for_timestamp=OFF 会使省略可空性的生成 TIMESTAMP 变成 NOT NULL；基列外键动作报 1215、存储生成列受限动作报 3104、引用虚拟列报 3733"
+ }
+}

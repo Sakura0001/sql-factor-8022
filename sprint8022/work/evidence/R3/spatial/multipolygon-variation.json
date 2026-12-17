@@ -1,0 +1,344 @@
+{
+ "label": "R3 MULTIPOLYGON 变化形态：成员分离/重叠/重复/嵌套对 ST_IsValid、ST_Validate、ST_IsSimple、ST_Area 的影响与嵌套负例",
+ "run_id": "probe-20261216T053943Z-da4544",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-378bwsuu/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.18
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "create_table",
+   "sql": "CREATE TABLE mpoly_rel(id INT AUTO_INCREMENT PRIMARY KEY, g MULTIPOLYGON) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.76,
+   "errno_ok": true
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "insert_disjoint",
+   "sql": "INSERT INTO mpoly_rel(g) VALUES (ST_GeomFromText('MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((3 0,5 0,5 2,3 2,3 0)))'))",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 3.67,
+   "errno_ok": true
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "insert_overlap",
+   "sql": "INSERT INTO mpoly_rel(g) VALUES (ST_GeomFromText('MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((1 1,3 1,3 3,1 3,1 1)))'))",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.37,
+   "errno_ok": true
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "insert_duplicate",
+   "sql": "INSERT INTO mpoly_rel(g) VALUES (ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 0)),((0 0,1 0,1 1,0 0)))'))",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.3,
+   "errno_ok": true
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "insert_nested",
+   "sql": "INSERT INTO mpoly_rel(g) VALUES (ST_GeomFromText('MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0)),((2 2,4 2,4 4,2 4,2 2)))'))",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.28,
+   "errno_ok": true
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "read_validity",
+   "sql": "SELECT id, ST_IsSimple(g), ST_IsValid(g), ST_Validate(g) IS NULL, ST_Area(g) FROM mpoly_rel ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1,
+     1,
+     1,
+     0,
+     8.0
+    ],
+    [
+     2,
+     1,
+     0,
+     1,
+     8.0
+    ],
+    [
+     3,
+     1,
+     0,
+     1,
+     1.0
+    ],
+    [
+     4,
+     1,
+     0,
+     1,
+     104.0
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": [
+    [
+     1,
+     1,
+     1,
+     0,
+     8.0
+    ],
+    [
+     2,
+     1,
+     0,
+     1,
+     8.0
+    ],
+    [
+     3,
+     1,
+     0,
+     1,
+     1.0
+    ],
+    [
+     4,
+     1,
+     0,
+     1,
+     104.0
+    ]
+   ],
+   "columns": [
+    "id",
+    "ST_IsSimple(g)",
+    "ST_IsValid(g)",
+    "ST_Validate(g) IS NULL",
+    "ST_Area(g)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 2.43,
+   "rows_ok": true
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "validate_returns_geometry",
+   "sql": "SELECT ST_AsText(ST_Validate(g)) FROM mpoly_rel WHERE id=1",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((3 0,5 0,5 2,3 2,3 0)))"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "MULTIPOLYGON(((0 0,2 0,2 2,0 2,0 0)),((3 0,5 0,5 2,3 2,3 0)))"
+    ]
+   ],
+   "columns": [
+    "ST_AsText(ST_Validate(g))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.61,
+   "rows_ok": true
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "reject_mixed_member",
+   "sql": "SELECT ST_AsText(ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 0)), LINESTRING(0 0,1 1))'))",
+   "expect_errno": 3037,
+   "expect_rows": null,
+   "errno": 3037,
+   "message": "Invalid GIS data provided to function st_geomfromtext.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3037,
+     "Invalid GIS data provided to function st_geomfromtext."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.33,
+   "errno_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "reject_single_paren",
+   "sql": "SELECT ST_AsText(ST_GeomFromText('MULTIPOLYGON((0 0,1 0,1 1,0 0))'))",
+   "expect_errno": 3037,
+   "expect_rows": null,
+   "errno": 3037,
+   "message": "Invalid GIS data provided to function st_geomfromtext.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3037,
+     "Invalid GIS data provided to function st_geomfromtext."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.43,
+   "errno_ok": true
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "duplicate_invalid_scalar",
+   "sql": "SELECT ST_IsValid(ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 0)),((0 0,1 0,1 1,0 0)))'))",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     0
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "ST_IsValid(ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 0)),((0 0,1 0,1 1,0 0)))'))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.37,
+   "rows_ok": true
+  }
+ ]
+}

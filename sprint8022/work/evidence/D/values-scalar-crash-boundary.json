@@ -1,0 +1,326 @@
+{
+ "label": "VALUES 多行标量子查询崩溃边界：先跑安全形态，最后跑崩溃候选，并用第二连接确认服务端状态",
+ "run_id": "probe-20261215T102022Z-8c50c8",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ],
+   "c2": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-9bmuxsiu/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.54
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE t1(id INT PRIMARY KEY) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.66
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "session",
+   "sql": "INSERT INTO t1 VALUES (1),(2),(3)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.06
+  },
+  {
+   "seq": 5,
+   "conn": "c2",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "safe_values_standalone",
+   "sql": "VALUES ROW(1), ROW(2)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "column_0"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "safe_values_derived",
+   "sql": "SELECT * FROM (VALUES ROW(1), ROW(2)) AS v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "column_0"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.33
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "safe_scalar_one_row",
+   "sql": "SELECT (VALUES ROW(1)) AS x",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "x"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "safe_scalar_derived_two_rows",
+   "sql": "SELECT (SELECT * FROM (VALUES ROW(1), ROW(2)) AS vv) AS x",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1242,
+   "message": "Subquery returns more than 1 row",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1242,
+     "Subquery returns more than 1 row"
+    ]
+   ],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "safe_scalar_select_two_rows",
+   "sql": "SELECT (SELECT z FROM (SELECT 1 AS z UNION SELECT 2) AS u) AS x",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1242,
+   "message": "Subquery returns more than 1 row",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1242,
+     "Subquery returns more than 1 row"
+    ]
+   ],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "safe_in_values_two_rows",
+   "sql": "SELECT id FROM t1 WHERE id IN (VALUES ROW(1), ROW(2)) ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "safe_table_as_scalar_multi",
+   "sql": "SELECT (TABLE t1) AS x",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1242,
+   "message": "Subquery returns more than 1 row",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1242,
+     "Subquery returns more than 1 row"
+    ]
+   ],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 13,
+   "conn": "c2",
+   "label": "c2_liveness_before_crash",
+   "sql": "SELECT 100",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     100
+    ]
+   ],
+   "columns": [
+    "100"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "crash_candidate_scalar_two_rows",
+   "sql": "SELECT (VALUES ROW(1), ROW(2)) AS x",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 2013,
+   "message": "Lost connection to MySQL server during query",
+   "rows": null,
+   "columns": null,
+   "warnings": null,
+   "duration_ms": 19.7
+  },
+  {
+   "seq": 15,
+   "conn": "c2",
+   "label": "c2_liveness_after_crash",
+   "sql": "SELECT 200",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 2006,
+   "message": "MySQL server has gone away (BrokenPipeError(32, 'Broken pipe'))",
+   "rows": null,
+   "columns": null,
+   "warnings": null,
+   "duration_ms": 0.06
+  },
+  {
+   "seq": 16,
+   "conn": "c2",
+   "label": "c2_version_after_crash",
+   "sql": "SELECT VERSION()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": "",
+   "rows": null,
+   "columns": null,
+   "warnings": null,
+   "duration_ms": 0.01
+  }
+ ]
+}

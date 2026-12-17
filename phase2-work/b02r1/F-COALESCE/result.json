@@ -1,0 +1,417 @@
+{
+  "task_id": "F-COALESCE",
+  "wave": "B",
+  "status": "done",
+  "target": "8.0.22",
+  "dependencies": [
+    "S02"
+  ],
+  "sources": [
+    "phase2-work/b02r1/logs/clean-artifacts/output__p2__b02r1-checks.json",
+    "phase2-work/b02r1/logs/clean-artifacts/output__p2__b02r1-negative.json",
+    "phase2-work/b02r1/logs/command-results.json",
+    "phase2-work/b02r1/logs/inspect-b02r1.json",
+    "phase2-work/b02r1/logs/preserved.json",
+    "phase2-work/candidate-b02r1/sprint8022/phase2/evidence/runs/p2-b02-functions-a.json",
+    "phase2-work/candidate-b02r1/sprint8022/phase2/evidence/runs/p2-b02-functions-b.json",
+    "phase2-work/candidate-b02r1/sprint8022/phase2/evidence/runs/p2-b02r1-extra-a.json",
+    "phase2-work/candidate-b02r1/sprint8022/phase2/evidence/runs/p2-b02r1-extra-b.json",
+    "phase2-work/candidate-b02r1/sprint8022/phase2/evidence/specs/p2-b02-functions.json",
+    "phase2-work/candidate-b02r1/sprint8022/phase2/evidence/specs/p2-b02r1-extra-criteria.json",
+    "phase2-work/candidate-b02r1/sprint8022/phase2/evidence/specs/p2-b02r1-extra.json",
+    "phase2-work/candidate-b02r1/sprint8022/phase2/evidence/specs/p2-b02r1-functions-criteria.json",
+    "phase2-work/candidate-b02r1/sprint8022/phase2/fact-bindings.json",
+    "phase2-work/candidate-b02r1/sprint8022/phase2/records.jsonl",
+    "sprint8022/work/13-DECIMAL.json",
+    "sprint8022/work/13-INT.json",
+    "sprint8022/work/13-VARCHAR.json"
+  ],
+  "changes": [
+    "B02R1 返修 F-COALESCE：区分外层 CAST/CHARSET 与原表达式值；新增 raw-values 原值事实并明列未测 CTAS 类型。"
+  ],
+  "evidence": {
+    "record_id": "P2-F-COALESCE",
+    "citation": "behavior",
+    "citable": true,
+    "manual": {
+      "url": "https://dev.mysql.com/doc/refman/8.0/en/comparison-operators.html#function_coalesce",
+      "section": "14.4.2 Comparison Functions and Operators: COALESCE()",
+      "version": "8.0.22",
+      "note": "返回第一个非 NULL，全 NULL 返回 NULL；返回类型为参数类型的聚合类型；8.0.22 适用。"
+    },
+    "syntax": "COALESCE(value, ...)",
+    "objects": [
+      "VARCHAR(5)",
+      "INT",
+      "NULL"
+    ],
+    "inputs": [
+      "NULL",
+      "'A'",
+      "'B'",
+      "'x'",
+      "''",
+      "1",
+      "2",
+      "1.5",
+      "2.5",
+      "'abc'",
+      "10"
+    ],
+    "facts": [
+      {
+        "fact_id": "P2-F-COALESCE.null-choice",
+        "statement": "COALESCE(NULL,NULL,'A')='A'、COALESCE(NULL,'A','B')='A'、COALESCE('A',NULL)='A'、COALESCE(NULL,NULL) IS NULL=1；空串不是 NULL，COALESCE(NULL,'')='' 且 ='' 为 1。",
+        "conditions": {
+          "session": "SET NAMES utf8mb4",
+          "sql_mode": "STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION",
+          "inputs": "NULL chains, empty string",
+          "target": "8.0.22",
+          "shared_steps": [
+            "setup.db",
+            "setup.use",
+            "setup.names",
+            "setup.sqlmode"
+          ]
+        },
+        "citation": "behavior",
+        "evidence": [
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-a.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175257Z-51c860",
+            "step_labels": [
+              "setup.db",
+              "setup.use",
+              "setup.names",
+              "setup.sqlmode",
+              "coalesce.values"
+            ],
+            "seqs": [
+              1,
+              2,
+              3,
+              4,
+              27
+            ],
+            "criteria_path": "phase2/evidence/specs/p2-b02r1-functions-criteria.json",
+            "criteria_case": "P2-F-COALESCE.null-choice",
+            "role": "run-a"
+          },
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-b.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175300Z-488b56",
+            "step_labels": [
+              "setup.db",
+              "setup.use",
+              "setup.names",
+              "setup.sqlmode",
+              "coalesce.values"
+            ],
+            "seqs": [
+              1,
+              2,
+              3,
+              4,
+              27
+            ],
+            "criteria_path": "phase2/evidence/specs/p2-b02r1-functions-criteria.json",
+            "criteria_case": "P2-F-COALESCE.null-choice",
+            "role": "run-b"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-F-COALESCE.mixed-types",
+        "statement": "外层 CAST AS CHAR 后的展示：COALESCE(NULL,1,2)→'1'、COALESCE(NULL,1.5,2.5)→'1.5'、COALESCE(NULL,1,'abc')→'1'、COALESCE(NULL,'abc',1)→'abc'；混合字符串结果 CHARSET='utf8mb4'。原表达式值见 raw-values；外层 CAST 不作为原返回类型证据。",
+        "conditions": {
+          "session": "SET NAMES utf8mb4",
+          "sql_mode": "STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION",
+          "inputs": "int/decimal/string mixtures; outer CAST AS CHAR for display",
+          "target": "8.0.22",
+          "shared_steps": [
+            "setup.db",
+            "setup.use",
+            "setup.names",
+            "setup.sqlmode"
+          ],
+          "raw_values": "见 raw-values 事实"
+        },
+        "citation": "behavior",
+        "evidence": [
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-a.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175257Z-51c860",
+            "step_labels": [
+              "setup.db",
+              "setup.use",
+              "setup.names",
+              "setup.sqlmode",
+              "coalesce.types"
+            ],
+            "seqs": [
+              1,
+              2,
+              3,
+              4,
+              28
+            ],
+            "criteria_path": "phase2/evidence/specs/p2-b02r1-functions-criteria.json",
+            "criteria_case": "P2-F-COALESCE.mixed-types",
+            "role": "run-a"
+          },
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-b.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175300Z-488b56",
+            "step_labels": [
+              "setup.db",
+              "setup.use",
+              "setup.names",
+              "setup.sqlmode",
+              "coalesce.types"
+            ],
+            "seqs": [
+              1,
+              2,
+              3,
+              4,
+              28
+            ],
+            "criteria_path": "phase2/evidence/specs/p2-b02r1-functions-criteria.json",
+            "criteria_case": "P2-F-COALESCE.mixed-types",
+            "role": "run-b"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-F-COALESCE.table-columns",
+        "statement": "表列 a VARCHAR(5)、b INT：行 1 (NULL,10) 的 COALESCE(a,'fallback')='fallback'、COALESCE(b,-1)=10、COALESCE(a,CONCAT('n',b))='n10'；行 2 ('x',NULL)='x'/-1/'x'；行 3 ('',NULL)=''/ -1 / ''，空串不是 NULL。",
+        "conditions": {
+          "session": "SET NAMES utf8mb4",
+          "sql_mode": "STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION",
+          "table": "t_coalesce(id INT, a VARCHAR(5), b INT)",
+          "rows": "3 行",
+          "target": "8.0.22",
+          "shared_steps": [
+            "setup.db",
+            "setup.use",
+            "setup.names",
+            "setup.sqlmode"
+          ]
+        },
+        "citation": "behavior",
+        "evidence": [
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-a.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175257Z-51c860",
+            "step_labels": [
+              "setup.db",
+              "setup.use",
+              "setup.names",
+              "setup.sqlmode",
+              "coalesce.ddl",
+              "coalesce.seed",
+              "coalesce.table"
+            ],
+            "seqs": [
+              1,
+              2,
+              3,
+              4,
+              29,
+              30,
+              31
+            ],
+            "criteria_path": "phase2/evidence/specs/p2-b02r1-functions-criteria.json",
+            "criteria_case": "P2-F-COALESCE.table-columns",
+            "role": "run-a"
+          },
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-b.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175300Z-488b56",
+            "step_labels": [
+              "setup.db",
+              "setup.use",
+              "setup.names",
+              "setup.sqlmode",
+              "coalesce.ddl",
+              "coalesce.seed",
+              "coalesce.table"
+            ],
+            "seqs": [
+              1,
+              2,
+              3,
+              4,
+              29,
+              30,
+              31
+            ],
+            "criteria_path": "phase2/evidence/specs/p2-b02r1-functions-criteria.json",
+            "criteria_case": "P2-F-COALESCE.table-columns",
+            "role": "run-b"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-F-COALESCE.raw-values",
+        "statement": "无外层 CAST 的原表达式值：COALESCE(NULL,1,'abc')='1'、COALESCE(NULL,'abc',1)='abc'；CHARSET 均为 utf8mb4。外层 CAST AS CHAR 仅用于展示，见 mixed-types。",
+        "conditions": {
+          "inputs": "int/string mixtures; no outer CAST",
+          "target": "8.0.22",
+          "session": "SET NAMES utf8mb4",
+          "sql_mode": "STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION",
+          "shared_steps": [
+            "setup.db",
+            "setup.use",
+            "setup.names",
+            "setup.sqlmode"
+          ]
+        },
+        "citation": "behavior",
+        "evidence": [
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02r1-extra-a.json",
+            "spec": "phase2/evidence/specs/p2-b02r1-extra.json",
+            "run_id": "probe-20261216T194516Z-a4723f",
+            "step_labels": [
+              "setup.db",
+              "setup.use",
+              "setup.names",
+              "setup.sqlmode",
+              "coalesce.raw"
+            ],
+            "seqs": [
+              1,
+              2,
+              3,
+              4,
+              7
+            ],
+            "criteria_path": "phase2/evidence/specs/p2-b02r1-extra-criteria.json",
+            "criteria_case": "P2-F-COALESCE.raw-values",
+            "role": "run-a"
+          },
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02r1-extra-b.json",
+            "spec": "phase2/evidence/specs/p2-b02r1-extra.json",
+            "run_id": "probe-20261216T194522Z-7a90a4",
+            "step_labels": [
+              "setup.db",
+              "setup.use",
+              "setup.names",
+              "setup.sqlmode",
+              "coalesce.raw"
+            ],
+            "seqs": [
+              1,
+              2,
+              3,
+              4,
+              7
+            ],
+            "criteria_path": "phase2/evidence/specs/p2-b02r1-extra-criteria.json",
+            "criteria_case": "P2-F-COALESCE.raw-values",
+            "role": "run-b"
+          }
+        ],
+        "citable": true
+      }
+    ],
+    "specs": [
+      "phase2/evidence/specs/p2-b02-functions.json",
+      "phase2/evidence/specs/p2-b02r1-extra.json"
+    ],
+    "criteria": [
+      "phase2/evidence/specs/p2-b02r1-extra-criteria.json",
+      "phase2/evidence/specs/p2-b02r1-functions-criteria.json"
+    ],
+    "runs": [
+      "phase2/evidence/runs/p2-b02-functions-a.json",
+      "phase2/evidence/runs/p2-b02-functions-b.json",
+      "phase2/evidence/runs/p2-b02r1-extra-a.json",
+      "phase2/evidence/runs/p2-b02r1-extra-b.json"
+    ],
+    "run_ids": {
+      "p2-b02-functions-a": "probe-20261216T175257Z-51c860",
+      "p2-b02-functions-b": "probe-20261216T175300Z-488b56",
+      "p2-b02r1-extra-a": "probe-20261216T194516Z-a4723f",
+      "p2-b02r1-extra-b": "probe-20261216T194522Z-7a90a4"
+    }
+  },
+  "acceptance": {
+    "facts_checked": 4,
+    "at_least_3_facts": true,
+    "table_clause_fact_ids": [
+      "P2-F-COALESCE.table-columns"
+    ],
+    "double_runs": {
+      "p2-b02-functions-a": "probe-20261216T175257Z-51c860",
+      "p2-b02-functions-b": "probe-20261216T175300Z-488b56",
+      "p2-b02r1-extra-a": "probe-20261216T194516Z-a4723f",
+      "p2-b02r1-extra-b": "probe-20261216T194522Z-7a90a4"
+    },
+    "criteria_cases": {
+      "p2-b02r1-extra-criteria": 6,
+      "p2-b02r1-functions-criteria": 39
+    },
+    "manual_version": "8.0.22",
+    "q_notes": []
+  },
+  "verification": [
+    {
+      "id": "clean.lookup.F-COALESCE",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B lookup.py F-COALESCE --proof",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"mysql\": \"8.0.22\", \"rule\": \"候选值与变化方向未逐项验证。基础样例 sample_steps 与深化证据 evidence 分开；evidence 只支持对应 SQL 在记录条件下的结果；未命中不代表不支持。字符集/排序规则按名查询来自实际 8.0.22 构建库存与 R5 逐字符集实测。\", \"count\": 1, \"offset\": 0, \"next\": null, \"excluded\": [], \"items\": [{\"id\": \"P2-F-COALESCE\", \"name\": \"COALESCE\", \"category\": \"函数\", \"aliases\": [\"COALESCE\", \"F-COALESCE\", \"P2-F-COALESCE.null-choice\", \"P2-F-COALESCE.mixed-types\", \"P2-F-COALESCE.table-columns\"], \"kind\": \"function\", \"sample_seq\": [], \"alias_seq\": {}, \"phase2\": {\"schema\": \"p2-b02r1-record/1\", \"id\": \"P2-F-COALESCE\", \"kind\": \"function\", \"name\": \"COALESCE\", \"aliases\": [\"COALESCE\", \"F-COALESCE\", \"P2-F-COALESCE.null-choice\", \"P2-F-COALESCE.mixed-types\", \"P2-F-COALESCE.table-columns\"], \"category\": \"函数\", \"target\": \"8.0.22\", \"build\": \"e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c\", \"citation\": \"behavior\", \"status\": \"verified\", \"citable\": true, \"manual\": {\"url\": \"https://dev.mysql.com/doc/refman/8.0/en/comparison-operators.html#function_coalesce\", \"section\": \"14.4.2 Comparison Functions and Operators: COALESCE()\", \"version\": \"8.0.22\", \"note\": \"返回第一个非 NULL，全 NULL 返回 NULL；返回类型为参数类型的聚合类型；8.0.22 适用。\"}, \"syntax\": \"COALESCE(value, ...)\", \"objects\": [\"VARCHAR(5)\","
+    },
+    {
+      "id": "clean.p2_b02r1_checks",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_b02r1_checks.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"status\": \"PASS\", \"records\": {\"total\": 54, \"b02\": 14, \"old\": 40}, \"facts\": {\"total\": 174, \"b02\": 53, \"old\": 121}, \"cards\": {\"F-HEX\": {\"record\": \"P2-F-HEX\", \"facts\": 4, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\", \"probe-20261216T194516Z-a4723f\", \"probe-20261216T194522Z-7a90a4\"]}, \"F-CONCAT\": {\"record\": \"P2-F-CONCAT\", \"facts\": 4, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\", \"probe-20261216T194516Z-a4723f\", \"probe-20261216T194522Z-7a90a4\"]}, \"F-TRIM\": {\"record\": \"P2-F-TRIM\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-CAST\": {\"record\": \"P2-F-CAST\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-COALESCE\": {\"record\": \"P2-F-COALESCE\", \"facts\": 4, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\", \"probe-20261216T194516Z-a4723f\", \"probe-20261216T194522Z-7a90a4\"]}, \"F-IFNULL\": {\"record\": \"P2-F-IFNULL\", \"facts\": 4, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\", \"probe-20261216T194516Z-a4723f\", \"probe-20261216T194522Z-7a90a4\"]}, \"F-ROUND\": {\"record\": \"P2-F-ROUND\", \"fact"
+    },
+    {
+      "id": "clean.p2_b02r1_negative",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_b02r1_negative.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "PASS: 11/11 B02R1 injections rejected"
+    },
+    {
+      "id": "clean.p2_reverse_validation",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_reverse_validation.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"checked_steps\": 27443, \"branch_ref_mismatch_steps\": 0, \"factor_ref_mismatch_steps\": 0, \"binding_manifest_mismatches\": 0, \"missing_branch_steps\": 0, \"p2_records_checked\": 54, \"p2_record_errors\": 0, \"p2_claims_checked\": 87, \"p2_claim_errors\": 0, \"p2_binding_coverage_errors\": 0, \"p2_evidence_pairs\": 8, \"p2_evidence_steps\": 586, \"evidence_pair_mismatches\": 0, \"package_digest\": \"42847b9b7ddcff47a718328f6bd4576b10ff3d25353d2d9b5f684f45392b6bbf\"}"
+    },
+    {
+      "id": "clean.r6_audit",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/r6_audit.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"branches\": 1646, \"citation\": {\"observed\": 777, \"behavior\": 669, \"candidate\": 119, \"restricted\": 12, \"pending\": 69}, \"status\": {\"verified\": 1476, \"observed\": 51, \"candidate\": 119}, \"runs\": 636, \"steps\": 27443, \"registries\": {\"r1\": 108, \"r2\": 50, \"r3\": 26, \"r4\": 31, \"r5\": 2}, \"baseline_files\": 419, \"baseline_changed\": [], \"factor_citation\": {\"behavior\": 22, \"observed\": 19}, \"charsets\": 41, \"collations\": 272, \"reverse_steps_checked\": 27443, \"reverse_branch_ref_mismatches\": 0, \"reverse_factor_ref_mismatches\": 0, \"binding_manifest_mismatches\": 0, \"missing_branch_steps\": 0, \"p2_records_checked\": 54, \"p2_record_errors\": 0, \"p2_claims_checked\": 87, \"p2_claim_errors\": 0, \"p2_binding_coverage_errors\": 0, \"p2_evidence_pairs\": 8, \"p2_evidence_steps\": 586, \"evidence_pair_mismatches\": 0, \"validation_package_digest\": \"42847b9b7ddcff47a718328f6bd4576b10ff3d25353d2d9b5f684f45392b6bbf\", \"package_digest\": \"42847b9b7ddcff47a718328f6bd4576b10ff3d25353d2d9b5f684f45392b6bbf\"}"
+    }
+  ],
+  "untested_reasons": [
+    "原表达式值与 CHARSET 已分列；CTAS 持久化类型长度、DECIMAL 精度合并、子查询与长参数未测。"
+  ]
+}

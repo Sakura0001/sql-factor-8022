@@ -1,0 +1,1363 @@
+{
+ "id": "15.1-CHECK",
+ "name": "CHECK",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 4,
+ "manual": [
+  {
+   "section": "15.1.20.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-table-check-constraints.html",
+   "topic": "8.0.16 之前只解析并忽略 CHECK (expr)；8.0.16 起支持表级与列级 CHECK 的核心特性，语法 [CONSTRAINT [symbol]] CHECK (expr) [[NOT] ENFORCED]；未给名字时按 表名_chk_序号 生成，约束名最长 64 字符、区分大小写但不区分重音；条件必须为 TRUE 或 UNKNOWN（NULL）才通过，为 FALSE 时违规；表约束可引用任意列并允许前向引用，列约束只能引用本列；约束名在库内唯一（临时表遮蔽同名普通表时例外）；表达式规则（可用非生成列与生成列但不能是 AUTO_INCREMENT 列、可用字面量与确定性内建函数、禁用存储函数与可加载函数、禁用参数与变量、禁用子查询、不能引用其他表）；外键引用动作与 CHECK 约束互斥；对 INSERT/UPDATE/REPLACE/LOAD DATA/LOAD XML 求值，IGNORE 变体只给警告并跳过该行；类型转换失败或精度丢失报错；求值使用当时的 SQL mode；元数据在 CHECK_CONSTRAINTS 与 TABLE_CONSTRAINTS.ENFORCED"
+  }
+ ],
+ "syntax": "表级：[CONSTRAINT [symbol]] CHECK (expr) [[NOT] ENFORCED]；列级：col_name data_type ... [CONSTRAINT [symbol]] CHECK (expr) [[NOT] ENFORCED]；expr 为布尔表达式，结果为 TRUE 或 UNKNOWN 时通过，为 FALSE 时违规",
+ "optional_items": [
+  {
+   "item": "CONSTRAINT [symbol]",
+   "meaning": "约束名，库内唯一；省略时生成 表名_chk_N",
+   "range": "最长 64 字符，区分大小写",
+   "version": "8.0.22",
+   "source": "15.1.20.6"
+  },
+  {
+   "item": "CHECK (expr)",
+   "meaning": "约束条件",
+   "range": "受表达式规则限制",
+   "version": "8.0.16 起生效",
+   "source": "15.1.20.6"
+  },
+  {
+   "item": "ENFORCED | NOT ENFORCED",
+   "meaning": "是否强制；省略或 ENFORCED 为强制，NOT ENFORCED 只创建不检查",
+   "range": "二选一或省略",
+   "version": "8.0.16 起",
+   "source": "15.1.20.6"
+  },
+  {
+   "item": "表级 vs 列级",
+   "meaning": "表约束可引用任意列并允许前向引用；列约束只能引用本列",
+   "range": "位置决定",
+   "version": "8.0.22",
+   "source": "15.1.20.6"
+  }
+ ],
+ "branches": [
+  {
+   "form": "表级 CONSTRAINT name CHECK (expr)（最小形式与求值）",
+   "subject": "表 d.t1 的约束 c1_nonzero",
+   "preconditions": [
+    "InnoDB",
+    "记录 @@sql_mode",
+    "8.0.16 起 CHECK 真正生效"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE TABLE t1(c1 INT, c2 INT, CONSTRAINT c1_nonzero CHECK (c1 <> 0))",
+   "variations": [
+    {
+     "axis": "条件",
+     "replace": "写入满足条件的行 / 违反条件的行 / NULL",
+     "kind": "单因素 + 负例（3819）"
+    },
+    {
+     "axis": "语句",
+     "replace": "UPDATE 违反条件",
+     "kind": "负例（3819）"
+    },
+    {
+     "axis": "语句",
+     "replace": "INSERT IGNORE / UPDATE IGNORE",
+     "kind": "单因素（Warning 3819）"
+    },
+    {
+     "axis": "语句",
+     "replace": "LOAD DATA INFILE（严格模式）",
+     "kind": "负例（3819）"
+    },
+    {
+     "axis": "语句",
+     "replace": "LOAD DATA INFILE ... IGNORE",
+     "kind": "单因素（跳过违规行）"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE TABLE 与 CHECK_CONSTRAINTS / TABLE_CONSTRAINTS.ENFORCED",
+    "违规时的 errno 与是否留下行",
+    "NULL 是否通过（UNKNOWN）",
+    "IGNORE 变体是否只给警告并跳过该行",
+    "LOAD DATA 失败后表是否为空"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/check.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      64,
+      65,
+      66,
+      67,
+      68
+     ],
+     "proves": "表级 CHECK 落到 SHOW CREATE TABLE、CHECK_CONSTRAINTS 与 TABLE_CONSTRAINTS(ENFORCED=YES)；违反条件报 3819 且不写入；NULL 通过；INSERT/UPDATE IGNORE 只给 Warning 3819 且不改动行；LOAD DATA 遇违规行报 3819 且表保持为空，LOAD DATA ... IGNORE 给警告并只写入合规行（1、2）"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-check.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "R1 独立隔离实例自包含复测：同序号步骤设置显式 expect_errno/expect_rows 并全部匹配；原判据：表级 CHECK 落 SHOW CREATE/CHECK_CONSTRAINTS/TABLE_CONSTRAINTS；违规 INSERT/UPDATE 报 3819；NULL 通过；IGNORE 不改行。"
+    }
+   ],
+   "unknown": [
+    "非事务引擎（MyISAM）在违规时已应用的改动如何处理已由 B2 验证：多行插入报 3819 时首行保留"
+   ],
+   "branch_id": "15.1-CHECK#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CREATE TABLE t1 带表级 CONSTRAINT c1_nonzero CHECK (c1<>0) 创建成功（expect_errno=0）",
+     "CHECK 定义落 SHOW CREATE TABLE、CHECK_CONSTRAINTS 与 TABLE_CONSTRAINTS(ENFORCED=YES)（期望行匹配）",
+     "违反 CHECK 的 INSERT 与 UPDATE 报 3819，合规行与 NULL 可写入（期望行读回）",
+     "INSERT IGNORE / UPDATE IGNORE 只给条件不改动既有行（错误码 0 且期望行匹配）",
+     "LOAD DATA 遇违规行报 3819（原 B 运行第 65 步显式 expect_errno=3819 匹配）"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 4
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/B/check.json",
+      "seq": 65
+     }
+    ],
+    "basis": "R1 隔离实例复测 repl-check 第 4 步为目标 DDL 且 expect_errno=0；5/6/7/11/14/16 显式期望行、9/12 显式 expect_errno=3819 均匹配；LOAD DATA 判据取原 B/check.json 第 65 步的显式 errno 断言（同一分支已引用）。",
+    "reviewed": "r2-highfreq-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "列级 CHECK 与自动命名、前向引用",
+   "subject": "t2 / t3 / t4",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE TABLE t2(c1 INT CHECK (c1 > 10), c2 INT CONSTRAINT c2_positive CHECK (c2 > 0), c3 INT CHECK (c3 < 100))",
+   "variations": [
+    {
+     "axis": "位置",
+     "replace": "列约束引用其他列",
+     "kind": "负例（3813）"
+    },
+    {
+     "axis": "位置",
+     "replace": "表约束引用后面才定义的列（前向引用）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "命名",
+     "replace": "同一列上多个 CHECK",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "自动生成的约束名（表名_chk_N）",
+    "列约束能否引用其他列",
+    "前向引用是否允许",
+    "多个 CHECK 是否都被记录与检查"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/check.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      57,
+      58
+     ],
+     "proves": "列级 CHECK 自动命名为 t2_chk_1 / t2_chk_2，显式命名保留 c2_positive；列约束引用其他列报 3813；表约束前向引用被允许（t4_chk_1）；同一列的多个 CHECK 分别记录并各自生效"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-check.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "R1 独立隔离实例自包含复测：同序号步骤设置显式 expect_errno/expect_rows 并全部匹配；原判据：列级 CHECK 自动命名/显式命名、列约束引用其他列报 3813、表约束前向引用被允许且生效。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-CHECK#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CREATE TABLE t2 含多个列级 CHECK 创建成功（expect_errno=0）",
+     "自动命名 t2_chk_1 / t2_chk_2，显式名 c2_positive 保留（CHECK_CONSTRAINTS 期望行匹配）",
+     "列级 CHECK 引用其他列报 3813",
+     "表级 CHECK 前向引用被允许（CREATE 返回 0，SHOW CREATE 期望行匹配）",
+     "列级与前向引用 CHECK 违规 INSERT 报 3819"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 17
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 21
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 24
+     }
+    ],
+    "basis": "R1 隔离实例复测 repl-check 第 17 步为目标 DDL 且 expect_errno=0；18/19/23 显式期望行证明元数据，20/24 显式 expect_errno=3819，21 显式 expect_errno=3813，22 显式 expect_errno=0。",
+    "reviewed": "r2-highfreq-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "ENFORCED / NOT ENFORCED",
+   "subject": "t5 / t6",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE TABLE t5(c1 INT, CHECK (c1 > 0) NOT ENFORCED)",
+   "variations": [
+    {
+     "axis": "强制",
+     "replace": "显式 ENFORCED",
+     "kind": "单因素"
+    },
+    {
+     "axis": "强制",
+     "replace": "省略（默认强制）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "TABLE_CONSTRAINTS.ENFORCED 的取值",
+    "NOT ENFORCED 时违规行是否可写入",
+    "ENFORCED 时违规是否报 3819"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/check.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "NOT ENFORCED 的约束 ENFORCED=NO 且违规行 -1 可写入；显式 ENFORCED 的约束违规报 3819"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-check.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "R1 独立隔离实例自包含复测：同序号步骤设置显式 expect_errno/expect_rows 并全部匹配；原判据：NOT ENFORCED 约束 ENFORCED=NO 且违规行可写入；显式 ENFORCED 违规报 3819。"
+    }
+   ],
+   "unknown": [
+    "ALTER TABLE ALTER CHECK 切换 ENFORCED 已由 B2 验证：已有违规行时切 ENFORCED 报 3819；空/合规表可成功切换"
+   ],
+   "branch_id": "15.1-CHECK#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CREATE TABLE t5 带 CHECK (c1>0) NOT ENFORCED 创建成功（expect_errno=0）",
+     "TABLE_CONSTRAINTS.ENFORCED=NO（显式期望行匹配）",
+     "NOT ENFORCED 时违规值 -1 可写入并读回（expect_errno=0，期望行匹配）",
+     "显式 ENFORCED 的 t6 违规 INSERT 报 3819"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 25
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 28
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 30
+     }
+    ],
+    "basis": "R1 隔离实例复测 repl-check 第 25 步为目标 DDL 且 expect_errno=0；26/28 显式期望行证明 ENFORCED=NO 与违规行落表，30 显式 expect_errno=3819 证明 ENFORCED 对照生效。",
+    "reviewed": "r2-highfreq-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "命名唯一性与长度",
+   "subject": "t7 / t8 / t9 / t10",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE TABLE t7(c1 INT, CONSTRAINT chk_x CHECK (c1 > 0), c2 INT, CONSTRAINT chk_x CHECK (c2 > 0))",
+   "variations": [
+    {
+     "axis": "命名",
+     "replace": "同一张表内重名",
+     "kind": "负例（3822）"
+    },
+    {
+     "axis": "命名",
+     "replace": "同库另一张表重名",
+     "kind": "负例（3822）"
+    },
+    {
+     "axis": "长度",
+     "replace": "64 字符与 65 字符约束名",
+     "kind": "边界（65 报 1059）"
+    }
+   ],
+   "observe": [
+    "重名的 errno",
+    "约束名长度边界",
+    "临时表遮蔽同名普通表时的例外（候选）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/check.json",
+     "seq": [
+      31,
+      32,
+      33,
+      34
+     ],
+     "proves": "同表与同库重名都报 3822；64 字符约束名可建，65 字符报 1059"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-check.json",
+     "seq": [
+      31,
+      32,
+      33,
+      34
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：同表与同库重名都报 3822；64 字符约束名可建，65 字符报 1059"
+    }
+   ],
+   "unknown": [
+    "临时表与同名普通表共享约束名的例外已由 B2 验证允"
+   ],
+   "branch_id": "15.1-CHECK#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/check.json",
+      "seq": 31
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 31
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-check.json",
+      "seq": 31
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "命名唯一性与长度；动作：CREATE TABLE t7(c1 INT, CONSTRAINT chk_x CHECK (c1 > 0), c2 INT, CONSTRAINT chk_x CHECK (c2 > 0))"
+    ]
+   }
+  },
+  {
+   "form": "表达式限制",
+   "subject": "t11..t19",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1",
+    "CREATE FUNCTION f_chk() RETURNS INT DETERMINISTIC RETURN 1"
+   ],
+   "action": "CREATE TABLE t11(c1 INT, CHECK (c1 IN (SELECT 1)))",
+   "variations": [
+    {
+     "axis": "表达式",
+     "replace": "子查询 / 用户变量 / 系统变量",
+     "kind": "负例（3815 / 3816）"
+    },
+    {
+     "axis": "表达式",
+     "replace": "NOW() / CONNECTION_ID() 等非确定性函数",
+     "kind": "负例（3814）"
+    },
+    {
+     "axis": "表达式",
+     "replace": "存储函数",
+     "kind": "负例（3814）"
+    },
+    {
+     "axis": "表达式",
+     "replace": "引用 AUTO_INCREMENT 列",
+     "kind": "负例（3818）"
+    },
+    {
+     "axis": "表达式",
+     "replace": "引用其他表",
+     "kind": "负例（3815）"
+    },
+    {
+     "axis": "表达式",
+     "replace": "引用生成列",
+     "kind": "单因素（允许）"
+    }
+   ],
+   "observe": [
+    "各分支的 errno 与消息",
+    "生成列是否可被 CHECK 引用并生效"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/check.json",
+     "seq": [
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46
+     ],
+     "proves": "子查询与引用其他表报 3815；用户变量与系统变量报 3816；NOW()/CONNECTION_ID()/存储函数报 3814；引用 AUTO_INCREMENT 列报 3818；引用生成列被允许且约束生效（写入 -1 报 3819）"
+    },
+    {
+     "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "R2 隔离实例最小复测：CHECK 子查询报 3815；用户/系统变量 3816；NOW()/CONNECTION_ID()/存储函数 3814；引用 AUTO_INCREMENT 列 3818；引用其他表子查询 3815；引用生成列可创建且违规写入 3819。"
+    }
+   ],
+   "unknown": [
+    "可加载函数未测"
+   ],
+   "branch_id": "15.1-CHECK#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CHECK 中使用子查询报 3815",
+     "CHECK 引用用户变量或系统变量报 3816",
+     "CHECK 使用 NOW()/CONNECTION_ID()/存储函数报 3814",
+     "CHECK 引用 AUTO_INCREMENT 列报 3818",
+     "CHECK 子查询引用其他表报 3815",
+     "CHECK 引用生成列（t20.g）被允许，违规 INSERT 报 3819"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 10
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 21
+     }
+    ],
+    "basis": "R2 新运行 check-b3-b5-b6 中第 10 步即目标语句（CHECK 子查询），显式 expect_errno=3815；11-19 逐步以显式 expect_errno 断言各类禁用表达式，20 以 expect_errno=0 证明生成列引用可创建，21 以 expect_errno=3819 证明约束生效。",
+    "reviewed": "r2-highfreq-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "类型转换、谓词与外键动作互斥",
+   "subject": "t20 / t21 / t22 / c1",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1",
+    "CREATE TABLE p1(id INT NOT NULL PRIMARY KEY)"
+   ],
+   "action": "CREATE TABLE t21(c1 VARCHAR(10), CHECK (c1 > 5))",
+   "variations": [
+    {
+     "axis": "类型",
+     "replace": "写入 'abc'（转换失败）与 '9'",
+     "kind": "单因素 + 负例（3819 + 1292）"
+    },
+    {
+     "axis": "谓词",
+     "replace": "LIKE / IN / BETWEEN 组合",
+     "kind": "单因素"
+    },
+    {
+     "axis": "外键",
+     "replace": "CHECK 列同时用于带 ON DELETE CASCADE 的外键",
+     "kind": "边界"
+    },
+    {
+     "axis": "表形态",
+     "replace": "分区表与临时表上的 CHECK",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "类型转换失败时的 errno 与警告",
+    "谓词组合是否生效",
+    "CHECK 列与外键动作共存是否被拒",
+    "分区表与临时表上的 CHECK 是否生效"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/check.json",
+     "seq": [
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      47,
+      48,
+      49,
+      50,
+      62,
+      63,
+      69,
+      70
+     ],
+     "proves": "VARCHAR 列与数字比较时 'abc' 触发 1292 警告并报 3819，'9' 通过；LIKE/IN/BETWEEN 组合约束生效；分区表与临时表上的 CHECK 都生效（3819）；同一列同时用于带 ON DELETE CASCADE 的外键与 CHECK 时表可建成（约束名 c1_chk_1 与外键 c1_ibfk_1 并存）"
+    },
+    {
+     "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35
+     ],
+     "proves": "R2 隔离实例最小复测：VARCHAR 与数字比较的 CHECK 对 abc 报 3819、对 9 通过并读回；LIKE/IN/BETWEEN 组合约束违规 3819；分区表与临时表 CHECK 违规 3819；CHECK 与外键动作共存建表成功且 SHOW CREATE/REFERENTIAL_CONSTRAINTS 元数据匹配。"
+    }
+   ],
+   "unknown": [
+    "手册称外键引用动作与 CHECK 约束在列上互斥，实测 8.0.22 允许二者共存；该分歧需主模型复核"
+   ],
+   "branch_id": "15.1-CHECK#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CREATE TABLE t21(c1 VARCHAR(10), CHECK (c1>5)) 创建成功（expect_errno=0）",
+     "INSERT 'abc' 触发 CHECK 违规报 3819；INSERT '9' 成功且 SELECT 读回 ['9']（期望行匹配）",
+     "t22 上 LIKE/IN/BETWEEN 组合 CHECK 对 b 违规报 3819",
+     "分区表 t24 与临时表 tt_chk 上的 CHECK 违规均报 3819",
+     "同一列同时带 ON DELETE CASCADE 外键与 CHECK 可建成，SHOW CREATE TABLE 与 REFERENTIAL_CONSTRAINTS 期望行匹配"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 26
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 28
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 29
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 31
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 33
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 35
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/R2/ddl/check-b3-b5-b6.json",
+      "seq": 25
+     }
+    ],
+    "basis": "R2 新运行 check-b3-b5-b6 第 26 步为目标语句，显式 expect_errno=0；27/31/33/35 显式 expect_errno=3819，28 显式 0，29 显式期望行证明读回，24/25 显式期望行证明外键动作与 CHECK 共存元数据。",
+    "reviewed": "r2-highfreq-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "变更：删除约束与删除被引用列",
+   "subject": "t1 的约束与 t4 的列",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "ALTER TABLE t1 DROP CHECK c1_nonzero",
+   "variations": [
+    {
+     "axis": "变更",
+     "replace": "删除被 CHECK 引用的列",
+     "kind": "负例（3959）"
+    },
+    {
+     "axis": "变更",
+     "replace": "删除后重新查询 CHECK_CONSTRAINTS",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "约束是否从元数据消失",
+    "被引用列能否被删除或改名"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/check.json",
+     "seq": [
+      59,
+      60,
+      61
+     ],
+     "proves": "DROP CHECK 后 CHECK_CONSTRAINTS 中该约束消失；删除被约束引用的列报 3959"
+    }
+   ],
+   "unknown": [
+    "重命名被引用列的行为未测"
+   ],
+   "branch_id": "15.1-CHECK#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "ALTER TABLE t1 DROP CHECK c1_nonzero 后 CHECK_CONSTRAINTS 中该约束消失（计数 0）"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/B/check.json",
+      "seq": 59
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/check.json",
+      "seq": 60
+     }
+    ],
+    "basis": "B/check.json#59 是目标 ALTER TABLE t1 DROP CHECK c1_nonzero；#60 读 CHECK_CONSTRAINTS WHERE CONSTRAINT_NAME='c1_nonzero' 显式 [[0]]。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "ALTER TABLE ... ALTER CHECK name {ENFORCED|NOT ENFORCED}（已有违规行与成功切换）",
+   "subject": "ch_alt（NOT ENFORCED 且已插 -1）与 ch_alt2（先合规再切换）",
+   "preconditions": [
+    "记录 @@sql_mode",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE ch_alt(a INT, CONSTRAINT ch_pos CHECK (a>0) NOT ENFORCED)",
+    "INSERT INTO ch_alt VALUES (-1)"
+   ],
+   "action": "ALTER TABLE ch_alt ALTER CHECK ch_pos ENFORCED",
+   "variations": [
+    {
+     "axis": "已有违规行",
+     "replace": "NOT ENFORCED 表中已有 -1 时切换 ENFORCED",
+     "kind": "负例（3819）"
+    },
+    {
+     "axis": "成功路径",
+     "replace": "合规表 ch_alt2 先插入 1 再切换 ENFORCED，然后插入 -1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "回退",
+     "replace": "再执行 NOT ENFORCED 后插入 -2/-3",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ALTER 的 errno",
+    "TABLE_CONSTRAINTS.ENFORCED",
+    "切换后插入违规行的 errno",
+    "切换前后的行数"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/core-ddl.json",
+     "seq": [
+      68,
+      69,
+      70,
+      72,
+      73,
+      74,
+      75
+     ],
+     "proves": "ch_alt 以 NOT ENFORCED 创建并插入 -1 成功；ALTER CHECK ch_pos ENFORCED 因已有违规行报 3819；随后 ALTER ... NOT ENFORCED 成功并允许再插入 -2/-3，最终行 -1,-2,-3"
+    },
+    {
+     "run": "work/evidence/B2/generated-check-event.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "合规表 ch_alt2 插入 1 后 ALTER CHECK ENFORCED 成功，TABLE_CONSTRAINTS.ENFORCED 显示 YES；随后插入 -1 报 3819；删除合规行并 ALTER NOT ENFORCED 后插入 -2 成功"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+     "seq": [
+      68,
+      69,
+      70,
+      72,
+      73,
+      74,
+      75
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：ch_alt 以 NOT ENFORCED 创建并插入 -1 成功；ALTER CHECK ch_pos ENFORCED 因已有违规行报 3819；随后 ALTER ... NOT ENFORCED 成功并允许再插入 -2/-3，最终行 -1,-2,-3"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-generated-check-event.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：合规表 ch_alt2 插入 1 后 ALTER CHECK ENFORCED 成功，TABLE_CONSTRAINTS.ENFORCED 显示 YES；随后插入 -1 报 3819；删除合规行并 ALTER NOT ENFORCED 后插入 -2 成功"
+    }
+   ],
+   "unknown": [
+    "多约束表的部分切换与 ALTER 同时改表未测"
+   ],
+   "branch_id": "15.1-CHECK#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B2/core-ddl.json",
+      "seq": 70
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 70
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 70
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE ... ALTER CHECK name {ENFORCED|NOT ENFORCED}（已有违规行与成功切换）；动作：ALTER TABLE ch_alt ALTER CHECK ch_pos ENFORCED"
+    ]
+   }
+  },
+  {
+   "form": "CHECK 约束命名空间：临时表同名例外与 MyISAM 非事务部分写入",
+   "subject": "ct_ns 持久表/同名临时表、my_chk（MyISAM）",
+   "preconditions": [
+    "InnoDB 与 MyISAM 均可用",
+    "记录 @@sql_mode"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE ct_ns(a INT, CONSTRAINT ck_ns CHECK (a>0))"
+   ],
+   "action": "CREATE TEMPORARY TABLE ct_ns(b INT, CONSTRAINT ck_ns CHECK (b>0))",
+   "variations": [
+    {
+     "axis": "命名空间",
+     "replace": "同名临时表复用持久表 CHECK 名 ck_ns",
+     "kind": "边界（允许）"
+    },
+    {
+     "axis": "遮蔽",
+     "replace": "DROP TABLE ct_ns 后再 SHOW CREATE TABLE ct_ns",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "MyISAM 表一次插入 (1),(-1),(2)",
+     "kind": "负例（3819 部分写入）"
+    }
+   ],
+   "observe": [
+    "临时表是否创建成功",
+    "SHOW CREATE TABLE 显示临时还是持久定义",
+    "DROP 后持久表是否仍在",
+    "MyISAM 违规插入后的行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/core-ddl.json",
+     "seq": [
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83
+     ],
+     "proves": "ct_ns 持久表与同名临时表都能带同名 ck_ns 创建；SHOW CREATE TABLE 显示 TEMPORARY 定义；DROP TABLE 后持久表仍在且定义完整；MyISAM 表插入 (1),(-1),(2) 报 3819，随后查询只剩首行 1，体现非事务部分写入"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+     "seq": [
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：ct_ns 持久表与同名临时表都能带同名 ck_ns 创建；SHOW CREATE TABLE 显示 TEMPORARY 定义；DROP TABLE 后持久表仍在且定义完整；MyISAM 表插入 (1),(-1),(2) 报 3819，随后查询只剩首行 1，体现非事务部分写入"
+    }
+   ],
+   "unknown": [
+    "MyISAM 在不同 sql_mode 下的部分写入/警告行为未测",
+    "CHECK 约束名称大小写/重音敏感性未测"
+   ],
+   "branch_id": "15.1-CHECK#B9",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B2/core-ddl.json",
+      "seq": 77
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 77
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 77
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CHECK 约束命名空间：临时表同名例外与 MyISAM 非事务部分写入；动作：CREATE TEMPORARY TABLE ct_ns(b INT, CONSTRAINT ck_ns CHECK (b>0))"
+    ]
+   }
+  },
+  {
+   "form": "多列 CHECK、NULL 语义与 UPDATE 违反",
+   "subject": "表 d.tc 的约束求值与行",
+   "preconditions": [
+    "InnoDB 表",
+    "严格模式",
+    "两个 CHECK：多列表达式与单列下界"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE tc(a INT, b INT, CONSTRAINT chk_multi CHECK (a IS NULL OR a+b < 10), CONSTRAINT chk_pos CHECK (b > 0)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO tc(a,b) VALUES (NULL,1)",
+   "variations": [
+    {
+     "axis": "多列违反",
+     "replace": "INSERT (9,2)（a+b=11）",
+     "kind": "负例（3819）"
+    },
+    {
+     "axis": "单列违反",
+     "replace": "INSERT (1,0) / UPDATE b=10",
+     "kind": "负例（3819）"
+    },
+    {
+     "axis": "NULL 语义",
+     "replace": "INSERT (NULL,1) 与 INSERT (1,NULL)",
+     "kind": "边界（通过）"
+    },
+    {
+     "axis": "更新",
+     "replace": "UPDATE 合法行为违反值时",
+     "kind": "负例（3819）"
+    },
+    {
+     "axis": "更新",
+     "replace": "UPDATE 改为 NULL",
+     "kind": "单因素（通过）"
+    }
+   ],
+   "observe": [
+    "违规写入/更新的 3819 与行数不变",
+    "NULL 参与比较时通过",
+    "TABLE_CONSTRAINTS 计数",
+    "更新后 a IS NULL 行数"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-ddl/check-new.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "R1 显式断言：合法与含 NULL 的 3 行写入成功；a+b=11 与 b=0 报 3819；UPDATE 为违反值报 3819、改为 NULL 成功；最终 CONSTRAINT 计数 2、a IS NULL 行数 2；再插入 (0,1) 成功后 UPDATE b=10 报 3819"
+    }
+   ],
+   "unknown": [
+    "CHECK 名称大小写/重音敏感性与非事务引擎的部分写入未在本分支展开"
+   ],
+   "citation": "behavior",
+   "branch_id": "15.1-CHECK#B10",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/check-new.json",
+      "seq": 5
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/check-new.json",
+      "seq": 5
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "多列 CHECK、NULL 语义与 UPDATE 违反；动作：INSERT INTO tc(a,b) VALUES (NULL,1)"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "位置",
+   "normal": [
+    "表级",
+    "列级",
+    "同列多个"
+   ],
+   "boundary": [
+    "表级前向引用"
+   ],
+   "abnormal": [
+    "列约束引用其他列（3813）"
+   ],
+   "note": "位置决定可引用的列范围"
+  },
+  {
+   "axis": "条件结果",
+   "normal": [
+    "TRUE"
+   ],
+   "boundary": [
+    "UNKNOWN（NULL）"
+   ],
+   "abnormal": [
+    "FALSE（3819）"
+   ],
+   "note": "NULL 不违规"
+  },
+  {
+   "axis": "强制",
+   "normal": [
+    "省略",
+    "ENFORCED"
+   ],
+   "boundary": [
+    "NOT ENFORCED"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "ENFORCED 落在 TABLE_CONSTRAINTS"
+  },
+  {
+   "axis": "命名",
+   "normal": [
+    "显式 symbol",
+    "自动生成 表名_chk_N"
+   ],
+   "boundary": [
+    "64 字符"
+   ],
+   "abnormal": [
+    "同表重名（3822）",
+    "同库重名（3822）",
+    "65 字符（1059）"
+   ],
+   "note": "约束名库内唯一"
+  },
+  {
+   "axis": "表达式",
+   "normal": [
+    "比较",
+    "LIKE/IN/BETWEEN",
+    "引用生成列"
+   ],
+   "boundary": [
+    "类型转换"
+   ],
+   "abnormal": [
+    "子查询（3815）",
+    "变量（3816）",
+    "非确定性函数与存储函数（3814）",
+    "AUTO_INCREMENT 列（3818）",
+    "其他表（3815）"
+   ],
+   "note": "只能用确定性内建函数与字面量"
+  },
+  {
+   "axis": "写入路径",
+   "normal": [
+    "INSERT",
+    "UPDATE",
+    "REPLACE",
+    "LOAD DATA"
+   ],
+   "boundary": [
+    "IGNORE 变体"
+   ],
+   "abnormal": [
+    "违规写入（3819）"
+   ],
+   "note": "IGNORE 变体只给警告并跳过该行"
+  },
+  {
+   "axis": "表形态",
+   "normal": [
+    "InnoDB",
+    "分区表",
+    "临时表"
+   ],
+   "boundary": [
+    "非事务引擎（候选）"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "8.0.16 起对所有存储引擎生效"
+  }
+ ],
+ "combinable": [
+  "可与 FOREIGN KEY、生成列、索引、分区组合",
+  "可与 ALTER TABLE DROP CHECK / DROP COLUMN 组合",
+  "可与 information_schema.CHECK_CONSTRAINTS、TABLE_CONSTRAINTS、SHOW CREATE TABLE 对照"
+ ],
+ "exclusive": [
+  "表达式不能含子查询、变量、存储函数、可加载函数",
+  "不能引用 AUTO_INCREMENT 列与其他表",
+  "列约束只能引用本列",
+  "约束名在库内唯一",
+  "手册称外键引用动作与 CHECK 约束在列上互斥（实测可共存）"
+ ],
+ "version_limits": [
+  "8.0.16 之前 CHECK 只被解析并忽略；8.0.16 起生效，8.0.22 可用",
+  "约束名最长 64 字符",
+  "求值使用当时的 SQL mode",
+  "手册未标注 8.0.23+ 专属语法项"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/B/check.json",
+   "work/evidence/B2/core-ddl.json",
+   "work/evidence/B2/generated-check-event.json"
+  ],
+  "notes": "覆盖表级/列级、ENFORCED、命名、表达式限制、类型转换、写入路径（含 LOAD DATA 与 IGNORE）、变更；实测发现 CHECK 列与带引用动作的外键可以共存，与手册表述不一致 B2 新增：ALTER CHECK 强制切换的已有违规行 3819 与成功路径、临时表同名约束例外、MyISAM 部分写入。"
+ },
+ "omissions": [
+  "重命名被引用列未测",
+  "可加载函数未测",
+  "多约束部分切换与跨引擎强制校验行为未测"
+ ],
+ "next": [
+  "补 ALTER 同时改表与约束切换的组合",
+  "补非事务引擎在不同 sql_mode 下的违规处理",
+  "补重命名被引用列与可加载函数"
+ ],
+ "notes_for_integrator": "手册与实测分歧：15.1.20.6 称外键引用动作与 CHECK 约束在列上互斥，实测 8.0.22 允许同一列同时用于 ON DELETE CASCADE 外键与 CHECK；本条目使用了 probe.py 的 secure_file_priv 增强做 LOAD DATA 实测 B2 补充：已有违规行时 ALTER CHECK ENFORCED 报 3819；合规表可切换 ENFORCED；临时表可复用同名约束名；MyISAM 多行插入违规时可能保留首行。",
+ "card": {
+  "form": "[CONSTRAINT [symbol]] CHECK (expr) [[NOT] ENFORCED]（表级或列级）",
+  "aliases": "CHECK CONSTRAINT",
+  "axes": "位置=表级|列级|同列多个|前向引用；条件=真|假|未知(NULL)；执行=ENFORCED|NOT ENFORCED|省略；命名=显式|自动生成|重名|64 字符|65 字符；表达式=比较|LIKE/IN/BETWEEN|子查询|变量|非确定性函数|存储函数|AUTO_INCREMENT 列|生成列|其他表；写入路径=INSERT|UPDATE|IGNORE 变体|LOAD DATA；切换=合规表切 ENFORCED 成功|已有违规行切 ENFORCED 报 3819|回退 NOT ENFORCED；命名空间=持久表|同名临时表；引擎=InnoDB|MyISAM",
+  "variants": "同一约束写入 NULL 与越界值对照是否违规；切换 ENFORCED 与 NOT ENFORCED 对照写入结果；把表达式依次换成子查询、变量、NOW()、存储函数与引用其他表对照错误码；把写入路径在 INSERT、UPDATE、INSERT IGNORE、LOAD DATA 与 LOAD DATA IGNORE 间切换对照残留行；ALTER CHECK 在合规表与已有违规行表间对照 3819/成功；同名临时表复用 CHECK 名；MyISAM 多行插入违规对照保留行",
+  "check": "检查 SHOW CREATE TABLE、information_schema.CHECK_CONSTRAINTS 与 TABLE_CONSTRAINTS.ENFORCED、违规时的错误码与警告、最终行、失败后是否留下部分行、约束删除后元数据是否消失；新增核对 ALTER CHECK 的 3819/成功与 ENFORCED 列、临时表约束命名例外、MyISAM 部分写入后的行",
+  "limits": "区分条件为假与 SQL UNKNOWN；8.0.16 起生效；表达式禁用子查询、变量、存储函数与 AUTO_INCREMENT 列；列约束只能引用本列；约束名库内唯一；手册称与外键引用动作互斥但实测可共存；已有违规行时 ALTER CHECK ENFORCED 报 3819；同名临时表可复用 CHECK 名；MyISAM 违规插入可能保留已处理行"
+ }
+}

@@ -1,0 +1,547 @@
+{
+ "id": "15.1-CREATE-LOGFILE-GROUP",
+ "name": "CREATE LOGFILE GROUP",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.1.16",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-logfile-group.html",
+   "topic": "语法骨架、必须且只能有一个 ADD UNDOFILE、INITIAL_SIZE/UNDO_BUFFER_SIZE 默认值与上下限、REDO_BUFFER_SIZE/NODEGROUP/WAIT/COMMENT 被解析但忽略、ENGINE 必须是 NDB/NDBCLUSTER、非 NDB 引擎时手册称“看似成功但实际未创建”、同一命名空间与 tablespace 冲突、每集群只能有一个日志文件组、通过 information_schema.FILES 验证 UNDO 文件"
+  }
+ ],
+ "syntax": "CREATE LOGFILE GROUP logfile_group ADD UNDOFILE 'undo_file' [INITIAL_SIZE [=] initial_size] [UNDO_BUFFER_SIZE [=] undo_buffer_size] [REDO_BUFFER_SIZE [=] redo_buffer_size] [NODEGROUP [=] nodegroup_id] [WAIT] [COMMENT [=] 'string'] ENGINE [=] engine_name；ADD UNDOFILE 必需且只能出现一次；ENGINE 在 8.0 中必须是 NDB 或 NDBCLUSTER",
+ "optional_items": [
+  {
+   "item": "ADD UNDOFILE 'undo_file'",
+   "meaning": "日志文件组唯一的 UNDO 文件",
+   "range": "必填，且只能一个",
+   "version": "8.0.22",
+   "source": "15.1.16"
+  },
+  {
+   "item": "INITIAL_SIZE [=] initial_size",
+   "meaning": "UNDO 文件初始大小，默认 128M；最小 1M（1048576），32 位系统最大 4GB；可带 M/G 后缀",
+   "range": "字节数或带量级后缀",
+   "version": "8.0.22",
+   "source": "15.1.16"
+  },
+  {
+   "item": "UNDO_BUFFER_SIZE [=] undo_buffer_size",
+   "meaning": "UNDO 缓冲区大小，默认 8M，上限 629145600（600MB），来自 SharedGlobalMemory 池",
+   "range": "字节数或带量级后缀",
+   "version": "8.0.22",
+   "source": "15.1.16"
+  },
+  {
+   "item": "REDO_BUFFER_SIZE [=] redo_buffer_size",
+   "meaning": "被解析但忽略",
+   "range": "任意",
+   "version": "8.0.22（无效果）",
+   "source": "15.1.16"
+  },
+  {
+   "item": "NODEGROUP [=] nodegroup_id",
+   "meaning": "被解析但忽略",
+   "range": "任意",
+   "version": "8.0.22（无效果）",
+   "source": "15.1.16"
+  },
+  {
+   "item": "WAIT",
+   "meaning": "被解析但忽略",
+   "range": "无参数",
+   "version": "8.0.22（无效果）",
+   "source": "15.1.16"
+  },
+  {
+   "item": "COMMENT [=] 'string'",
+   "meaning": "被解析但忽略",
+   "range": "字符串",
+   "version": "8.0.22（无效果）",
+   "source": "15.1.16"
+  },
+  {
+   "item": "ENGINE [=] engine_name",
+   "meaning": "日志文件组使用的存储引擎，8.0 中必须是 NDB 或 NDBCLUSTER；省略时取 default_storage_engine",
+   "range": "NDB | NDBCLUSTER",
+   "version": "8.0.22",
+   "source": "15.1.16"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE LOGFILE GROUP g ADD UNDOFILE 'f' [INITIAL_SIZE [=] n] [UNDO_BUFFER_SIZE [=] n] ENGINE = NDB",
+   "subject": "NDB 集群中的日志文件组 lg1 及其 UNDO 文件",
+   "preconditions": [
+    "需要 NDB Cluster 8.0 环境与 Disk Data 支持",
+    "一个集群同一时刻只能有一个日志文件组",
+    "所有 Disk Data 对象共享命名空间"
+   ],
+   "setup": [
+    "确认集群可用、节点组与 SharedGlobalMemory 配置"
+   ],
+   "action": "CREATE LOGFILE GROUP lg1 ADD UNDOFILE 'undo.dat' INITIAL_SIZE = 10M ENGINE = NDB",
+   "variations": [
+    {
+     "axis": "容量",
+     "replace": "省略 INITIAL_SIZE（默认 128M）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "容量",
+     "replace": "同时给 UNDO_BUFFER_SIZE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "容量",
+     "replace": "INITIAL_SIZE 低于 1M 或 UNDO_BUFFER_SIZE 高于 600MB",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "information_schema.FILES 中 LOGFILE_GROUP_NAME / LOGFILE_GROUP_NUMBER / EXTRA（CLUSTER_NODE）",
+    "每个数据节点是否都创建了 UNDO 文件",
+    "超限值时的报错"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未执行：本环境无 NDB Cluster，属外部依赖"
+   ],
+   "branch_id": "15.1-CREATE-LOGFILE-GROUP#B1",
+   "citation": "candidate"
+  },
+  {
+   "form": "非 NDB 引擎（省略 ENGINE 或指定非 NDB）",
+   "subject": "隔离实例上的 lg1 / lg6 与 DROP LOGFILE GROUP",
+   "preconditions": [
+    "default_storage_engine=InnoDB",
+    "实例无 NDB 引擎",
+    "记录 information_schema.FILES 基线行数"
+   ],
+   "setup": [
+    "SELECT @@default_storage_engine, @@version",
+    "SELECT COUNT(*) FROM information_schema.FILES"
+   ],
+   "action": "CREATE LOGFILE GROUP lg1 ADD UNDOFILE 'undo_b.dat' INITIAL_SIZE = 10M",
+   "variations": [
+    {
+     "axis": "引擎",
+     "replace": "ENGINE = NDB",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "ENGINE = NDBCLUSTER",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "省略 ENGINE（取 default_storage_engine）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "后续",
+     "replace": "DROP LOGFILE GROUP lg1 与 DROP LOGFILE GROUP lg1 ENGINE = NDB",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "语句是报错还是“看似成功”",
+    "报错码与警告内容",
+    "information_schema.FILES 是否出现该组或 UNDO 文件",
+    "FILES 总行数是否与基线一致"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-logfile-group.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      13,
+      14,
+      15,
+      16,
+      17
+     ],
+     "proves": "在 8.0.22 非 NDB 实例上，省略 ENGINE 时语句直接报 3658（附 1178 警告），指定 NDB/NDBCLUSTER 报 1286；FILES 中始终没有 LOGFILE_GROUP_NAME 非空行，也没有 undo_b 文件，总行数保持基线 6 行"
+    }
+   ],
+   "unknown": [
+    "手册（滚动 8.0）描述的是 Query OK + 1478 警告；本实例 8.0.22 对 ENGINE=InnoDB/省略引擎报 3658+1178，对显式不存在的 ENGINE=NDB/NDBCLUSTER 报 1286，三者均未创建对象，差异需按构建版本复核"
+   ],
+   "branch_id": "15.1-CREATE-LOGFILE-GROUP#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-logfile-group.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/B/create-logfile-group.json",
+      "seq": 14
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-logfile-group.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/B/create-logfile-group.json",
+      "seq": 14
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "非 NDB 引擎（省略 ENGINE 或指定非 NDB）；动作：CREATE LOGFILE GROUP lg1 ADD UNDOFILE 'undo_b.dat' INITIAL_SIZE = 10M"
+    ]
+   }
+  },
+  {
+   "form": "语法负例：ADD UNDOFILE 数量与缺省",
+   "subject": "lg4 / lg5",
+   "preconditions": [
+    "同 B2"
+   ],
+   "setup": [
+    "同 B2"
+   ],
+   "action": "CREATE LOGFILE GROUP lg4 ADD UNDOFILE 'u1.dat' ADD UNDOFILE 'u2.dat' ENGINE = NDB",
+   "variations": [
+    {
+     "axis": "UNDO 文件",
+     "replace": "完全省略 ADD UNDOFILE：CREATE LOGFILE GROUP lg5 ENGINE = NDB",
+     "kind": "负例（1064）"
+    },
+    {
+     "axis": "UNDO 文件",
+     "replace": "只给一个 ADD UNDOFILE（合法形态）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "两个 ADD UNDOFILE 是否为语法错误",
+    "省略 ADD UNDOFILE 是否为语法错误",
+    "错误发生在解析层还是引擎层"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-logfile-group.json",
+     "seq": [
+      11,
+      12
+     ],
+     "proves": "两个 ADD UNDOFILE 与省略 ADD UNDOFILE 都在解析层报 1064，错误位置指向第二个 ADD UNDOFILE / ENGINE 子句"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-CREATE-LOGFILE-GROUP#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-logfile-group.json",
+      "seq": 11
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-logfile-group.json",
+      "seq": 11
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "语法负例：ADD UNDOFILE 数量与缺省；动作：CREATE LOGFILE GROUP lg4 ADD UNDOFILE 'u1.dat' ADD UNDOFILE 'u2.dat' ENGINE = NDB"
+    ]
+   }
+  },
+  {
+   "form": "被解析但忽略的选项（REDO_BUFFER_SIZE / NODEGROUP / WAIT / COMMENT）",
+   "subject": "lg6",
+   "preconditions": [
+    "同 B2"
+   ],
+   "setup": [
+    "同 B2"
+   ],
+   "action": "CREATE LOGFILE GROUP lg6 ADD UNDOFILE 'undo_b6.dat' INITIAL_SIZE = 1M UNDO_BUFFER_SIZE = 2M REDO_BUFFER_SIZE = 4M NODEGROUP = 1 WAIT COMMENT = 'ignored'",
+   "variations": [
+    {
+     "axis": "被忽略项",
+     "replace": "去掉全部被忽略选项只留 INITIAL_SIZE/UNDO_BUFFER_SIZE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "容量",
+     "replace": "INITIAL_SIZE = 1M（最小值）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "语句是否通过解析",
+    "在 NDB 环境中这些选项是否真的无效果（本环境无法验证）",
+    "非 NDB 环境下的报错是否与不带这些选项时相同"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-logfile-group.json",
+     "seq": [
+      13,
+      4
+     ],
+     "proves": "带全部被忽略选项的语句通过了解析并走到引擎层，返回与最简形式相同的 3658；选项是否真被忽略只能在本环境确认到“解析通过”这一层"
+    }
+   ],
+   "unknown": [
+    "NDB 环境中这些选项被忽略的语义未验证"
+   ],
+   "branch_id": "15.1-CREATE-LOGFILE-GROUP#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "命名空间冲突与重复组名",
+   "subject": "日志文件组名与 tablespace/datafile 名",
+   "preconditions": [
+    "需要 NDB 环境",
+    "所有 Disk Data 对象共享命名空间"
+   ],
+   "setup": [
+    "先建一个同名 tablespace 或 datafile"
+   ],
+   "action": "CREATE LOGFILE GROUP lg_dup ADD UNDOFILE 'undo.dat' ENGINE = NDB",
+   "variations": [
+    {
+     "axis": "组名",
+     "replace": "对已存在的组名再次声明",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "命名空间",
+     "replace": "组名与已有 tablespace 名相同",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "报错码与消息",
+    "是否留下部分对象"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未执行：需要 NDB 环境；本轮在非 NDB 实例上重复同名声明直接被引擎层拒绝，无法观察到命名冲突语义"
+   ],
+   "branch_id": "15.1-CREATE-LOGFILE-GROUP#B5",
+   "citation": "candidate"
+  },
+  {
+   "form": "无 NDB 实例上的 ENGINE=NDB/NDBCLUSTER、容量字面量与 ENGINE=InnoDB 对照",
+   "subject": "lg_b2 / lg_b2b / lg_b2c / lg_b2d",
+   "preconditions": [
+    "实例未加载 NDB 引擎",
+    "记录 @@default_storage_engine"
+   ],
+   "setup": [
+    "SELECT @@default_storage_engine"
+   ],
+   "action": "CREATE LOGFILE GROUP lg_b2b ADD UNDOFILE 'undo_b2b.dat' INITIAL_SIZE=1048576 UNDO_BUFFER_SIZE=629145600 ENGINE=NDB",
+   "variations": [
+    {
+     "axis": "引擎",
+     "replace": "ENGINE=NDBCLUSTER",
+     "kind": "负例（1286）"
+    },
+    {
+     "axis": "容量写法",
+     "replace": "INITIAL_SIZE=1M UNDO_BUFFER_SIZE=600M 加 REDO_BUFFER_SIZE/NODEGROUP/WAIT/COMMENT 与带引号 ENGINE='NDB'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎对照",
+     "replace": "ENGINE=InnoDB",
+     "kind": "负例（3658）"
+    }
+   ],
+   "observe": [
+    "各语句 errno",
+    "information_schema.FILES 是否有日志文件组残留",
+    "默认存储引擎取值"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/admin-objects.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "实例 @@default_storage_engine=InnoDB；显式 ENGINE=NDBCLUSTER 或 ENGINE=NDB（含数值/后缀容量及被忽略选项、带引号 ENGINE='NDB'）均报 1286 Unknown storage engine，ENGINE=InnoDB 报 3658 unsupported；FILES 中这些组名均无残留"
+    }
+   ],
+   "unknown": [
+    "NDB 环境中的成功创建、容量上下限与实际 UNDO 文件未验证；本实例缺少 NDB 引擎，1286 不能代表 NDB 构建的行为"
+   ],
+   "branch_id": "15.1-CREATE-LOGFILE-GROUP#B6",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "引擎",
+   "normal": [
+    "ENGINE = NDB",
+    "ENGINE = NDBCLUSTER"
+   ],
+   "boundary": [
+    "省略 ENGINE（取 default_storage_engine）"
+   ],
+   "abnormal": [
+    "非 NDB 引擎",
+    "实例未提供 NDB"
+   ],
+   "note": "手册称非 NDB 时语法看似成功；本实例 8.0.22 对现有非 NDB 引擎报 3658，对不存在的 NDB/NDBCLUSTER 报 1286"
+  },
+  {
+   "axis": "UNDO 文件",
+   "normal": [
+    "一个 ADD UNDOFILE"
+   ],
+   "boundary": [
+    "省略（1064）"
+   ],
+   "abnormal": [
+    "两个 ADD UNDOFILE（1064）"
+   ],
+   "note": "必须且只能一个"
+  },
+  {
+   "axis": "容量",
+   "normal": [
+    "省略",
+    "INITIAL_SIZE = 10M",
+    "UNDO_BUFFER_SIZE = 8M"
+   ],
+   "boundary": [
+    "INITIAL_SIZE = 1M（最小）",
+    "UNDO_BUFFER_SIZE = 600MB（上限）"
+   ],
+   "abnormal": [
+    "低于最小值",
+    "超过上限",
+    "32 位系统 INITIAL_SIZE 超 4GB"
+   ],
+   "note": "仅在 NDB 环境可验证"
+  },
+  {
+   "axis": "被忽略选项",
+   "normal": [
+    "REDO_BUFFER_SIZE",
+    "NODEGROUP",
+    "WAIT",
+    "COMMENT"
+   ],
+   "boundary": [
+    "四个同时给"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "手册称解析但忽略"
+  },
+  {
+   "axis": "组名与命名空间",
+   "normal": [
+    "新组名"
+   ],
+   "boundary": [
+    "64 字符组名（11.2.1）"
+   ],
+   "abnormal": [
+    "重复组名",
+    "与 tablespace 或 datafile 同名"
+   ],
+   "note": "所有 Disk Data 对象共享命名空间"
+  },
+  {
+   "axis": "残留",
+   "normal": [
+    "成功后在 FILES 中可见"
+   ],
+   "boundary": [
+    "失败后 FILES 无该组"
+   ],
+   "abnormal": [
+    "非 NDB 引擎下看似成功但无对象"
+   ],
+   "note": "用 information_schema.FILES 验证"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE TABLESPACE ... USE LOGFILE GROUP、ALTER LOGFILE GROUP、DROP LOGFILE GROUP 组合",
+  "可与 information_schema.FILES、SHOW WARNINGS 组合观察"
+ ],
+ "exclusive": [
+  "一个 NDB 集群同一时刻只能有一个日志文件组",
+  "ADD UNDOFILE 只能出现一次",
+  "ENGINE 必须是 NDB/NDBCLUSTER",
+  "与 tablespace、datafile 共享命名空间"
+ ],
+ "version_limits": [
+  "手册未标注 8.0.23+ 专属语法项",
+  "REDO_BUFFER_SIZE、NODEGROUP、WAIT、COMMENT 在 8.0 中无效果",
+  "INITIAL_SIZE 最小 1M，32 位系统最大 4GB",
+  "UNDO_BUFFER_SIZE 上限 600MB",
+  "组名上限 64 字符（11.2.1）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/B/create-logfile-group.json",
+   "work/evidence/B2/admin-objects.json"
+  ],
+  "notes": "只覆盖非 NDB 实例上的解析层与引擎层拒绝、语法负例与 FILES 残留；NDB 环境的成功创建、容量上下限、命名空间冲突均未执行。手册与实测存在分歧：手册称非 NDB 引擎时语句看似成功并给 1478 警告，8.0.22 实测直接返回 3658 错误 B2 新增：无 NDB 实例上显式 ENGINE=NDB/NDBCLUSTER 报 1286，而省略/ENGINE=InnoDB 报 3658；容量字面量与被忽略选项在引擎解析前可被接受，FILES 无残留。"
+ },
+ "omissions": [
+  "NDB 环境全部成功分支未测",
+  "容量上下限未测",
+  "命名空间冲突未测",
+  "与 CREATE TABLESPACE 的联动未测",
+  "无 NDB 构建上显式 ENGINE=NDB/NDBCLUSTER 的 1286 路径已验证，但成功创建路径仍属外部依赖"
+ ],
+ "next": [
+  "在具备 NDB Cluster 的隔离环境补成功创建与 FILES 观察",
+  "复核 1286/3658/1478 在不同构建与 NDB 支持状态下的分支"
+ ],
+ "notes_for_integrator": "手册与实测分歧需要复核：15.1.16 页面给出的非 NDB 示例是 Query OK + 1478 警告，本轮 8.0.22 隔离实例实测为 errno 3658 + 1178 警告；建议在合并时把该分歧写进条目的 unknown 与 verification.notes（本文件已写） B2 补充：在无 NDB 引擎的 8.0.22 实例上，ENGINE=NDB/NDBCLUSTER 报 1286，ENGINE=InnoDB 报 3658；两者与手册 1478 示例均不同。",
+ "card": {
+  "form": "CREATE LOGFILE GROUP g ADD UNDOFILE 'f' [INITIAL_SIZE [=] n] [UNDO_BUFFER_SIZE [=] n] [REDO_BUFFER_SIZE [=] n] [NODEGROUP [=] id] [WAIT] [COMMENT [=] 's'] ENGINE [=] NDB",
+  "aliases": "-",
+  "axes": "引擎=NDB|NDBCLUSTER|省略|非 NDB；容量=省略|INITIAL_SIZE|UNDO_BUFFER_SIZE|超限；被忽略项=REDO_BUFFER_SIZE|NODEGROUP|WAIT|COMMENT；UNDO 文件=单个|两个|省略；组名=新名|重复|与 tablespace 同名；无 NDB 构建的引擎报错=显式 NDB/NDBCLUSTER 报 1286|InnoDB 或省略报 3658",
+  "variants": "把 ENGINE 在 NDB 与省略之间切换对照报错与残留；只给 INITIAL_SIZE 与同时给 UNDO_BUFFER_SIZE 对照；追加被忽略选项对照解析是否通过；把 ADD UNDOFILE 写成两个或省略对照语法错误；在无 NDB 实例上把 ENGINE 在 NDBCLUSTER、NDB、带引号 NDB 与 InnoDB 间切换对照 1286/3658；容量用数值与 M/G 后缀对照解析阶段是否接受",
+  "check": "核对报错码与警告、information_schema.FILES 是否出现 LOGFILE_GROUP_NAME 与 UNDO 文件、FILES 总行数是否变化、重复组名是否报错；新增核对无 NDB 构建时显式 NDB/NDBCLUSTER 的 1286 路径、FILES 残留数为 0、默认存储引擎",
+  "limits": "仅 NDB Disk Data 可用；本轮实例无 NDB，实测为引擎层拒绝；手册所述非 NDB 引擎下“看似成功”的行为与 8.0.22 实测 3658 不一致，需复核；无 NDB 引擎构建上显式 ENGINE=NDB/NDBCLUSTER 报 1286；ENGINE=InnoDB/省略报 3658；均与手册 1478 示例不同"
+ }
+}

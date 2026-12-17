@@ -1,0 +1,914 @@
+{
+ "label": "DOUBLE 声明/近似值/越界/REAL 别名与 REAL_AS_FLOAT/别名 DOUBLE PRECISION FLOAT8",
+ "run_id": "probe-20261215T100715Z-c27b92",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-tqy6c26u/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.51
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "create_plain",
+   "sql": "CREATE TABLE t(a DOUBLE) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 3.15
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "meta_plain",
+   "sql": "SELECT COLUMN_TYPE, DATA_TYPE, NUMERIC_PRECISION, NUMERIC_SCALE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='t'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "double",
+     "double",
+     22,
+     null
+    ]
+   ],
+   "columns": [
+    "COLUMN_TYPE",
+    "DATA_TYPE",
+    "NUMERIC_PRECISION",
+    "NUMERIC_SCALE"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.48
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "ins_bounds",
+   "sql": "INSERT INTO t VALUES (0),(0.1),(-0.1),(1e308),(-1e308),(NULL)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 6,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.62
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "ins_over",
+   "sql": "INSERT INTO t VALUES (1.8e308)",
+   "expect_errno": 1367,
+   "expect_rows": null,
+   "errno": 1367,
+   "message": "Illegal double '1.8e308' value found during parsing",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1367,
+     "Illegal double '1.8e308' value found during parsing"
+    ]
+   ],
+   "duration_ms": 0.16,
+   "errno_ok": true
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "read",
+   "sql": "SELECT a, CAST(a AS CHAR), a IS NULL FROM t ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 6,
+   "rows": [
+    [
+     null,
+     null,
+     1
+    ],
+    [
+     -1e+308,
+     "-1e308",
+     0
+    ],
+    [
+     -0.1,
+     "-0.1",
+     0
+    ],
+    [
+     0.0,
+     "0",
+     0
+    ],
+    [
+     0.1,
+     "0.1",
+     0
+    ],
+    [
+     1e+308,
+     "1e308",
+     0
+    ]
+   ],
+   "columns": [
+    "a",
+    "CAST(a AS CHAR)",
+    "a IS NULL"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "nonstrict",
+   "sql": "SET SESSION sql_mode=''",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "ins_literal_parse",
+   "sql": "INSERT INTO t VALUES (1e309)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1367,
+   "message": "Illegal double '1e309' value found during parsing",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1367,
+     "Illegal double '1e309' value found during parsing"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "ins_over_nonstrict",
+   "sql": "INSERT INTO t VALUES (1.8e308),(-1.8e308)",
+   "expect_errno": 1367,
+   "expect_rows": null,
+   "errno": 1367,
+   "message": "Illegal double '1.8e308' value found during parsing",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1367,
+     "Illegal double '1.8e308' value found during parsing"
+    ],
+    [
+     "Error",
+     1367,
+     "Illegal double '1.8e308' value found during parsing"
+    ]
+   ],
+   "duration_ms": 0.12,
+   "errno_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "read_nonstrict",
+   "sql": "SELECT a, CAST(a AS CHAR) FROM t ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 6,
+   "rows": [
+    [
+     null,
+     null
+    ],
+    [
+     -1e+308,
+     "-1e308"
+    ],
+    [
+     -0.1,
+     "-0.1"
+    ],
+    [
+     0.0,
+     "0"
+    ],
+    [
+     0.1,
+     "0.1"
+    ],
+    [
+     1e+308,
+     "1e308"
+    ]
+   ],
+   "columns": [
+    "a",
+    "CAST(a AS CHAR)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "strict",
+   "sql": "SET SESSION sql_mode='STRICT_TRANS_TABLES'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     3135,
+     "'NO_ZERO_DATE', 'NO_ZERO_IN_DATE' and 'ERROR_FOR_DIVISION_BY_ZERO' sql modes should be used with strict mode. They will be merged with strict mode in a future release."
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "precision_cmp",
+   "sql": "SELECT 9007199254740992, 9007199254740993, 9007199254740993 = 9007199254740992",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     9007199254740992,
+     9007199254740993,
+     0
+    ]
+   ],
+   "columns": [
+    "9007199254740992",
+    "9007199254740993",
+    "9007199254740993 = 9007199254740992"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "ins_prec",
+   "sql": "INSERT INTO t VALUES (9007199254740992),(9007199254740993)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "read_prec",
+   "sql": "SELECT CAST(a AS CHAR), a = 9007199254740993 FROM t WHERE a > 1e15 ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     "9.007199254740992e15",
+     1
+    ],
+    [
+     "9.007199254740992e15",
+     1
+    ],
+    [
+     "1e308",
+     0
+    ]
+   ],
+   "columns": [
+    "CAST(a AS CHAR)",
+    "a = 9007199254740993"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "accum_double",
+   "sql": "SELECT (0.1+0.1+0.1+0.1+0.1+0.1+0.1+0.1+0.1+0.1) = 1.0, 0.1+0.1+0.1+0.1+0.1+0.1+0.1+0.1+0.1+0.1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     "1.0"
+    ]
+   ],
+   "columns": [
+    "(0.1+0.1+0.1+0.1+0.1+0.1+0.1+0.1+0.1+0.1) = 1.0",
+    "0.1+0.1+0.1+0.1+0.1+0.1+0.1+0.1+0.1+0.1"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "accum_decimal",
+   "sql": "SELECT (CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS DECIMAL(20,2))) = 1.0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "(CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS DECIMAL(20,2))+CAST(0.1 AS"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "create_md",
+   "sql": "CREATE TABLE md(a DOUBLE(10,2)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     1681,
+     "Specifying number of digits for floating point data types is deprecated and will be removed in a future release."
+    ]
+   ],
+   "duration_ms": 2.11
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "meta_md",
+   "sql": "SHOW CREATE TABLE md",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "md",
+     "CREATE TABLE `md` (\n  `a` double(10,2) DEFAULT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "ins_md",
+   "sql": "INSERT INTO md VALUES (12345.678),(99999999.99)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "read_md",
+   "sql": "SELECT a, CAST(a AS CHAR) FROM md ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     12345.68,
+     "12345.68"
+    ],
+    [
+     99999999.99,
+     "99999999.99"
+    ]
+   ],
+   "columns": [
+    "a",
+    "CAST(a AS CHAR)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "ins_md_over",
+   "sql": "INSERT INTO md VALUES (100000000)",
+   "expect_errno": 1264,
+   "expect_rows": null,
+   "errno": 1264,
+   "message": "Out of range value for column 'a' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1264,
+     "Out of range value for column 'a' at row 1"
+    ]
+   ],
+   "duration_ms": 0.19,
+   "errno_ok": true
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "create_alias",
+   "sql": "CREATE TABLE al(a DOUBLE PRECISION, b FLOAT8, c REAL) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.58
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "meta_alias",
+   "sql": "SELECT column_name, COLUMN_TYPE, DATA_TYPE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='al' ORDER BY ordinal_position",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     "a",
+     "double",
+     "double"
+    ],
+    [
+     "b",
+     "double",
+     "double"
+    ],
+    [
+     "c",
+     "double",
+     "double"
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME",
+    "COLUMN_TYPE",
+    "DATA_TYPE"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.58
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "real_as_float",
+   "sql": "SET SESSION sql_mode='STRICT_TRANS_TABLES,REAL_AS_FLOAT'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     3135,
+     "'NO_ZERO_DATE', 'NO_ZERO_IN_DATE' and 'ERROR_FOR_DIVISION_BY_ZERO' sql modes should be used with strict mode. They will be merged with strict mode in a future release."
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "create_real2",
+   "sql": "CREATE TABLE al2(a REAL) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.34
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "meta_real2",
+   "sql": "SELECT column_name, COLUMN_TYPE, DATA_TYPE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='al2'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "a",
+     "float",
+     "float"
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME",
+    "COLUMN_TYPE",
+    "DATA_TYPE"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "strict2",
+   "sql": "SET SESSION sql_mode='STRICT_TRANS_TABLES'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     3135,
+     "'NO_ZERO_DATE', 'NO_ZERO_IN_DATE' and 'ERROR_FOR_DIVISION_BY_ZERO' sql modes should be used with strict mode. They will be merged with strict mode in a future release."
+    ]
+   ],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "create_unsigned",
+   "sql": "CREATE TABLE du(a DOUBLE UNSIGNED) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     1681,
+     "UNSIGNED for decimal and floating point data types is deprecated and support for it will be removed in a future release."
+    ]
+   ],
+   "duration_ms": 1.22
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "meta_unsigned",
+   "sql": "SHOW CREATE TABLE du",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "du",
+     "CREATE TABLE `du` (\n  `a` double unsigned DEFAULT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "ins_unsigned_neg",
+   "sql": "INSERT INTO du VALUES (-1)",
+   "expect_errno": 1264,
+   "expect_rows": null,
+   "errno": 1264,
+   "message": "Out of range value for column 'a' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1264,
+     "Out of range value for column 'a' at row 1"
+    ]
+   ],
+   "duration_ms": 0.1,
+   "errno_ok": true
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "text_input",
+   "sql": "INSERT INTO t VALUES ('abc')",
+   "expect_errno": 1265,
+   "expect_rows": null,
+   "errno": 1265,
+   "message": "Data truncated for column 'a' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1265,
+     "Data truncated for column 'a' at row 1"
+    ]
+   ],
+   "duration_ms": 0.09,
+   "errno_ok": true
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "sort",
+   "sql": "SELECT CAST(a AS CHAR) FROM t ORDER BY a LIMIT 5",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 5,
+   "rows": [
+    [
+     null
+    ],
+    [
+     "-1e308"
+    ],
+    [
+     "-0.1"
+    ],
+    [
+     "0"
+    ],
+    [
+     "0.1"
+    ]
+   ],
+   "columns": [
+    "CAST(a AS CHAR)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "count",
+   "sql": "SELECT COUNT(*), COUNT(a) FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     8,
+     7
+    ]
+   ],
+   "columns": [
+    "COUNT(*)",
+    "COUNT(a)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "expr_over",
+   "sql": "SELECT 1e308*10",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1690,
+   "message": "DOUBLE value is out of range in '(1e308 * 10)'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1690,
+     "DOUBLE value is out of range in '(1e308 * 10)'"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "ins_expr_over",
+   "sql": "INSERT INTO t VALUES (1e308*10)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1690,
+   "message": "DOUBLE value is out of range in '(1e308 * 10)'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1690,
+     "DOUBLE value is out of range in '(1e308 * 10)'"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "ins_str_over",
+   "sql": "INSERT INTO t VALUES ('1.8e308')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1264,
+   "message": "Out of range value for column 'a' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1264,
+     "Out of range value for column 'a' at row 1"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "read_after_str",
+   "sql": "SELECT a, CAST(a AS CHAR) FROM t ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 8,
+   "rows": [
+    [
+     null,
+     null
+    ],
+    [
+     -1e+308,
+     "-1e308"
+    ],
+    [
+     -0.1,
+     "-0.1"
+    ],
+    [
+     0.0,
+     "0"
+    ],
+    [
+     0.1,
+     "0.1"
+    ],
+    [
+     9007199254740992.0,
+     "9.007199254740992e15"
+    ],
+    [
+     9007199254740992.0,
+     "9.007199254740992e15"
+    ],
+    [
+     1e+308,
+     "1e308"
+    ]
+   ],
+   "columns": [
+    "a",
+    "CAST(a AS CHAR)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  }
+ ]
+}

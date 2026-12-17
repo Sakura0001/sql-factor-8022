@@ -1,0 +1,1235 @@
+{
+ "id": "13-ENUM",
+ "name": "ENUM",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "13.3.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/enum.html",
+   "topic": "ENUM 的索引值（成员从 1 开始、空串错误值 0、NULL 为 NULL）、字面量处理（尾部空格删除、按定义时的大小写显示、数字按索引解释）、空串与 NULL 成员、排序按索引、限制（成员不能是表达式或用户变量、不能超过 65535 个、重复成员在严格模式报错）"
+  },
+  {
+   "section": "13.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/string-type-syntax.html",
+   "topic": "ENUM('value1',...) [CHARACTER SET cs] [COLLATE co] 语法；成员长度 M<=255 且 (M×w)<=1020；CHARACTER SET binary 不会把 ENUM 变成二进制类型"
+  },
+  {
+   "section": "13.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/storage-requirements.html",
+   "topic": "ENUM 存储 1 或 2 字节，取决于成员数量（最多 65535 个）"
+  },
+  {
+   "section": "15.1.20.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/silent-column-changes.html",
+   "topic": "建表时自动删除 ENUM/SET 成员的尾部空格"
+  },
+  {
+   "section": "7.1.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/sql-mode.html",
+   "topic": "严格模式决定非法 ENUM 值与重复成员是报错还是警告"
+  },
+  {
+   "section": "13.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/data-type-defaults.html",
+   "topic": "ENUM 的 DEFAULT 字面量默认值可用（与 BLOB/TEXT/GEOMETRY/JSON 不同），DEFAULT(col) 也可用"
+  }
+ ],
+ "syntax": "ENUM('value1','value2',...) [CHARACTER SET charset_name] [COLLATE collation_name]。成员必须是带引号的字符串字面量，不能是表达式或用户变量；成员按声明顺序从 1 开始编号，空串错误值索引为 0，NULL 的索引为 NULL；最多 65535 个成员；单个成员长度 M<=255 且 (M×w)<=1020（w 为字符集最大字节数）。建表时自动删除成员尾部空格。CHARACTER SET binary 不会把 ENUM 变成二进制类型。",
+ "optional_items": [
+  {
+   "item": "成员列表",
+   "meaning": "允许的值，按声明顺序编号",
+   "range": "最多 65535 个；单个成员 M<=255 且 (M×w)<=1020；65536 个报 3504；256 字符成员报 3505",
+   "version": "8.0.22",
+   "source": "13.3.1 / 13.3.5"
+  },
+  {
+   "item": "CHARACTER SET / COLLATE",
+   "meaning": "列字符集与排序规则",
+   "range": "决定成员匹配是否区分大小写；CHARACTER SET binary 下 ENUM 仍是 ENUM，字符集元数据为 NULL",
+   "version": "8.0.22",
+   "source": "13.3.1"
+  },
+  {
+   "item": "DEFAULT",
+   "meaning": "列默认值",
+   "range": "字面量默认值可用；NOT NULL 且无 DEFAULT 时默认为第一个成员",
+   "version": "8.0.22",
+   "source": "13.3.5 / 13.6"
+  },
+  {
+   "item": "NOT NULL",
+   "meaning": "列可空性",
+   "range": "NOT NULL 列写 NULL 报 1048；省略列且无默认值时写入第一个成员",
+   "version": "8.0.22",
+   "source": "13.3.5"
+  },
+  {
+   "item": "索引 / UNIQUE",
+   "meaning": "普通 B-tree 索引与唯一键",
+   "range": "ENUM 可直接建 KEY 与 UNIQUE；重复字符串值触发 1062",
+   "version": "8.0.22",
+   "source": "13.3.5"
+  }
+ ],
+ "branches": [
+  {
+   "form": "ENUM('x-small','small','medium','large','x-large')",
+   "subject": "表 shirts 的列 size",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "连接字符集 utf8mb4",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE shirts(name VARCHAR(40), size ENUM('x-small','small','medium','large','x-large')) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO shirts VALUES ('dress shirt','large'),('t-shirt','medium'),('polo shirt','small'); SELECT name, size, size+0 FROM shirts ORDER BY size",
+   "variations": [
+    {
+     "axis": "读回",
+     "replace": "SELECT size+0 / SUM(size) / AVG(size)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "ORDER BY CAST(size AS CHAR) 与 ORDER BY CONCAT(size)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "NULL 与非法值 'huge'",
+     "kind": "边界"
+    },
+    {
+     "axis": "语境",
+     "replace": "sql_mode='' 后重试非法值",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "size+0 返回索引 2/3/4；SUM=9、AVG=3",
+    "ORDER BY size 按索引排序（small, medium, large），ORDER BY CAST(size AS CHAR) 按字典序（large, medium, small）",
+    "非法值在严格模式报 1265 且不写入；非严格模式写入空串错误值（size+0=0）并给 Warning 1265",
+    "WHERE size=0 可筛出错误值行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/enum-set.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "ENUM 的元数据（enum(...) / utf8mb4 / utf8mb4_0900_ai_ci）、size+0 索引值、SUM/AVG 用索引、ORDER BY 按索引与 CAST/CONCAT 按字典序、严格模式非法值报 1265 不写入、非严格模式写入空串错误值并给 1265、WHERE size=0 能筛出错误值"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "R2 复测：ENUM 读回 small/medium/large 的 size+0 为 2/3/4，SUM=9、AVG=3；ORDER BY size 按索引序，ORDER BY CAST(size AS CHAR) 按字典序；严格非法值报 1265 不写入；非严格写非法值得空串错误值（size+0=0）并给 Warning 1265，WHERE size=0 命中"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-ENUM#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "ENUM 读回 small/medium/large 的 size+0 为 2/3/4，SUM=9、AVG=3；ORDER BY size 按索引序，ORDER BY CAST(size AS CHAR) 按字典序；严格非法值报 1265 不写入；非严格写非法值得空串错误值（size+0=0）并给 Warning 1265，WHERE size=0 命中"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/enum-set.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/S1/enum-set.json",
+      "seq": 5
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 14
+     }
+    ],
+    "basis": "R2/types-rest/enum-set-rest.json 第5-7步 expect_rows 证明 size+0/SUM/AVG 与按索引排序，第6步 expect 证明字典序，第8-9步 expect 证明严格 1265 且不写入，第11-13步 expect 证明非严格空串错误值与 size=0 命中；旧 S1 第4/5步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "ENUM('','a','b') 空串成员与错误值",
+   "subject": "表 ee 的列 v",
+   "preconditions": [
+    "严格模式先测，再切到非严格"
+   ],
+   "setup": [
+    "CREATE TABLE ee(v ENUM('','a','b')) ENGINE=InnoDB",
+    "INSERT INTO ee VALUES ('')",
+    "INSERT INTO ee VALUES ('a')",
+    "INSERT INTO ee VALUES ('b')"
+   ],
+   "action": "SELECT HEX(v), v+0, v IS NULL FROM ee ORDER BY v+0",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO ee VALUES (0)（索引 0）",
+     "kind": "边界"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO ee VALUES ('zz')（非法成员）",
+     "kind": "边界"
+    },
+    {
+     "axis": "读回",
+     "replace": "WHERE v=0 与 WHERE v='' 的计数对比",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "声明的空串成员索引为 1，错误值空串索引为 0，两者 HEX 都是空串",
+    "严格模式下写 0 或非法值报 1265；非严格模式写入并给 Warning 1265",
+    "WHERE v=0 命中 2 行（两个错误值），WHERE v='' 命中 3 行（错误值加声明的空串成员）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/enum-set-extra.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "声明的空串成员 v+0=1，错误值空串 v+0=0；严格模式写 0 与非法值报 1265；非严格模式写入并给 Warning 1265；WHERE v=0 命中 2 行而 WHERE v='' 命中 3 行"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "R2 复测：ENUM('','a','b') 声明空串成员索引 1、错误值空串索引 0；严格写 0 报 1265；非严格写 0 与 'zz' 都写入；读回空串 HEX 的 v+0 为 0 或 1，WHERE v=0 命中 2 行、WHERE v='' 命中 3 行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-ENUM#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "ENUM('','a','b') 声明空串成员索引 1、错误值空串索引 0；严格写 0 报 1265；非严格写 0 与 'zz' 都写入；读回空串 HEX 的 v+0 为 0 或 1，WHERE v=0 命中 2 行、WHERE v='' 命中 3 行"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/enum-set-extra.json",
+      "seq": 8
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 21
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 27
+     }
+    ],
+    "basis": "R2/types-rest/enum-set-rest.json 第19步 expect_errno=1265 证明严格写 0 被拒，第20/24步 expect_rows 证明空串成员与错误值的索引差异，第22-23步 expect 证明非严格写入，第25-26步 expect 证明 WHERE v=0/v='' 命中数；旧 S1 第8步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "ENUM('0','1','2') 数字型成员",
+   "subject": "表 en 的列 v",
+   "preconditions": [
+    "逐条 INSERT，避免多行语句被单行错误整体回滚"
+   ],
+   "setup": [
+    "CREATE TABLE en(v ENUM('0','1','2')) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO en VALUES (2); INSERT INTO en VALUES ('2'); INSERT INTO en VALUES ('3'); SELECT v, v+0 FROM en ORDER BY v+0",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "0（错误值索引）与 4（越界索引）",
+     "kind": "边界"
+    },
+    {
+     "axis": "语境",
+     "replace": "sql_mode='' 后写越界索引 4",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "写 2 得到 '1'（索引 2）；写 '2' 匹配成员得 '2'（索引 3）；写 '3' 无匹配成员，按索引 3 得到 '2'",
+    "严格模式写 0 与 4 都报 1265；非严格模式写 4 写入空串错误值并给 Warning 1265"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/enum-set-extra.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "ENUM('0','1','2') 写 2→'1'(索引2)、写 '2'→'2'(索引3)、写 '3'→'2'(索引3)；严格模式写 0/4 报 1265，非严格模式写 4 写入空串错误值"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "R2 复测：ENUM('0','1','2')：写 2 得 '1'（索引 2）、写 '2' 匹配成员得 '2'（索引 3）、写 '3' 按索引 3 得 '2'；严格写 0 与 4 都报 1265；非严格写 4 落空串（v+0=0）并给 Warning 1265"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-ENUM#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "ENUM('0','1','2')：写 2 得 '1'（索引 2）、写 '2' 匹配成员得 '2'（索引 3）、写 '3' 按索引 3 得 '2'；严格写 0 与 4 都报 1265；非严格写 4 落空串（v+0=0）并给 Warning 1265"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/enum-set-extra.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/S1/enum-set-extra.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/S1/enum-set-extra.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/S1/enum-set-extra.json",
+      "seq": 20
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 28
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 29
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 30
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 31
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 32
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 33
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 34
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 35
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 36
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 37
+     },
+     {
+      "run": "work/evidence/R2/types-rest/enum-set-rest.json",
+      "seq": 38
+     }
+    ],
+    "basis": "R2/types-rest/enum-set-rest.json 第29-32步 expect 证明三种写入的读回值，第33-34步 expect_errno=1265 证明严格 0/4 被拒，第36-37步 expect 证明非严格 4 落空串；旧 S1 第17-20步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "ENUM 的成员列表限制与重复成员",
+   "subject": "表 e65535/e65536/el255/el256/ed/ed2 的列 v",
+   "preconditions": [
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE el255(v ENUM('aaa...255 个 a')) ENGINE=InnoDB",
+    "CREATE TABLE e65535(v ENUM('m0',...,'m65534')) ENGINE=InnoDB"
+   ],
+   "action": "SELECT v, v+0 FROM e65535",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "ENUM(256 个字符的成员)",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "ENUM(65536 个成员)",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "ENUM('a','a','b') 重复成员",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "ENUM('small', CONCAT('med','ium'), 'large') 表达式成员",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "ENUM('small', @mysize, 'large') 用户变量成员",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "255 字符成员可建；256 字符成员报 3505（utf8mb4 与默认字符集一致，latin1 255 字符也可建）",
+    "65535 个成员可建且 v+0 最大为 65535；65536 个成员报 3504",
+    "重复成员在严格模式报 1291；非严格模式建表成功并给 Note 1291，SHOW CREATE TABLE 保留重复成员",
+    "表达式成员与用户变量成员都报 1064"
+   ],
+   "status": "verified",
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/S1/enum-set.json",
+      "seq": 40,
+      "role": "target",
+      "expected": "expect_errno=1074（旧预期把 256 字符 ENUM 成员的报错码写成列长度类错误 1074）",
+      "actual": "errno=3505；message=\"Too long enumeration/set value for column v.\"；无写入行",
+      "disposition": "expected_errno_corrected",
+      "basis": "原始第39步 255 字符成员成功（errno=0），第40步 256 字符成员实际 errno=3505；旧预期 1074 与原始记录矛盾，复审 recheck.json 第15步独立复测 256 个 a 的 ENUM 成员也为 3505；R1 自包含复测第3步 255 字符成功、第4步 256 字符显式 expect_errno=3505 且 errno_ok=true。分支 observe 原文“256 字符成员报 3505”与实测一致。",
+      "recheck": {
+       "run": "work/evidence/R1/B-types/enum-set-length-case.json",
+       "seq": [
+        3,
+        4
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/S1/enum-set.json",
+      "seq": 42,
+      "role": "target",
+      "expected": "expect_errno=1074（旧预期把 256 字符 utf8mb4 ENUM 成员的报错码写成 1074）",
+      "actual": "errno=3505；message=\"Too long enumeration/set value for column v.\"；无写入行",
+      "disposition": "expected_errno_corrected",
+      "basis": "原始第41步 255 个中文字符（M×w=1020）建表成功，第42步 256 个中文字符实际 errno=3505；旧预期 1074 与原始记录矛盾；R1 复测第5步 255 个中文字符成功、第6步 256 个中文字符显式 expect_errno=3505 且 errno_ok=true。分支 observe“256 字符成员报 3505”正确。",
+      "recheck": {
+       "run": "work/evidence/R1/B-types/enum-set-length-case.json",
+       "seq": [
+        5,
+        6
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "evidence": [
+    {
+     "run": "work/evidence/S1/enum-set.json",
+     "seq": [
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      29,
+      30,
+      31,
+      32,
+      33
+     ],
+     "proves": "255 字符成员可建、256 字符成员报 3505；65535 个成员可建且索引最大 65535、65536 个成员报 3504；表达式成员与用户变量成员报 1064；重复成员严格模式报 1291、非严格模式建表并给 Note 1291"
+    },
+    {
+     "run": "work/evidence/R1/B-types/enum-set-length-case.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6
+     ],
+     "proves": "独立复测显式断言：ENUM 255 个 a 与 255 个中文字符（utf8mb4，M×w=1020）建表成功（errno=0）；256 个 a 与 256 个中文字符均报 3505（Too long enumeration/set value for column v.），与原始 S1/enum-set.json 第40、42步 errno=3505 一致，旧 expect_errno=1074 已纠正。"
+    }
+   ],
+   "unknown": [
+    "(M×w)<=1020 的精确边界只测了 M=255/256 两种长度，未做 w 维度的组合扫描"
+   ],
+   "branch_id": "13-ENUM#B4",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/enum-set.json",
+      "seq": 40
+     },
+     {
+      "run": "work/evidence/S1/enum-set.json",
+      "seq": 42
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-types/enum-set-length-case.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R1/B-types/enum-set-length-case.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R1/B-types/enum-set-length-case.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R1/B-types/enum-set-length-case.json",
+      "seq": 6
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "ENUM 的成员列表限制与重复成员；动作：SELECT v, v+0 FROM e65535"
+    ]
+   }
+  },
+  {
+   "form": "ENUM 的字符集、大小写与默认值",
+   "subject": "表 eai/ecs/ecb/edf/enn/eu 的列 v",
+   "preconditions": [
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE eai(v ENUM('A','b') CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci) ENGINE=InnoDB",
+    "CREATE TABLE ecs(v ENUM('A','b') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin) ENGINE=InnoDB",
+    "CREATE TABLE ecb(v ENUM('a','b') CHARACTER SET binary) ENGINE=InnoDB",
+    "（enum-set 运行对照表）CREATE TABLE ecs(v ENUM('A','a') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin) ENGINE=InnoDB；与 enum-set-extra 的 ecs('A','b') 是不同定义"
+   ],
+   "action": "INSERT INTO eai VALUES ('a'); INSERT INTO ecs VALUES ('A'); SELECT v, v+0, HEX(v) FROM eai",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "COLLATE utf8mb4_bin（区分大小写）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "CHARACTER SET binary",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "ENUM('A','a') 在 ai_ci 下（成员被判为重复）",
+     "kind": "负例"
+    },
+    {
+     "axis": "默认值",
+     "replace": "DEFAULT 'y' / NOT NULL 无默认值 / UNIQUE KEY",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ai_ci 下写 'a' 命中成员 'A' 并按定义时的大小写读回 'A'（v+0=1）",
+    "utf8mb4_bin 下 ENUM('A','b') 写 'a' 报 1265；但 ENUM('A','a') 的 'a' 是合法成员 2，写 'a' 成功并读回 'a'（v+0=2），写 'A' 读回 'A'（v+0=1）",
+    "CHARACTER SET binary 下 ENUM 仍是 ENUM，字符集元数据为 NULL，读回为原始字节",
+    "ai_ci 下 ENUM('A','a') 被判为重复成员报 1291",
+    "DEFAULT 'y' 与 DEFAULT(v) 均生效；NOT NULL 无默认值时写入第一个成员；写 NULL 报 1048；UNIQUE 重复报 1062"
+   ],
+   "status": "verified",
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/S1/enum-set.json",
+      "seq": 56,
+      "role": "target",
+      "expected": "expect_errno=1265（旧预期把 utf8mb4_bin 下写小写 a 一律当成非法值）",
+      "actual": "errno=0；affected=1；随后第60步读回 [[\"a\",2.0],[\"A\",1.0]]",
+      "disposition": "expected_errno_corrected",
+      "basis": "原因子表定义：原始第54步建的是 ENUM('A','a') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin，不是 ENUM('A','b')；第56步写 'a' 命中合法成员 2，故成功，第59-60步也验证 'A' 索引1、'a' 索引2。只有 ENUM('A','b') bin 表写 'a' 才报 1265（enum-set-extra.json 第31-32步）。已修正本分支 setup/observe，区分 ENUM('A','a') 与 ENUM('A','b') 两种定义。R1 复测第9-14步：ENUM('A','a') bin 写 'a' 显式 expect_errno=0 成功、读回 [[\"A\",1.0,\"41\"],[\"a\",2.0,\"61\"]]；对照 ENUM('A','b') bin 写 'a' 显式 expect_errno=1265 通过。",
+      "recheck": {
+       "run": "work/evidence/R1/B-types/enum-set-length-case.json",
+       "seq": [
+        9,
+        10,
+        11,
+        12,
+        13,
+        14
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "evidence": [
+    {
+     "run": "work/evidence/S1/enum-set-extra.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62
+     ],
+     "proves": "ai_ci 下写 'a' 读回 'A'(索引1)；utf8mb4_bin 下写 'a' 报 1265；CHARACTER SET binary 的 ENUM 元数据字符集为 NULL 且读回原始字节；DEFAULT 与 DEFAULT(col) 生效；NOT NULL 无默认值写入第一个成员；UNIQUE 重复报 1062"
+    },
+    {
+     "run": "work/evidence/S1/enum-set.json",
+     "seq": [
+      54,
+      55,
+      56,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67
+     ],
+     "proves": "ENUM('A','a') 在 ai_ci 下报 1291 重复成员；utf8mb4_bin 下 'A' 与 'a' 是两个成员；ENUM('AbC','dEf') 写 'abc' 读回定义时的 'AbC'；NOT NULL 无默认值写入 'x'，写 NULL 报 1048"
+    },
+    {
+     "run": "work/evidence/R1/B-types/enum-set-length-case.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "独立复测：utf8mb4_bin 下 ENUM('A','a') 的 'A' 与 'a' 是两个不同成员，写 'a' 成功（expect_errno=0），读回 [A,1,41] 与 [a,2,61]；对照 ENUM('A','b') 同排序规则写 'a' 报 1265（expect_errno=1265）。证实旧 expect_errno=1265 适用于后者而非前者。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-ENUM#B5",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/enum-set.json",
+      "seq": 56
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-types/enum-set-length-case.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R1/B-types/enum-set-length-case.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R1/B-types/enum-set-length-case.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R1/B-types/enum-set-length-case.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R1/B-types/enum-set-length-case.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R1/B-types/enum-set-length-case.json",
+      "seq": 14
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "ENUM 的字符集、大小写与默认值；动作：INSERT INTO eai VALUES ('a'); INSERT INTO ecs VALUES ('A'); SELECT v, v+0, HEX(v) FROM eai"
+    ]
+   }
+  },
+  {
+   "form": "ENUM 的 ALTER 增删成员与排序",
+   "subject": "表 ea/es 的列 v",
+   "preconditions": [
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE ea(v ENUM('a','b')) ENGINE=InnoDB",
+    "INSERT INTO ea VALUES ('a'),('b')"
+   ],
+   "action": "ALTER TABLE ea MODIFY v ENUM('a','b','c'); SELECT v, v+0 FROM ea",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "在中间插入成员 ENUM('a','z','b','c')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "在开头插入成员 ENUM('w','a','z','b','c')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "删除仍被数据使用的成员",
+     "kind": "负例"
+    },
+    {
+     "axis": "读回",
+     "replace": "ORDER BY v 与 ORDER BY CAST(v AS CHAR) 在含 NULL 与错误值时的次序",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "末尾追加成员后已有行的索引不变（a=1、b=2）",
+    "中间插入成员后已有行索引改变（b 由 2 变 3），数据值不变",
+    "开头插入成员后索引整体后移（a=2、b=4）",
+    "删除仍被使用的成员在严格模式报 1265，表定义不变",
+    "ORDER BY v 的次序是 NULL、错误值空串、然后按索引；ORDER BY CAST(v AS CHAR) 按字典序"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/enum-set.json",
+     "seq": [
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79
+     ],
+     "proves": "末尾追加成员索引不变、中间插入使 b 由 2 变 3、开头插入使 a=2/b=4；删除仍被使用的成员报 1265 且定义不变；ADD COLUMN 带 DEFAULT 的 ENUM 列生效"
+    },
+    {
+     "run": "work/evidence/S1/enum-set-extra.json",
+     "seq": [
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51
+     ],
+     "proves": "ENUM('b','a') 的 ORDER BY v 次序为 NULL、b(1)、a(2)；ORDER BY CAST/CONCAT 为 NULL、a、b；非严格模式写入的错误值空串排在非空成员之前"
+    }
+   ],
+   "unknown": [
+    "ALTER 增删成员的 ALGORITHM/锁级别未单独核对"
+   ],
+   "branch_id": "13-ENUM#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "ENUM 的 LOAD DATA：字符串匹配优先与数字索引回退",
+   "subject": "表 le2/le2b/le3（ENUM('0','1','2')）、ex/ex2（ENUM('x','y','z')）、le（严格失败对照）",
+   "preconditions": [
+    "server 端 LOAD DATA，文件内容为数字字符串",
+    "先默认严格模式，再切 sql_mode=''"
+   ],
+   "setup": [
+    "CREATE TABLE le2(v ENUM('0','1','2'))",
+    "CREATE TABLE le2b(v ENUM('0','1','2'))",
+    "CREATE TABLE ex(v ENUM('x','y','z'))"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/enum2.txt' INTO TABLE le2",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "文件 enum2.txt 内容 2 写入 ENUM('0','1','2') 与 INSERT 2 对照",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "sql_mode='' 后 LOAD enum3.txt（2 与 3 两行）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "ENUM('x','y','z') 的 LOAD 文件内容 2 与 3",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "严格模式 LOAD 含非法行 zz 的文件 enum.txt",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "LOAD '2' 到 ENUM('0','1','2') 匹配成员 '2'（v+0=3），而 INSERT 2 被当成索引 2 得 '1'（v+0=2）",
+    "非严格模式 LOAD '2' 与 '3' 分别匹配 '2' 与回退索引 3→'2'",
+    "ENUM('x','y','z') 的 LOAD '2'→'y'（索引2）、'3'→'z'（索引3），说明 LOAD 的数字字符串在无成员匹配时仍按索引回退；'y' 正常匹配",
+    "严格模式含非法值 zz 时整批 LOAD 报 1265，表内 0 行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/string-deep2.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "seq 4-6 LOAD '2' 到 ENUM('0','1','2') 得 '2'(v+0=3)；seq 7-9 同表 INSERT 2 得 '1'(v+0=2)；seq 10-13 非严格模式 LOAD 文件含 2/3 两行，两行都得 '2'(v+0=3)；补充 misc-deep seq 17-23：ENUM('x','y','z') 的 LOAD '2'→'y'、'3'→'z'，'y' 正常匹配；string-deep seq 23-25 严格模式含 zz 整批 1265 且表空"
+    },
+    {
+     "run": "work/evidence/A/misc-deep.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "misc-deep seq 17-23：ENUM('x','y','z') 的 LOAD '2'→'y'、'3'→'z'，含成员 'y' 的文件正常匹配"
+    },
+    {
+     "run": "work/evidence/A/string-deep.json",
+     "seq": [
+      23,
+      24,
+      25
+     ],
+     "proves": "string-deep seq 23-25：严格模式 LOAD 含非法成员 zz 的文件整批报 1265，表内 0 行"
+    }
+   ],
+   "unknown": [
+    "手册 13.3.5 称数字参数不适用于 LOAD DATA、LOAD 把所有输入当字符串；8.0.22 实测数字字符串在无成员匹配时仍按索引回退，需与手册原文合并理解（与带引号数字值的规则一致）"
+   ],
+   "branch_id": "13-ENUM#B7",
+   "citation": "observed"
+  },
+  {
+   "form": "ENUM 的 ALTER 算法：末尾追加支持 INPLACE/INSTANT，中间插入仅 COPY",
+   "subject": "表 ea(v ENUM('a','b'))、ei(v ENUM('a','b'))、ei2",
+   "preconditions": [
+    "InnoDB；已有数据 'a'、'b'"
+   ],
+   "setup": [
+    "CREATE TABLE ea(v ENUM('a','b'))",
+    "INSERT INTO ea VALUES ('a'),('b')",
+    "CREATE TABLE ei(v ENUM('a','b'))",
+    "CREATE TABLE ei2(v ENUM('a','b'))"
+   ],
+   "action": "ALTER TABLE ea MODIFY v ENUM('a','b','c'), ALGORITHM=INPLACE",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "ALTER TABLE ea MODIFY v ENUM('a','b','c','d'), ALGORITHM=INPLACE（末尾追加）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "ALTER TABLE ea MODIFY v ENUM('a','z','b','c'), ALGORITHM=INPLACE（中间插入）",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "ALTER TABLE ei MODIFY v ENUM('a','b','c'), ALGORITHM=INSTANT",
+     "kind": "边界"
+    },
+    {
+     "axis": "读回",
+     "replace": "SHOW CREATE TABLE 与 SELECT v, v+0 FROM ei2",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "末尾追加成员 ALGORITHM=INPLACE 成功",
+    "中间插入成员 ALGORITHM=INPLACE 报 1846（Cannot change column type INPLACE，建议 COPY）",
+    "末尾追加在 8.0.22 用 ALGORITHM=INSTANT 也被接受，SHOW CREATE 更新为新成员列表且数据保留"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/string-deep.json",
+     "seq": [
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95
+     ],
+     "proves": "seq 89-90 建 EA 表写 a/b；seq 91 末尾追加 INPLACE 成功；seq 92 中间插入 INPLACE 报 1846；seq 93 读回 a/b（v+0=1/2）；seq 94-95 建 EI 并用 INSTANT 追加 ENUM 成员成功；补充 string-deep2 seq 76-80 INSTANT 追加后 SHOW CREATE 显示 enum('a','b','c') 且原有 'a' 保留"
+    },
+    {
+     "run": "work/evidence/A/string-deep2.json",
+     "seq": [
+      76,
+      77,
+      78,
+      79,
+      80
+     ],
+     "proves": "string-deep2 seq 76-80：ALGORITHM=INSTANT 末尾追加 ENUM 成员成功，SHOW CREATE 更新且原值 'a' 保留"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-ENUM#B8",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "ENUM('a','b','c')",
+    "CHARACTER SET utf8mb4",
+    "COLLATE utf8mb4_bin",
+    "DEFAULT 字面量",
+    "NOT NULL"
+   ],
+   "boundary": [
+    "ENUM('','a','b') 含空串成员",
+    "255 字符成员",
+    "65535 个成员"
+   ],
+   "abnormal": [
+    "256 字符成员",
+    "65536 个成员",
+    "重复成员",
+    "表达式成员",
+    "用户变量成员"
+   ],
+   "note": "成员长度与数量的硬上限分别是 3505 与 3504"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "成员字符串",
+    "NULL",
+    "数字索引"
+   ],
+   "boundary": [
+    "索引 0（错误值）",
+    "越界索引",
+    "数字型成员 '0'/'1'/'2'",
+    "大小写不同但匹配"
+   ],
+   "abnormal": [
+    "非法成员字符串",
+    "带引号的越界数字"
+   ],
+   "note": "数字按索引解释，带引号但无匹配成员时仍按索引"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "直接 SELECT 成员",
+    "v+0 索引",
+    "HEX(v)",
+    "v IS NULL",
+    "ORDER BY v"
+   ],
+   "boundary": [
+    "ORDER BY CAST(v AS CHAR)",
+    "SUM/AVG",
+    "WHERE v=0"
+   ],
+   "abnormal": [
+    "把错误值空串与声明的空串成员混为一谈"
+   ],
+   "note": "读回按定义时的大小写，不是写入时的大小写"
+  },
+  {
+   "axis": "语境",
+   "normal": [
+    "严格模式",
+    "非严格模式",
+    "UNIQUE KEY",
+    "前缀无关的普通索引"
+   ],
+   "boundary": [
+    "ALTER 追加/插入/删除成员",
+    "PAD SPACE 与 NO PAD 排序规则"
+   ],
+   "abnormal": [
+    "删除仍被使用的成员",
+    "NOT NULL 列写 NULL"
+   ],
+   "note": "严格模式决定非法值与重复成员是错误还是警告"
+  }
+ ],
+ "combinable": [
+  "可与 CHARACTER SET/COLLATE、DEFAULT、NOT NULL、COMMENT 组合",
+  "可与普通 B-tree 索引、UNIQUE、CHECK、生成列、分区键组合",
+  "可与 VARCHAR/CHAR 比较（ENUM 按字符串比较）"
+ ],
+ "exclusive": [
+  "ENUM 排序按索引而非字典序，与 CHAR/VARCHAR 不同",
+  "ENUM 的空串错误值与声明的空串成员在字符串层面不可区分，只能用 +0 或 WHERE v=0 区分",
+  "ENUM 的数字输入按索引解释，不能当作字符串写入"
+ ],
+ "version_limits": [
+  "8.0.22：最多 65535 个成员（65536 个报 3504）；单个成员 M<=255 且 (M×w)<=1020（256 字符报 3505）",
+  "8.0.22：重复成员在严格模式报 1291，非严格模式给 Note 1291 并保留重复成员",
+  "8.0.22：CHARACTER SET binary 不会把 ENUM 变成二进制类型（与 TEXT 不同）",
+  "8.0.22：ENUM 可用字面量 DEFAULT 与 DEFAULT(col)（与 BLOB/TEXT/GEOMETRY/JSON 的表达式默认值要求不同）",
+  "8.0.22 实测 ENUM 末尾追加用 ALGORITHM=INSTANT 成功（未进一步确认是否走 INSTANT 路径）；中间插入 INPLACE 报 1846"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S1/enum-set.json",
+   "work/evidence/S1/enum-set-extra.json",
+   "work/evidence/A/string-deep2.json",
+   "work/evidence/A/misc-deep.json",
+   "work/evidence/A/string-deep.json"
+  ],
+  "notes": "已实测：索引值与数值上下文、ORDER BY 索引序与字典序、非法值在严格/非严格模式、空串成员与错误值的区分、数字型成员、成员长度与数量上限、重复成员、表达式与用户变量成员、字符集与大小写、DEFAULT/NOT NULL/UNIQUE、ALTER 增删成员。手册与实测一致，未发现分歧。 深化：新增 string-deep/string-deep2/misc-deep：ENUM 的 LOAD DATA 数字字符串回退、严格整批失败、ALTER INPLACE/INSTANT 行为。"
+ },
+ "omissions": [
+  "未测：(M×w)<=1020 的 w 维度组合扫描（utf8mb4 下 M=255 恰为 1020）、ENUM 作为分区键、ALTER 增删成员的锁级别（ALGORITHM 已测）"
+ ],
+ "next": [
+  "补测 ENUM 作为分区键",
+  "补测 ENUM 在 ADD/DROP/CHANGE 下的 LOCK 级别"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：13.7、15.1.20.7、7.1.11、13.6。 深化：新增 2 条 ENUM 分支；原 omissions 的 LOAD DATA 与 ALTER 算法已补。",
+ "card": {
+  "form": "ENUM('v1','v2',...) [CHARACTER SET cs] [COLLATE co]",
+  "aliases": "-",
+  "axes": "声明=普通成员列表|含空串成员|数字型成员|重复成员|255字符成员|65535个成员|CHARACTER SET binary|DEFAULT字面量；输入=成员字符串|NULL|数字索引|索引0|越界索引|非法字符串|大小写不同；读回=直接读回|v+0索引|HEX|IS NULL|ORDER BY v|ORDER BY CAST|WHERE v=0；语境=严格模式|非严格模式|UNIQUE|ALTER增删成员",
+  "variants": "把 ENUM('','a','b') 与 ENUM('a','b') 对照，观察声明空串成员与错误值空串的 v+0 差异以及 WHERE v=0 与 WHERE v='' 的计数差；把成员换成 '0'/'1'/'2' 后分别写入 2、'2'、'3'、0、4 观察索引解释与 1265；把成员列表长度取 255 与 256 字符、数量取 65535 与 65536 观察 3505 与 3504；把排序规则在 utf8mb4_0900_ai_ci 与 utf8mb4_bin 之间切换后写入大小写不同的值；用 ALTER 在末尾/中间/开头增删成员后读回 v+0；用 LOAD DATA 载入数字字符串与 ENUM('x','y','z') 对照；对末尾追加与中间插入分别指定 ALGORITHM=INPLACE/INSTANT",
+  "check": "核对 COLUMN_TYPE 与字符集、v+0 索引、HEX(v)、WHERE v=0 与 v='' 的命中行数、ORDER BY 两种次序、SHOW CREATE TABLE、警告与错误码（1265/1291/3504/3505/1064/1048/1062/1364）",
+  "limits": "最多 65535 个成员；单个成员 M<=255 且 (M×w)<=1020；成员不能是表达式或用户变量；重复成员在严格模式报错；建表时删除成员尾部空格；数字输入按索引解释；排序按索引而非字典序；LOAD DATA 按字符串匹配，无匹配的数字字符串回退为索引；严格模式含非法成员整批 1265；末尾追加支持 ALGORITHM=INPLACE/INSTANT，中间插入仅 COPY（1846）"
+ }
+}

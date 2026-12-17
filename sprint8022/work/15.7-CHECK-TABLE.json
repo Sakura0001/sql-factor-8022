@@ -1,0 +1,834 @@
+{
+ "id": "15.7-CHECK-TABLE",
+ "name": "CHECK TABLE",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.3.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/check-table.html",
+   "topic": "语法骨架与六个选项、结果集四列（Op 恒为 check）、FOR UPGRADE 的兼容性检查、QUICK/FAST/MEDIUM/EXTENDED/CHANGED 对 InnoDB 与 MyISAM 的适用性、视图检查、InnoDB/MyISAM 使用说明、AUTO_INCREMENT 值为 0 的告警"
+  },
+  {
+   "section": "15.1.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/alter-table.html",
+   "topic": "分区维护用 ALTER TABLE ... CHECK PARTITION（CHECK TABLE 本身没有 PARTITION 子句）"
+  }
+ ],
+ "syntax": "CHECK TABLE tbl_name [, tbl_name] ... [option] ...；option: {FOR UPGRADE | QUICK | FAST | MEDIUM | EXTENDED | CHANGED}。实测补充：① 可组合多个选项且顺序任意、同一选项可重复（QUICK QUICK 被接受）；② 关键字 TABLE 可写成 TABLES；③ 没有 LOCAL / NO_WRITE_TO_BINLOG 修饰符（1064）；④ 没有 PARTITION 子句（1064）",
+ "optional_items": [
+  {
+   "item": "FOR UPGRADE",
+   "meaning": "检查表是否与当前版本兼容，不兼容时做完整检查",
+   "range": "可与其它选项同现",
+   "version": "8.0.22",
+   "source": "15.7.3.2"
+  },
+  {
+   "item": "QUICK",
+   "meaning": "不扫描行以检查错误链接",
+   "range": "适用于 InnoDB、MyISAM 与视图",
+   "version": "8.0.22",
+   "source": "15.7.3.2"
+  },
+  {
+   "item": "FAST",
+   "meaning": "只检查未正常关闭的表",
+   "range": "InnoDB 忽略；仅 MyISAM 与视图",
+   "version": "8.0.22",
+   "source": "15.7.3.2"
+  },
+  {
+   "item": "CHANGED",
+   "meaning": "只检查上次检查后变更过或未正常关闭的表",
+   "range": "InnoDB 忽略；仅 MyISAM 与视图",
+   "version": "8.0.22",
+   "source": "15.7.3.2"
+  },
+  {
+   "item": "MEDIUM",
+   "meaning": "扫描行校验删除链接并计算键校验和",
+   "range": "InnoDB 忽略；仅 MyISAM 与视图",
+   "version": "8.0.22",
+   "source": "15.7.3.2"
+  },
+  {
+   "item": "EXTENDED",
+   "meaning": "对每行做全键查找，100% 一致性但很慢",
+   "range": "InnoDB 忽略；仅 MyISAM 与视图",
+   "version": "8.0.22",
+   "source": "15.7.3.2"
+  },
+  {
+   "item": "生成列",
+   "meaning": "手册：CHECK TABLE 忽略未被索引的虚拟生成列",
+   "range": "8.0.22 实测含已索引虚拟列、未索引虚拟列、存储生成列的 InnoDB 表，CHECK 与 QUICK/EXTENDED/FOR UPGRADE 全部返回 status OK；未构造损坏场景",
+   "version": "8.0.22",
+   "source": "15.7.3.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CHECK TABLE t",
+   "subject": "InnoDB 表 t 的检查结果集",
+   "preconditions": [
+    "d.t 为 InnoDB 且有数据"
+   ],
+   "setup": [
+    "CREATE TABLE t(...) ENGINE=InnoDB",
+    "INSERT 500 行"
+   ],
+   "action": "CHECK TABLE t",
+   "variations": [
+    {
+     "axis": "选项",
+     "replace": "CHECK TABLE t QUICK / FAST / MEDIUM / EXTENDED / CHANGED / FOR UPGRADE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组合",
+     "replace": "CHECK TABLE t FAST QUICK / QUICK FAST / QUICK QUICK / QUICK FAST MEDIUM",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组合",
+     "replace": "CHECK TABLE t FOR UPGRADE QUICK",
+     "kind": "边界"
+    },
+    {
+     "axis": "限定名",
+     "replace": "CHECK TABLE d.t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "系统表",
+     "replace": "CHECK TABLE mysql.user",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "结果集行（Table/Op=check/Msg_type/Msg_text）",
+    "InnoDB 上所有选项是否都返回 status OK（选项被忽略）",
+    "FOR UPGRADE QUICK 组合是否返回 Table is already up to date",
+    "是否产生 warnings"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/check-table.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "InnoDB 表上无选项、QUICK、FAST、MEDIUM、EXTENDED、CHANGED、FOR UPGRADE 及三种组合都返回 status OK；只有 FOR UPGRADE QUICK 返回 Table is already up to date"
+    },
+    {
+     "run": "work/evidence/R3/check-table.json",
+     "seq": [
+      61,
+      62
+     ],
+     "proves": "库限定名 d.t 与系统表 mysql.user 都能被检查并返回 OK"
+    }
+   ],
+   "unknown": [
+    "InnoDB 表真损坏时 CHECK TABLE 报错误行并可能使服务器退出的行为无法在本工具内构造（手册说明，不作为因子）"
+   ],
+   "branch_id": "15.7-CHECK-TABLE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "CHECK TABLE m（MyISAM）",
+   "subject": "MyISAM 表上各选项的真实差异",
+   "preconditions": [
+    "d.m 为 MyISAM 且有数据"
+   ],
+   "setup": [
+    "CREATE TABLE m(...) ENGINE=MyISAM",
+    "INSERT 500 行"
+   ],
+   "action": "CHECK TABLE m",
+   "variations": [
+    {
+     "axis": "选项",
+     "replace": "CHECK TABLE m QUICK / MEDIUM / EXTENDED / FOR UPGRADE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "选项",
+     "replace": "CHECK TABLE m FAST / CHANGED（未变更时）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "数据变更",
+     "replace": "INSERT 一行后再执行 CHECK TABLE m CHANGED 与 FAST",
+     "kind": "边界"
+    },
+    {
+     "axis": "行格式",
+     "replace": "ROW_FORMAT=FIXED 的 MyISAM 表",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "未变更时 FAST/CHANGED 是否返回 Table is already up to date 而其它选项返回 OK",
+    "插入新行后 CHANGED 是否变为 OK、FAST 是否仍为 already up to date",
+    "MyISAM 与 InnoDB 的选项差异是否与手册表格一致"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/check-table.json",
+     "seq": [
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ],
+     "proves": "MyISAM 未变更时无选项/QUICK/MEDIUM/EXTENDED/FOR UPGRADE 返回 OK，FAST 与 CHANGED 返回 Table is already up to date；插入一行后 CHANGED 变为 OK 而 FAST 仍为 already up to date"
+    }
+   ],
+   "unknown": [
+    "未正常关闭（crash）的 MyISAM 表上 FAST/CHANGED 的差异未构造"
+   ],
+   "branch_id": "15.7-CHECK-TABLE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "CHECK TABLE <对象>（对象类型差异）",
+   "subject": "视图、破损视图、临时表、分区表与其它引擎",
+   "preconditions": [
+    "d.v1 视图、d.tmp 临时表、d.p 分区表、d.ar ARCHIVE、d.cs CSV、d.me MEMORY"
+   ],
+   "setup": [
+    "CREATE VIEW v1 AS SELECT * FROM t"
+   ],
+   "action": "CHECK TABLE v1",
+   "variations": [
+    {
+     "axis": "视图",
+     "replace": "对有效视图执行 QUICK/FAST/MEDIUM/EXTENDED/CHANGED/FOR UPGRADE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "破损视图",
+     "replace": "DROP TABLE t 之后 CHECK TABLE v1 与 CHECK TABLE v1 QUICK",
+     "kind": "负例"
+    },
+    {
+     "axis": "视图恢复",
+     "replace": "重建基表后再次 CHECK TABLE v1",
+     "kind": "边界"
+    },
+    {
+     "axis": "临时表",
+     "replace": "CHECK TABLE tmp",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分区表",
+     "replace": "CHECK TABLE p 与 CHECK TABLE p QUICK",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "CHECK TABLE ar（ARCHIVE）/ cs（CSV）/ me（MEMORY）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "缺失",
+     "replace": "CHECK TABLE nosuch",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "有效视图是否返回 status OK",
+    "破损视图的两行（Error 行 + Msg_type 为小写 error 的 Corrupt 行）",
+    "MEMORY 引擎是否返回 note The storage engine for the table doesn't support check",
+    "缺失表是否返回 Error 行 + status Operation failed 且 errno=0"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/check-table.json",
+     "seq": [
+      46,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      58,
+      59,
+      60,
+      45
+     ],
+     "proves": "有效视图在全部选项下返回 OK；临时表与分区表返回 OK；ARCHIVE 与 CSV 返回 OK；MEMORY 返回 note 行（不支持 check）；不存在的表返回 Error 行 + Operation failed"
+    },
+    {
+     "run": "work/evidence/R3/supp1.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      19
+     ],
+     "proves": "基表被 DROP 后 CHECK TABLE v1 返回 Error 行（View references invalid table(s) ...）加第二行 Msg_type=error、Msg_text=Corrupt；重建基表后恢复为 status OK"
+    }
+   ],
+   "unknown": [
+    "MyISAM 分区表无法在本实例创建（1178 不支持原生分区），故分区 MyISAM 的检查未测"
+   ],
+   "branch_id": "15.7-CHECK-TABLE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "CHECK TABLE t, m（多表与混合缺失）",
+   "subject": "多表列表",
+   "preconditions": [
+    "d.t、d.m 存在"
+   ],
+   "setup": [],
+   "action": "CHECK TABLE t, m",
+   "variations": [
+    {
+     "axis": "混合",
+     "replace": "CHECK TABLE t, nosuch",
+     "kind": "边界"
+    },
+    {
+     "axis": "重复",
+     "replace": "CHECK TABLE t, t",
+     "kind": "边界"
+    },
+    {
+     "axis": "语法",
+     "replace": "CHECK TABLE t,（尾逗号）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "是否逐表给行、缺失表是否中断其它表",
+    "重复表名是否被检查两次",
+    "尾逗号是否 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/check-table.json",
+     "seq": [
+      43,
+      44,
+      68
+     ],
+     "proves": "多表逐表返回 OK；混合缺失表时正常表仍返回 OK、缺失表返回 Error 行 + Operation failed；CHECK TABLES t 被接受（TABLE 可写 TABLES）"
+    }
+   ],
+   "unknown": [
+    "重复表名 CHECK TABLE t, t 未单独执行，属候选"
+   ],
+   "branch_id": "15.7-CHECK-TABLE#B4",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/check-table.json",
+      "seq": 43
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CHECK TABLE t, m（多表与混合缺失）"
+    ]
+   }
+  },
+  {
+   "form": "语法负例：选项与子句",
+   "subject": "解析层被拒绝的写法",
+   "preconditions": [
+    "任何平台"
+   ],
+   "setup": [],
+   "action": "CHECK TABLE t BOGUS",
+   "variations": [
+    {
+     "axis": "选项",
+     "replace": "CHECK TABLE t BOGUS（未知选项）",
+     "kind": "负例"
+    },
+    {
+     "axis": "表名",
+     "replace": "CHECK TABLE（无表名）",
+     "kind": "负例"
+    },
+    {
+     "axis": "修饰符",
+     "replace": "CHECK LOCAL TABLE t / CHECK NO_WRITE_TO_BINLOG TABLE t",
+     "kind": "负例"
+    },
+    {
+     "axis": "分区",
+     "replace": "CHECK TABLE p PARTITION p0",
+     "kind": "负例"
+    },
+    {
+     "axis": "同义词",
+     "replace": "CHECK TABLES t",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "是否 1064 以及 near 指向的记号",
+    "CHECK TABLES 是否被接受",
+    "LOCAL/NO_WRITE_TO_BINLOG/PARTITION 是否都不属于 CHECK TABLE 语法"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/check-table.json",
+     "seq": [
+      63,
+      64,
+      65,
+      66,
+      67,
+      57
+     ],
+     "proves": "未知选项、无表名、CHECK LOCAL TABLE、CHECK NO_WRITE_TO_BINLOG TABLE、CHECK TABLE p PARTITION p0 全部 1064；CHECK TABLES t 被接受并返回 OK"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-CHECK-TABLE#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/check-table.json",
+      "seq": 63
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R3/check-table.json",
+      "seq": 63
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "语法负例：选项与子句；动作：CHECK TABLE t BOGUS"
+    ]
+   }
+  },
+  {
+   "form": "AUTO_INCREMENT 值为 0 的行",
+   "subject": "CHECK TABLE 报告的不可自动修复问题",
+   "preconditions": [
+    "sql_mode 含 NO_AUTO_VALUE_ON_ZERO",
+    "MyISAM 与 InnoDB 各一张自增表"
+   ],
+   "setup": [
+    "SET SESSION sql_mode = CONCAT_WS(',', @@sql_mode, 'NO_AUTO_VALUE_ON_ZERO')",
+    "INSERT INTO ai VALUES (0,1)"
+   ],
+   "action": "CHECK TABLE ai",
+   "variations": [
+    {
+     "axis": "引擎",
+     "replace": "同样数据放在 InnoDB 表 ai2 上执行 CHECK TABLE ai2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "修复",
+     "replace": "UPDATE 把 0 改成非 0 后再 CHECK",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "是否出现 warning 行 Found row where the auto_increment column has the value 0",
+    "InnoDB 是否同样报告（实测不报告）",
+    "warning 行之后是否仍有 status OK 行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/check-table.json",
+     "seq": [
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75
+     ],
+     "proves": "MyISAM 表含自增列值为 0 的行时，CHECK TABLE 先返回 warning 行 Found row where the auto_increment column has the value 0，再返回 status OK；同样的数据在 InnoDB 表上只返回 status OK（不报告）"
+    }
+   ],
+   "unknown": [
+    "把 0 改为非 0 后告警消失的对照未单独执行（候选）"
+   ],
+   "branch_id": "15.7-CHECK-TABLE#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "锁与并发",
+   "subject": "c2 的 CHECK TABLE 在 c1 持锁/持事务时的表现",
+   "preconditions": [
+    "c1、c2 两个连接",
+    "c2 lock_wait_timeout=2"
+   ],
+   "setup": [
+    "LOCK TABLES t WRITE（c1）"
+   ],
+   "action": "CHECK TABLE t",
+   "variations": [
+    {
+     "axis": "锁",
+     "replace": "c1 持有 LOCK TABLES t WRITE 时由 c2 执行 CHECK TABLE t 与 CHECK TABLE t QUICK",
+     "kind": "单因素"
+    },
+    {
+     "axis": "解锁后",
+     "replace": "c1 UNLOCK TABLES 后 c2 再次 CHECK",
+     "kind": "单因素"
+    },
+    {
+     "axis": "事务",
+     "replace": "c1 开启事务并做普通 SELECT 后由 c2 执行 CHECK",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "被写锁阻塞时是否返回结果集内 Error 行 Lock wait timeout exceeded（errno=0）",
+    "QUICK 是否同样被阻塞",
+    "仅持有一致性读事务是否阻塞 CHECK"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/check-table.json",
+     "seq": [
+      77,
+      78,
+      79,
+      80,
+      81,
+      82
+     ],
+     "proves": "c1 持 LOCK TABLES t WRITE 时，c2 的 CHECK TABLE t 与 CHECK TABLE t QUICK 都返回 Error 行 Lock wait timeout exceeded + Operation failed（errno=0）；解锁后返回 OK"
+    },
+    {
+     "run": "work/evidence/R3/check-table.json",
+     "seq": [
+      83,
+      84,
+      85,
+      86
+     ],
+     "proves": "c1 开启事务并做普通 SELECT 后，c2 的 CHECK TABLE 仍返回 OK（未被 MDL 阻塞）"
+    }
+   ],
+   "unknown": [
+    "CHECK TABLE 期间对表加读锁的时长与并发 DML 的排队时序未测（probe 串行执行）"
+   ],
+   "branch_id": "15.7-CHECK-TABLE#B7",
+   "citation": "observed"
+  },
+  {
+   "form": "FOR UPGRADE 的升级路径与损坏表",
+   "subject": "需要升级或已损坏的表",
+   "preconditions": [
+    "表含 pre-5.6.4 旧时间列或索引损坏"
+   ],
+   "setup": [
+    "avoid_temporal_upgrade=OFF"
+   ],
+   "action": "CHECK TABLE t FOR UPGRADE",
+   "variations": [
+    {
+     "axis": "旧时间列",
+     "replace": "含 pre-5.6.4 TIME/DATETIME/TIMESTAMP 列的表",
+     "kind": "候选"
+    },
+    {
+     "axis": "变量",
+     "replace": "avoid_temporal_upgrade=ON 时忽略旧时间列",
+     "kind": "候选"
+    },
+    {
+     "axis": "损坏",
+     "replace": "索引损坏的 MyISAM/InnoDB 表",
+     "kind": "候选"
+    },
+    {
+     "axis": "非原生分区",
+     "replace": "使用非原生分区的表（8.0 已移除）",
+     "kind": "候选"
+    }
+   ],
+   "observe": [
+    "是否建议 REPAIR TABLE",
+    "是否返回需要重建的告警",
+    "损坏表的 Error 行与服务器退出风险"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "本工具实例无法构造旧时间列表或损坏表（需要 5.6 之前的表文件或人为破坏数据文件），全部未实测"
+   ],
+   "branch_id": "15.7-CHECK-TABLE#B8",
+   "citation": "candidate"
+  },
+  {
+   "form": "CHECK TABLE 与虚拟/存储生成列",
+   "subject": "InnoDB 表 cg（VCPU 无；含两个 VIRTUAL 生成列 v1/v2，仅 v1 建索引，另有一个 STORED 生成列 w）",
+   "preconditions": [
+    "InnoDB 表含生成列与生成列索引",
+    "记录 MySQL 8.0.22"
+   ],
+   "setup": [
+    "CREATE TABLE cg (id INT PRIMARY KEY, a INT, v1 INT GENERATED ALWAYS AS (a+1) VIRTUAL, v2 INT GENERATED ALWAYS AS (a+2) VIRTUAL, w INT GENERATED ALWAYS AS (a+3) STORED, KEY idx_v1 (v1)) ENGINE=InnoDB",
+    "INSERT INTO cg(id,a) VALUES (1,10),(2,20)"
+   ],
+   "action": "CHECK TABLE cg",
+   "variations": [
+    {
+     "axis": "选项",
+     "replace": "CHECK TABLE cg QUICK",
+     "kind": "单因素"
+    },
+    {
+     "axis": "选项",
+     "replace": "CHECK TABLE cg EXTENDED",
+     "kind": "单因素"
+    },
+    {
+     "axis": "选项",
+     "replace": "CHECK TABLE cg FOR UPGRADE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "四种写法均返回一行：d.cg | check | status | OK",
+    "已索引虚拟列 v1、未索引虚拟列 v2、存储列 w 均不产生额外警告或错误行",
+    "手册所述“忽略未索引的虚拟生成列”无法在未损坏表上直接观察其内部跳过路径，只能确认不报错且结果为 OK"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch1.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33
+     ],
+     "proves": "含虚拟/存储生成列（部分有索引）的 InnoDB 表上 CHECK TABLE 及 QUICK/EXTENDED/FOR UPGRADE 全部返回 status OK"
+    }
+   ],
+   "unknown": [
+    "未构造生成列底层存储损坏或生成表达式副作用的场景，无法验证“忽略未索引虚拟生成列”的具体检查跳过机制"
+   ],
+   "branch_id": "15.7-CHECK-TABLE#B9",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "选项",
+   "normal": [
+    "无",
+    "QUICK",
+    "FAST",
+    "MEDIUM",
+    "EXTENDED",
+    "CHANGED",
+    "FOR UPGRADE"
+   ],
+   "boundary": [
+    "多选项组合",
+    "同一选项重复",
+    "FOR UPGRADE QUICK"
+   ],
+   "abnormal": [
+    "未知选项（1064）"
+   ],
+   "note": "InnoDB 忽略 FAST/CHANGED/MEDIUM/EXTENDED"
+  },
+  {
+   "axis": "对象",
+   "normal": [
+    "InnoDB 表",
+    "MyISAM 表",
+    "ARCHIVE",
+    "CSV",
+    "临时表",
+    "分区表",
+    "有效视图",
+    "系统表",
+    "含生成列的表"
+   ],
+   "boundary": [
+    "MEMORY（note 不支持）",
+    "ROW_FORMAT=FIXED 的 MyISAM"
+   ],
+   "abnormal": [
+    "不存在的表",
+    "破损视图",
+    "非原生分区表"
+   ],
+   "note": "破损视图第二行 Msg_type 是小写 error"
+  },
+  {
+   "axis": "数量",
+   "normal": [
+    "单表",
+    "多表"
+   ],
+   "boundary": [
+    "多表含缺失表",
+    "重复表名"
+   ],
+   "abnormal": [
+    "尾逗号（1064）",
+    "无表名（1064）"
+   ],
+   "note": "逐表给行，缺失表不中断其它表"
+  },
+  {
+   "axis": "语法同义与非法子句",
+   "normal": [
+    "TABLE",
+    "TABLES"
+   ],
+   "boundary": [
+    "库限定名"
+   ],
+   "abnormal": [
+    "LOCAL（1064）",
+    "NO_WRITE_TO_BINLOG（1064）",
+    "PARTITION（1064）"
+   ],
+   "note": "CHECK TABLE 没有 binlog 修饰符与分区子句"
+  },
+  {
+   "axis": "数据状态",
+   "normal": [
+    "未变更",
+    "已变更"
+   ],
+   "boundary": [
+    "AUTO_INCREMENT 列值为 0 的行"
+   ],
+   "abnormal": [
+    "索引损坏",
+    "旧时间列"
+   ],
+   "note": "MyISAM 报 warning，InnoDB 不报"
+  },
+  {
+   "axis": "锁与并发",
+   "normal": [
+    "无锁"
+   ],
+   "boundary": [
+    "另一连接持有一致性读事务"
+   ],
+   "abnormal": [
+    "另一连接持有 LOCK TABLES WRITE"
+   ],
+   "note": "被阻塞时 errno=0，错误在结果集行里"
+  },
+  {
+   "axis": "生成列",
+   "normal": [
+    "未索引 VIRTUAL",
+    "已索引 VIRTUAL",
+    "STORED"
+   ],
+   "boundary": [
+    "同表混合生成列"
+   ],
+   "abnormal": [
+    "生成列表达式非确定性/引用非法（建表阶段拒绝）"
+   ],
+   "note": "手册称 CHECK TABLE 忽略未索引虚拟生成列；实测仅确认返回 OK"
+  }
+ ],
+ "combinable": [
+  "可与 REPAIR TABLE / OPTIMIZE TABLE / ANALYZE TABLE 对照同一张表的返回差异",
+  "可与 ALTER TABLE ... CHECK PARTITION 对照分区维护",
+  "可与 DROP TABLE 制造破损视图后再 CHECK"
+ ],
+ "exclusive": [
+  "CHECK TABLE 没有 NO_WRITE_TO_BINLOG/LOCAL（与 ANALYZE/OPTIMIZE/REPAIR 不同）",
+  "CHECK TABLE 没有 PARTITION 子句（分区要用 ALTER TABLE ... CHECK PARTITION）",
+  "InnoDB 上除 QUICK/FOR UPGRADE 外的选项被忽略，不能用选项差异断言 InnoDB 行为"
+ ],
+ "version_limits": [
+  "8.0.22：InnoDB 自 8.0.14 起支持并行聚簇索引读（手册 15.7.3.2 标注），CHECK 的耗时特性按此版本",
+  "8.0 已不支持非原生分区，手册称对这类表 CHECK TABLE 会发警告",
+  "CHECK TABLE 需要对该表有某种权限（手册未列具体权限名）",
+  "对 InnoDB 表，CHECK TABLE 遇到损坏页可能导致服务器退出（手册说明，不作为自动执行因子）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R3/check-table.json",
+   "work/evidence/R3/supp1.json",
+   "work/evidence/G2/g2-batch1.json"
+  ],
+  "notes": "选项矩阵、引擎差异、对象类型、语法负例、AUTO_INCREMENT=0 告警与锁行为均已实测；破损视图来自 supp1.json（check-table.json 里 v2 视图因基表不存在根本没建成，那几行不能当破损视图证据）。损坏表与旧时间列的 FOR UPGRADE 路径未测。 G2 新增：含虚拟/存储生成列的 InnoDB 表 CHECK 返回 OK（手册“忽略未索引虚拟生成列”未构造损坏场景）。"
+ },
+ "omissions": [
+  "未实测：损坏表与 pre-5.6.4 旧时间列的 FOR UPGRADE 行为",
+  "未实测：CHECK TABLE t, t 重复表名",
+  "未实测：权限不足分支",
+  "未实测：MyISAM 分区表（本实例无法创建）"
+ ],
+ "next": [
+  "构造重复表名与更新 0 值后的对照，补齐 AUTO_INCREMENT 分支",
+  "在可控环境用 myisamchk 制造损坏表验证 CHECK 的错误行（注意手册提示的服务器退出风险）"
+ ],
+ "notes_for_integrator": "需要复核：① 缺失表、破损视图、被锁阻塞三种情况 errno 都是 0，断言必须读结果集行；② 破损视图的第二行 Msg_type 是小写 error（其它情况是首字母大写的 Error），做字符串匹配时勿混用；③ CHECK TABLES / ANALYZE TABLES / OPTIMIZE TABLES / REPAIR TABLES / CHECKSUM TABLES 在 8.0.22 都被接受，手册语法骨架只写 TABLE。 G2 补充：新增生成列分支（CHECK 对含生成列表返回 OK），手册称忽略未索引虚拟生成列。",
+ "card": {
+  "form": "CHECK TABLE 表列表 [FOR UPGRADE|QUICK|FAST|MEDIUM|EXTENDED|CHANGED] ...",
+  "aliases": "-",
+  "axes": "选项=无|QUICK|FAST|MEDIUM|EXTENDED|CHANGED|FOR UPGRADE|多选项组合；对象=InnoDB|MyISAM|ARCHIVE|CSV|MEMORY|临时表|分区表|视图|破损视图|不存在的表；数量=单表|多表|多表含缺失",
+  "variants": "同一张表在 InnoDB 与 MyISAM 上分别跑 FAST 与 CHANGED 对照 OK 与 already up to date；把基表 DROP 制造破损视图后 CHECK 对照两行错误；写入自增列值为 0 的行对照 MyISAM 警告与 InnoDB 无警告",
+  "check": "记录结果集全部行（尤其 Msg_type 是 Error 还是小写 error）、errno 与 warnings、是否出现 Corrupt 与 Lock wait timeout 行",
+  "limits": "无 LOCAL/NO_WRITE_TO_BINLOG 与 PARTITION 子句；InnoDB 忽略 FAST/CHANGED/MEDIUM/EXTENDED；损坏表可能导致服务器退出；被锁阻塞时 errno 为 0"
+ }
+}

@@ -1,0 +1,378 @@
+{
+ "id": "15.7-SHOW-PRIVILEGES",
+ "name": "SHOW PRIVILEGES",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.7.7.26",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-privileges.html",
+   "topic": "SHOW PRIVILEGES 无子句；输出三列 Privilege/Context/Comment；列出服务器支持的系统权限，包含全部静态权限与当前已注册的动态权限；与 SHOW GRANTS 的分工"
+  },
+  {
+   "section": "8.2.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/privileges-provided.html",
+   "topic": "静态与动态权限清单，以及各动态权限的引入版本（added in MySQL 8.0.xx）"
+  }
+ ],
+ "syntax": "SHOW PRIVILEGES。没有任何可选子句。输出三列：Privilege（权限名）、Context（适用范围，如 Tables、Databases、Server Admin、Functions,Procedures、File access on server）、Comment（说明文本，动态权限通常为空串）。内容包含全部静态权限与当前已注册的动态权限；某账户实际拥有的权限由 SHOW GRANTS 显示。",
+ "optional_items": [
+  {
+   "item": "（无可选子句）",
+   "meaning": "固定形式语句",
+   "range": "附加 LIKE / WHERE 均报 1064",
+   "version": "8.0.22",
+   "source": "15.7.7.26"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW PRIVILEGES（默认实例）",
+   "subject": "8.0.22 实例支持的权限清单",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "（无）"
+   ],
+   "action": "SHOW PRIVILEGES",
+   "variations": [
+    {
+     "axis": "语法",
+     "replace": "SHOW PRIVILEGES LIKE 'x'",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "SHOW PRIVILEGES WHERE Privilege='Select'",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "对照",
+     "replace": "SHOW GRANTS（账户实际拥有的权限）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT * FROM information_schema.USER_PRIVILEGES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "插件",
+     "replace": "INSTALL PLUGIN connection_control / mysql_no_login 之后再执行（看动态权限是否增加）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "输出列集合（实测 3 列 Privilege, Context, Comment）",
+    "8.0.22 的行数与静态/动态权限构成（实测 58 行 = 33 个静态权限 + 25 个动态权限）",
+    "动态权限行的 Comment 是否为空串、Context 是否为 Server Admin",
+    "安装普通插件后清单是否变化（实测连接控制与 mysql_no_login 都不注册动态权限，行数仍为 58）",
+    "与 information_schema.USER_PRIVILEGES（已授予权限）不是同一集合"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-plugins-privileges.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32,
+      34,
+      38
+     ],
+     "proves": "SHOW PRIVILEGES 返回 58 行 3 列；LIKE 与 WHERE 都报 1064；information_schema.USER_PRIVILEGES 返回 68 行（是已授予权限而非支持清单）；安装 connection_control 与 mysql_no_login 前后 SHOW PRIVILEGES 均为 58 行（这两个插件不注册动态权限）"
+    },
+    {
+     "run": "work/evidence/R5/env-baseline.json",
+     "seq": [
+      10
+     ],
+     "proves": "独立基线运行中 SHOW PRIVILEGES 同为 58 行，末 25 行为动态权限（XA_RECOVER_ADMIN、SHOW_ROUTINE、TABLE_ENCRYPTION_ADMIN、SERVICE_CONNECTION_ADMIN、CONNECTION_ADMIN、CLONE_ADMIN、REPLICATION_SLAVE_ADMIN、APPLICATION_PASSWORD_ADMIN、REPLICATION_APPLIER、ROLE_ADMIN、RESOURCE_GROUP_ADMIN、ENCRYPTION_KEY_ADMIN、BINLOG_ENCRYPTION_ADMIN、PERSIST_RO_VARIABLES_ADMIN、BINLOG_ADMIN、INNODB_REDO_LOG_ENABLE、AUDIT_ADMIN、RESOURCE_GROUP_USER、SET_USER_ID、SYSTEM_VARIABLES_ADMIN、SYSTEM_USER、SESSION_VARIABLES_ADMIN、INNODB_REDO_LOG_ARCHIVE、GROUP_REPLICATION_ADMIN、BACKUP_ADMIN），Comment 均为空串、Context 均为 Server Admin"
+    }
+   ],
+   "unknown": [
+    "能注册动态权限的插件（如 group_replication）本轮未成功装载，动态清单随插件变化这一点仅由手册支撑"
+   ],
+   "branch_id": "15.7-SHOW-PRIVILEGES#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "8.0.22 清单与滚动手册动态权限表的版本对照",
+   "subject": "手册中标注 8.0.23 及以后引入的动态权限",
+   "preconditions": [
+    "手册 8.2.2 的动态权限表标注了引入版本"
+   ],
+   "setup": [
+    "（无）"
+   ],
+   "action": "SHOW PRIVILEGES",
+   "variations": [
+    {
+     "axis": "版本",
+     "replace": "核对 FLUSH_OPTIMIZER_COSTS / FLUSH_STATUS / FLUSH_TABLES / FLUSH_USER_RESOURCES（8.0.23）是否出现",
+     "kind": "边界"
+    },
+    {
+     "axis": "版本",
+     "replace": "核对 AUTHENTICATION_POLICY_ADMIN / FIREWALL_EXEMPT / GROUP_REPLICATION_STREAM / PASSWORDLESS_USER_ADMIN（8.0.27）是否出现",
+     "kind": "边界"
+    },
+    {
+     "axis": "版本",
+     "replace": "核对 AUDIT_ABORT_EXEMPT（8.0.28）、SENSITIVE_VARIABLES_OBSERVER（8.0.29）是否出现",
+     "kind": "边界"
+    },
+    {
+     "axis": "版本",
+     "replace": "核对 SERVICE_CONNECTION_ADMIN 等 8.0.22 已有的权限",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "上述 8.0.23+ 的权限在 8.0.22 输出中是否全部缺失",
+    "8.0.22 已有但易被误判为新版本的权限（如 SERVICE_CONNECTION_ADMIN、SYSTEM_USER、INNODB_REDO_LOG_*）是否出现"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/env-baseline.json",
+     "seq": [
+      10
+     ],
+     "proves": "8.0.22 的 25 个动态权限中不含 FLUSH_OPTIMIZER_COSTS、FLUSH_STATUS、FLUSH_TABLES、FLUSH_USER_RESOURCES、AUTHENTICATION_POLICY_ADMIN、FIREWALL_EXEMPT、GROUP_REPLICATION_STREAM、PASSWORDLESS_USER_ADMIN、AUDIT_ABORT_EXEMPT、SENSITIVE_VARIABLES_OBSERVER；同时确实包含 SERVICE_CONNECTION_ADMIN、SYSTEM_USER、INNODB_REDO_LOG_ARCHIVE、INNODB_REDO_LOG_ENABLE、BINLOG_ENCRYPTION_ADMIN、SHOW_ROUTINE"
+    }
+   ],
+   "unknown": [
+    "手册表格中 GROUP_REPLICATION_STREAM 一行未直接标注引入版本，版本号按 8.0.27 记录但需主模型复核"
+   ],
+   "branch_id": "15.7-SHOW-PRIVILEGES#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "权限分支：普通账户执行 SHOW PRIVILEGES",
+   "subject": "非 root 账户",
+   "preconditions": [
+    "需要可切换账号的探针"
+   ],
+   "setup": [
+    "（本轮未执行）"
+   ],
+   "action": "SHOW PRIVILEGES",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "以只有 USAGE 的账户执行",
+     "kind": "候选"
+    },
+    {
+     "axis": "插件",
+     "replace": "以被授予某个动态权限的账户执行（清单是否仍为全集）",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "只有过程 EXECUTE、无任何权限的 DEFINER 过程执行 SHOW PRIVILEGES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "被授予 BACKUP_ADMIN 动态权限的 DEFINER 过程执行",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "是否所有账户都能看到完整清单",
+    "是否受 mysql 库 SELECT 权限影响",
+    "无权限的 u_np2 通过 DEFINER 过程执行 SHOW PRIVILEGES：返回全部 58 行（33 静态 + 25 动态）",
+    "只有 BACKUP_ADMIN 的 u_dyn 执行：同样返回 58 行，清单是服务器支持的权限全集而非调用者拥有的权限",
+    "与 SHOW GRANTS（调用者实际拥有的权限）形成对照"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch5.json",
+     "seq": [
+      39,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50
+     ],
+     "proves": "无权限的 u_np2 与只有 BACKUP_ADMIN 的 u_dyn 都通过 DEFINER 过程看到完整 58 行权限清单"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-PRIVILEGES#B3",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "语法",
+   "normal": [
+    "裸语句"
+   ],
+   "boundary": [
+    "无"
+   ],
+   "abnormal": [
+    "加 LIKE",
+    "加 WHERE"
+   ],
+   "note": "任何附加子句都报 1064"
+  },
+  {
+   "axis": "权限类别",
+   "normal": [
+    "静态权限（33 个）",
+    "动态权限（25 个）"
+   ],
+   "boundary": [
+    "Context 取值多样的静态权限",
+    "Comment 为空的动态权限"
+   ],
+   "abnormal": [
+    "8.0.23+ 才引入的动态权限"
+   ],
+   "note": "8.0.22 实测 58 行"
+  },
+  {
+   "axis": "实例状态",
+   "normal": [
+    "默认实例",
+    "安装普通插件后"
+   ],
+   "boundary": [
+    "安装注册动态权限的插件后"
+   ],
+   "abnormal": [
+    "插件注册失败"
+   ],
+   "note": "connection_control / mysql_no_login 不改变清单"
+  },
+  {
+   "axis": "观测面",
+   "normal": [
+    "SHOW PRIVILEGES",
+    "SHOW GRANTS"
+   ],
+   "boundary": [
+    "information_schema.USER_PRIVILEGES"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "支持清单 ≠ 已授予清单"
+  }
+ ],
+ "combinable": [
+  "可与 SHOW GRANTS 对照（支持的权限 vs 某账户拥有的权限）",
+  "可与 INSTALL PLUGIN（注册动态权限的插件）组合",
+  "可与 GRANT/REVOKE 的动态权限名核对"
+ ],
+ "exclusive": [
+  "不能带任何过滤子句",
+  "输出的是服务器支持的权限全集，与当前账户无关"
+ ],
+ "version_limits": [
+  "8.0.22 实测 58 行（33 静态 + 25 动态），与滚动手册的列说明一致",
+  "SERVICE_CONNECTION_ADMIN、SYSTEM_USER、SHOW_ROUTINE、BINLOG_ENCRYPTION_ADMIN、INNODB_REDO_LOG_ARCHIVE/ENABLE 在 8.0.22 已存在",
+  "8.0.22 实测：SHOW PRIVILEGES 不要求特殊权限，普通账号也返回全部 58 行（33 静态 + 25 动态）"
+ ],
+ "exclusions": [
+  {
+   "feature": "FLUSH_OPTIMIZER_COSTS 动态权限出现在 SHOW PRIVILEGES",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/privileges-provided.html",
+   "note": "手册标注 added in MySQL 8.0.23；8.0.22 实测清单中没有该行"
+  },
+  {
+   "feature": "FLUSH_STATUS 动态权限出现在 SHOW PRIVILEGES",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/privileges-provided.html",
+   "note": "同上，8.0.22 缺失"
+  },
+  {
+   "feature": "FLUSH_TABLES 动态权限出现在 SHOW PRIVILEGES",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/privileges-provided.html",
+   "note": "同上，8.0.22 缺失"
+  },
+  {
+   "feature": "FLUSH_USER_RESOURCES 动态权限出现在 SHOW PRIVILEGES",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/privileges-provided.html",
+   "note": "同上，8.0.22 缺失"
+  },
+  {
+   "feature": "AUTHENTICATION_POLICY_ADMIN 动态权限",
+   "introduced": "8.0.27",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/privileges-provided.html",
+   "note": "手册标注 added in MySQL 8.0.27；8.0.22 实测缺失"
+  },
+  {
+   "feature": "FIREWALL_EXEMPT 动态权限",
+   "introduced": "8.0.27",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/privileges-provided.html",
+   "note": "同上，8.0.22 缺失"
+  },
+  {
+   "feature": "PASSWORDLESS_USER_ADMIN 动态权限",
+   "introduced": "8.0.27",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/privileges-provided.html",
+   "note": "同上，8.0.22 缺失"
+  },
+  {
+   "feature": "GROUP_REPLICATION_STREAM 动态权限",
+   "introduced": "8.0.27",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/privileges-provided.html",
+   "note": "滚动手册的动态权限表列出该权限但该行未直接标注版本；8.0.22 实测清单中没有，版本号需主模型复核"
+  },
+  {
+   "feature": "AUDIT_ABORT_EXEMPT 动态权限",
+   "introduced": "8.0.28",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/privileges-provided.html",
+   "note": "手册标注 added in MySQL 8.0.28；8.0.22 缺失"
+  },
+  {
+   "feature": "SENSITIVE_VARIABLES_OBSERVER 动态权限",
+   "introduced": "8.0.29",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/privileges-provided.html",
+   "note": "手册标注 added in MySQL 8.0.29；8.0.22 缺失"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R5/show-plugins-privileges.json",
+   "work/evidence/R5/env-baseline.json",
+   "work/evidence/G2/g2-batch5.json"
+  ],
+  "notes": "已实测：3 列列集合、58 行构成、动态权限行的 Context/Comment 特征、LIKE/WHERE 的 1064、安装两个普通插件后清单不变、与 USER_PRIVILEGES 的差异、10 个 8.0.23+ 权限在 8.0.22 缺失。未实测：权限分支、注册动态权限的插件（group_replication 未装载）。手册与实测未发现分歧。 G5 新增：无权限账号与只持动态权限账号均看到完整 58 行。"
+ },
+ "omissions": [
+  "能注册动态权限的插件带来的清单变化",
+  "已实测（G5）：普通账号返回全部 58 行，无权限过滤",
+  "静态权限 33 个的完整清单逐条核对（仅核对了行数与首尾若干项）"
+ ],
+ "next": [
+  "尝试装载 group_replication 或 keyring 插件，观察 SHOW PRIVILEGES 是否新增行",
+  "逐条比对 33 个静态权限的 Context/Comment 文本与手册"
+ ],
+ "notes_for_integrator": "该条目需要补 source/subpages.tsv 中的 8.2.2 privileges-provided.html（用于版本排除依据）。卡片原 axes 的“环境/权限”维度与实测不符（该语句无环境开关、无权限差异可测），建议改为“权限类别/实例状态/观测面”。 G5 补充：SHOW PRIVILEGES 权限分支已实测（无权限也可读全量），清单显示服务器支持的权限集而非调用者授权。",
+ "card": {
+  "form": "SHOW PRIVILEGES",
+  "aliases": "-",
+  "axes": "权限类别=静态权限|动态权限；实例状态=默认|安装插件后；观测面=SHOW PRIVILEGES|SHOW GRANTS|USER_PRIVILEGES；语法=裸语句|加LIKE|加WHERE",
+  "variants": "在安装插件前后各执行一次比较行数；把输出与 SHOW GRANTS 和 information_schema.USER_PRIVILEGES 对照；逐项核对 8.0.23+ 才引入的动态权限是否缺失",
+  "check": "记录 3 个输出列名、总行数、静态与动态权限的分界、Comment 为空的动态权限行与错误码",
+  "limits": "无任何可选子句；输出服务器支持的权限全集而非账户权限；8.0.22 实测 58 行，8.0.23+ 的 FLUSH_*、AUTHENTICATION_POLICY_ADMIN、FIREWALL_EXEMPT、PASSWORDLESS_USER_ADMIN、GROUP_REPLICATION_STREAM、AUDIT_ABORT_EXEMPT、SENSITIVE_VARIABLES_OBSERVER 均不存在"
+ }
+}

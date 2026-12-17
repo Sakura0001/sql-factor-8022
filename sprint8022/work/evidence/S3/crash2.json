@@ -1,0 +1,181 @@
+{
+ "label": "缺陷线索复核（隔离实例，复现步骤放最后）：WHERE id = (VALUES ROW(1), ROW(2)) 导致 mysqld 退出",
+ "run_id": "probe-20261215T104552Z-ae846e",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-nkznp0ci/files",
+ "server_died": true,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.82
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "setup",
+   "sql": "CREATE TABLE t(id INT PRIMARY KEY) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.78
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "rows",
+   "sql": "INSERT INTO t VALUES (1),(2),(3)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 3,
+   "duration_ms": 2.19
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "control in derived",
+   "sql": "SELECT COUNT(*) FROM t WHERE id IN (SELECT c0 FROM (VALUES ROW(1), ROW(2)) AS v(c0))",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     2
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.7,
+   "rows_ok": true
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "control scalar single row",
+   "sql": "SELECT * FROM t WHERE id = (VALUES ROW(1))",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.34,
+   "rows_ok": true,
+   "server_died_after": true
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "crash candidate where scalar values",
+   "sql": "SELECT * FROM t WHERE id = (VALUES ROW(1), ROW(2))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 2013,
+   "message": "Lost connection to MySQL server during query",
+   "rows": null,
+   "columns": null,
+   "warnings": null,
+   "row_count": null,
+   "row_count_source": "unavailable",
+   "duration_ms": 17.97,
+   "server_died": true,
+   "server_log_tail": "2026-12-15T10:45:52.435761Z 0 [System] [MY-013169] [Server] /Users/yuyu/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64/bin/mysqld (mysqld 8.0.22) initializing of server in progress as process 39224\n2026-12-15T10:45:52.436860Z 0 [Warning] [MY-010159] [Server] Setting lower_case_table_names=2 because file system for /tmp/mysql8022-nkznp0ci/data/ is case insensitive\n2026-12-15T10:45:52.439489Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.\n2026-12-15T10:45:52.552188Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.\n2026-12-15T10:45:52.881622Z 5 [Warning] [MY-010453] [Server] root@localhost is created with an empty password ! Please consider switching off the --initialize-insecure option.\n2026-12-15T10:45:53.136491Z 0 [System] [MY-013172] [Server] Received SHUTDOWN from user <via user signal>. Shutting down mysqld (Version: 8.0.22).\n2026-12-15T10:45:53.963879Z 0 [System] [MY-010116] [Server] /Users/yuyu/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64/bin/mysqld (mysqld 8.0.22) starting as process 39251\n2026-12-15T10:45:53.965824Z 0 [Warning] [MY-010159] [Server] Setting lower_case_table_names=2 because file system for /tmp/mysql8022-nkznp0ci/data/ is case insensitive\n2026-12-15T10:45:53.969149Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.\n2026-12-15T10:45:54.028369Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.\n2026-12-15T10:45:54.096701Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.\n2026-12-15T10:45:54.096805Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.\n2026-12-15T10:45:54.097389Z 0 [Warning] [MY-011810] [Server] Insecure configuration for --pid-file: Location '/tmp' in the path is accessible to all OS users. Consider choosing a different directory.\n2026-12-15T10:45:54.103173Z 0 [System] [MY-010931] [Server] /Users/yuyu/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64/bin/mysqld: ready for connections. Version: '8.0.22'  socket: '/tmp/mysql8022-nkznp0ci/mysql.sock'  port: 0  MySQL Community Server - GPL.\n10:45:54 UTC - mysqld got signal 11 ;\nMost likely, you have hit a bug, but this error can also be caused by malfunctioning hardware.\nThread pointer: 0x7f896893bc00\nAttempting backtrace. You can use the following information to find out\nwhere mysqld died. If you see no messages after this, something went\nterribly wrong...\nstack_bottom = 30fe53f48 thread_stack 0x46000\n0   mysqld                              0x00000001040d259c my_print_stacktrace(unsigned char const*, unsigned long) + 60\n1   mysqld                              0x000000010347ee79 handle_fatal_signal + 425\n2   libsystem_platform.dylib            0x00007ff80df2437d _sigtramp + 29\n3   ???                                 0x0000000000000004 0x0 + 4\n4   mysqld                              0x0000000103027b1b Arg_comparator::compare_int_signed() + 59\n5   mysqld                              0x000000010302a588 Item_func_eq::val_int() + 40\n6   mysqld                              0x0000000102f7ae75 FilterIterator::Read() + 53\n7   mysqld                              0x00000001033e9b0e SELECT_LEX_UNIT::ExecuteIteratorQuery(THD*) + 878\n8   mysqld                              0x00000001033e9e3f SELECT_LEX_UNIT::execute(THD*) + 47\n9   mysqld                              0x0000000103374b6f Sql_cmd_dml::execute_inner(THD*) + 607\n10  mysqld                              0x000000010337458e Sql_cmd_dml::execute(THD*) + 1310\n11  mysqld                              0x00000001033201dc mysql_execute_command(THD*, bool) + 4940\n12  mysqld                              0x000000010331d9bf mysql_parse(THD*, Parser_state*) + 1087\n13  mysqld                              0x000000010331b9ae dispatch_command(THD*, COM_DATA const*, enum_server_command) + 4046\n14  mysqld                              0x000000010331d224 do_command(THD*) + 420\n15  mysqld                              0x00000001034666c4 handle_connection(void*) + 388\n16  mysqld                              0x000000010456ab76 pfs_spawn_thread(void*) + 230\n17  libsystem_pthread.dylib             0x00007ff80df19e4d _pthread_start + 115\n18  libsystem_pthread.dylib             0x00007ff80df15857 thread_start + 15\n\nTrying to get some variables.\nSome pointers may be invalid and cause the dump to abort.\nQuery (7f89689f6228): SELECT * FROM t WHERE id = (VALUES ROW(1), ROW(2))\nConnection ID (thread ID): 8\nStatus: NOT_KILLED\n\nThe manual page at http://dev.mysql.com/doc/mysql/en/crashing.html contains\ninformation that should help you find out what is causing the crash.",
+   "killed_by_previous_step": 6
+  },
+  {
+   "seq": 8,
+   "label": "SERVER_DIED",
+   "sql": null,
+   "detail": "mysqld exited during or right after step 7; remaining steps were not run"
+  }
+ ]
+}

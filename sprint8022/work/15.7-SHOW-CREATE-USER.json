@@ -1,0 +1,476 @@
+{
+ "id": "15.7-SHOW-CREATE-USER",
+ "name": "SHOW CREATE USER",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.7.7.12",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-create-user.html",
+   "topic": "SHOW CREATE USER user；返回创建该账号的 CREATE USER 语句；账号不存在时报错；除查看当前用户外需要 mysql 系统库的 SELECT 权限；对当前用户，显示 IDENTIFIED AS 口令散列需要 mysql.user 表的 SELECT 权限，否则显示 <secret>；账号名格式见 8.2.4，省略主机名时默认为 '%'；可用 CURRENT_USER 或 CURRENT_USER()；print_identified_with_as_hex（8.0.17 起）可让散列以十六进制显示；权限用 SHOW GRANTS 查看"
+  },
+  {
+   "section": "8.2.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/account-names.html",
+   "topic": "账号名格式 user@host 与省略主机名时的默认值"
+  },
+  {
+   "section": "15.7.1.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-user.html",
+   "topic": "CREATE USER 的 auth_option / REQUIRE / WITH resource_option / password_option / lock_option / COMMENT / ATTRIBUTE 语法，决定 SHOW CREATE USER 输出里能出现哪些子句"
+  },
+  {
+   "section": "8.2.18",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/multifactor-authentication.html",
+   "topic": "多因素认证（2FA/3FA）自 MySQL 8.0.27 起支持"
+  }
+ ],
+ "syntax": "SHOW CREATE USER user。user 可写成 'user'@'host'、不带引号的 user@host、CURRENT_USER 或 CURRENT_USER()；省略主机名时默认为 '%'。不接受 LIKE、WHERE、IF NOT EXISTS、多账号（实测 1064）。",
+ "optional_items": [
+  {
+   "item": "user",
+   "meaning": "账号名",
+   "range": "省略主机名按 '%' 处理；账号或主机不匹配报 1396 Operation SHOW CREATE USER failed for 'u'@'h'；CURRENT_USER / CURRENT_USER() / 不加引号都可用",
+   "version": "8.0.22",
+   "source": "15.7.7.12 / 8.2.4"
+  },
+  {
+   "item": "输出列名",
+   "meaning": "单列，列名形如 CREATE USER for u30@localhost",
+   "range": "8.0.22 实测列名带账号名；输出文本里账号用单引号（滚动手册示例用反引号）",
+   "version": "8.0.22",
+   "source": "15.7.7.12"
+  },
+  {
+   "item": "print_identified_with_as_hex",
+   "meaning": "让口令散列以十六进制显示",
+   "range": "8.0.22 存在该会话变量（默认 0）；本轮只在无口令账号上验证，开启后输出不变",
+   "version": "8.0.17 起可用",
+   "source": "15.7.7.12"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW CREATE USER 'u30'@'localhost'",
+   "subject": "无口令的占位账号 u30（隔离实例内的测试账号，不含任何真实凭据）",
+   "preconditions": [
+    "账号已创建且未设置口令",
+    "记录 CURRENT_USER() 与 @@print_identified_with_as_hex"
+   ],
+   "setup": [
+    "CREATE USER 'u30'@'localhost'"
+   ],
+   "action": "SHOW CREATE USER 'u30'@'localhost'",
+   "variations": [
+    {
+     "axis": "主机名",
+     "replace": "SHOW CREATE USER 'u31'（省略主机名，默认 '%'）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "主机名",
+     "replace": "SHOW CREATE USER 'u31'@'%'（显式写 %）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "主机名",
+     "replace": "SHOW CREATE USER 'u30'@'%'（主机名不匹配）",
+     "kind": "边界"
+    },
+    {
+     "axis": "当前用户",
+     "replace": "SHOW CREATE USER CURRENT_USER / CURRENT_USER()",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引用",
+     "replace": "SHOW CREATE USER u30@localhost（不加引号）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "SHOW CREATE USER 'nosuchuser'@'localhost' / 'u30'@'nosuchhost'",
+     "kind": "边界"
+    },
+    {
+     "axis": "子句",
+     "replace": "不写账号 / 两个账号 / LIKE / WHERE / IF NOT EXISTS",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "引用",
+     "replace": "sql_quote_show_create=0 时同一账号的输出",
+     "kind": "单因素"
+    },
+    {
+     "axis": "生命周期",
+     "replace": "CREATE USER 'u_drop'@'localhost' 后 DROP USER，再 SHOW CREATE USER 'u_drop'@'localhost'",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "输出只有 1 列，列名形如 CREATE USER for u30@localhost",
+    "无口令账号的文本为 CREATE USER 'u30'@'localhost' IDENTIFIED WITH 'caching_sha2_password' REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT（没有 IDENTIFIED AS 子句，因此证据里不含任何认证数据）",
+    "省略主机名按 '%' 处理；主机名不匹配或账号不存在报 1396",
+    "CURRENT_USER 与 CURRENT_USER() 等价；不加引号的 user@host 也被接受",
+    "sql_quote_show_create=0 不改变输出（8.0.22 的账号名固定用单引号）",
+    "不写账号 / 两个账号 / LIKE / WHERE / IF NOT EXISTS 都报 1064",
+    "DROP USER 后 SHOW CREATE USER 报 1396 Operation SHOW CREATE USER failed for 'u_drop'@'localhost'"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-create-user.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      44,
+      45,
+      46
+     ],
+     "proves": "单列输出与列名格式；无口令账号的完整文本；主机名默认 '%'；1396 的两种情形；CURRENT_USER 两种写法；不加引号可用；1064 的五种写法；sql_quote_show_create 不影响输出"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch3.json",
+     "seq": [
+      92,
+      93,
+      94
+     ],
+     "proves": "DROP USER 之后 SHOW CREATE USER 报 1396"
+    }
+   ],
+   "unknown": [
+    "未核对：滚动手册示例用反引号而 8.0.22 用单引号，这一差异从哪个小版本开始（未查 release notes）"
+   ],
+   "branch_id": "15.7-SHOW-CREATE-USER#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "带各类属性的账号：SHOW CREATE USER 'u37'@'localhost' 等",
+   "subject": "口令管理、资源限制、TLS、插件、COMMENT、ATTRIBUTE 属性在输出中的形态",
+   "preconditions": [
+    "账号均无口令（避免把认证数据写进证据）"
+   ],
+   "setup": [
+    "CREATE USER 'u37'@'localhost' FAILED_LOGIN_ATTEMPTS 3 PASSWORD_LOCK_TIME 2",
+    "CREATE USER 'u38'@'localhost' PASSWORD HISTORY 3 PASSWORD REUSE INTERVAL 5 DAY PASSWORD REQUIRE CURRENT OPTIONAL",
+    "CREATE USER 'u39'@'localhost' COMMENT 'placeholder-account'",
+    "CREATE USER 'u41'@'localhost' ATTRIBUTE '{\"k\":\"v\"}'",
+    "CREATE USER 'u42'@'localhost' REQUIRE X509",
+    "CREATE USER 'u43'@'localhost' REQUIRE CIPHER 'DHE-RSA-AES256-SHA' ISSUER '/CN=placeholder' SUBJECT '/CN=placeholder2'",
+    "CREATE USER 'u44'@'localhost' IDENTIFIED WITH mysql_native_password",
+    "CREATE USER 'u45'@'localhost' WITH MAX_QUERIES_PER_HOUR 10 MAX_UPDATES_PER_HOUR 20 MAX_CONNECTIONS_PER_HOUR 30 MAX_USER_CONNECTIONS 40",
+    "CREATE USER 'u46'@'localhost' PASSWORD EXPIRE INTERVAL 7 DAY ACCOUNT UNLOCK"
+   ],
+   "action": "SHOW CREATE USER 'u37'@'localhost'",
+   "variations": [
+    {
+     "axis": "属性",
+     "replace": "u38（口令历史/重用间隔/REQUIRE CURRENT）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "属性",
+     "replace": "u39（COMMENT）与 u41（ATTRIBUTE）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "属性",
+     "replace": "u42（REQUIRE X509）与 u43（CIPHER/ISSUER/SUBJECT）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "属性",
+     "replace": "u44（IDENTIFIED WITH mysql_native_password）与 u45（资源限制）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "属性",
+     "replace": "u46（PASSWORD EXPIRE INTERVAL 7 DAY）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "变更",
+     "replace": "ALTER USER 'u46'@'localhost' ACCOUNT LOCK / PASSWORD EXPIRE 后再看输出",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "子句顺序固定：IDENTIFIED WITH … → REQUIRE … → [WITH 资源限制] → PASSWORD EXPIRE … → ACCOUNT LOCK/UNLOCK → PASSWORD HISTORY … → PASSWORD REUSE INTERVAL … → PASSWORD REQUIRE CURRENT … → [FAILED_LOGIN_ATTEMPTS n PASSWORD_LOCK_TIME n] → [ATTRIBUTE '…']",
+    "COMMENT 'x' 在输出里变成 ATTRIBUTE '{\"comment\": \"placeholder-account\"}'",
+    "REQUIRE 的输出顺序是 SUBJECT → ISSUER → CIPHER（与 CREATE 时的书写顺序不同）",
+    "资源限制输出为 WITH MAX_QUERIES_PER_HOUR 10 MAX_UPDATES_PER_HOUR 20 MAX_CONNECTIONS_PER_HOUR 30 MAX_USER_CONNECTIONS 40",
+    "ALTER USER … ACCOUNT LOCK / PASSWORD EXPIRE 之后输出里的 ACCOUNT LOCK 与 PASSWORD EXPIRE 同步变化",
+    "FAILED_LOGIN_ATTEMPTS / PASSWORD_LOCK_TIME（8.0.19 起）在 8.0.22 输出里可用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-create-user-supp.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "九种属性账号的输出文本与子句顺序；COMMENT 变 ATTRIBUTE；REQUIRE 的 SUBJECT/ISSUER/CIPHER 顺序；资源限制；ALTER USER 之后 ACCOUNT LOCK 与 PASSWORD EXPIRE 的变化"
+    }
+   ],
+   "unknown": [
+    "未测：带口令账号的 IDENTIFIED AS 散列与 <secret> 替换（按任务约束不把认证数据写进证据）"
+   ],
+   "branch_id": "15.7-SHOW-CREATE-USER#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "CALL d.p_self() / CALL d.p_other()（DEFINER='u40'@'localhost' 的 SQL SECURITY DEFINER 过程）",
+   "subject": "只有 USAGE 与 EXECUTE ON d.*、没有 mysql 库 SELECT 权限的账号",
+   "preconditions": [
+    "u40 已创建并被授予 EXECUTE ON d.*"
+   ],
+   "setup": [
+    "CREATE USER 'u40'@'localhost'",
+    "GRANT EXECUTE ON d.* TO 'u40'@'localhost'",
+    "CREATE DEFINER='u40'@'localhost' PROCEDURE d.p_self() SQL SECURITY DEFINER SHOW CREATE USER CURRENT_USER()",
+    "CREATE DEFINER='u40'@'localhost' PROCEDURE d.p_other() SQL SECURITY DEFINER SHOW CREATE USER 'u30'@'localhost'"
+   ],
+   "action": "CALL d.p_self()",
+   "variations": [
+    {
+     "axis": "对象",
+     "replace": "CALL d.p_other()（查看别人的账号）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "给 u40 授 SELECT ON mysql.* 后再次 CALL d.p_other()",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "查看自己的账号成功（输出列名为 CREATE USER for u40@localhost）",
+    "查看别人的账号报 1044 Access denied for user 'u40'@'localhost' to database 'mysql'",
+    "与手册“除当前用户外需要 mysql 系统库的 SELECT 权限”一致；手册未给错误码，1044 为 8.0.22 实测"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-create-user.json",
+     "seq": [
+      35,
+      36,
+      37
+     ],
+     "proves": "u40 查看自身账号成功、查看他人账号报 1044；u40 的授权只有 USAGE 与 EXECUTE ON d.*"
+    }
+   ],
+   "unknown": [
+    "未测：有 mysql.user SELECT 权限但无 mysql 库级 SELECT 的账号对当前用户散列的显示（<secret> 分支）"
+   ],
+   "branch_id": "15.7-SHOW-CREATE-USER#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "SET SESSION print_identified_with_as_hex=ON 后 SHOW CREATE USER",
+   "subject": "散列显示开关",
+   "preconditions": [
+    "账号无口令，因此输出里没有散列"
+   ],
+   "setup": [
+    "SET SESSION print_identified_with_as_hex=ON"
+   ],
+   "action": "SHOW CREATE USER 'u30'@'localhost'",
+   "variations": [
+    {
+     "axis": "变量",
+     "replace": "print_identified_with_as_hex=OFF 时同一账号的输出",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT plugin, account_locked, password_expired, ssl_type FROM mysql.user WHERE USER LIKE 'u3%'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "8.0.22 存在 print_identified_with_as_hex（默认 0），设置 ON 不报错",
+    "无口令账号在 ON/OFF 两种设置下输出完全相同（因为没有散列可显示）",
+    "mysql.user 的 plugin / account_locked / password_expired / ssl_type 与输出文本对应"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-create-user.json",
+     "seq": [
+      38,
+      39,
+      40,
+      41,
+      42
+     ],
+     "proves": "变量存在且可设置；无口令账号输出不变；mysql.user 中 u30/u31/u32/u34 的 plugin、account_locked、ssl_type 与输出一致"
+    }
+   ],
+   "unknown": [
+    "未验证带口令账号在 ON 时的十六进制散列输出（按约束不写入认证数据）；手册称该变量 8.0.17 起可用，8.0.22 实测存在"
+   ],
+   "branch_id": "15.7-SHOW-CREATE-USER#B4",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "账号名",
+   "normal": [
+    "'u'@'localhost'",
+    "u@localhost（不加引号）",
+    "CURRENT_USER / CURRENT_USER()"
+   ],
+   "boundary": [
+    "省略主机名（默认 '%'）",
+    "'u'@'%' 与实际主机不符"
+   ],
+   "abnormal": [
+    "账号不存在（1396）",
+    "主机不存在（1396）"
+   ],
+   "note": "列名与文本都回显解析后的账号名"
+  },
+  {
+   "axis": "账号属性",
+   "normal": [
+    "默认属性",
+    "REQUIRE SSL/X509",
+    "资源限制"
+   ],
+   "boundary": [
+    "口令管理（历史/重用/REQUIRE CURRENT/失败锁定）",
+    "COMMENT / ATTRIBUTE"
+   ],
+   "abnormal": [
+    "-"
+   ],
+   "note": "子句输出顺序固定，与 CREATE 时书写顺序无关"
+  },
+  {
+   "axis": "权限",
+   "normal": [
+    "mysql 库 SELECT",
+    "查看当前用户"
+   ],
+   "boundary": [
+    "只有 mysql.user 的 SELECT（散列显示）"
+   ],
+   "abnormal": [
+    "无 mysql 权限查看他人账号（1044）"
+   ],
+   "note": "查看他人账号需要 mysql 系统库 SELECT"
+  },
+  {
+   "axis": "散列显示",
+   "normal": [
+    "print_identified_with_as_hex=OFF"
+   ],
+   "boundary": [
+    "=ON 时散列以十六进制显示"
+   ],
+   "abnormal": [
+    "无 mysql.user SELECT 时显示 <secret>"
+   ],
+   "note": "本轮未在带口令账号上验证，避免证据留存认证数据"
+  },
+  {
+   "axis": "子句",
+   "normal": [
+    "无"
+   ],
+   "boundary": [
+    "-"
+   ],
+   "abnormal": [
+    "LIKE / WHERE / IF NOT EXISTS / 多账号 / 无账号（1064）"
+   ],
+   "note": "该语句只有一个账号参数"
+  }
+ ],
+ "combinable": [
+  "与 CREATE USER / ALTER USER / DROP USER 组合核对属性变化",
+  "与 SHOW GRANTS 对照权限（SHOW CREATE USER 只给账号定义，不含授权）",
+  "与 mysql.user 表的 plugin / account_locked / ssl_type 等列对照",
+  "与 DEFINER 存储过程组合验证 mysql 库 SELECT 权限分支"
+ ],
+ "exclusive": [
+  "输出只是账号定义，不包含任何授权；权限要看 SHOW GRANTS",
+  "账号不存在与主机不匹配都是 1396，不能据此区分两种原因",
+  "8.0.22 的输出用单引号引用账号名，sql_quote_show_create 对它没有影响"
+ ],
+ "version_limits": [
+  "8.0.22 实测输出为单列，列名形如 CREATE USER for u@host；账号名用单引号（滚动手册 15.7.7.12 的示例用反引号）",
+  "8.0.22 实测 FAILED_LOGIN_ATTEMPTS / PASSWORD_LOCK_TIME（8.0.19 起）可出现在输出末尾",
+  "8.0.22 实测 COMMENT 属性以 ATTRIBUTE '{\"comment\": …}' 形式输出",
+  "8.0.22 实测 print_identified_with_as_hex 存在（手册标注 8.0.17 起）",
+  "8.0.22 实测账号被 DROP 后 SHOW CREATE USER 报 1396 Operation SHOW CREATE USER failed"
+ ],
+ "exclusions": [
+  {
+   "feature": "多因素认证（2FA/3FA）账号及其在 SHOW CREATE USER 输出中的多个认证子句",
+   "introduced": "8.0.27",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/multifactor-authentication.html",
+   "note": "手册写明 MySQL 8.0.27 and higher includes support for multifactor authentication；8.0.22 的账号只有一个认证因素，输出里不可能出现 AND 2fa/3fa 认证子句（本轮未实测，属文档推导）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R4/show-create-user.json",
+   "work/evidence/R4/show-create-user-supp.json",
+   "work/evidence/G2/g2-batch3.json"
+  ],
+  "notes": "已实测：单列输出与列名、主机名默认与 1396、CURRENT_USER 两种写法、不加引号、1064 矩阵、九类属性的输出文本与子句顺序、COMMENT→ATTRIBUTE、ALTER USER 后的变化、查看自身成功与查看他人 1044、print_identified_with_as_hex 存在。未实测：带口令账号的 IDENTIFIED AS 散列、<secret> 替换与十六进制显示（按约束不让认证数据进入证据）；2FA/3FA 为文档推导的排除项。 G3 新增：DROP USER 后 1396。"
+ },
+ "omissions": [
+  "未展开：带口令账号的散列显示、<secret> 与十六进制输出",
+  "未展开：只有 mysql.user SELECT 权限时的散列可见性",
+  "已实测（G3）：DROP USER 后报 1396 Operation SHOW CREATE USER failed",
+  "未展开：单引号与反引号差异的起始版本"
+ ],
+ "next": [
+  "在允许留存占位口令散列的环境补测 IDENTIFIED AS / <secret> / 十六进制三条分支",
+  "查 release notes 确认账号名引用从反引号改为单引号的版本"
+ ],
+ "notes_for_integrator": "手册页面 show-create-user.html、account-names.html（8.2.4）、create-user.html、multifactor-authentication.html（8.2.18）已用；提示：8.0.22 实测账号名用单引号而滚动手册示例用反引号，差异起始版本未核对；证据文件不含任何口令或散列。 G3 补充：DROP USER 后 SHOW CREATE USER 报 1396 已实测。",
+ "card": {
+  "form": "SHOW CREATE USER user",
+  "aliases": "-",
+  "axes": "账号名=带引号|不带引号|CURRENT_USER|省略主机名|主机不匹配|不存在；属性=默认|REQUIRE|资源限制|口令管理|COMMENT|ATTRIBUTE|插件；权限=mysql 库 SELECT|仅当前用户|无；散列=print_identified_with_as_hex=0|1；子句=无|LIKE|WHERE|IF NOT EXISTS",
+  "variants": "同一账号省略主机名与显式写 % 对照；逐个属性账号比较输出子句顺序；ALTER USER 改锁与过期后复看；用无 mysql 权限账号分别查看自身与他人账号",
+  "check": "核对单列列名格式、输出文本的子句顺序与取值、1396/1044/1064 错误码、COMMENT 是否以 ATTRIBUTE 形式输出、与 mysql.user 列的一致性",
+  "limits": "证据不含任何口令或散列，散列/<secret>/十六进制分支未测；2FA/3FA 为 8.0.27 排除项（文档推导）；权限分支用 DEFINER 过程间接验证"
+ }
+}

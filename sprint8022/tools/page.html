@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>因子手册 · MySQL 8.0.22</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7f5;color:#18332f;font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}header{background:#103d37;color:white;padding:25px max(24px,(100vw - 1250px)/2)}header b{font-size:24px}header span{font:14px ui-monospace,monospace;color:#b0e2c8}main{max-width:1298px;margin:auto;padding:22px 24px}small,.hint{color:#607471;font-size:13px}header small{color:#c4ddd3;display:block;margin-top:6px}input,select,button{font:inherit;border:1px solid #d4dfda;border-radius:7px;padding:9px 12px;color:inherit;background:white}input{flex:1;min-width:130px}button{cursor:pointer}button:hover,a:hover{color:#017560;background:#ecf4ef}nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}.grid{display:grid;grid-template-columns:minmax(232px,285px) minmax(0,1fr);gap:22px}aside{position:sticky;top:16px;align-self:start}#list{max-height:72vh;overflow:auto;margin-top:8px}#list button{display:block;text-align:left;width:100%;border:0;border-radius:5px;font:600 13px/1.45 ui-monospace,monospace;background:transparent;padding:10px 11px;overflow-wrap:anywhere}#list button.active{background:#dcece3;color:#005c4d}#list button:hover{background:#edf2ee}article{background:white;padding:24px 30px;border:1px solid #dde6e0;border-radius:10px;overflow-wrap:anywhere}h1{font:600 27px ui-monospace,monospace;margin:7px 0 10px}h2{font-size:16px;margin:22px 0 7px}a{color:#006854}code,pre{font:14px/1.6 ui-monospace,monospace}pre{color:#ecfcf6;background:#183c36;padding:14px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}ul{margin:4px 0;padding-left:21px}.axis{display:grid;grid-template-columns:minmax(90px,19%) 1fr;border-top:1px solid #e3ece8;padding:9px 0;gap:10px}.axis span{display:inline-block;background:#eff4f1;border-radius:5px;padding:1px 7px;margin:2px;font:14px/1.7 ui-monospace,monospace}.note{padding:10px 14px;background:#fff5df;color:#80551b;border-radius:6px}details{margin:9px 0}summary{cursor:pointer;color:#155e52}#copy{float:right;font-size:13px}.sample{border-left:3px solid #b7d3c5;padding-left:14px;margin:12px 0}.sample code{display:block;white-space:pre-wrap}.sample small{display:block}#raw{width:100%;height:160px}
+@media(max-width:720px){.grid{display:block}main{padding:14px}aside{position:static}#list{max-height:176px;margin-bottom:12px}article{padding:16px}h1{font-size:21px}header b{font-size:21px}.axis{display:block}.axis b{display:block}}
+</style>
+<header><b>SQL 测试因子手册</b>　<span>MySQL 8.0.22</span><small id="stats"></small></header>
+<main><nav><input id="q" type="search" placeholder="查类型、语句或因子，例如 BINARY、INSERT、外键" aria-label="关键词"><select id="group" aria-label="分类"><option value="">全部分类</option></select><select id="kind" aria-label="证据状态"><option value="">全部条目</option><option value="sample">有基础样例</option><option value="deep">有深化实测</option><option value="citable">含可引用行为</option><option value="pending">待核</option><option value="candidate">仅文档候选</option></select><button id="clear">清除</button></nav>
+<div class="grid"><aside><small id="count"></small><div id="list"></div></aside><article id="view"></article></div></main>
+<script>
+const db=/*PAYLOAD*/;
+const $=id=>document.getElementById(id),esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const meta=db.info;
+const wc=meta.work_citation||{};
+$('stats').textContent=meta.items+' 个条目　'+meta.axes+' 个维度　'+meta.values+' 个候选值　基础样例 '+meta.sample_topics+' 条目　深化实测 '+(meta.work_evidence_entries||0)+' 条目　可引用行为 '+(wc.behavior||0)+' 分支　待核 '+(wc.pending||0)+'　仅观察 '+((wc.observed||0)+(wc.restricted||0))+'　候选 '+(wc.candidate||0)+'　·　执行成功不等于行为结论，组合需另验';
+for(const [k,v] of Object.entries(meta.counts))$('group').add(new Option(k+' · '+v,k));
+const items=db.items.concat(db.exclusions.map(x=>({...x,category:'版本排除',aliases:[],id:x.section})));
+$('group').add(new Option('版本排除','版本排除'));
+const link=(u,label)=>'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(label)+' ↗</a>';
+function proof(ids){
+return ids.map(i=>{const s=db.steps[i-1];return '<div class="sample"><small>#'+i+' · '+esc(s.topic)+'</small><code>'+esc(s.sql)+'</code><small>'+esc(s.errno?'错误 '+s.errno+' '+s.message:(s.rows===null?'执行成功 · affected='+s.affected:'返回 '+JSON.stringify(s.rows)))+'</small><small>'+esc(s.diagnostics.length?'诊断 '+JSON.stringify(s.diagnostics):'')+'</small></div>'}).join('')}
+function show(r){
+for(let b of $('list').children)b.classList.toggle('active',b.dataset.id===r.id);
+if(!r){$('view').textContent='没有匹配项。尝试英文语句名，或清除筛选。';return}
+let t='<button id="copy">复制 JSON</button><small>'+esc(r.category+'　§ '+r.section)+'</small><h1>'+esc(r.name)+'</h1>';
+if(r.introduced)t+='<p class="note">目标版本不纳入。手册列出的起始版本为 '+esc(r.introduced)+'</p>'+link(r.source,'官方说明');
+else t+='<div class="hint">'+(r.aliases.length?'关联写法　'+esc(r.aliases.join(' · ')):'')+'</div><pre>'+esc(r.form)+'</pre><small>语法骨架用于定位分支。'+link(r.sources[0],'官方完整语法')+'</small><h2>测试维度与候选值</h2>'+r.axes.map(a=>'<div class="axis"><b>'+esc(a.axis)+'</b><div>'+a.values.map(v=>'<span>'+esc(v)+'</span>').join('')+'</div></div>').join('')+'<h2>变化方向 · 待逐项验证</h2><ul>'+r.variants.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul><h2>观察点</h2>'+esc(r.check)+'<p class="note">'+esc(r.limits)+'</p>'+(r.sources.length>1?'<details><summary>相关手册章节</summary>'+r.sources.slice(1).map(u=>link(u,u.split('/').pop())).join('<br>')+'</details>':'');
+if(r.work&&r.work.branches){const c=r.work.citations||{};t+='<h2>深化依据</h2><small>分支 '+r.work.branches+' 个　可引用行为 '+(c.behavior||0)+'　待核 '+(c.pending||0)+'　仅观察 '+((c.observed||0)+(c.restricted||0))+'　候选 '+(c.candidate||0)+'　·　原始步骤用 lookup.py --branches --proof 或 --branch 查询</small>';}
+t+='<h2>基础实测样例</h2>';
+if(r.sample_seq.length)t+='<small>两次独立实例结果一致。步骤可依赖同一运行中的前置操作，完整顺序见 samples 目录。</small>'+proof(r.sample_seq)+Object.entries(r.alias_seq||{}).map(([a,ids])=>'<details><summary>'+esc(a)+'</summary>'+proof(ids)+'</details>').join('')+'<small>'+esc(meta.run_ids.join(' / '))+'</small>';
+else t+='<small>该条目无基础样例；可能仍有深化实测，请查看上方深化依据或使用 CLI --proof。不得据此断言支持或不支持。</small>';
+$('view').innerHTML=t+'<textarea hidden id="raw" aria-label="条目 JSON"></textarea>';
+$('copy').onclick=async()=>{const v=JSON.stringify(r,null,2);try{await navigator.clipboard.writeText(v);$('copy').textContent='已复制'}catch{$('raw').hidden=false;$('raw').value=v;$('raw').select()}};
+}
+function search(){
+let q=$('q').value.trim().toUpperCase(),g=$('group').value,k=$('kind').value;
+const exact=r=>[r.name,...r.aliases].includes(q);
+let a=items.filter(r=>{const w=r.work||{},c=w.citations||{};const deep=Boolean(w.has_evidence),citable=(c.behavior||0)>0,pending=(c.pending||0)>0,candOnly=Boolean(w.branches)&&!citable&&!pending&&!((c.observed||0)+(c.restricted||0));const kk=!k||(k==='sample'?Boolean(r.sample_seq.length):k==='deep'?deep:k==='citable'?citable:k==='pending'?pending:k==='candidate'?candOnly:true);return(!g||r.category===g)&&kk&&(!q||JSON.stringify([r.id,r.name,r.aliases,r.form,r.axes,r.variants,r.check,r.limits]).toUpperCase().includes(q))}).sort((a,b)=>Number(exact(b))-Number(exact(a)));
+$('count').textContent=a.length+' 个匹配项 · 含版本排除提示';
+$('list').replaceChildren(...a.map(r=>{let b=document.createElement('button');b.textContent=r.name+' · '+r.category;b.dataset.id=r.id;b.onclick=()=>show(r);return b}));
+$('list').scrollTop=0;show(a[0]);
+}
+$('q').oninput=$('group').onchange=$('kind').onchange=search;
+$('clear').onclick=()=>{$('q').value=$('group').value=$('kind').value='';search()};
+search();show(items.find(r=>r.name==='BINARY'));
+</script></html>

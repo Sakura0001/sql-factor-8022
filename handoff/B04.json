@@ -1,0 +1,165 @@
+{
+  "id": "B04",
+  "target": "8.0.22",
+  "status": "submitted",
+  "executor": "实施模型 · Codex（2026-12-13 会话，第一批 B01–B05）",
+  "revision": "f3f16bc52c240f31571ed5b8157de0ae9fe9dee2dd71733804dba8b731f33527",
+  "revision_note": "sha256 over '<path> <sha256>' lines of files[]",
+  "summary": [
+    "定义函数清单条目字段：entry_id、canonical_name、kind、semantic_class、registration_path、aliases[]、signature（forms/arity_rule/params/returns）、version、themes[]、dependencies（lexer_symbols/grammar_rules/item_classes/source_files/system_variables/confusable_entries/prerequisites）、sources[]、status、measured、exclusion、open_questions，并给出 8 条校验规则与骨架示例",
+    "定义登记路径分类（native_registry / lexer_grammar / aggregate_class / plugin / unknown）与可复现判定命令，并写入三条判定纪律：func_array 查不到≠不存在、关键字存在≠特性存在、行号与文件 SHA256 强绑定",
+    "样例一 SUBSTRING：证明 8.0.22 的 func_array 中无 SUBSTRING/SUBSTR/MID，实际路径为 lex.h 符号（810/820/821 → 同一 token SUBSTRING）→ sql_yacc.yy 四条产生式（10300/10304/10308/10312）→ Item_func_substr（item_strfunc.h:434-450）；登记易混淆条目 SUBSTRING_INDEX（item_create.cc:1594 定参 3）与 REGEXP_SUBSTR（item_create.cc:1476 变参 2..5）",
+    "样例二 COUNT：无原生登记；lex.h:800 → COUNT_SYM（sql_yacc.yy:652）→ sum_expr 三条产生式（10614/10618/10622，均带 opt_windowing_clause）→ Item_sum_count（item_sum.h:1066-1110）/ PTI_count_sym（parse_tree_items.h:410-418）；登记窗口化判定（item_sum.cc:90/96、item.h:3230、sql_resolver.cc 多处）与限制（item_sum.cc:396 ER_NOT_SUPPORTED_YET \"<window function>(DISTINCT ..)\"）；标注 SHOW COUNT(*) 干扰项（13144/13152）与 ROW_COUNT（10418）",
+    "样例三 待排除项：不可见列。8.0.22 无 PT_column_visibility_attr / PT_alter_table_column_visibility（grep 无输出），8.0.23 有（sql_yacc.yy:7465/8930、parse_tree_nodes.h:4011、parse_tree_column_attrs.h:511）；同时证明 INVISIBLE 关键字在 8.0.22 已存在且用于索引（1215/7505/14708、parse_tree_nodes.h:2200、key_spec.h:77、sys_vars.cc:3222，8.0.21 已有 3119）→ 判定必须用语义符号而非关键字",
+    "补充对照：INTERSECT/EXCEPT 在 8.0.22 不存在（grep -c INTERSECT = 0；EXCEPT_SYM 仅用于角色授权 15114），8.0.31 存在（1382/1412/9924-9931）；带括号查询表达式在 8.0.22 已存在（query_expression_body:9438 含 query_expression_parens:9462）；不可见索引在 8.0.22 已存在",
+    "记录与任务卡前提的差异（SUBSTRING 并非原生登记的普通函数），保留双方依据并提请规划方确认，未修改计划文件",
+    "全部出处均绑定上游文件 SHA256（8.0.21/8.0.22/8.0.23/8.0.31）与 tag commit；手册来源为 Wayback 快照（三个页面 SHA256 已记录），并标注 dev.mysql.com 直连 403 与手册跨补丁限制",
+    "所有条目 status=candidate、measured.state=not_measured；语法层推断均标 source_only 并进入 open_questions"
+  ],
+  "inputs": [
+    {
+      "path": "plan/README.md",
+      "sha256": "7c586818f86bd6c596342c202bd1b80e059590bb0f2f5576877fa9c876c7f9be",
+      "role": "任务总纲（本卡 guide）"
+    },
+    {
+      "path": "plan/review.md",
+      "sha256": "f0614fd8f09925e61676504552ffe55dc20d69783b6669c08c1279042abe2c89",
+      "role": "交付与验收规范"
+    },
+    {
+      "path": "plan/start.md",
+      "sha256": "204aa53807faf3c59ce8986e4a3531f379dde6e31a2f25d1d836767a3296e6b0",
+      "role": "第一批派工说明"
+    },
+    {
+      "path": "docs/roadmap.md",
+      "sha256": "01b014afc339076ccb4f7c98b8de6faa6579aac3de0c06ae8fe140bd6a1d737c",
+      "role": "建设大纲（背景）"
+    },
+    {
+      "path": "plan/tasks.jsonl",
+      "sha256": "ce634398df6f973a90435c091abadcf5852ffb9376900cb473afcdb027723c09",
+      "role": "主题（package）ID 权威来源，用于 themes[] 校验"
+    },
+    {
+      "path": "docs/design.md",
+      "sha256": "38392a570e58725da4e68041375116b0614e6924bfbf7e455e534e91228c54a6",
+      "role": "因子/签名/白盒联想的记录单位约定"
+    }
+  ],
+  "inputs_note": "本卡 depends_on 为空；上游源码与手册为外部来源，见 references。",
+  "files": [
+    {
+      "path": "inventory/function-contract.md",
+      "sha256": "a5af42415be3cf9b54f3cd1cb2c52dc57e7de901c188e2e3c213d05c7852cad0"
+    }
+  ],
+  "checks": [
+    {
+      "command": "curl -sS https://raw.githubusercontent.com/mysql/mysql-server/mysql-8.0.22/sql/item_create.cc | grep -nE '^\\s*\\{\"(SUBSTRING|SUBSTR|MID)\",'",
+      "expected": "无输出（exit 1）：func_array 中不存在这三个名字",
+      "actual": "（无输出）exit=1",
+      "exit_code": 1,
+      "note": "exit_code=1 为预期（grep 无命中）"
+    },
+    {
+      "command": "curl -sS https://raw.githubusercontent.com/mysql/mysql-server/mysql-8.0.22/sql/item_create.cc | grep -nE 'REGEXP_SUBSTR|SUBSTRING_INDEX'",
+      "expected": "1476 REGEXP_SUBSTR（变参 2..5）；1594 SUBSTRING_INDEX（定参 3）",
+      "actual": "1476:    {\"REGEXP_SUBSTR\", SQL_FN_V_LIST(Item_func_regexp_substr, 2, 5)},\n1594:    {\"SUBSTRING_INDEX\", SQL_FN(Item_func_substr_index, 3)},",
+      "exit_code": 0
+    },
+    {
+      "command": "curl -sS https://raw.githubusercontent.com/mysql/mysql-server/mysql-8.0.22/sql/lex.h | grep -nE 'SYM_FN\\(\"(MID|SUBSTR|SUBSTRING)\"'",
+      "expected": "810 MID / 820 SUBSTR / 821 SUBSTRING 均映射到 token SUBSTRING",
+      "actual": "810:    {SYM_FN(\"MID\", SUBSTRING)}, /* unireg function */\n820:    {SYM_FN(\"SUBSTR\", SUBSTRING)},\n821:    {SYM_FN(\"SUBSTRING\", SUBSTRING)},",
+      "exit_code": 0
+    },
+    {
+      "command": "curl -sS https://raw.githubusercontent.com/mysql/mysql-server/mysql-8.0.22/sql/sql_yacc.yy | grep -n \"SUBSTRING '('\"",
+      "expected": "10300 / 10304 / 10308 / 10312 四条产生式",
+      "actual": "10300: | SUBSTRING '(' expr ',' expr ',' expr ')'\n10304: | SUBSTRING '(' expr ',' expr ')'\n10308: | SUBSTRING '(' expr FROM expr FOR_SYM expr ')'\n10312: | SUBSTRING '(' expr FROM expr ')'",
+      "exit_code": 0
+    },
+    {
+      "command": "curl -sS https://raw.githubusercontent.com/mysql/mysql-server/mysql-8.0.22/sql/sql_yacc.yy | grep -n \"COUNT_SYM '('\"",
+      "expected": "10614 / 10618 / 10622 为聚合产生式；13144 / 13152 为 SHOW 分支干扰项；10418 为 ROW_COUNT",
+      "actual": "10418: | ROW_COUNT_SYM '(' ')'\n10614: | COUNT_SYM '(' opt_all '*' ')' opt_windowing_clause\n10618: | COUNT_SYM '(' in_sum_expr ')' opt_windowing_clause\n10622: | COUNT_SYM '(' DISTINCT expr_list ')' opt_windowing_clause\n13144: | COUNT_SYM '(' '*' ')' WARNINGS\n13152: | COUNT_SYM '(' '*' ')' ERRORS",
+      "exit_code": 0
+    },
+    {
+      "command": "curl -sS https://raw.githubusercontent.com/mysql/mysql-server/mysql-8.0.22/sql/item_sum.cc | grep -n 'window function>(DISTINCT'",
+      "expected": "396 行 ER_NOT_SUPPORTED_YET",
+      "actual": "396:    my_error(ER_NOT_SUPPORTED_YET, MYF(0), \"<window function>(DISTINCT ..)\");",
+      "exit_code": 0
+    },
+    {
+      "command": "curl -sS https://raw.githubusercontent.com/mysql/mysql-server/mysql-8.0.22/sql/sql_yacc.yy | grep -n 'PT_column_visibility_attr\\|PT_alter_table_column_visibility'",
+      "expected": "无输出（exit 1）：8.0.22 无不可见列",
+      "actual": "（无输出）exit=1",
+      "exit_code": 1,
+      "note": "exit_code=1 为预期"
+    },
+    {
+      "command": "curl -sS https://raw.githubusercontent.com/mysql/mysql-server/mysql-8.0.23/sql/sql_yacc.yy | grep -n 'PT_column_visibility_attr\\|PT_alter_table_column_visibility'",
+      "expected": "7465 / 8930 命中",
+      "actual": "7465:            $$ = NEW_PTN PT_column_visibility_attr($1);\n8930:            $$= NEW_PTN PT_alter_table_column_visibility($3.str, $5);",
+      "exit_code": 0
+    },
+    {
+      "command": "curl -sS https://raw.githubusercontent.com/mysql/mysql-server/mysql-8.0.22/sql/sql_yacc.yy | grep -n INVISIBLE",
+      "expected": "1215 / 7505 / 14708：关键字在 8.0.22 已存在（用于索引）",
+      "actual": "1215:%token<lexer.keyword> INVISIBLE_SYM 911\n7505:        | INVISIBLE_SYM { $$= false; }\n14708:        | INVISIBLE_SYM",
+      "exit_code": 0
+    },
+    {
+      "command": "curl -sS https://raw.githubusercontent.com/mysql/mysql-server/mysql-8.0.22/sql/sql_yacc.yy | grep -c INTERSECT",
+      "expected": "0（8.0.22 无 INTERSECT）",
+      "actual": "0",
+      "exit_code": 1,
+      "note": "grep -c 无命中时退出码为 1，计数输出为 0"
+    },
+    {
+      "command": "python3 -c \"import json;pk={r['package'] for r in map(json.loads, open('plan/tasks.jsonl')) if r.get('package')};print([p in pk for p in ['F-str-substring','F-agg-count','O-column-invisible-version','O-index-invisible','S-fn-bind','S-union-duplicates','S-query-parentheses','F-str-split','F-re-substr']])\"",
+      "expected": "[True]*9（themes[] 引用的包全部存在）",
+      "actual": "[True, True, True, True, True, True, True, True, True]",
+      "exit_code": 0
+    },
+    {
+      "command": "shasum -a 256 inventory/function-contract.md",
+      "expected": "与 files[0].sha256 一致",
+      "actual": "a5af42415be3cf9b54f3cd1cb2c52dc57e7de901c188e2e3c213d05c7852cad0  inventory/function-contract.md",
+      "exit_code": 0
+    }
+  ],
+  "references": [
+    "上游源码 tag mysql-8.0.22（commit ee4455a33b10f1b1886044322e4893f587b319ed）：sql/item_create.cc、sql/sql_yacc.yy、sql/lex.h、sql/item_strfunc.h/.cc、sql/item_sum.h/.cc、sql/parse_tree_items.h、sql/parse_tree_nodes.h、sql/sql_resolver.cc、sql/item.h、sql/key_spec.h、sql/sys_vars.cc（文件 SHA256 见文档 §4.1）",
+    "对照 tag：mysql-8.0.21（f8cdce86…）、mysql-8.0.23（7ed30a74…）、mysql-8.0.31（a246bad7…）",
+    "手册存档（Wayback /web/<ts>id_/）：string-functions.html（20201204182756）、aggregate-functions.html（20201023094207）、invisible-indexes.html（20201113095243），SHA256 见文档 §4.2",
+    "dev.mysql.com 直连 403（Oracle Technical Difficulties），已记录为环境限制",
+    "plan/tasks.jsonl（themes[] 校验）"
+  ],
+  "runs": [],
+  "runs_note": "本卡不计实测：未连接任何数据库，未执行任何 SQL；所有行为表述均为源码/手册候选知识并标注 source_only。",
+  "open_issues": [
+    "U1 手册直连 dev.mysql.com 全部 403，只能使用存档快照",
+    "U2 entry_id 前缀 fn./feat. 尚未写入 contracts/terms.md（已在 terms.md §2.2 补充表中列为建议，待规划方确认）",
+    "U3 发行说明“8.0.23 引入不可见列”未从官方原文核实（由 B05 负责）",
+    "U4 plugin 登记路径未覆盖",
+    "U5 未穷举窗口函数位置限制（ER_WINDOW_INVALID_WINDOW_FUNC_USE 等）",
+    "U6 与任务卡前提的差异（SUBSTRING 非原生登记）待规划方确认处理方式"
+  ],
+  "risks": [
+    "R1 行号与文件 SHA256 强绑定，改用源码压缩包或镜像时行号可能偏移",
+    "R2 语法层推断（如 1 参调用被语法层拒绝、COUNT(DISTINCT) OVER 报错）被误当结论的风险，已统一标 source_only 并进入 open_questions",
+    "R3 手册与源码存在差异（MID 只记录 3 参形态），已保留双方依据并标待复核"
+  ],
+  "suggested_tasks": [
+    "建议 I01–I08 清点时单列 plugin 登记路径与检索命令",
+    "建议规划方确认是否另补一个真正的原生登记函数样例（如 SUBSTRING_INDEX 或 REGEXP_SUBSTR）",
+    "建议规划方确认是否要求清单条目增加“手册与源码差异”专用字段"
+  ],
+  "rollback": "删除 inventory/function-contract.md 与 handoff/B04.json；本卡未修改任何既有文件或 plan/，未执行数据库操作。项目外临时目录 /tmp/b04_verify/、/tmp/b04_manual/、/tmp/b04_ev/ 可随时删除。",
+  "elapsed_minutes": 35,
+  "elapsed_note": "本批五张卡并行推进；elapsed_minutes 为该卡的工作量估算（含并行子智能体调研时间），卡之间存在重叠，因此各卡之和大于本批墙钟时间。本批墙钟约 36 分钟（2026-12-13 18:54–19:30，Asia/Shanghai）。 其中上游源码与手册调研由子智能体并行完成，主线程对全部关键行号与 SHA256 做了独立复核。"
+}

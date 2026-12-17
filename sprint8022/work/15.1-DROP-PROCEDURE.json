@@ -1,0 +1,514 @@
+{
+ "id": "15.1-DROP-PROCEDURE",
+ "name": "DROP PROCEDURE",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.1.29",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/drop-procedure.html",
+   "topic": "DROP PROCEDURE / DROP FUNCTION 语法、ALTER ROUTINE 权限、SYSTEM_USER 要求与 IF EXISTS"
+  }
+ ],
+ "syntax": "DROP {PROCEDURE | FUNCTION} [IF EXISTS] sp_name。删除存储例程；需要该例程的 ALTER ROUTINE 权限（automatic_sp_privileges 开启时创建者自动获得 ALTER ROUTINE 与 EXECUTE，并在删除时一并收回）；若例程 definer 拥有 SYSTEM_USER 权限，删除者也必须有该权限（8.0.16 起强制）；IF EXISTS 是 MySQL 扩展，例程不存在时改为告警。",
+ "optional_items": [
+  {
+   "item": "IF EXISTS",
+   "meaning": "例程不存在时不报错",
+   "range": "实测产生 Note 1305",
+   "version": "8.0.22",
+   "source": "15.1.29"
+  },
+  {
+   "item": "sp_name",
+   "meaning": "目标例程名",
+   "range": "可用 db.name 限定；不存在或类型不匹配报 1305",
+   "version": "8.0.22",
+   "source": "15.1.29"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DROP PROCEDURE p1",
+   "subject": "存储过程 d.p1",
+   "preconditions": [
+    "记录删除前 information_schema.ROUTINES"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE PROCEDURE p1(IN a INT) SELECT a",
+    "CREATE FUNCTION f1() RETURNS INT DETERMINISTIC RETURN 1"
+   ],
+   "action": "DROP PROCEDURE p1",
+   "variations": [
+    {
+     "axis": "限定",
+     "replace": "DROP PROCEDURE d.p1（显式库名）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "保护",
+     "replace": "DROP PROCEDURE IF EXISTS nosuch",
+     "kind": "单因素"
+    },
+    {
+     "axis": "保护",
+     "replace": "DROP PROCEDURE nosuch（无 IF EXISTS）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "类型",
+     "replace": "DROP PROCEDURE f1（对存储函数用 PROCEDURE 关键字）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "限定",
+     "replace": "DROP PROCEDURE nodb.p1（库不存在）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "information_schema.ROUTINES 中 p1 是否消失而 f1 保留",
+    "不存在或类型不匹配报 1305（消息带类型与库名）",
+    "IF EXISTS 时产生 Note 1305",
+    "删除后再 CALL 是否报 1305"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/drop-event-routines.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      20,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34
+     ],
+     "proves": "DROP PROCEDURE 后 ROUTINES 中只剩函数；对函数用 PROCEDURE 关键字报 1305；未知过程报 1305；IF EXISTS 产生 Note 1305；库不存在同样 1305；删除存在的例程后 ROUTINES 清空"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-PROCEDURE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP PROCEDURE p3（显式事务内）",
+   "subject": "DDL 与用户事务",
+   "preconditions": [
+    "显式事务"
+   ],
+   "setup": [
+    "CREATE PROCEDURE p3() SELECT 1",
+    "START TRANSACTION"
+   ],
+   "action": "DROP PROCEDURE p3",
+   "variations": [
+    {
+     "axis": "事务",
+     "replace": "执行后 ROLLBACK",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ROLLBACK 后 ROUTINES 中 p3 是否恢复（实测不恢复）",
+    "DDL 隐式提交"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/drop-event-routines.json",
+     "seq": [
+      46,
+      47,
+      48,
+      49,
+      50
+     ],
+     "proves": "事务内 DROP PROCEDURE 后 ROLLBACK，例程不会恢复"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-PROCEDURE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP PROCEDURE 与 automatic_sp_privileges",
+   "subject": "例程创建者的权限回收",
+   "preconditions": [
+    "记录 @@automatic_sp_privileges"
+   ],
+   "setup": [
+    "SELECT @@automatic_sp_privileges",
+    "用受限账号创建过程"
+   ],
+   "action": "DROP PROCEDURE p1",
+   "variations": [
+    {
+     "axis": "变量",
+     "replace": "automatic_sp_privileges=0 时删除",
+     "kind": "单因素候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "无 ALTER ROUTINE 权限的账号执行删除",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "SYSTEM_USER",
+     "replace": "例程 definer 拥有 SYSTEM_USER 而删除者没有",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "删除是否成功",
+    "创建者的 ALTER ROUTINE 与 EXECUTE 权限是否被收回",
+    "权限不足时的错误码"
+   ],
+   "status": "candidate",
+   "evidence": [
+    {
+     "run": "work/evidence/C/drop-event-routines.json",
+     "seq": [
+      45
+     ],
+     "proves": "仅记录了 @@automatic_sp_privileges=1，未验证权限回收"
+    }
+   ],
+   "unknown": [
+    "需要非 root 账号与权限体系，probe 只用 root 连接，权限分支标为候选"
+   ],
+   "branch_id": "15.1-DROP-PROCEDURE#B3",
+   "citation": "candidate"
+  },
+  {
+   "form": "DROP PROCEDURE IF EXISTS p1",
+   "subject": "IF EXISTS 对已存在与不存在过程的差别",
+   "preconditions": [
+    "过程 p1 已存在；nosuchp 不存在"
+   ],
+   "setup": [
+    "CREATE PROCEDURE p1() SELECT 1"
+   ],
+   "action": "DROP PROCEDURE IF EXISTS p1",
+   "variations": [
+    {
+     "axis": "已存在",
+     "replace": "DROP PROCEDURE IF EXISTS p1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不存在",
+     "replace": "DROP PROCEDURE IF EXISTS nosuchp",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不存在无选项",
+     "replace": "DROP PROCEDURE nosuch",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "DROP PROCEDURE IF EXISTS 已存在过程成功且无告警",
+    "不存在的 PROCEDURE IF EXISTS 成功并产生 Note 1305 'PROCEDURE d.nosuchp does not exist'",
+    "直接 DROP PROCEDURE 不存在过程报 1305 Error（消息带库名限定）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/ddl-object-gaps2.json",
+     "seq": [
+      8,
+      12,
+      13
+     ],
+     "proves": "seq 12 证明 IF EXISTS 删除已存在过程成功且无告警；seq 13 证明 IF EXISTS 对不存在过程产生 Note 1305"
+    },
+    {
+     "run": "work/evidence/C2/ddl-object-gaps.json",
+     "seq": [
+      79,
+      80
+     ],
+     "proves": "seq 79 证明直接删除不存在过程报 1305 Error；seq 80 证明 IF EXISTS 产生 Note 1305"
+    }
+   ],
+   "unknown": [
+    "过程被视图/其它例程引用时删除的影响未在本 run 展开"
+   ],
+   "branch_id": "15.1-DROP-PROCEDURE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP PROCEDURE p（存在）；DROP PROCEDURE IF EXISTS q、p（已存在与缺失）",
+   "subject": "临时过程 r4dp.p 删除前后 ROUTINES，同名函数保留，缺失与 IF EXISTS 适用性",
+   "preconditions": [
+    "p、f 与同名过程/函数 same 均在本轮临时库 r4dp 中创建",
+    "删除前记录 ROUTINES"
+   ],
+   "setup": [
+    "CREATE DATABASE r4dp",
+    "USE r4dp",
+    "CREATE PROCEDURE p(IN a INT) SELECT a",
+    "CREATE FUNCTION f() RETURNS INT DETERMINISTIC RETURN 1",
+    "CREATE PROCEDURE same() SELECT 2",
+    "CREATE FUNCTION same() RETURNS INT DETERMINISTIC RETURN 2"
+   ],
+   "action": "DROP PROCEDURE p；随后 DROP PROCEDURE IF EXISTS p（缺失）与 DROP PROCEDURE IF EXISTS q（已存在）",
+   "variations": [
+    {"axis": "存在", "replace": "DROP PROCEDURE p", "kind": "单因素"},
+    {"axis": "IF EXISTS 缺失", "replace": "DROP PROCEDURE IF EXISTS p", "kind": "单因素"},
+    {"axis": "IF EXISTS 已存在", "replace": "DROP PROCEDURE IF EXISTS q", "kind": "单因素"},
+    {"axis": "无 IF EXISTS 缺失", "replace": "DROP PROCEDURE p", "kind": "非法候选"}
+   ],
+   "observe": [
+    "删除前后 ROUTINES 中 p 消失而 f 保留；CALL p(1) 报 1305",
+    "直接删除不存在 p 报 1305；IF EXISTS 删除不存在 p 返回 0，步骤 warnings 记录 Note 1305",
+    "IF EXISTS 删除已存在 q 返回 0 且 ROUTINES 中 q 计数为 0"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/ddl/drop-procedure.json",
+     "seq": [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+     "proves": "seq 7 删除前 ROUTINES 含 f/p/same 函数与过程；seq 8 删除 p 成功，seq 9 ROUTINES 只剩 f；seq 10 CALL p(1) 报 1305；seq 11 直接再删 p 报 1305；seq 12 DROP PROCEDURE IF EXISTS p 返回 0 且该步 warnings 为 Note 1305 'PROCEDURE r4dp.p does not exist'；seq 13-15 IF EXISTS 删除已存在 q 成功且 q 计数为 0"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-PROCEDURE#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "DROP PROCEDURE p 成功并从 ROUTINES 删除 p，同名函数 f 保留",
+     "删除后 CALL p(1) 报 1305，直接重复 DROP PROCEDURE p 报 1305",
+     "8.0.22 支持 DROP PROCEDURE IF EXISTS：删除不存在过程返回 0 并在该步 warnings 记录 Note 1305 'PROCEDURE r4dp.p does not exist'",
+     "DROP PROCEDURE IF EXISTS 删除已存在过程 q 返回 0 且 q 从 ROUTINES 消失"
+    ],
+    "target_steps": [
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 8},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 11},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 12},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 14}
+    ],
+    "criteria_steps": [
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 7},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 8},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 9},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 10},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 11},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 12},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 13},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 14},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 15}
+    ],
+    "basis": "R4 新运行 probe-20261216T061022Z-6e05bf，显式 expect_errno/expect_rows 全部匹配；Note 1305 记录在 seq 12 的 warnings 字段（probe 记录，非另行声明判据步）。",
+    "reviewed": "r4-content-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DROP PROCEDURE 的库限定、同名函数与缺失边界",
+   "subject": "r4dp.qp 显式库限定删除、同名 same 函数保留、类型不匹配与不存在库",
+   "preconditions": [
+    "r4dp.qp 与同名过程/函数 same 已创建",
+    "r4dp.nosuch 与 r4dp_nodb 不存在"
+   ],
+   "setup": [
+    "CREATE PROCEDURE r4dp.qp() SELECT 1",
+    "CREATE PROCEDURE same() SELECT 2",
+    "CREATE FUNCTION same() RETURNS INT DETERMINISTIC RETURN 2"
+   ],
+   "action": "DROP PROCEDURE r4dp.qp；DROP PROCEDURE same；DROP PROCEDURE f；DROP PROCEDURE r4dp.nosuch；DROP PROCEDURE IF EXISTS r4dp.nosuch；DROP PROCEDURE r4dp_nodb.x",
+   "variations": [
+    {"axis": "名称限定", "replace": "DROP PROCEDURE r4dp.qp", "kind": "单因素"},
+    {"axis": "同名对象", "replace": "DROP PROCEDURE same（同名函数保留）", "kind": "边界"},
+    {"axis": "类型不匹配", "replace": "DROP PROCEDURE f（f 是存储函数）", "kind": "非法候选"},
+    {"axis": "不存在", "replace": "DROP PROCEDURE r4dp.nosuch", "kind": "非法候选"},
+    {"axis": "IF EXISTS 不存在", "replace": "DROP PROCEDURE IF EXISTS r4dp.nosuch", "kind": "单因素"},
+    {"axis": "库不存在", "replace": "DROP PROCEDURE r4dp_nodb.x", "kind": "非法候选"}
+   ],
+   "observe": [
+    "库限定删除 qp 成功且 ROUTINES 计数为 0",
+    "删除同名过程后同名 FUNCTION 仍在，最终 ROUTINES 只剩 f 与 same 两个函数",
+    "类型不匹配、限定缺失过程与不存在库均报 1305",
+    "IF EXISTS 限定缺失过程返回 0，步骤 warnings 记录 Note 1305"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/ddl/drop-procedure.json",
+     "seq": [16, 17, 18, 19, 20, 21, 22, 23, 24, 25],
+     "proves": "seq 16-18 创建并用 r4dp.qp 限定删除后计数 0；seq 19-20 删除同名过程 same 后 ROUTINES 仍保留 same/FUNCTION；seq 21 对函数 f 用 PROCEDURE 报 1305；seq 22 限定缺失过程报 1305；seq 23 IF EXISTS 限定缺失返回 0 且 warnings 为 Note 1305 'PROCEDURE r4dp.nosuch does not exist'；seq 24 不存在库报 1305；seq 25 最终 ROUTINES 只剩 f、same 两个 FUNCTION"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-PROCEDURE#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "显式库限定 DROP PROCEDURE r4dp.qp 成功且 ROUTINES 中 qp 计数为 0",
+     "同名存储过程与存储函数可并存；DROP PROCEDURE same 只删除过程，ROUTINES 仍保留 same/FUNCTION",
+     "对存储函数使用 DROP PROCEDURE 报 1305；限定缺失过程与不存在库均报 1305",
+     "DROP PROCEDURE IF EXISTS r4dp.nosuch 返回 0 且步骤 warnings 记录 Note 1305 'PROCEDURE r4dp.nosuch does not exist'"
+    ],
+    "target_steps": [
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 17},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 19},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 21},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 22},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 23},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 24}
+    ],
+    "criteria_steps": [
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 16},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 17},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 18},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 19},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 20},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 21},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 22},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 23},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 24},
+     {"run": "work/evidence/R4/ddl/drop-procedure.json", "seq": 25}
+    ],
+    "basis": "R4 新运行 probe-20261216T061022Z-6e05bf，显式 expect_errno/expect_rows 全部匹配；同名函数与限定删除由 ROUTINES 读回支持。",
+    "reviewed": "r4-content-ddl",
+    "source": "review"
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "对象类型",
+   "normal": [
+    "存储过程"
+   ],
+   "boundary": [
+    "同名存储函数"
+   ],
+   "abnormal": [
+    "对函数用 PROCEDURE 关键字 1305",
+    "可加载函数"
+   ],
+   "note": "类型必须匹配"
+  },
+  {
+   "axis": "名称限定",
+   "normal": [
+    "当前库",
+    "db.name"
+   ],
+   "boundary": [
+    "库不存在"
+   ],
+   "abnormal": [
+    "不存在的过程 1305"
+   ],
+   "note": "错误消息带库名"
+  },
+  {
+   "axis": "保护",
+   "normal": [
+    "IF EXISTS",
+    "无"
+   ],
+   "boundary": [
+    "对存在的例程加 IF EXISTS"
+   ],
+   "abnormal": [
+    "无 IF EXISTS 删不存在例程 1305"
+   ],
+   "note": "IF EXISTS 降级为 Note 1305"
+  },
+  {
+   "axis": "事务与权限",
+   "normal": [
+    "隐式提交",
+    "ALTER ROUTINE 权限"
+   ],
+   "boundary": [
+    "显式事务内执行",
+    "SYSTEM_USER 要求"
+   ],
+   "abnormal": [
+    "权限不足",
+    "ROLLBACK 不能恢复"
+   ],
+   "note": "权限分支未实测"
+  },
+  {
+   "axis": "变更后状态",
+   "normal": [
+    "ROUTINES 中该过程消失",
+    "CALL 报 1305"
+   ],
+   "boundary": [
+    "依赖它的视图或例程失效"
+   ],
+   "abnormal": [
+    "删除失败后原定义保留"
+   ],
+   "note": "DDL 要分清删除后的对象状态"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE PROCEDURE / ALTER PROCEDURE / CALL 组合观察生命周期",
+  "可与 information_schema.ROUTINES、SHOW CREATE PROCEDURE 对照",
+  "可与 DROP FUNCTION（存储函数与可加载函数）对照名称解析"
+ ],
+ "exclusive": [
+  "DROP PROCEDURE 不能删除存储函数或可加载函数",
+  "需要 ALTER ROUTINE 权限；definer 有 SYSTEM_USER 时还需要 SYSTEM_USER"
+ ],
+ "version_limits": [
+  "8.0.22 中 DROP PROCEDURE 属于原子 DDL 支持的非表类语句",
+  "SYSTEM_USER 权限要求自 8.0.16 起强制",
+  "automatic_sp_privileges 开启时删除例程会同时收回创建者的 ALTER ROUTINE 与 EXECUTE",
+  "8.0.22 中 DROP PROCEDURE 不存在报 1305，IF EXISTS 时转为 Note 1305（消息带库名限定）",
+  "8.0.22 实测：同名存储过程与存储函数可并存；DROP PROCEDURE 只删除过程，同名函数保留；显式库限定与当前库删除效果一致",
+  "8.0.22 实测：DROP PROCEDURE IF EXISTS 删除不存在过程返回 0，并在同一语句的 warnings 中记录 Note 1305；删除已存在过程无警告"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/C/drop-event-routines.json",
+   "work/evidence/C2/ddl-object-gaps.json",
+   "work/evidence/C2/ddl-object-gaps2.json"
+  ],
+  "notes": "已实测存在/不存在/类型不匹配/IF EXISTS/事务内删除；未测权限与 SYSTEM_USER 分支 C2 补充：IF EXISTS 已存在无告警、不存在 Note 1305，直接删除不存在 1305。"
+ },
+ "omissions": [
+  "未展开：权限不足与 SYSTEM_USER 分支",
+  "未展开：删除被其它例程或视图引用的过程后的失效表现",
+  "IF EXISTS 的 Note 1305 记录在步骤 warnings 字段，probe 自动 SHOW WARNINGS 后显式 SHOW WARNINGS 为空，本轮未单独把告警查询作为判据步"
+ ],
+ "next": [
+  "用受限账号补测 ALTER ROUTINE 权限分支",
+  "如需要，改用能保留诊断区的执行器单独验证 IF EXISTS 的 Note 1305"
+ ],
+ "notes_for_integrator": "- C2 确认 IF EXISTS 行为与 1305。",
+ "card": {
+  "form": "DROP PROCEDURE [IF EXISTS] [db.]p",
+  "aliases": "-",
+  "axes": "限定=当前库|显式库|库不存在；保护=IF EXISTS|无；对象类型=存储过程|同名存储函数|可加载函数；事务=显式事务内|autocommit；权限=ALTER ROUTINE|SYSTEM_USER",
+  "variants": "对同名过程和函数仅删除过程并核对 ROUTINES；重复删除比较 IF EXISTS 的告警；事务内删除后 ROLLBACK 观察是否恢复",
+  "check": "核对 information_schema.ROUTINES 的类型与数量、CALL 结果、SHOW WARNINGS 与错误码",
+  "limits": "仅自建过程；类型不匹配与未知过程均报 1305；DDL 不可回滚；权限分支未实测"
+ }
+}

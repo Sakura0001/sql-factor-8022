@@ -1,0 +1,441 @@
+{
+ "id": "15.4-STOP-REPLICA",
+ "name": "STOP REPLICA",
+ "category": "复制",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.4.2.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/stop-replica.html",
+   "topic": "STOP REPLICA [thread_types] [channel_option] 语法、线程类型、隐式提交、gtid_next 必须为 AUTOMATIC、rpl_stop_slave_timeout、组复制通道的限制、8.0.22 起取代 STOP SLAVE"
+  },
+  {
+   "section": "15.3.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/implicit-commit.html",
+   "topic": "STOP REPLICA 隐式提交当前事务"
+  }
+ ],
+ "syntax": "STOP REPLICA [thread_type[, thread_type]...] [FOR CHANNEL channel]；thread_type: IO_THREAD | SQL_THREAD；不带线程类型表示停止全部线程；多通道下不带 FOR CHANNEL 时停止所有通道的指定线程；需要 REPLICATION_SLAVE_ADMIN（或已弃用的 SUPER）；隐式提交当前事务；执行前 gtid_next 必须是 AUTOMATIC；不能用 STOP REPLICA 操作 group_replication_recovery 通道，group_replication_applier 通道只能用 SQL_THREAD 停止；等待时长受 rpl_stop_slave_timeout 控制",
+ "optional_items": [
+  {
+   "item": "IO_THREAD / SQL_THREAD",
+   "meaning": "只停止接收线程或应用线程",
+   "range": "可给一个或两个",
+   "version": "8.0.22",
+   "source": "15.4.2.8"
+  },
+  {
+   "item": "FOR CHANNEL channel",
+   "meaning": "限定通道",
+   "range": "通道不存在报 3074",
+   "version": "8.0.22",
+   "source": "15.4.2.8"
+  },
+  {
+   "item": "STOP SLAVE",
+   "meaning": "已弃用的同义写法",
+   "range": "8.0.22 仍可用并给警告 1287",
+   "version": "8.0.22",
+   "source": "15.4.2.8"
+  },
+  {
+   "item": "rpl_stop_slave_timeout",
+   "meaning": "等待线程停止的超时",
+   "range": "8.0.22 的变量名（8.0.26 起改名 rpl_stop_replica_timeout）；实测默认 31536000",
+   "version": "8.0.22",
+   "source": "15.4.2.8"
+  },
+  {
+   "item": "gtid_next 前置",
+   "meaning": "手册 15.4.2.8：执行 STOP REPLICA 前 gtid_next 必须为 AUTOMATIC",
+   "range": "手册未标注引入版本；8.0.22 未实测",
+   "version": "8.0.22",
+   "source": "15.4.2.8"
+  },
+  {
+   "item": "等待与强制终止",
+   "meaning": "rpl_stop_slave_timeout 控制等待时长（8.0.22 变量名；默认 31536000）；超时后客户端收到错误但停止指令继续生效；行格式复制下若事件组修改了非事务表，STOP REPLICA 最多等待 60 秒，除非 KILL QUERY/CONNECTION 复制 SQL 线程",
+   "range": "手册 15.4.2.8；等待与 KILL 行为未测",
+   "version": "8.0.22",
+   "source": "15.4.2.8"
+  },
+  {
+   "item": "多线程副本",
+   "meaning": "多线程副本停止时会关闭中继日志已执行事务的间隙；若在 STOP 执行中因错误或 KILL 意外停止，已执行事务序列可能不一致",
+   "range": "手册 15.4.2.8；未测",
+   "version": "8.0.22",
+   "source": "15.4.2.8"
+  }
+ ],
+ "branches": [
+  {
+   "form": "STOP REPLICA",
+   "subject": "默认通道的两个复制线程",
+   "preconditions": [
+    "通道已配置"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1', MASTER_PORT=33061",
+    "START REPLICA"
+   ],
+   "action": "STOP REPLICA",
+   "variations": [
+    {
+     "axis": "线程类型",
+     "replace": "STOP REPLICA IO_THREAD",
+     "kind": "单因素"
+    },
+    {
+     "axis": "线程类型",
+     "replace": "STOP REPLICA SQL_THREAD",
+     "kind": "单因素"
+    },
+    {
+     "axis": "线程类型",
+     "replace": "STOP REPLICA IO_THREAD, SQL_THREAD",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "线程已停止时重复执行（提示 3084）",
+     "kind": "边界"
+    },
+    {
+     "axis": "写法",
+     "replace": "STOP SLAVE（弃用写法）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "写法",
+     "replace": "STOP REPLICA THREAD（1064）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "errno 与提示 3084",
+    "警告 1287（STOP SLAVE）",
+    "performance_schema.replication_connection_status / replication_applier_status 的 SERVICE_STATE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-start-stop-reset.json",
+     "seq": [
+      20,
+      22,
+      24,
+      26,
+      28,
+      30,
+      32,
+      34,
+      38,
+      40,
+      44
+     ],
+     "proves": "四种线程类型组合与已停止状态下重复执行都返回成功，已停止时给提示 3084"
+    },
+    {
+     "run": "work/evidence/R2/repl-cmt-options.json",
+     "seq": [
+      31,
+      33
+     ],
+     "proves": "未运行线程时 STOP REPLICA 返回成功并给提示 3084"
+    },
+    {
+     "run": "work/evidence/R2/repl-start-stop-reset.json",
+     "seq": [
+      57
+     ],
+     "proves": "STOP SLAVE 可用但给警告 1287"
+    },
+    {
+     "run": "work/evidence/R2/repl-cmt-bounds.json",
+     "seq": [
+      70
+     ],
+     "proves": "STOP REPLICA THREAD 为 1064"
+    }
+   ],
+   "unknown": [
+    "线程正在应用大事务时的等待与超时行为未测"
+   ],
+   "branch_id": "15.4-STOP-REPLICA#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "多通道与组复制通道",
+   "subject": "FOR CHANNEL 与通道存在性",
+   "preconditions": [
+    "存在默认通道与命名通道"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1', MASTER_PORT=33061",
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1' FOR CHANNEL 'ch3'"
+   ],
+   "action": "STOP REPLICA FOR CHANNEL 'nosuch'",
+   "variations": [
+    {
+     "axis": "通道",
+     "replace": "不带 FOR CHANNEL（手册称停止所有通道）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "通道",
+     "replace": "FOR CHANNEL 'group_replication_recovery'（3074）",
+     "kind": "负例"
+    },
+    {
+     "axis": "通道",
+     "replace": "STOP REPLICA IO_THREAD FOR CHANNEL 'group_replication_applier'（3074）",
+     "kind": "负例"
+    },
+    {
+     "axis": "通道",
+     "replace": "STOP REPLICA SQL_THREAD FOR CHANNEL 'group_replication_applier'（3074）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "errno 3074",
+    "两个通道的提示 3084 是否同时出现",
+    "各通道的 SERVICE_STATE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-start-stop-reset.json",
+     "seq": [
+      46
+     ],
+     "proves": "不存在的通道报 3074"
+    },
+    {
+     "run": "work/evidence/R2/repl-reset-start-stop.json",
+     "seq": [
+      28,
+      29,
+      32,
+      35,
+      47,
+      49,
+      50
+     ],
+     "proves": "多通道下不带 FOR CHANNEL 的停止会给两个通道各一条提示 3084；组复制的两个通道在本实例上不存在，均报 3074"
+    }
+   ],
+   "unknown": [
+    "组复制插件已安装时对 group_replication_applier 通道用 IO_THREAD 停止的专用报错未测（本实例未安装插件）"
+   ],
+   "branch_id": "15.4-STOP-REPLICA#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "事务中执行 STOP REPLICA",
+   "subject": "隐式提交",
+   "preconditions": [
+    "存在 InnoDB 表 d.t",
+    "会话处于显式事务中"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "INSERT INTO t VALUES (10)"
+   ],
+   "action": "STOP REPLICA",
+   "variations": [
+    {
+     "axis": "事务",
+     "replace": "执行后 ROLLBACK 并核对行数",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ROLLBACK 后 SELECT COUNT(*) 是否包含该行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-reset-start-stop.json",
+     "seq": [
+      36,
+      37,
+      38,
+      39,
+      40
+     ],
+     "proves": "事务内 INSERT 后执行 STOP REPLICA 再 ROLLBACK，行仍然存在，证实隐式提交"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.4-STOP-REPLICA#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "STOP REPLICA 的等待/并发语义（文档）",
+   "subject": "线程繁忙、非事务表与 KILL 交互",
+   "preconditions": [
+    "需要真实复制流量与正在执行的大事务或非事务表事件组",
+    "本地无复制拓扑"
+   ],
+   "setup": [
+    "把 rpl_stop_slave_timeout 改小",
+    "在有非事务表事件组应用时执行 STOP REPLICA",
+    "在等待期间 KILL 复制 SQL 线程"
+   ],
+   "action": "STOP REPLICA",
+   "variations": [
+    {
+     "axis": "超时",
+     "replace": "rpl_stop_slave_timeout 设为很小值后执行",
+     "kind": "边界"
+    },
+    {
+     "axis": "非事务表",
+     "replace": "行格式复制下事件组修改非事务表时执行",
+     "kind": "边界"
+    },
+    {
+     "axis": "并发终止",
+     "replace": "等待期间 KILL QUERY / KILL CONNECTION 复制 SQL 线程",
+     "kind": "边界"
+    },
+    {
+     "axis": "会话状态",
+     "replace": "gtid_next 非 AUTOMATIC 时执行",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "客户端是否超时返回而停止指令继续生效",
+    "是否最多等待 60 秒",
+    "KILL 后状态与事务一致性",
+    "gtid_next 非 AUTOMATIC 时的错误码"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "等待、KILL、gtid_next 前置均未实测（无复制拓扑，且按任务约定不执行复制语句）"
+   ],
+   "branch_id": "15.4-STOP-REPLICA#B4",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "线程类型",
+   "normal": [
+    "省略（全部）",
+    "IO_THREAD",
+    "SQL_THREAD",
+    "两者"
+   ],
+   "boundary": [
+    "线程已停止时重复执行"
+   ],
+   "abnormal": [
+    "未知线程类型（1064）"
+   ],
+   "note": "已停止时返回成功并给提示 3084"
+  },
+  {
+   "axis": "通道",
+   "normal": [
+    "默认通道",
+    "FOR CHANNEL 命名通道",
+    "多通道省略"
+   ],
+   "boundary": [
+    "组复制通道"
+   ],
+   "abnormal": [
+    "不存在的通道（3074）"
+   ],
+   "note": "本实例未安装组复制插件，组复制通道一律 3074"
+  },
+  {
+   "axis": "会话状态",
+   "normal": [
+    "无事务",
+    "显式事务中（隐式提交）"
+   ],
+   "boundary": [
+    "gtid_next 非 AUTOMATIC（未测）"
+   ],
+   "abnormal": [
+    "权限不足（未测）"
+   ],
+   "note": "手册要求 gtid_next 为 AUTOMATIC"
+  },
+  {
+   "axis": "等待时长",
+   "normal": [
+    "rpl_stop_slave_timeout 默认 31536000"
+   ],
+   "boundary": [
+    "改小超时（未测）"
+   ],
+   "abnormal": [
+    "线程卡住（未测）"
+   ],
+   "note": "8.0.22 变量名为 rpl_stop_slave_timeout"
+  }
+ ],
+ "combinable": [
+  "与 CHANGE MASTER TO / START REPLICA / RESET REPLICA / CHANGE REPLICATION FILTER 组合（后两者都要求先停止线程）"
+ ],
+ "exclusive": [
+  "不能用于 group_replication_recovery 通道；group_replication_applier 通道只能用 SQL_THREAD",
+  "与 STOP GROUP_REPLICATION 不同：STOP GROUP_REPLICATION 不隐式提交异步通道上的事务"
+ ],
+ "version_limits": [
+  "8.0.22 起 STOP REPLICA 取代 STOP SLAVE（后者仍可用但已弃用）",
+  "8.0.22 的超时变量是 rpl_stop_slave_timeout（8.0.26 起为 rpl_stop_replica_timeout）",
+  "手册 15.4.2.8：STOP REPLICA 前 gtid_next 必须为 AUTOMATIC；rpl_stop_slave_timeout 在 8.0.22 使用旧名（8.0.26 起改名）",
+  "手册 15.4.2.8：行格式复制下修改非事务表的事件组可能让 STOP REPLICA 等待最多 60 秒；多线程副本意外终止可能造成事务序列不一致",
+  "STOP REPLICA 不能用于 group_replication_recovery 通道；group_replication_applier 通道只能用 SQL_THREAD 停止（手册 15.4.2.8）"
+ ],
+ "exclusions": [
+  {
+   "feature": "rpl_stop_replica_timeout 变量名",
+   "introduced": "8.0.26",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/stop-replica.html",
+   "note": "8.0.22 只有 rpl_stop_slave_timeout（repl-start-stop-reset.json seq 2 读到 31536000）"
+  },
+  {
+   "feature": "STOP GROUP_REPLICATION 在 gtid_next 非 AUTOMATIC 时被拒绝",
+   "introduced": "8.0.28",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/stop-group-replication.html",
+   "note": "8.0.22 无此限制（未实测，仅按手册标注排除）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R2/repl-cmt-options.json",
+   "work/evidence/R2/repl-start-stop-reset.json",
+   "work/evidence/R2/repl-cmt-bounds.json",
+   "work/evidence/R2/repl-reset-start-stop.json"
+  ],
+  "notes": "只验证了语法、通道与线程类型组合、提示与警告、隐式提交；未验证线程停止的等待与超时。手册与实测未见直接冲突；唯一需要留意的是手册称多通道下不带 FOR CHANNEL 会停止所有通道，实测语句返回成功且两个通道都给出提示 3084，但因线程本就未运行，无法证明“确实停止了所有通道”。"
+ },
+ "omissions": [
+  "未测：线程繁忙时的等待与 rpl_stop_slave_timeout 超时",
+  "未测：gtid_next 非 AUTOMATIC 时的报错",
+  "未测：组复制插件安装后对组复制通道的限制"
+ ],
+ "next": [
+  "在真实主从拓扑上验证多通道停止与超时",
+  "补测 gtid_next 非 AUTOMATIC 分支"
+ ],
+ "notes_for_integrator": "- G2 补充：gtid_next 前置、等待/60 秒/KILL/多线程间隙、组复制通道限制来自手册 15.4.2.8；未执行新的复制测试。",
+ "card": {
+  "form": "STOP REPLICA [IO_THREAD|SQL_THREAD] [FOR CHANNEL 通道]",
+  "aliases": "STOP SLAVE",
+  "axes": "线程类型=省略|IO_THREAD|SQL_THREAD|两者；通道=默认|命名|多通道省略|组复制通道|不存在；会话状态=无事务|显式事务中；运行状态=运行中|已停止",
+  "variants": "在事务内执行后 ROLLBACK 核对是否隐式提交；线程已停止时重复执行观察提示 3084；对组复制通道与不存在的通道执行观察 3074；把 STOP REPLICA 换成 STOP SLAVE 观察警告 1287",
+  "check": "记录 errno、提示 3084 与警告 1287；读 performance_schema.replication_connection_status 与 replication_applier_status 的 SERVICE_STATE；事务分支核对 ROLLBACK 后的行数",
+  "limits": "需 REPLICATION_SLAVE_ADMIN；隐式提交；gtid_next 必须为 AUTOMATIC；不能操作 group_replication_recovery 通道；等待时长受 rpl_stop_slave_timeout 控制（8.0.22 变量名）；STOP SLAVE 已弃用"
+ }
+}

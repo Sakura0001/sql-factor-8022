@@ -1,0 +1,993 @@
+{
+ "id": "13-BIGINT",
+ "name": "BIGINT",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "13.1.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/numeric-type-syntax.html",
+   "topic": "整数类型语法 TINYINT[(M)] [UNSIGNED] [ZEROFILL]、BOOL/BOOLEAN=TINYINT(1)、M 为显示宽度上限 255、ZEROFILL 自动加 UNSIGNED、8.0.17 起显示宽度/ZEROFILL/浮点 UNSIGNED 弃用"
+  },
+  {
+   "section": "13.1.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/integer-types.html",
+   "topic": "各整数类型的存储字节数与有符号/无符号取值范围表"
+  },
+  {
+   "section": "13.1.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/numeric-type-attributes.html",
+   "topic": "显示宽度不约束取值范围、ZEROFILL 在表达式与 UNION 中被忽略、AUTO_INCREMENT 语义"
+  },
+  {
+   "section": "13.1.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/out-of-range-and-overflow.html",
+   "topic": "严格模式越界报错、非严格模式裁剪到端点并给警告、表达式溢出 1690、NO_UNSIGNED_SUBTRACTION"
+  },
+  {
+   "section": "13.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/data-type-defaults.html",
+   "topic": "DEFAULT 字面量与表达式默认值、SERIAL DEFAULT VALUE 别名"
+  },
+  {
+   "section": "13.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/storage-requirements.html",
+   "topic": "各整数类型的存储字节数"
+  },
+  {
+   "section": "13.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/other-vendor-data-types.html",
+   "topic": "其他厂商类型映射 INT1/INT2/INT3/INT4/INT8、MIDDLEINT、BOOL/BOOLEAN"
+  },
+  {
+   "section": "14.24",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/precision-math.html",
+   "topic": "精确值算术与 DECIMAL 的 65 位精度，BIGINT 溢出时改用 DECIMAL 字面量"
+  }
+ ],
+ "syntax": "BIGINT[(M)] [UNSIGNED] [ZEROFILL]；等价 BIGINT[(M)] [SIGNED]（无效果）；其他厂商映射 INT8 → BIGINT；SERIAL 是 BIGINT UNSIGNED NOT NULL AUTO_INCREMENT UNIQUE 的别名；整数列定义中的 SERIAL DEFAULT VALUE 是 NOT NULL AUTO_INCREMENT UNIQUE 的别名。M 为显示宽度（1..255，省略=1）。",
+ "optional_items": [
+  {
+   "item": "(M) 显示宽度",
+   "meaning": "结果集元数据的最小显示宽度",
+   "range": "1..255；省略为 1；0 被接受；256 报 1439",
+   "version": "8.0.17 起弃用；8.0.19 起输出不回显（ZEROFILL 除外）",
+   "source": "13.1.1 / 13.1.6 / 8.0.19 release notes"
+  },
+  {
+   "item": "UNSIGNED",
+   "meaning": "范围由 -9223372036854775808..9223372036854775807 平移为 0..18446744073709551615，存储仍为 8 字节",
+   "range": "整数类型可用",
+   "version": "8.0.22",
+   "source": "13.1.6"
+  },
+  {
+   "item": "ZEROFILL",
+   "meaning": "读取时 0 左补到显示宽度并自动加 UNSIGNED",
+   "range": "数值类型可用；表达式与 UNION 中忽略",
+   "version": "8.0.17 起弃用但可用",
+   "source": "13.1.1 / 13.1.6"
+  },
+  {
+   "item": "SERIAL",
+   "meaning": "BIGINT UNSIGNED NOT NULL AUTO_INCREMENT UNIQUE 的别名",
+   "range": "列定义整体替换，不是可与其它属性自由叠加的修饰符",
+   "version": "8.0.22",
+   "source": "13.1.1 / 13.6"
+  },
+  {
+   "item": "SERIAL DEFAULT VALUE",
+   "meaning": "整数列定义中 NOT NULL AUTO_INCREMENT UNIQUE 的别名（不带 UNSIGNED）",
+   "range": "仅整数列",
+   "version": "8.0.22",
+   "source": "13.1.1 / 13.6"
+  }
+ ],
+ "branches": [
+  {
+   "form": "BIGINT",
+   "subject": "表 t 的列 a（InnoDB，可空）",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "读回一律用 CAST(a AS CHAR) 避免客户端浮点化"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(a BIGINT) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t VALUES (-9223372036854775808),(9223372036854775807),(0),(NULL)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES (9223372036854775808)",
+     "kind": "越界负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES (-9223372036854775809)",
+     "kind": "越界负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "BIGINT NOT NULL",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "COLUMN_TYPE=bigint 与 NUMERIC_PRECISION=19",
+    "CAST(a AS CHAR) 是否完整保留 19 位数字",
+    "HEX(a) 的 16 位十六进制",
+    "越界 errno 1264"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/bigint.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+     ],
+     "proves": "BIGINT 接受上下界与 0/NULL，NUMERIC_PRECISION=19；上下界各越界一个值报 1264；CAST 文本完整保留 -9223372036854775808 与 9223372036854775807；HEX 下界为 8000000000000000"
+    },
+    {
+     "run": "work/evidence/R2/types/bigint.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+     ],
+     "proves": "R2 复测：BIGINT 元数据、边界写入读回、越界 1264"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-BIGINT#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "BIGINT 元数据 bigint/NUMERIC_PRECISION=19；边界 -9223372036854775808..9223372036854775807、0/NULL 写入并读回 CAST/HEX",
+     "越界报 1264"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/bigint.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 5
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 8
+     }
+    ],
+    "basis": "R2/types/bigint.json 第4步 expect_rows 证明元数据；第5步 expect_errno=0 写入；第6步 expect_rows 证明读回与 HEX；第7-8步 expect_errno=1264。旧 A/bigint 第6-7步仅证明越界对照。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "BIGINT UNSIGNED（含字符串写入）",
+   "subject": "表 u 的列 a",
+   "preconditions": [
+    "严格模式"
+   ],
+   "setup": [
+    "CREATE TABLE u(a BIGINT UNSIGNED) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO u VALUES (0),(18446744073709551615)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO u VALUES ('18446744073709551615')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO u VALUES (18446744073709551616)",
+     "kind": "越界负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO u VALUES (-1)",
+     "kind": "越界负例"
+    }
+   ],
+   "observe": [
+    "无符号上界是否原样读回",
+    "字符串写入与整数字面量是否一致",
+    "越界 errno 1264"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/bigint.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "0、18446744073709551615 与其字符串形式都写入并原样读回（CAST 文本一致）；18446744073709551616 报 1264"
+    },
+    {
+     "run": "work/evidence/R2/types/bigint.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "R2 复测：BIGINT UNSIGNED 数字/字符串写入读回、越界 1264"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-BIGINT#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "BIGINT UNSIGNED 接受 0、18446744073709551615 及其字符串形式并原样读回；越界 18446744073709551616 报 1264"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/bigint.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 10
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 13
+     }
+    ],
+    "basis": "R2/types/bigint.json 第10-11步 expect_errno=0 证明数字与字符串写入；第12步 expect_rows 证明读回；第13步 expect_errno=1264。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "BIGINT 精度与客户端往返",
+   "subject": "表 t 的列 a 与 SELECT 字面量",
+   "preconditions": [
+    "记录客户端驱动类型",
+    "读回用 CAST 文本"
+   ],
+   "setup": [
+    "CREATE TABLE t(a BIGINT) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t VALUES (9007199254740993),(9007199254740992)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "SELECT 9007199254740993e0（科学计数法字面量）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "SELECT a = 9007199254740993 FROM t",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "整数字面量与科学计数法字面量的值是否相同",
+    "落库后 CAST 文本是否仍是 9007199254740993",
+    "等值比较结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/bigint.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17
+     ],
+     "proves": "整数字面量 9007199254740993 精确；科学计数法 9007199254740993e0 被求值为 9007199254740992.0（双精度丢失）；落库后 CAST 文本保留 9007199254740993 且与同字面量等值比较为 1"
+    },
+    {
+     "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+     "seq": [
+      49,
+      50,
+      51,
+      52
+     ],
+     "proves": "R1 numeric-int-dec 第49-52步：9007199254740992/9007199254740993 落库后 CAST 文本分别保留精确值，与 9007199254740993 等值比较为 0/1；9007199254740993e0 科学计数法落为 9007199254740992.0"
+    }
+   ],
+   "unknown": [
+    "13.1.1 只说算术用 BIGINT/DOUBLE，未给出 2^53 边界的具体表现；实测仅覆盖 9007199254740992/9007199254740993 两点"
+   ],
+   "branch_id": "13-BIGINT#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "整数字面量 9007199254740992/9007199254740993 落库后 CAST 文本保留精确值且与 9007199254740993 比较为 0/1",
+     "科学计数法 9007199254740993e0 被求值为 9007199254740992.0"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/bigint.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+      "seq": 50
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+      "seq": 50
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+      "seq": 51
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+      "seq": 52
+     }
+    ],
+    "basis": "R1 num-int-dec 第50步 expect_errno=0 写入；第51步 expect_rows 证明精确文本与比较；第52步 expect_rows 证明科学计数法双精度结果。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "表达式溢出（1690）与无符号减法",
+   "subject": "SELECT 表达式，不落表",
+   "preconditions": [
+    "记录 sql_mode"
+   ],
+   "setup": [],
+   "action": "SELECT 9223372036854775807 + 1",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "SELECT CAST(9223372036854775807 AS UNSIGNED) + 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "SELECT 9223372036854775807.0 + 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "SELECT CAST(0 AS UNSIGNED) - 1（默认与 NO_UNSIGNED_SUBTRACTION 两种模式）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "整数溢出是否报 1690",
+    "转 UNSIGNED 后是否成功",
+    "改用 DECIMAL 字面量是否成功",
+    "无符号减法在两种 sql_mode 下的结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/bigint.json",
+     "seq": [
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "BIGINT 上界加一报 1690；CAST 为 UNSIGNED 后得 9223372036854775808；用 .0 字面量得 9223372036854775808.0；CAST(0 AS UNSIGNED)-1 默认报 1690，开启 NO_UNSIGNED_SUBTRACTION 后得 -1"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-BIGINT#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/A/bigint.json",
+      "seq": 18
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/A/bigint.json",
+      "seq": 18
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "表达式溢出（1690）与无符号减法；动作：SELECT 9223372036854775807 + 1"
+    ]
+   }
+  },
+  {
+   "form": "BIGINT 越界在非严格模式",
+   "subject": "表 t 的列 a（sql_mode=''）",
+   "preconditions": [
+    "SET SESSION sql_mode=''"
+   ],
+   "setup": [
+    "CREATE TABLE t(a BIGINT) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t VALUES (9223372036854775808),(-9223372036854775809)",
+   "variations": [
+    {
+     "axis": "语境",
+     "replace": "INSERT IGNORE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "写入无符号上界 18446744073709551615 到有符号列",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "裁剪端点",
+    "1264 警告条数",
+    "落库行数"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/bigint.json",
+     "seq": [
+      25,
+      26,
+      27
+     ],
+     "proves": "非严格模式两条越界值分别裁剪为 9223372036854775807 与 -9223372036854775808，各给一条 1264 警告"
+    },
+    {
+     "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+     "seq": [
+      53,
+      54,
+      55,
+      56
+     ],
+     "proves": "R1 numeric-int-dec 第53-56步：sql_mode='' 下 9223372036854775808 与 -9223372036854775809 插入成功并裁剪为 9223372036854775807/-9223372036854775808（SELECT 显式 expect_rows）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-BIGINT#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "非严格模式越界值写入成功并裁剪为端点 -9223372036854775808/9223372036854775807"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/bigint.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+      "seq": 55
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+      "seq": 55
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+      "seq": 56
+     }
+    ],
+    "basis": "R1 num-int-dec 第55步 expect_errno=0 写入；第56步 expect_rows 证明读回裁剪值。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "INT8 / BIGINT(20) ZEROFILL / SERIAL / SERIAL DEFAULT VALUE",
+   "subject": "表 i8、s、sv 的列",
+   "preconditions": [
+    "同一实例内分别建表"
+   ],
+   "setup": [
+    "CREATE TABLE i8(a INT8, b BIGINT(20) ZEROFILL) ENGINE=InnoDB",
+    "CREATE TABLE s(a SERIAL, b BIGINT) ENGINE=InnoDB",
+    "CREATE TABLE sv(a BIGINT SERIAL DEFAULT VALUE) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO s(b) VALUES (1),(2)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO s(a,b) VALUES (NULL,3)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO s(a,b) VALUES (1,4)（重复键）",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "把 SERIAL 换成 BIGINT UNSIGNED NOT NULL AUTO_INCREMENT UNIQUE 展开写法",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "INT8 的 COLUMN_TYPE",
+    "ZEROFILL 列是否保留 (20)",
+    "SERIAL 展开后的列定义与唯一键",
+    "自增取值与重复键错误码",
+    "SERIAL DEFAULT VALUE 是否带 UNSIGNED"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/bigint.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "INT8 映射为 bigint；BIGINT(20) ZEROFILL 保留为 bigint(20) unsigned zerofill；SERIAL 展开为 bigint unsigned NOT NULL AUTO_INCREMENT + UNIQUE KEY，写入 1、2 后 NULL 生成 3，重复 1 报 1062；SERIAL DEFAULT VALUE 展开为 bigint NOT NULL AUTO_INCREMENT + UNIQUE KEY（不带 unsigned）"
+    },
+    {
+     "run": "work/evidence/R2/types/bigint.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "R2 复测：INT8/ZEROFILL 元数据、SERIAL 展开与自增、重复键 1062、SERIAL DEFAULT VALUE 展开"
+    }
+   ],
+   "unknown": [
+    "封存样例 samples/smoke-20261215T093454Z-4f5c39 的 seq 204-206、264-266 证明 INT8/SERIAL 映射，本轮未重跑"
+   ],
+   "branch_id": "13-BIGINT#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "INT8 映射为 bigint，BIGINT(20) ZEROFILL 保留 bigint(20) unsigned zerofill；SERIAL 展开为 bigint unsigned NOT NULL AUTO_INCREMENT + UNIQUE KEY",
+     "SERIAL 写入 1/2 后 NULL 生成 3，重复 1 报 1062；SERIAL DEFAULT VALUE 展开为 bigint NOT NULL AUTO_INCREMENT（不带 unsigned）"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/bigint.json",
+      "seq": 33
+     },
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 18
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 21
+     },
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R2/types/bigint.json",
+      "seq": 24
+     }
+    ],
+    "basis": "R2/types/bigint.json 第15步 expect_rows 证明 INT8/ZEROFILL 元数据；第17步 SHOW CREATE expect_rows 证明 SERIAL 展开；第18-19步插入读回；第20-21步 NULL 生成 3；第22步 expect_errno=1062；第24步 SHOW CREATE 证明 SERIAL DEFAULT VALUE 展开。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "BIGINT 有符号 → UNSIGNED 的 ALTER（严格 / 非严格）",
+   "subject": "表 alt_bigint 的列 a（含 -1 与 5 两行）",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "先默认严格模式，再切 sql_mode=''"
+   ],
+   "setup": [
+    "CREATE TABLE alt_bigint(a BIGINT)",
+    "INSERT INTO alt_bigint VALUES (-1),(5)"
+   ],
+   "action": "ALTER TABLE alt_bigint MODIFY a BIGINT UNSIGNED",
+   "variations": [
+    {
+     "axis": "语境",
+     "replace": "SET SESSION sql_mode='' 后重放",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类型",
+     "replace": "对 TINYINT/SMALLINT/MEDIUMINT/INT 重复",
+     "kind": "跨类型对照"
+    },
+    {
+     "axis": "声明",
+     "replace": "BIGINT(-1)",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "严格模式 ALTER 报 1264 且两行仍为 -1、5",
+    "非严格模式 ALTER 成功并给 1264 警告、-1→0",
+    "负显示宽度语法 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/numeric-deep.json",
+     "seq": [
+      8,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47
+     ],
+     "proves": "seq 41-42 建表写入 -1/5；seq 43 严格模式 ALTER 报 1264，seq 44 读回仍为 -1/5；seq 45 置 sql_mode=''，seq 46 ALTER 只给 Warning 1264，seq 47 读回 0/5；seq 8 负显示宽度 1064"
+    },
+    {
+     "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+     "seq": [
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66
+     ],
+     "proves": "R1 numeric-int-dec 第58-66步：严格模式 ALTER BIGINT→UNSIGNED 报 1264 且行值保持 -1,5；非严格下 ALTER 成功并裁剪为 0；BIGINT(-1) 报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-BIGINT#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "严格模式 ALTER BIGINT→UNSIGNED 报 1264 且行值保持 -1/5；sql_mode='' 下 ALTER 成功并把 -1 裁为 0",
+     "BIGINT(-1) 负显示宽度报 1064"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/numeric-deep.json",
+      "seq": 43
+     },
+     {
+      "run": "work/evidence/A/numeric-deep.json",
+      "seq": 46
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+      "seq": 60
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+      "seq": 63
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+      "seq": 60
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+      "seq": 61
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+      "seq": 62
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+      "seq": 63
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+      "seq": 64
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+      "seq": 66
+     }
+    ],
+    "basis": "R1 num-int-dec 第60步 expect_errno=1264、第61步 expect_rows 证明严格报错且行不变；第63步 expect_errno=0、第64步 expect_rows 证明非严格裁剪；第66步 expect_errno=1064。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "BIGINT UNSIGNED 负值与 INSERT IGNORE（严格 / 非严格）",
+   "subject": "表 big_u2 的列 a（BIGINT UNSIGNED）",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE big_u2(a BIGINT UNSIGNED) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO big_u2 VALUES (-1)",
+   "variations": [
+    {
+     "axis": "语境",
+     "replace": "INSERT IGNORE INTO big_u2 VALUES (-5)",
+     "kind": "单因素/负例"
+    },
+    {
+     "axis": "语境",
+     "replace": "SET SESSION sql_mode='' 后 INSERT INTO big_u2 VALUES (-2)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "严格模式 -1 报 errno 1264，COUNT(*) 仍为 0",
+    "INSERT IGNORE 写 -5 成功并记录 Warning 1264，落库 0",
+    "非严格模式 -2 落库 0"
+   ],
+   "status": "verified",
+   "citation": "behavior",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+     "seq": [
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75
+     ],
+     "proves": "R1 numeric-int-dec 第67-75步：严格模式 -1 expect_errno 1264、COUNT=0；INSERT IGNORE 与非严格模式均落 0，SELECT 显式 expect_rows"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-BIGINT#B8",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+      "seq": 68
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/numeric-int-dec.json",
+      "seq": 68
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "BIGINT UNSIGNED 负值与 INSERT IGNORE（严格 / 非严格）；动作：INSERT INTO big_u2 VALUES (-1)"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "省略 M",
+    "M=20",
+    "UNSIGNED",
+    "SIGNED",
+    "INT8",
+    "SERIAL",
+    "SERIAL DEFAULT VALUE"
+   ],
+   "boundary": [
+    "M=0",
+    "M=255",
+    "ZEROFILL"
+   ],
+   "abnormal": [
+    "M=256",
+    "SERIAL 与其它属性叠加"
+   ],
+   "note": "SERIAL 是整列定义的别名，不能当作普通 BIGINT 断言"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "-9223372036854775808",
+    "0",
+    "9223372036854775807",
+    "NULL",
+    "十进制字符串"
+   ],
+   "boundary": [
+    "18446744073709551615",
+    "9223372036854775808",
+    "-9223372036854775809",
+    "18446744073709551616",
+    "9007199254740993"
+   ],
+   "abnormal": [
+    "科学计数法字面量",
+    "多字节数字（未测）"
+   ],
+   "note": "字符串写入可避免中间双精度转换；科学计数法会丢精度"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "CAST(a AS CHAR)",
+    "a IS NULL",
+    "COUNT(a)",
+    "ORDER BY a",
+    "MIN/MAX"
+   ],
+   "boundary": [
+    "HEX(a)",
+    "ZEROFILL 补零文本",
+    "与字面量等值比较"
+   ],
+   "abnormal": [
+    "客户端浮点化导致的末位错误"
+   ],
+   "note": "必须用 CAST 文本核对完整数字"
+  },
+  {
+   "axis": "语境",
+   "normal": [
+    "严格模式",
+    "非严格模式"
+   ],
+   "boundary": [
+    "NO_UNSIGNED_SUBTRACTION",
+    "INSERT IGNORE"
+   ],
+   "abnormal": [
+    "表达式溢出 1690"
+   ],
+   "note": "列级越界（1264）与表达式溢出（1690）分开判断"
+  }
+ ],
+ "combinable": [
+  "可与 PRIMARY KEY / UNIQUE / 索引、AUTO_INCREMENT、DEFAULT、CHECK、生成列、分区键组合",
+  "可与 UNSIGNED / ZEROFILL / SIGNED 组合",
+  "SERIAL 自带 UNIQUE 键，可再叠加其它索引"
+ ],
+ "exclusive": [
+  "SERIAL 不能当普通 BIGINT 使用（隐含 UNSIGNED NOT NULL AUTO_INCREMENT UNIQUE）",
+  "无符号大整数超过 2^63-1 时除位函数外不要参与算术",
+  "与 INT 的范围端点不可互换"
+ ],
+ "version_limits": [
+  "8.0.17 起显示宽度与 ZEROFILL 弃用但可用",
+  "8.0.19 起输出不回显整数显示宽度（ZEROFILL 除外）",
+  "13.9 的 INT8 映射与 13.1.1 的 SERIAL 别名在 8.0.22 有效",
+  "无符号减法默认报 1690，NO_UNSIGNED_SUBTRACTION 可改变结果"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/A/bigint.json",
+   "work/evidence/A/numeric-extra.json",
+   "work/evidence/A/numeric-deep.json",
+   "work/evidence/R1/E-types/numeric-int-dec.json"
+  ],
+  "notes": "覆盖有符号/无符号边界、字符串写入、2^53 精度往返、表达式溢出与三种规避写法、无符号减法两种模式、非严格裁剪、INT8/SERIAL/SERIAL DEFAULT VALUE 展开。手册与实测差异：13.1.x 未写 8.0.19 起不回显显示宽度（bigint seq 30 中 ZEROFILL 列仍回显 bigint(20)）。 深化：新增 numeric-deep 的 ALTER 有符号→UNSIGNED 证据。 R1 E-types 补强：B3/B5/B7 追加显式 expect 的 R1 复测并升级为 behavior，新增 B8（UNSIGNED 负值）。"
+ },
+ "omissions": [
+  "未测：SERIAL 列与外键/分区组合、BIGINT 位函数路径、LOAD DATA、超大无符号值参与算术的末位错误"
+ ],
+ "next": [
+  "补测无符号大整数算术末位错误的具体样例",
+  "补测自增列达到 BIGINT 上界时的行为"
+ ],
+ "notes_for_integrator": "14.24 精确值算术页面建议补进 source/subpages.tsv；8.0.19 release notes 同上。 深化：新增 ALTER 分支与 numeric-deep 证据。",
+ "card": {
+  "form": "BIGINT[(M)] [UNSIGNED] [ZEROFILL]；映射 INT8；SERIAL=BIGINT UNSIGNED NOT NULL AUTO_INCREMENT UNIQUE；SERIAL DEFAULT VALUE=NOT NULL AUTO_INCREMENT UNIQUE",
+  "aliases": "INT8|SERIAL",
+  "axes": "声明=省略M|M=20|M=0|M=255|M=256|UNSIGNED|SIGNED|ZEROFILL|SERIAL|SERIAL DEFAULT VALUE；输入=-9223372036854775809|-9223372036854775808|0|9223372036854775807|9223372036854775808|18446744073709551615|18446744073709551616|NULL|十进制串|科学计数法；读回=CAST AS CHAR|HEX|IS NULL|COUNT|MIN/MAX|等值比较；语境=严格模式|非严格模式|NO_UNSIGNED_SUBTRACTION|表达式溢出",
+  "variants": "比较 9007199254740993 与对应科学计数法的往返值；用 SERIAL 和展开后的自增唯一列分别建表并核对 SHOW CREATE TABLE 与重复键错误；同一上界溢出分别用 CAST AS UNSIGNED 与 DECIMAL 字面量规避；无符号减法在默认与 NO_UNSIGNED_SUBTRACTION 两种模式下对照；把含 -1 的 BIGINT 列在严格/非严格模式下 ALTER 为 UNSIGNED 并读回",
+  "check": "用 CAST(c AS CHAR) 读回完整数字并查 SHOW CREATE TABLE、索引、HEX、警告与错误码（1264/1690/1062），区分列级越界与表达式溢出",
+  "limits": "范围 ±2^63-1 与 0..2^64-1，存储 8 字节；避免客户端浮点化；SERIAL 带 UNSIGNED NOT NULL AUTO_INCREMENT UNIQUE 属性，不能当普通 BIGINT；M 是显示宽度（上限 255），8.0.17 起弃用、8.0.19 起输出不回显；有符号列 ALTER 为 UNSIGNED 时严格模式报 1264 且原表不变、非严格模式把 -1 裁为 0；BIGINT(-1) 报 1064"
+ }
+}

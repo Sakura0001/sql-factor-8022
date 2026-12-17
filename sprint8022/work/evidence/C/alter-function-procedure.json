@@ -1,0 +1,780 @@
+{
+ "label": "C-ALTER-FUNCTION / ALTER-PROCEDURE：特征变更、不可改参数与函数体、未知例程",
+ "run_id": "probe-20261215T095944Z-616b35",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-io_vwmgu/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.53
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "create-fn",
+   "sql": "CREATE FUNCTION f1() RETURNS INT DETERMINISTIC COMMENT 'c0' SQL SECURITY DEFINER RETURN 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.75
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "create-proc",
+   "sql": "CREATE PROCEDURE p1(IN a INT) COMMENT 'p0' SQL SECURITY DEFINER SELECT a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "before-fn",
+   "sql": "SHOW CREATE FUNCTION f1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "f1",
+     "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+     "CREATE DEFINER=`root`@`localhost` FUNCTION `f1`() RETURNS int\n    DETERMINISTIC\n    COMMENT 'c0'\nRETURN 1",
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Function",
+    "sql_mode",
+    "Create Function",
+    "character_set_client",
+    "collation_connection",
+    "Database Collation"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "before-proc",
+   "sql": "SHOW CREATE PROCEDURE p1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "p1",
+     "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+     "CREATE DEFINER=`root`@`localhost` PROCEDURE `p1`(IN a INT)\n    COMMENT 'p0'\nSELECT a",
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Procedure",
+    "sql_mode",
+    "Create Procedure",
+    "character_set_client",
+    "collation_connection",
+    "Database Collation"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "is-before",
+   "sql": "SELECT ROUTINE_NAME, ROUTINE_TYPE, ROUTINE_COMMENT, SECURITY_TYPE, SQL_DATA_ACCESS, ROUTINE_BODY, DEFINER FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='d' ORDER BY ROUTINE_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     "f1",
+     "FUNCTION",
+     "c0",
+     "DEFINER",
+     "CONTAINS SQL",
+     "SQL",
+     "root@localhost"
+    ],
+    [
+     "p1",
+     "PROCEDURE",
+     "p0",
+     "DEFINER",
+     "CONTAINS SQL",
+     "SQL",
+     "root@localhost"
+    ]
+   ],
+   "columns": [
+    "ROUTINE_NAME",
+    "ROUTINE_TYPE",
+    "ROUTINE_COMMENT",
+    "SECURITY_TYPE",
+    "SQL_DATA_ACCESS",
+    "ROUTINE_BODY",
+    "DEFINER"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.88
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "fn-comment",
+   "sql": "ALTER FUNCTION f1 COMMENT 'c1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "fn-sec",
+   "sql": "ALTER FUNCTION f1 SQL SECURITY INVOKER",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "fn-access",
+   "sql": "ALTER FUNCTION f1 NO SQL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "fn-multi",
+   "sql": "ALTER FUNCTION f1 COMMENT 'c2' LANGUAGE SQL READS SQL DATA SQL SECURITY DEFINER",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "is-after-fn",
+   "sql": "SELECT ROUTINE_NAME, ROUTINE_COMMENT, SECURITY_TYPE, SQL_DATA_ACCESS, ROUTINE_DEFINITION FROM information_schema.ROUTINES WHERE ROUTINE_NAME='f1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "f1",
+     "c2",
+     "DEFINER",
+     "READS SQL DATA",
+     "RETURN 1"
+    ]
+   ],
+   "columns": [
+    "ROUTINE_NAME",
+    "ROUTINE_COMMENT",
+    "SECURITY_TYPE",
+    "SQL_DATA_ACCESS",
+    "ROUTINE_DEFINITION"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.77
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "fn-call",
+   "sql": "SELECT f1()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "f1()"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.53
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "fn-change-body",
+   "sql": "ALTER FUNCTION f1 RETURN 2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'RETURN 2' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'RETURN 2' at line 1"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "fn-change-returns",
+   "sql": "ALTER FUNCTION f1 RETURNS INT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'RETURNS INT' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'RETURNS INT' at line 1"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "fn-change-param",
+   "sql": "ALTER FUNCTION f1(x INT) RETURNS INT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '(x INT) RETURNS INT' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '(x INT) RETURNS INT' at line 1"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "fn-still-old",
+   "sql": "SELECT ROUTINE_DEFINITION FROM information_schema.ROUTINES WHERE ROUTINE_NAME='f1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "RETURN 1"
+    ]
+   ],
+   "columns": [
+    "ROUTINE_DEFINITION"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.44
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "fn-empty",
+   "sql": "ALTER FUNCTION f1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "fn-unknown",
+   "sql": "ALTER FUNCTION nosuch COMMENT 'x'",
+   "expect_errno": 1305,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "FUNCTION d.nosuch does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "FUNCTION d.nosuch does not exist"
+    ]
+   ],
+   "duration_ms": 0.16,
+   "errno_ok": true
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "fn-unknown-db",
+   "sql": "ALTER FUNCTION nodb.f1 COMMENT 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "FUNCTION nodb.f1 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "FUNCTION nodb.f1 does not exist"
+    ]
+   ],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "proc-comment",
+   "sql": "ALTER PROCEDURE p1 COMMENT 'p1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "proc-sec",
+   "sql": "ALTER PROCEDURE p1 SQL SECURITY INVOKER",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "proc-access",
+   "sql": "ALTER PROCEDURE p1 MODIFIES SQL DATA",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "is-after-proc",
+   "sql": "SELECT ROUTINE_NAME, ROUTINE_COMMENT, SECURITY_TYPE, SQL_DATA_ACCESS FROM information_schema.ROUTINES WHERE ROUTINE_NAME='p1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "p1",
+     "p1",
+     "INVOKER",
+     "MODIFIES SQL DATA"
+    ]
+   ],
+   "columns": [
+    "ROUTINE_NAME",
+    "ROUTINE_COMMENT",
+    "SECURITY_TYPE",
+    "SQL_DATA_ACCESS"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.54
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "proc-call",
+   "sql": "CALL p1(7)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     7
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "proc-change-body",
+   "sql": "ALTER PROCEDURE p1 SELECT 2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'SELECT 2' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'SELECT 2' at line 1"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "proc-unknown",
+   "sql": "ALTER PROCEDURE nosuch COMMENT 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "PROCEDURE d.nosuch does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "PROCEDURE d.nosuch does not exist"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "fn-on-proc",
+   "sql": "ALTER FUNCTION p1 COMMENT 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "FUNCTION d.p1 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "FUNCTION d.p1 does not exist"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "proc-on-fn",
+   "sql": "ALTER PROCEDURE f1 COMMENT 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "PROCEDURE d.f1 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "PROCEDURE d.f1 does not exist"
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "fn-bad-char",
+   "sql": "ALTER FUNCTION f1 SQL SECURITY OTHER",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'OTHER' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'OTHER' at line 1"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "fn-bad-access",
+   "sql": "ALTER FUNCTION f1 READS SQL",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "fn-definer",
+   "sql": "ALTER DEFINER = CURRENT_USER FUNCTION f1 COMMENT 'c3'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'FUNCTION f1 COMMENT 'c3'' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'FUNCTION f1 COMMENT 'c3'' at line 1"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "is-definer",
+   "sql": "SELECT ROUTINE_NAME, DEFINER, ROUTINE_COMMENT FROM information_schema.ROUTINES WHERE ROUTINE_NAME='f1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "f1",
+     "root@localhost",
+     "c2"
+    ]
+   ],
+   "columns": [
+    "ROUTINE_NAME",
+    "DEFINER",
+    "ROUTINE_COMMENT"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.39
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "fn-dup-char",
+   "sql": "ALTER FUNCTION f1 COMMENT 'a' COMMENT 'b'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "is-dup",
+   "sql": "SELECT ROUTINE_COMMENT FROM information_schema.ROUTINES WHERE ROUTINE_NAME='f1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "b"
+    ]
+   ],
+   "columns": [
+    "ROUTINE_COMMENT"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.45
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "fn-show-after",
+   "sql": "SHOW CREATE FUNCTION f1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "f1",
+     "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+     "CREATE DEFINER=`root`@`localhost` FUNCTION `f1`() RETURNS int\n    READS SQL DATA\n    DETERMINISTIC\n    COMMENT 'b'\nRETURN 1",
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Function",
+    "sql_mode",
+    "Create Function",
+    "character_set_client",
+    "collation_connection",
+    "Database Collation"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "loadable-alter",
+   "sql": "ALTER FUNCTION udf_nosuch COMMENT 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "FUNCTION d.udf_nosuch does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "FUNCTION d.udf_nosuch does not exist"
+    ]
+   ],
+   "duration_ms": 0.12
+  }
+ ]
+}

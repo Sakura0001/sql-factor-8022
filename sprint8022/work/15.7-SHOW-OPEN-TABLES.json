@@ -1,0 +1,606 @@
+{
+ "id": "15.7-SHOW-OPEN-TABLES",
+ "name": "SHOW OPEN TABLES",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.7.24",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-open-tables.html",
+   "topic": "SHOW OPEN TABLES [{FROM|IN} db_name] [LIKE 'pattern' | WHERE expr]；列出表缓存中当前打开的非临时表；四个输出列 Database/Table/In_use/Name_locked 的含义；In_use 随 LOCK TABLE 与 HANDLER ... OPEN/CLOSE 增减、阻塞的锁请求也计数；无权限的表不出现"
+  },
+  {
+   "section": "10.4.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/how-mysql-opens-and-closes-tables.html",
+   "topic": "表缓存与 table_open_cache 的背景"
+  },
+  {
+   "section": "28.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/extended-show.html",
+   "topic": "WHERE 扩展引用 SHOW 输出列名，保留字列名需反引号"
+  }
+ ],
+ "syntax": "SHOW OPEN TABLES [{FROM | IN} db_name] [LIKE 'pattern' | WHERE expr]。列出当前在表缓存中打开的非 TEMPORARY 表；FROM/IN 限定库，LIKE 按表名匹配，WHERE 引用输出列名（Database、Table、In_use、Name_locked）。LIKE 与 WHERE 互斥。不支持 db_name.tbl_name 形式，也不接受多余的裸标识符。",
+ "optional_items": [
+  {
+   "item": "{FROM|IN} db_name",
+   "meaning": "只列出该库中已打开的表",
+   "range": "库不存在时返回空结果集（不报 1049）；不支持 db.tbl 写法（1064）",
+   "version": "8.0.22",
+   "source": "15.7.7.24"
+  },
+  {
+   "item": "LIKE 'pattern'",
+   "meaning": "按 Table 列匹配表名",
+   "range": "'t%' 等；与 WHERE 互斥",
+   "version": "8.0.22",
+   "source": "15.7.7.24"
+  },
+  {
+   "item": "WHERE expr",
+   "meaning": "按输出列过滤",
+   "range": "`Database`、`Table` 是保留字，必须加反引号，否则报 1064；In_use、Name_locked 可直接用；未知列报 1054",
+   "version": "8.0.22",
+   "source": "15.7.7.24 / 28.8"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW OPEN TABLES / SHOW OPEN TABLES FROM d / IN d",
+   "subject": "表缓存中当前打开的表",
+   "preconditions": [
+    "隔离实例",
+    "d.t 已创建并被访问过"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t (id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "SELECT * FROM t"
+   ],
+   "action": "SHOW OPEN TABLES FROM d",
+   "variations": [
+    {
+     "axis": "库限定",
+     "replace": "省略 FROM（列出所有库）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "库限定",
+     "replace": "SHOW OPEN TABLES IN d",
+     "kind": "单因素"
+    },
+    {
+     "axis": "库限定",
+     "replace": "SHOW OPEN TABLES FROM d2（该库无打开的表）",
+     "kind": "边界"
+    },
+    {
+     "axis": "库限定",
+     "replace": "SHOW OPEN TABLES FROM nosuchdb（库不存在）",
+     "kind": "边界"
+    },
+    {
+     "axis": "语法",
+     "replace": "SHOW OPEN TABLES FROM d.t / SHOW OPEN TABLES d",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "临时表",
+     "replace": "CREATE TEMPORARY TABLE 后再执行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "缓存",
+     "replace": "FLUSH TABLES 之后再执行",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "输出列集合（实测 4 列：Database, Table, In_use, Name_locked）",
+    "省略 FROM 时是否跨库返回（含 mysql / information_schema / performance_schema 的已打开表）",
+    "库不存在时是空结果集还是 1049",
+    "db.t 与多余标识符是否 1064",
+    "临时表是否出现在输出中（手册说不列出，实测不列出）",
+    "FLUSH TABLES 后表是否从输出中消失"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-master-status-open-tables.json",
+     "seq": [
+      12,
+      13,
+      14,
+      21,
+      22,
+      23,
+      24,
+      38,
+      39,
+      49,
+      50
+     ],
+     "proves": "省略 FROM 时返回 mysql 等库中已打开的表；FROM d 与 IN d 都只返回 [d, t, 0, 0]；FROM d2 与 FROM nosuchdb 都是空结果集（errno 0，不是 1049）；FROM d.t 与 SHOW OPEN TABLES d 都报 1064；创建临时表后输出仍只有 t；FLUSH TABLES 后 FROM d 变为空结果集"
+    },
+    {
+     "run": "work/evidence/R5/show-open-tables-extra.json",
+     "seq": [
+      6,
+      30
+     ],
+     "proves": "另一运行中 FROM d 返回 [d, t, 0, 0]；全库输出包含 performance_schema.table_handles、mysql.table_stats、information_schema.TABLES 等已打开表"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-OPEN-TABLES#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW OPEN TABLES WHERE `Database`='d' AND In_use>=0 / LIKE 't%'",
+   "subject": "过滤子句与保留字列名",
+   "preconditions": [
+    "d.t 已打开"
+   ],
+   "setup": [
+    "同上一分支"
+   ],
+   "action": "SHOW OPEN TABLES WHERE `Database`='d'",
+   "variations": [
+    {
+     "axis": "列名",
+     "replace": "WHERE Database='d'（不加反引号）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "列名",
+     "replace": "WHERE `Table`='t'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列名",
+     "replace": "WHERE `Database` LIKE 'd%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列名",
+     "replace": "WHERE In_use>0 / WHERE In_use=1 / WHERE Name_locked=1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空集",
+     "replace": "WHERE 1=0",
+     "kind": "边界"
+    },
+    {
+     "axis": "未知列",
+     "replace": "WHERE no_such_col=1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "LIKE",
+     "replace": "SHOW OPEN TABLES LIKE 't%'（跨库按表名匹配）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组合",
+     "replace": "LIKE 't%' WHERE `Database`='d'（同现）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "不加反引号的 Database= 是否报 1064（实测报 1064，near \"='d'\"）",
+    "加反引号后是否正常工作",
+    "LIKE 是否跨库匹配表名",
+    "LIKE 与 WHERE 同现是否 1064",
+    "未知列是否 1054，空条件是否空结果集"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-master-status-open-tables.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "LIKE 't%' 跨库命中 mysql.time_zone* 与 d.t；WHERE Database='d'（不加反引号）报 1064；WHERE In_use>0 与 WHERE 1=0 返回空结果集；未知列报 1054；LIKE 与 WHERE 同现报 1064"
+    },
+    {
+     "run": "work/evidence/R5/show-open-tables-extra.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "WHERE `Database`='d'、WHERE `Table`='t'、WHERE `Database` LIKE 'd%'、WHERE `Database`='d' AND In_use>=0 都正常返回 [d, t, 0, 0]；WHERE Name_locked=1 与 WHERE In_use=1 在无锁时返回空结果集"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-OPEN-TABLES#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "In_use 计数：LOCK TABLES / HANDLER ... OPEN / 被阻塞的锁请求",
+   "subject": "d.t 的 In_use 列",
+   "preconditions": [
+    "两个以上连接（c1 观察，c2/c3 加锁）"
+   ],
+   "setup": [
+    "CREATE TABLE t ...",
+    "INSERT INTO t VALUES (1,1),(2,2)"
+   ],
+   "action": "SHOW OPEN TABLES FROM d",
+   "variations": [
+    {
+     "axis": "锁",
+     "replace": "c2 执行 LOCK TABLES d.t WRITE（观察 In_use=1）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "锁",
+     "replace": "c2 执行 LOCK TABLES d.t READ（观察 In_use=1）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "锁",
+     "replace": "c3 在 c2 持锁时再执行 LOCK TABLES d.t WRITE（阻塞后超时，观察计数）",
+     "kind": "边界"
+    },
+    {
+     "axis": "句柄",
+     "replace": "c1 与 c2 各自 HANDLER d.t OPEN（观察 In_use=1、2）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "句柄",
+     "replace": "HANDLER t CLOSE / HANDLER d.t CLOSE / HANDLER t AS h CLOSE",
+     "kind": "边界"
+    },
+    {
+     "axis": "释放",
+     "replace": "UNLOCK TABLES 之后观察 In_use 回落",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "LOCK TABLES READ/WRITE 后 In_use 是否为 1",
+    "HANDLER OPEN 是否每次 +1（实测 c1、c2 各开一次为 2）",
+    "被阻塞的 LOCK TABLES 请求是否也计数（手册称会计数，实测 In_use 变为 3）",
+    "UNLOCK TABLES 后计数回落",
+    "HANDLER ... CLOSE 的合法写法（实测 `HANDLER t CLOSE` 可用，`HANDLER d.t CLOSE` 与 `HANDLER t AS h CLOSE` 报 1064）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-master-status-open-tables.json",
+     "seq": [
+      27,
+      28,
+      33,
+      34,
+      35,
+      36,
+      37
+     ],
+     "proves": "c2 LOCK TABLES d.t WRITE 后 c1 看到 In_use=1；UNLOCK 后回到 0；LOCK TABLES d.t READ 同样是 In_use=1；c2 持锁时执行 HANDLER d.t OPEN 报 1192（不能与 LOCK TABLES 共存），In_use 不变"
+    },
+    {
+     "run": "work/evidence/R5/show-open-tables-extra.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "c1 HANDLER d.t OPEN 后 In_use=1，c2 再 OPEN 后 In_use=2；两次 HANDLER d.t CLOSE 都报 1064 因此计数保持 2；c2 LOCK TABLES WRITE 后 c3 的 LOCK TABLES 被阻塞并报 1205，此时 c1 看到 In_use=3（阻塞请求也计数）；c2 UNLOCK 后回落到 2（残留两个未关闭的 HANDLER 句柄）"
+    }
+   ],
+   "unknown": [
+    "HANDLER 句柄未成功关闭，In_use 的回落只验证到 UNLOCK TABLES 层面；HANDLER ... CLOSE 的正确语法边界只测了三种写法"
+   ],
+   "branch_id": "15.7-SHOW-OPEN-TABLES#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "Name_locked=1 的场景（DDL 期间的名字锁）",
+   "subject": "Name_locked 列",
+   "preconditions": [
+    "需要并发 DDL 与观察连接"
+   ],
+   "setup": [
+    "c2 开启事务并 SELECT d.t 持有元数据锁，c1 以 lock_wait_timeout=1 发起 DROP TABLE / RENAME TABLE"
+   ],
+   "action": "SHOW OPEN TABLES FROM d",
+   "variations": [
+    {
+     "axis": "并发",
+     "replace": "c1 的 DROP TABLE 被阻塞超时后立即观察",
+     "kind": "边界"
+    },
+    {
+     "axis": "并发",
+     "replace": "c1 的 RENAME TABLE 被阻塞超时后立即观察",
+     "kind": "边界"
+    },
+    {
+     "axis": "并发",
+     "replace": "观察连接与 DDL 连接之外的第三连接在 DDL 等待期间观察",
+     "kind": "候选"
+    }
+   ],
+   "observe": [
+    "Name_locked 是否出现 1（手册称 DROP/RENAME 等操作会使用名字锁）"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-master-status-open-tables.json",
+     "seq": [
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48
+     ],
+     "proves": "c2 持元数据锁时 c1 的 DROP TABLE 与 RENAME TABLE 都报 1205 超时，之后 c1 观察到的 Name_locked 仍为 0"
+    }
+   ],
+   "unknown": [
+    "本轮未能观察到 Name_locked=1；probe 步骤串行执行，无法在 DDL 等待期间由第三连接观察，结论留空"
+   ],
+   "branch_id": "15.7-SHOW-OPEN-TABLES#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "权限分支：无权限的表是否出现在输出中",
+   "subject": "非 root 账户",
+   "preconditions": [
+    "需要可切换账号的探针"
+   ],
+   "setup": [
+    "（本轮未执行）"
+   ],
+   "action": "SHOW OPEN TABLES FROM d",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "对 d.t 无任何权限的账户",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "仅对 d.t 有 SELECT 权限的账户",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "只对 d.t 有 SELECT 的 DEFINER 过程执行 SHOW OPEN TABLES FROM d（t 与 t2 都已打开）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "对任何表都无权限的 DEFINER 过程执行",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "手册称无权限的表不出现在输出中；确认是过滤行还是报错",
+    "只对 d.t 有 SELECT 权限：输出只包含 d.t 行（t2 虽已在表缓存中也不显示），In_use=0、Name_locked=0",
+    "对两张表都无权限：返回空结果集（0 行），errno=0，不报权限错误",
+    "手册“If you have no privileges for a table, it does not show up in the output”得到实测支持"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch5.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "仅 SELECT ON d.t 的账号只看到 d.t 行；无任何表权限的账号得到空结果集（不报错）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-OPEN-TABLES#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "与 performance_schema.table_handles、information_schema 的对照",
+   "subject": "同一批打开表的其它观测面",
+   "preconditions": [
+    "d.t 已被多个句柄打开"
+   ],
+   "setup": [
+    "同 In_use 分支"
+   ],
+   "action": "SELECT OBJECT_TYPE, OBJECT_SCHEMA, OBJECT_NAME, COUNT(*) FROM performance_schema.table_handles WHERE OBJECT_SCHEMA='d' GROUP BY 1,2,3",
+   "variations": [
+    {
+     "axis": "对照",
+     "replace": "SELECT * FROM information_schema.OPEN_TABLES",
+     "kind": "边界"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='information_schema' AND TABLE_NAME LIKE '%OPEN%'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "8.0.22 是否存在 information_schema.OPEN_TABLES（实测报 1109）",
+    "performance_schema.table_handles 的行数与 In_use 的关系（实测 3 行，含一行 OWNER_THREAD_ID 为 NULL）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-master-status-open-tables.json",
+     "seq": [
+      51,
+      52,
+      53
+     ],
+     "proves": "8.0.22 上 SELECT ... FROM information_schema.OPEN_TABLES 报 1109 Unknown table 'OPEN_TABLES'；@@table_open_cache=4000、@@table_open_cache_instances=16"
+    },
+    {
+     "run": "work/evidence/R5/show-open-tables-extra.json",
+     "seq": [
+      27,
+      28,
+      29
+     ],
+     "proves": "information_schema 中没有名字含 OPEN 的表；performance_schema.table_handles 中 d.t 有 3 行，其中两行带 OWNER_THREAD_ID（44、45），一行为 NULL"
+    }
+   ],
+   "unknown": [
+    "table_handles 行数与 SHOW OPEN TABLES 的 In_use 是否一一对应未做定量验证"
+   ],
+   "branch_id": "15.7-SHOW-OPEN-TABLES#B6",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "库限定",
+   "normal": [
+    "省略",
+    "FROM db",
+    "IN db"
+   ],
+   "boundary": [
+    "无打开表的库",
+    "不存在的库"
+   ],
+   "abnormal": [
+    "FROM db.tbl",
+    "多余裸标识符"
+   ],
+   "note": "不存在的库返回空结果集"
+  },
+  {
+   "axis": "过滤",
+   "normal": [
+    "LIKE 't%'",
+    "WHERE `Database`='d'",
+    "WHERE In_use>0"
+   ],
+   "boundary": [
+    "WHERE 1=0",
+    "WHERE Name_locked=1"
+   ],
+   "abnormal": [
+    "LIKE 与 WHERE 同现",
+    "未知列",
+    "保留字列名不加反引号"
+   ],
+   "note": "Database/Table 必须反引号"
+  },
+  {
+   "axis": "In_use 来源",
+   "normal": [
+    "LOCK TABLES READ",
+    "LOCK TABLES WRITE",
+    "HANDLER ... OPEN"
+   ],
+   "boundary": [
+    "被阻塞的锁请求",
+    "多个 HANDLER 句柄"
+   ],
+   "abnormal": [
+    "HANDLER 与 LOCK TABLES 共存（1192）",
+    "非法的 HANDLER ... CLOSE 写法"
+   ],
+   "note": "实测计数 1/2/3"
+  },
+  {
+   "axis": "表缓存状态",
+   "normal": [
+    "刚访问过",
+    "长期打开"
+   ],
+   "boundary": [
+    "FLUSH TABLES 之后",
+    "table_open_cache 较小"
+   ],
+   "abnormal": [
+    "FLUSH TABLES 在持有 HANDLER 句柄时超时（2013）"
+   ],
+   "note": "FLUSH TABLES 后表从输出消失"
+  }
+ ],
+ "combinable": [
+  "可与 LOCK TABLES / HANDLER / FLUSH TABLES 组合观察 In_use",
+  "可与 performance_schema.table_handles 对照",
+  "可与 SHOW TABLE STATUS 对照（同一批表的另一组元数据）"
+ ],
+ "exclusive": [
+  "只列非 TEMPORARY 表",
+  "LIKE 与 WHERE 互斥",
+  "没有 information_schema.OPEN_TABLES 可对照（8.0.22 实测 1109）"
+ ],
+ "version_limits": [
+  "8.0.22 实测输出 4 列 Database/Table/In_use/Name_locked，与滚动手册一致，未见 8.0.23+ 新增列",
+  "8.0.22 无 information_schema.OPEN_TABLES（实测 1109）",
+  "8.0.22 实测：SHOW OPEN TABLES 按调用者对表的权限过滤行（无权表不显示，全部无权时为空结果集、不报错）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R5/show-master-status-open-tables.json",
+   "work/evidence/R5/show-open-tables-extra.json",
+   "work/evidence/G2/g2-batch5.json"
+  ],
+  "notes": "已实测：列集合、库限定与空库/不存在库、LIKE 与 WHERE（含保留字反引号）、1054/1064、In_use 在 LOCK TABLES/HANDLER/阻塞请求下的 1/2/3、FLUSH TABLES 后消失、临时表不列出、information_schema.OPEN_TABLES 不存在。未实测：Name_locked=1（未能构造）、权限分支。手册与实测未发现分歧。 G5 新增：权限过滤（SELECT ON d.t 只看到 t；无权账号空结果集）。"
+ },
+ "omissions": [
+  "Name_locked=1 的构造",
+  "已实测（G5）：按表权限过滤行，无权限表不显示；全部无权返回空结果集",
+  "table_open_cache 很小导致表被淘汰时的输出变化",
+  "HANDLER ... CLOSE 完整语法边界",
+  "持有 HANDLER 句柄时 FLUSH TABLES d.t 触发客户端 2013 超时的成因（run O2 seq 31/33，属异常现象，未定性）"
+ ],
+ "next": [
+  "用可并发观察的探针（第三连接在 DDL 等待期间执行 SHOW OPEN TABLES）复现 Name_locked=1",
+  "若有可切换账号的探针，补权限过滤分支"
+ ],
+ "notes_for_integrator": "卡片原 check 写“比较筛选前后的键集合，区分空结果与 NULL”，实测该语句无 NULL 行且空结果集很常见（空库、不存在的库、WHERE 1=0），建议改为“区分空结果集与错误码”。另外 WHERE 的 Database/Table 列必须反引号这一点值得写进 limits。 G5 补充：权限分支已实测，按表权限过滤且不报错。",
+ "card": {
+  "form": "SHOW OPEN TABLES [FROM 库] [LIKE 模式 或 WHERE 条件]",
+  "aliases": "-",
+  "axes": "库限定=省略|FROM库|IN库|不存在的库|db.tbl；过滤=省略|LIKE|WHERE反引号列|WHERE In_use|LIKE加WHERE；In_use来源=无锁|LOCK TABLES|HANDLER OPEN|阻塞请求；缓存=刚访问|FLUSH TABLES后",
+  "variants": "在另一连接 LOCK TABLES 或 HANDLER OPEN 后重查 In_use；把 FROM 库换成省略与不存在的库；用 LIKE 与 WHERE（含反引号）分别过滤；FLUSH TABLES 前后比较行数",
+  "check": "记录 4 个输出列名、行数、In_use 与 Name_locked 取值、错误码（1054/1064）与空结果集",
+  "limits": "只列非临时表；无权限的表不出现；LIKE 与 WHERE 互斥；Database/Table 列需反引号；不支持 db.tbl；8.0.22 无 information_schema.OPEN_TABLES"
+ }
+}

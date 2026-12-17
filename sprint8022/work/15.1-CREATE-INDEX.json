@@ -1,0 +1,1525 @@
+{
+ "id": "15.1-CREATE-INDEX",
+ "name": "CREATE INDEX",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.1.15",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-index.html",
+   "topic": "语法骨架、键项（列/前缀/表达式/多值）、ASC/DESC 限制、UNIQUE/FULLTEXT/SPATIAL 各自条件、索引选项（KEY_BLOCK_SIZE、index_type、WITH PARSER、COMMENT、可见性、ENGINE_ATTRIBUTE）、ALGORITHM/LOCK、各引擎索引类型与前缀长度上限、CREATE INDEX 不能建主键、index_type 写在 ON 之前已弃用"
+  },
+  {
+   "section": "10.3.12",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/invisible-indexes.html",
+   "topic": "INVISIBLE/VISIBLE 语义、只作用于非主键索引、IS_VISIBLE 观察方式（该页不在 source/subpages.tsv，需补）"
+  },
+  {
+   "section": "15.1.20.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-table-secondary-indexes.html",
+   "topic": "生成列与二级索引的关系，表达式索引以隐藏虚拟生成列实现"
+  },
+  {
+   "section": "11.2.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/identifier-length.html",
+   "topic": "索引名上限 64 字符"
+  }
+ ],
+ "syntax": "CREATE [UNIQUE | FULLTEXT | SPATIAL] INDEX index_name [index_type] ON tbl_name (key_part,...) [index_option] [algorithm_option | lock_option] ...；key_part: {col_name [(length)] | (expr)} [ASC | DESC]；index_option: {KEY_BLOCK_SIZE [=] value | index_type | WITH PARSER parser_name | COMMENT 'string' | {VISIBLE | INVISIBLE} | ENGINE_ATTRIBUTE [=] 'string' | SECONDARY_ENGINE_ATTRIBUTE [=] 'string'}；index_type: USING {BTREE | HASH}；algorithm_option: ALGORITHM [=] {DEFAULT | INPLACE | COPY}；lock_option: LOCK [=] {DEFAULT | NONE | SHARED | EXCLUSIVE}",
+ "optional_items": [
+  {
+   "item": "UNIQUE | FULLTEXT | SPATIAL",
+   "meaning": "索引类别；省略为普通索引",
+   "range": "三选一或省略",
+   "version": "8.0.22",
+   "source": "15.1.15"
+  },
+  {
+   "item": "index_name",
+   "meaning": "索引名，表内唯一",
+   "range": "最长 64 字符",
+   "version": "8.0.22",
+   "source": "15.1.15"
+  },
+  {
+   "item": "[index_type]（ON 之前）",
+   "meaning": "USING BTREE|HASH；写在 ON 之前已弃用，两个位置都给时以靠后的为准",
+   "range": "可选",
+   "version": "8.0.22（位置已弃用）",
+   "source": "15.1.15"
+  },
+  {
+   "item": "key_part: col_name [(length)]",
+   "meaning": "列键项；字符串列可给前缀长度，BLOB/TEXT 必须给前缀",
+   "range": "前缀按字符（非二进制串）或字节（二进制串）计",
+   "version": "8.0.22",
+   "source": "15.1.15"
+  },
+  {
+   "item": "key_part: (expr)",
+   "meaning": "函数式键项，8.0.13 起支持；表达式必须加括号，且不能只写列名",
+   "range": "受生成列限制（禁用子查询、变量、存储函数、可加载函数）",
+   "version": "8.0.13 引入，8.0.22 可用",
+   "source": "15.1.15"
+  },
+  {
+   "item": "CAST(json_expr AS type ARRAY)",
+   "meaning": "多值索引键项，8.0.17 起 InnoDB 支持；一个索引只能有一个多值键项",
+   "range": "仅 JSON 表达式",
+   "version": "8.0.17 引入，8.0.22 可用",
+   "source": "15.1.15"
+  },
+  {
+   "item": "ASC | DESC",
+   "meaning": "键项排序方向，默认 ASC；HASH、多值索引、SPATIAL 索引不允许",
+   "range": "每个键项可选",
+   "version": "8.0.22（SPATIAL 自 8.0.12 起不允许）",
+   "source": "15.1.15"
+  },
+  {
+   "item": "KEY_BLOCK_SIZE [=] value",
+   "meaning": "索引键块大小提示；MyISAM 支持，InnoDB 在索引级不支持",
+   "range": "字节数",
+   "version": "8.0.22",
+   "source": "15.1.15"
+  },
+  {
+   "item": "index_type（键项之后）",
+   "meaning": "USING BTREE|HASH；引擎不支持时改用可用类型并给提示",
+   "range": "InnoDB/MyISAM 仅 BTREE，MEMORY/NDB 支持 HASH",
+   "version": "8.0.22",
+   "source": "15.1.15"
+  },
+  {
+   "item": "WITH PARSER parser_name",
+   "meaning": "全文解析器插件；只能用于 FULLTEXT 索引",
+   "range": "InnoDB/MyISAM 支持解析器插件",
+   "version": "8.0.22",
+   "source": "15.1.15"
+  },
+  {
+   "item": "COMMENT 'string'",
+   "meaning": "索引注释；也可写 MERGE_THRESHOLD=n",
+   "range": "最长 1024 字符",
+   "version": "8.0.22",
+   "source": "15.1.15"
+  },
+  {
+   "item": "VISIBLE | INVISIBLE",
+   "meaning": "索引可见性，默认 VISIBLE；不可见索引不被优化器使用，不适用于主键",
+   "range": "二选一",
+   "version": "8.0.22",
+   "source": "15.1.15"
+  },
+  {
+   "item": "ENGINE_ATTRIBUTE / SECONDARY_ENGINE_ATTRIBUTE",
+   "meaning": "主/次存储引擎属性，必须是合法 JSON 或空串；保留供将来使用",
+   "range": "字符串字面量",
+   "version": "8.0.21 引入，8.0.22 可用",
+   "source": "15.1.15"
+  },
+  {
+   "item": "ALGORITHM [=] {DEFAULT|INPLACE|COPY}",
+   "meaning": "建索引的表复制方式",
+   "range": "四选一",
+   "version": "8.0.22",
+   "source": "15.1.15"
+  },
+  {
+   "item": "LOCK [=] {DEFAULT|NONE|SHARED|EXCLUSIVE}",
+   "meaning": "建索引期间的并发级别",
+   "range": "四选一",
+   "version": "8.0.22",
+   "source": "15.1.15"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE INDEX i ON t(col)（最小形式）",
+   "subject": "表 d.t 上的索引 i_a",
+   "preconditions": [
+    "InnoDB 表",
+    "记录 @@sql_mode 与 @@innodb_stats_persistent",
+    "表内已有 1 行数据"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT, aa INT, b VARCHAR(20), bb VARCHAR(20), c TEXT, j JSON, g GEOMETRY NOT NULL) ENGINE=InnoDB",
+    "INSERT 1 行数据"
+   ],
+   "action": "CREATE INDEX i_a ON t(a)",
+   "variations": [
+    {
+     "axis": "类别",
+     "replace": "CREATE UNIQUE INDEX i_b ON t(b)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "键项",
+     "replace": "CREATE INDEX i_d ON t(a DESC, b ASC)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称",
+     "replace": "重名 CREATE INDEX i_a ON t(a)",
+     "kind": "负例（1061）"
+    }
+   ],
+   "observe": [
+    "information_schema.STATISTICS 的 INDEX_NAME / NON_UNIQUE / SEQ_IN_INDEX / COLUMN_NAME / SUB_PART / INDEX_TYPE / IS_VISIBLE / INDEX_COMMENT / COLLATION",
+    "SHOW CREATE TABLE 的索引行",
+    "重名时的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-index.json",
+     "seq": [
+      8,
+      9,
+      10,
+      85,
+      86,
+      83
+     ],
+     "proves": "最小形式建出 BTREE 非唯一索引并在 STATISTICS 与 SHOW CREATE TABLE 中一致；DESC/ASC 键项在 STATISTICS.COLLATION 中分别记为 D/A；同名索引报 1061"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-CREATE-INDEX#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-index.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/B/create-index.json",
+      "seq": 83
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-index.json",
+      "seq": 83
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CREATE INDEX i ON t(col)（最小形式）；动作：CREATE INDEX i_a ON t(a)"
+    ]
+   }
+  },
+  {
+   "form": "CREATE UNIQUE INDEX / CREATE FULLTEXT INDEX / CREATE SPATIAL INDEX（含各自依赖条件）",
+   "subject": "t 上的 i_b（UNIQUE）、i_ft/i_ft2/i_ft4（FULLTEXT）、i_sp/i_g（SPATIAL）",
+   "preconditions": [
+    "同 B1",
+    "FULLTEXT 仅 InnoDB/MyISAM 且列须为 CHAR/VARCHAR/TEXT",
+    "SPATIAL 列须 NOT NULL 且只能单列"
+   ],
+   "setup": [
+    "同 B1",
+    "CREATE TABLE t2(g GEOMETRY) ENGINE=InnoDB（可空几何列）",
+    "CREATE TABLE t3(g GEOMETRY NOT NULL SRID 4326) ENGINE=InnoDB"
+   ],
+   "action": "CREATE UNIQUE INDEX i_b ON t(b)",
+   "variations": [
+    {
+     "axis": "类别",
+     "replace": "CREATE FULLTEXT INDEX i_ft ON t(b)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类别",
+     "replace": "CREATE SPATIAL INDEX i_sp ON t(g)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类别",
+     "replace": "CREATE INDEX i_g ON t(g)（普通索引写在空间列上）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "依赖",
+     "replace": "在可空几何列上建 SPATIAL 索引",
+     "kind": "负例（1252）"
+    },
+    {
+     "axis": "依赖",
+     "replace": "在 INT 列上建 FULLTEXT / SPATIAL 索引",
+     "kind": "负例（1283 / 1687）"
+    },
+    {
+     "axis": "依赖",
+     "replace": "SPATIAL 索引给两个键项",
+     "kind": "负例（1070）"
+    }
+   ],
+   "observe": [
+    "UNIQUE 是否拒绝重复值、是否允许多个 NULL",
+    "FULLTEXT 的 INDEX_TYPE 与 SUB_PART（给前缀是否被忽略）",
+    "SPATIAL 的 INDEX_TYPE 与是否产生 3674 提示",
+    "普通索引写在空间列上是否被隐式当作 SPATIAL",
+    "各依赖条件违反时的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-index.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14,
+      41,
+      42,
+      43,
+      44,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53
+     ],
+     "proves": "UNIQUE 拒绝重复值（1062）但允许两个 NULL；FULLTEXT 记 FULLTEXT 且给前缀时 SUB_PART 为 NULL（被忽略），在 INT 列上 1283；SPATIAL 记 SPATIAL，可空列 1252、INT 列 1687、双键项 1070；普通索引写在空间列上也被建成 SPATIAL"
+    }
+   ],
+   "unknown": [
+    "FULLTEXT 的 ngram 解析器在本轮只验证了能创建，未验证分词结果",
+    "SPATIAL 索引在有 SRID 属性的列上是否消除 3674 提示已在 spatial-srid-index 观察到，但未做查询计划对比"
+   ],
+   "branch_id": "15.1-CREATE-INDEX#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "UNIQUE 索引 i_b 拒绝重复值（INSERT 报 1062）并允许多个 NULL（SELECT COUNT(*) FROM t WHERE b IS NULL 读回 2）"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-index.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/B/create-index.json",
+      "seq": 12
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-index.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/B/create-index.json",
+      "seq": 14
+     }
+    ],
+    "basis": "B/create-index.json#11 创建目标 UNIQUE INDEX i_b ON t(b)；#12 插入重复 b 显式 expect_errno=1062；#14 读同一目标表 t 的 b IS NULL 行数显式 [[2]]。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "键项变体：前缀索引、函数式键项、多值索引",
+   "subject": "t 上的 i_b4 / i_bu4 / i_bb4 / i_aa4 / i_c8 / i_f / i_j2 / i_mv",
+   "preconditions": [
+    "同 B1",
+    "表达式索引受生成列限制",
+    "多值索引仅 InnoDB 且键项必须是 JSON 表达式"
+   ],
+   "setup": [
+    "同 B1",
+    "已有两行 bb 前 4 字符相同的行"
+   ],
+   "action": "CREATE INDEX i_b4 ON t(b(4))",
+   "variations": [
+    {
+     "axis": "前缀",
+     "replace": "CREATE UNIQUE INDEX i_bu4 ON t(b(4)) 与在已有重复前缀数据上建 UNIQUE 前缀索引",
+     "kind": "单因素 + 负例"
+    },
+    {
+     "axis": "前缀",
+     "replace": "TEXT 列不给前缀 / 给前缀",
+     "kind": "负例（1170）与单因素"
+    },
+    {
+     "axis": "前缀",
+     "replace": "在 INT 列上写 a(4)",
+     "kind": "边界（前缀被忽略）"
+    },
+    {
+     "axis": "表达式",
+     "replace": "CREATE INDEX i_f ON t((a+1))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表达式",
+     "replace": "不加括号 / 只写列名 / JSON 表达式不 CAST",
+     "kind": "负例（1064 / 3762 / 3757）"
+    },
+    {
+     "axis": "多值",
+     "replace": "CREATE INDEX i_mv ON t((CAST(j->'$.zip' AS UNSIGNED ARRAY)))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多值",
+     "replace": "多值键项加 ASC",
+     "kind": "负例（1221）"
+    }
+   ],
+   "observe": [
+    "STATISTICS.SUB_PART 是否记录前缀长度",
+    "UNIQUE 前缀索引是否按前缀长度判重",
+    "表达式索引在 STATISTICS.EXPRESSION 中的文本与 SHOW CREATE TABLE 的双括号写法",
+    "表达式索引是否被 EXPLAIN 使用",
+    "多值索引是否被 MEMBER OF 查询使用",
+    "information_schema.COLUMNS 是否出现隐藏生成列"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-index.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      29,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      30
+     ],
+     "proves": "前缀长度落 SUB_PART；UNIQUE 前缀按前缀判重（1062），已有重复前缀时建 UNIQUE 前缀索引失败且无残留；TEXT 无前缀 1170；INT 列前缀被忽略；表达式索引记在 STATISTICS.EXPRESSION 并被 EXPLAIN 使用；不加括号 1064、只写列名 3762、JSON 不 CAST 3757；多值索引被 MEMBER OF 使用，加 ASC 报 1221；information_schema.COLUMNS 未出现隐藏生成列"
+    },
+    {
+     "run": "work/evidence/R2/readback/index.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "R2 读回复测：前缀索引 SUB_PART、唯一前缀冲突、表达式/多值索引"
+    }
+   ],
+   "unknown": [
+    "隐藏列的可见性已由 B2 验证（SHOW EXTENDED COLUMNS 与 information_schema.COLUMNS 均不可见）",
+    "查询计划/覆盖索引未做 EXPLAIN 对照"
+   ],
+   "branch_id": "15.1-CREATE-INDEX#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CREATE INDEX i_b4 ON t(b(4)) 后 STATISTICS.SUB_PART=4",
+     "UNIQUE 前缀索引 i_bu4 按前缀判重，重复前缀插入报 1062；已有重复前缀时建 i_bbu4 报 1062 且 STATISTICS 无残留",
+     "表达式索引 i_f 在 STATISTICS.EXPRESSION 记 (`a` + 1)",
+     "JSON 箭头不加 CAST 报 3757；多值索引可建，加 ASC 报 1221"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/readback/index.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R2/readback/index.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/readback/index.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/readback/index.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R2/readback/index.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/readback/index.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/readback/index.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/B/create-index.json",
+      "seq": 22
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/readback/index.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/readback/index.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/readback/index.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/readback/index.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/readback/index.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/readback/index.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/readback/index.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/readback/index.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/B/create-index.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/B/create-index.json",
+      "seq": 23
+     }
+    ],
+    "basis": "R2/readback/index.json#4 创建目标 i_b4，#5 读 STATISTICS 显式 SUB_PART=4；#6/#7/#8 证明唯一前缀按前缀判重（插入冲突 1062）；#9/#10 读表达式索引 EXPRESSION；#11/#13 显式 3757/1221，#12 多值索引 expect_errno=0。旧 B/create-index.json#22 显式 1062、#23 读 i_bbu4 计数显式 [[0]]，证明失败建索引无残留；均针对目标表 t 的前缀索引。旧 #17 只是无显式预期的观察，不单独作判据。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "索引选项：KEY_BLOCK_SIZE / USING / WITH PARSER / COMMENT / 可见性 / ENGINE_ATTRIBUTE",
+   "subject": "t 上的 i_kb / i_bt / i_h / i_pre / i_both / i_ft4 / i_cmt / i_cmt2 / i_c1024 / i_inv / i_vis / i_ea / i_ea2",
+   "preconditions": [
+    "同 B1",
+    "KEY_BLOCK_SIZE 索引级仅 MyISAM 支持",
+    "WITH PARSER 仅 FULLTEXT"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE INDEX i_h ON t(aa) USING HASH",
+   "variations": [
+    {
+     "axis": "方法",
+     "replace": "USING BTREE（键项之后）与 USING BTREE（ON 之前，弃用位置）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "方法",
+     "replace": "两个位置都给（USING HASH ON t(aa) USING BTREE）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "块大小",
+     "replace": "KEY_BLOCK_SIZE=8（InnoDB 索引级）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "解析器",
+     "replace": "FULLTEXT ... WITH PARSER ngram 与普通索引加 WITH PARSER",
+     "kind": "单因素 + 负例（1064）"
+    },
+    {
+     "axis": "注释",
+     "replace": "COMMENT 'MERGE_THRESHOLD=40' / 普通注释 / 1024 与 1025 字符注释",
+     "kind": "单因素 + 边界（1025 报 1688）"
+    },
+    {
+     "axis": "可见性",
+     "replace": "INVISIBLE 与 VISIBLE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎属性",
+     "replace": "ENGINE_ATTRIBUTE='{\"key\":\"value\"}' 与非法 JSON",
+     "kind": "负例（3981 / 3980）"
+    }
+   ],
+   "observe": [
+    "USING HASH 在 InnoDB 上是否降级为 BTREE 并给提示",
+    "两个位置都给时最终采用哪个",
+    "KEY_BLOCK_SIZE 是否出现在 SHOW CREATE TABLE",
+    "COMMENT 文本落在 STATISTICS.INDEX_COMMENT 还是被当作 MERGE_THRESHOLD",
+    "INVISIBLE 是否让 EXPLAIN 改用其他索引",
+    "ENGINE_ATTRIBUTE 在 InnoDB 上的报错"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-index.json",
+     "seq": [
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      45,
+      46,
+      70,
+      71,
+      72,
+      73,
+      75,
+      74,
+      58,
+      59,
+      60,
+      61,
+      76,
+      77
+     ],
+     "proves": "InnoDB 上 USING HASH 降级为 BTREE 并给 3502 提示；ON 之前的 USING 仍被接受，两个位置都给时最终为 BTREE；InnoDB 索引级 KEY_BLOCK_SIZE 被接受但不出现在 SHOW CREATE TABLE；普通索引加 WITH PARSER 报 1064；COMMENT 文本落 INDEX_COMMENT（COMMENT 列为空），1025 字符报 1688；INVISIBLE 索引 IS_VISIBLE=NO 且未被 EXPLAIN 选中；ENGINE_ATTRIBUTE 在 InnoDB 报 3981、非法 JSON 报 3980"
+    },
+    {
+     "run": "work/evidence/R2/ddl/create-index.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "R2 隔离实例最小复测：USING HASH 降级 BTREE（STATISTICS 期望行）；USING 位置与双写；KEY_BLOCK_SIZE 接受；WITH PARSER 1064；COMMENT 落 INDEX_COMMENT 与 1024/1025 边界；INVISIBLE；ENGINE_ATTRIBUTE 3981/3980。"
+    }
+   ],
+   "unknown": [
+    "ON 之前的 index_type 手册标为弃用，本轮未观察到弃用警告（该轮同时有重复索引警告 1831，可能遮蔽）",
+    "MERGE_THRESHOLD 的实际页合并行为未验证"
+   ],
+   "branch_id": "15.1-CREATE-INDEX#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "InnoDB 上 CREATE INDEX ... USING HASH 成功但 information_schema.STATISTICS.INDEX_TYPE=BTREE（期望行匹配）",
+     "ON 之前的 USING BTREE 被接受；两处都写 USING 时最终为 BTREE（期望行匹配）",
+     "InnoDB 索引级 KEY_BLOCK_SIZE=8 被接受（expect_errno=0）",
+     "普通索引加 WITH PARSER 报 1064",
+     "COMMENT 文本落 STATISTICS.INDEX_COMMENT（期望行匹配）；1024 字符可建，1025 字符报 1688",
+     "INVISIBLE 索引在 STATISTICS 中 IS_VISIBLE=NO（期望行匹配）",
+     "ENGINE_ATTRIBUTE 在 InnoDB 上报 3981，非法 JSON 报 3980"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 5
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 21
+     }
+    ],
+    "basis": "R2 新运行 create-index 第 5 步即目标语句（USING HASH），显式 expect_errno=0；第 6/9/13/15/19 步以显式期望行断言降级、双写、COMMENT 与可见性；11/17/20/21 以显式 errno 断言错误码与边界。",
+    "reviewed": "r2-highfreq-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "ALGORITHM / LOCK 并发选项",
+   "subject": "t 上的 i_al / i_al2 / i_lk 与非法取值",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE INDEX i_al ON t(aa) ALGORITHM=INPLACE",
+   "variations": [
+    {
+     "axis": "算法",
+     "replace": "ALGORITHM=COPY",
+     "kind": "单因素"
+    },
+    {
+     "axis": "锁",
+     "replace": "LOCK=NONE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "算法",
+     "replace": "ALGORITHM=FAST（非法）",
+     "kind": "负例（1800）"
+    },
+    {
+     "axis": "锁",
+     "replace": "LOCK=READ（非法）",
+     "kind": "负例（1064）"
+    }
+   ],
+   "observe": [
+    "索引是否建成",
+    "非法取值的 errno",
+    "是否与 ALTER TABLE 的同名选项语义一致（未在本轮交叉验证）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-index.json",
+     "seq": [
+      78,
+      79,
+      80,
+      81,
+      82
+     ],
+     "proves": "ALGORITHM=INPLACE/COPY 与 LOCK=NONE 均建成索引；ALGORITHM=FAST 报 1800，LOCK=READ 报 1064"
+    },
+    {
+     "run": "work/evidence/R2/ddl/create-index.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "R2 隔离实例最小复测：ALGORITHM=INPLACE/COPY 与 LOCK=NONE 均建成索引（STATISTICS 期望行）；ALGORITHM=FAST 报 1800，LOCK=READ 报 1064。"
+    }
+   ],
+   "unknown": [
+    "ALGORITHM/LOCK 与并发会话的交互（第二个连接读写）未测",
+    "多值索引在线创建不支持（手册称使用 ALGORITHM=COPY）未验证"
+   ],
+   "branch_id": "15.1-CREATE-INDEX#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CREATE INDEX i_al ... ALGORITHM=INPLACE 创建成功（expect_errno=0）",
+     "ALGORITHM=COPY 与 LOCK=NONE 均建成索引，STATISTICS.INDEX_TYPE=BTREE（期望行匹配）",
+     "ALGORITHM=FAST 报 1800",
+     "LOCK=READ 报 1064"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 22
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 27
+     }
+    ],
+    "basis": "R2 新运行 create-index 第 22 步即目标语句，显式 expect_errno=0；23/24 显式 0，25 显式期望行证明索引建成，26/27 显式 errno 1800/1064。",
+    "reviewed": "r2-highfreq-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "MyISAM 对照：前缀上限、HASH、KEY_BLOCK_SIZE、FULLTEXT",
+   "subject": "表 d.m（MyISAM）",
+   "preconditions": [
+    "MyISAM 表，b 为 VARCHAR(2000) utf8mb4"
+   ],
+   "setup": [
+    "CREATE TABLE m(id INT PRIMARY KEY, a INT, b VARCHAR(2000)) ENGINE=MyISAM"
+   ],
+   "action": "CREATE INDEX m_p ON m(b(250))",
+   "variations": [
+    {
+     "axis": "前缀",
+     "replace": "m(b(251))",
+     "kind": "边界（1071，max key length 1000 bytes）"
+    },
+    {
+     "axis": "方法",
+     "replace": "USING HASH",
+     "kind": "单因素"
+    },
+    {
+     "axis": "块大小",
+     "replace": "KEY_BLOCK_SIZE=1024",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类别",
+     "replace": "CREATE FULLTEXT INDEX m_ft ON m(b)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "前缀按字节计的上限（utf8mb4 下 250 字符=1000 字节可建、251 报 1071）",
+    "USING HASH 是否降级",
+    "KEY_BLOCK_SIZE 是否落 SHOW CREATE TABLE",
+    "STATISTICS 的 INDEX_TYPE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-index.json",
+     "seq": [
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93
+     ],
+     "proves": "MyISAM 上 b(250) 可建而 b(251) 报 1071（上限 1000 字节，前缀按字符书写）；USING HASH 降级为 BTREE 并给 3502；KEY_BLOCK_SIZE=1024 出现在 SHOW CREATE TABLE；FULLTEXT 建成"
+    },
+    {
+     "run": "work/evidence/R2/ddl/create-index.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34
+     ],
+     "proves": "R2 隔离实例最小复测：MyISAM b(250) 前缀索引可建、b(251) 报 1071；USING HASH 降级 BTREE；KEY_BLOCK_SIZE=1024 出现在 SHOW CREATE TABLE；FULLTEXT 建成；STATISTICS 与 SHOW CREATE 均为显式期望行。"
+    }
+   ],
+   "unknown": [
+    "InnoDB DYNAMIC 3072 字节前缀上限已由 B2 验证（768 成功、769 报 1071）；NDB/MEMORY 的 HASH 行为未测"
+   ],
+   "branch_id": "15.1-CREATE-INDEX#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "MyISAM 上 CREATE INDEX m_p ON m(b(250)) 成功（expect_errno=0），b(251) 报 1071",
+     "MyISAM USING HASH 降级为 BTREE（STATISTICS 期望行）",
+     "KEY_BLOCK_SIZE=1024 出现在 SHOW CREATE TABLE（期望行匹配）",
+     "FULLTEXT 索引建成且 STATISTICS.INDEX_TYPE=FULLTEXT（期望行匹配）",
+     "m 表索引集合与 SHOW CREATE TABLE 输出匹配显式期望行"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 30
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 28
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 29
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 30
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 31
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 32
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 33
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-index.json",
+      "seq": 34
+     }
+    ],
+    "basis": "R2 新运行 create-index 第 30 步即目标语句，显式 expect_errno=0；31 显式 1071 证明前缀上限，33/34 显式期望行证明 STATISTICS 与 SHOW CREATE TABLE，28/29/32 显式 0。",
+    "reviewed": "r2-highfreq-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "CREATE INDEX 不能创建主键；空间列 SRID 属性与索引可用性",
+   "subject": "t3.g（SRID 4326）与主键",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "CREATE TABLE t3(g GEOMETRY NOT NULL SRID 4326) ENGINE=InnoDB"
+   ],
+   "action": "CREATE INDEX PRIMARY ON t(a)",
+   "variations": [
+    {
+     "axis": "类别",
+     "replace": "CREATE INDEX i_sp5 ON t3(g)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "数据",
+     "replace": "向 t3 插入 SRID 不匹配的几何值",
+     "kind": "负例（3643）"
+    }
+   ],
+   "observe": [
+    "CREATE INDEX PRIMARY 是否为语法错误",
+    "带 SRID 属性的列上建空间索引是否还产生 3674 提示",
+    "SRID 不匹配写入的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-index.json",
+     "seq": [
+      84,
+      54,
+      55,
+      56,
+      57
+     ],
+     "proves": "CREATE INDEX PRIMARY 报 1064（主键只能用 ALTER TABLE）；带 SRID 4326 的列上建空间索引未再出现 3674 提示；写入 SRID 不匹配的值报 3643"
+    }
+   ],
+   "unknown": [
+    "SRID 属性对查询计划的实际影响未做 EXPLAIN 对比"
+   ],
+   "branch_id": "15.1-CREATE-INDEX#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-index.json",
+      "seq": 84
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-index.json",
+      "seq": 84
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CREATE INDEX 不能创建主键；空间列 SRID 属性与索引可用性；动作：CREATE INDEX PRIMARY ON t(a)"
+    ]
+   }
+  },
+  {
+   "form": "索引名长度/重复与 InnoDB DYNAMIC 前缀上限",
+   "subject": "表 t_idx 上的索引名与 b(768)/b(769)",
+   "preconditions": [
+    "InnoDB",
+    "ROW_FORMAT=DYNAMIC",
+    "b VARCHAR(3000) utf8mb4",
+    "记录 @@innodb_default_row_format"
+   ],
+   "setup": [
+    "CREATE TABLE t_idx(a INT, b VARCHAR(3000), c JSON, d VARCHAR(10)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC"
+   ],
+   "action": "CREATE INDEX i_b768 ON t_idx(b(768))",
+   "variations": [
+    {
+     "axis": "前缀长度",
+     "replace": "CREATE INDEX i_b769 ON t_idx(b(769))",
+     "kind": "负例（1071）"
+    },
+    {
+     "axis": "索引名",
+     "replace": "64 字符索引名与 65 字符索引名",
+     "kind": "边界（65 报 1059）"
+    },
+    {
+     "axis": "存在性",
+     "replace": "重复 64 字符索引名",
+     "kind": "负例（1061）"
+    }
+   ],
+   "observe": [
+    "创建是否成功",
+    "errno 与消息中的最大键长",
+    "information_schema.STATISTICS 中的索引记录"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/core-ddl.json",
+     "seq": [
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "utf8mb4 VARCHAR(3000) InnoDB DYNAMIC 上前缀 768 字符（3072 字节）创建成功，769 字符报 1071 max key length 3072；64 字符索引名创建成功并可在 STATISTICS 查询到，65 字符报 1059，重名报 1061"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+     "seq": [
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：utf8mb4 VARCHAR(3000) InnoDB DYNAMIC 上前缀 768 字符（3072 字节）创建成功，769 字符报 1071 max key length 3072；64 字符索引名创建成功并可在 STATISTICS 查询到，65 字符报 1059，重名报 1061"
+    }
+   ],
+   "unknown": [
+    "ROW_FORMAT=COMPACT/REDUNDANT 的 767 字节上限未测",
+    "NDB 的前缀上限未测"
+   ],
+   "branch_id": "15.1-CREATE-INDEX#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B2/core-ddl.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 23
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 23
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "索引名长度/重复与 InnoDB DYNAMIC 前缀上限；动作：CREATE INDEX i_b768 ON t_idx(b(768))"
+    ]
+   }
+  },
+  {
+   "form": "函数式索引隐藏生成列的可见性（SHOW EXTENDED COLUMNS）",
+   "subject": "表 t_idx 的函数式索引 ((a+1))",
+   "preconditions": [
+    "InnoDB",
+    "8.0.22 的 SHOW EXTENDED COLUMNS 支持"
+   ],
+   "setup": [
+    "CREATE TABLE t_idx(a INT, b VARCHAR(3000), c JSON, d VARCHAR(10)) ENGINE=InnoDB"
+   ],
+   "action": "SHOW EXTENDED COLUMNS FROM t_idx",
+   "variations": [
+    {
+     "axis": "观察方式",
+     "replace": "查询 information_schema.COLUMNS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "索引表达式",
+     "replace": "建普通列表达式索引与 JSON 多值索引分别观察",
+     "kind": "对照候选"
+    }
+   ],
+   "observe": [
+    "SHOW EXTENDED COLUMNS 是否列出隐藏生成列",
+    "information_schema.COLUMNS 的行数与 EXTRA/GENERATION_EXPRESSION"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/core-ddl.json",
+     "seq": [
+      25,
+      26,
+      27
+     ],
+     "proves": "CREATE INDEX i_func ON t_idx((a+1)) 成功后，SHOW EXTENDED COLUMNS 与 information_schema.COLUMNS 都只返回 a,b,c,d 四列，未显示函数式索引的隐藏生成列"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+     "seq": [
+      25,
+      26,
+      27
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：CREATE INDEX i_func ON t_idx((a+1)) 成功后，SHOW EXTENDED COLUMNS 与 information_schema.COLUMNS 都只返回 a,b,c,d 四列，未显示函数式索引的隐藏生成列"
+    }
+   ],
+   "unknown": [
+    "EXPLAIN 显示该索引被使用的方式未在本分支观察",
+    "多值索引隐藏列的可见性未测"
+   ],
+   "branch_id": "15.1-CREATE-INDEX#B9",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B2/core-ddl.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 26
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-core-ddl.json",
+      "seq": 26
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "函数式索引隐藏生成列的可见性（SHOW EXTENDED COLUMNS）；动作：SHOW EXTENDED COLUMNS FROM t_idx"
+    ]
+   }
+  },
+  {
+   "form": "CREATE INDEX IF NOT EXISTS / 重名 / 缺失列或表 / 65 字符索引名",
+   "subject": "表 d.t 的索引集合与索引名",
+   "preconditions": [
+    "InnoDB 表",
+    "记录 STATISTICS"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(a INT, b INT) ENGINE=InnoDB"
+   ],
+   "action": "CREATE INDEX IF NOT EXISTS i_a ON t(a)",
+   "variations": [
+    {
+     "axis": "不支持的选项",
+     "replace": "CREATE INDEX IF NOT EXISTS",
+     "kind": "非法候选（1064）"
+    },
+    {
+     "axis": "重名",
+     "replace": "同名索引在不同列上再建 / 同名同列再建",
+     "kind": "负例（1061）"
+    },
+    {
+     "axis": "重复列",
+     "replace": "同列不同名再建索引",
+     "kind": "单因素（允许）"
+    },
+    {
+     "axis": "缺失对象",
+     "replace": "列不存在 / 表不存在",
+     "kind": "负例（1072 / 1146）"
+    },
+    {
+     "axis": "名称长度",
+     "replace": "65 字符索引名",
+     "kind": "负例（1059）"
+    }
+   ],
+   "observe": [
+    "STATISTICS 的索引行数与索引名",
+    "不存在列 1072、表 1146、重名 1061、名称 1059",
+    "重复索引的告警与最终索引数"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-ddl/create-index-new.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "R1 显式断言：IF NOT EXISTS 报 1064；同名索引 1061；同列不同名成功；缺失列 1072、缺失表 1146、65 字符名 1059；最终 STATISTICS 3 行"
+    }
+   ],
+   "unknown": [
+    "重复索引的提示文本与未来版本禁止策略未在本分支断言"
+   ],
+   "citation": "behavior",
+   "branch_id": "15.1-CREATE-INDEX#B10",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/create-index-new.json",
+      "seq": 4
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/create-index-new.json",
+      "seq": 4
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CREATE INDEX IF NOT EXISTS / 重名 / 缺失列或表 / 65 字符索引名；动作：CREATE INDEX IF NOT EXISTS i_a ON t(a)"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "类别",
+   "normal": [
+    "普通",
+    "UNIQUE",
+    "FULLTEXT",
+    "SPATIAL"
+   ],
+   "boundary": [
+    "普通索引写在空间列上（隐式 SPATIAL）"
+   ],
+   "abnormal": [
+    "SPATIAL 用于非几何列（1687）",
+    "FULLTEXT 用于非字符列（1283）",
+    "CREATE INDEX PRIMARY（1064）"
+   ],
+   "note": "类别决定依赖条件"
+  },
+  {
+   "axis": "键项",
+   "normal": [
+    "单列",
+    "复合",
+    "前缀",
+    "表达式",
+    "多值"
+   ],
+   "boundary": [
+    "表达式只写列名（3762）",
+    "INT 列前缀被忽略"
+   ],
+   "abnormal": [
+    "不加括号的表达式（1064）",
+    "TEXT 无前缀（1170）",
+    "键项列不存在（1072）"
+   ],
+   "note": "表达式必须加括号且不能只写列名"
+  },
+  {
+   "axis": "前缀长度",
+   "normal": [
+    "b(4)",
+    "c(8)"
+   ],
+   "boundary": [
+    "MyISAM 250 字符=1000 字节",
+    "InnoDB DYNAMIC 3072 字节（utf8mb4 前缀 768 字符成功、769 报 1071）"
+   ],
+   "abnormal": [
+    "MyISAM 251 字符（1071）",
+    "超过列类型长度（严格模式报错/非严格截断，手册描述未实测）"
+   ],
+   "note": "非二进制串按字符、二进制串按字节"
+  },
+  {
+   "axis": "排序",
+   "normal": [
+    "省略",
+    "ASC",
+    "DESC"
+   ],
+   "boundary": [
+    "复合键混合方向"
+   ],
+   "abnormal": [
+    "HASH 索引带方向",
+    "多值索引带方向（1221）",
+    "SPATIAL 索引带方向（8.0.12 起不允许）"
+   ],
+   "note": "STATISTICS.COLLATION 记 A/D"
+  },
+  {
+   "axis": "可见性",
+   "normal": [
+    "省略",
+    "VISIBLE"
+   ],
+   "boundary": [
+    "INVISIBLE"
+   ],
+   "abnormal": [
+    "主键不可设不可见"
+   ],
+   "note": "IS_VISIBLE 观察；不可见索引不被优化器使用"
+  },
+  {
+   "axis": "方法",
+   "normal": [
+    "省略",
+    "USING BTREE"
+   ],
+   "boundary": [
+    "ON 之前的弃用位置",
+    "两个位置都给"
+   ],
+   "abnormal": [
+    "InnoDB/MyISAM 上 USING HASH（降级 + 3502 提示）"
+   ],
+   "note": "MEMORY/NDB 才真正支持 HASH"
+  },
+  {
+   "axis": "索引选项",
+   "normal": [
+    "COMMENT",
+    "WITH PARSER（FULLTEXT）"
+   ],
+   "boundary": [
+    "COMMENT 1024 字符"
+   ],
+   "abnormal": [
+    "COMMENT 1025 字符（1688）",
+    "普通索引加 WITH PARSER（1064）",
+    "InnoDB 索引级 KEY_BLOCK_SIZE（被忽略）",
+    "ENGINE_ATTRIBUTE（3981/3980）"
+   ],
+   "note": "COMMENT 写在 STATISTICS.INDEX_COMMENT"
+  },
+  {
+   "axis": "并发选项",
+   "normal": [
+    "省略",
+    "ALGORITHM=INPLACE",
+    "ALGORITHM=COPY",
+    "LOCK=NONE"
+   ],
+   "boundary": [
+    "DEFAULT"
+   ],
+   "abnormal": [
+    "ALGORITHM=FAST（1800）",
+    "LOCK=READ（1064）"
+   ],
+   "note": "与 ALTER TABLE 同义"
+  },
+  {
+   "axis": "存储引擎",
+   "normal": [
+    "InnoDB",
+    "MyISAM"
+   ],
+   "boundary": [
+    "MEMORY（文档）",
+    "NDB（文档）"
+   ],
+   "abnormal": [
+    "不支持空间索引的引擎（手册称报错）"
+   ],
+   "note": "决定前缀上限、HASH、KEY_BLOCK_SIZE、SPATIAL 可用性"
+  },
+  {
+   "axis": "索引名",
+   "normal": [
+    "新名"
+   ],
+   "boundary": [
+    "64 字符"
+   ],
+   "abnormal": [
+    "同名（1061）",
+    "与已有索引定义重复（1831 警告）"
+   ],
+   "note": "同名报错；定义重复只警告"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE TABLE 内联索引、ALTER TABLE ADD INDEX、DROP INDEX 对照",
+  "可与生成列二级索引（15.1.20.9）组合",
+  "可与 EXPLAIN、information_schema.STATISTICS、SHOW INDEX 组合观察"
+ ],
+ "exclusive": [
+  "CREATE INDEX 不能创建主键（需 ALTER TABLE）",
+  "FULLTEXT/SPATIAL 不接受函数式键项",
+  "SPATIAL 索引列必须 NOT NULL 且只能单列、不能是主键或唯一索引",
+  "多值索引不能带 ASC/DESC、不能做覆盖索引、不能做主键、不能用于外键",
+  "WITH PARSER 只能用于 FULLTEXT",
+  "KEY_BLOCK_SIZE 在 InnoDB 索引级不支持"
+ ],
+ "version_limits": [
+  "函数式键项自 8.0.13 起支持",
+  "多值索引自 8.0.17 起（仅 InnoDB）",
+  "空间列上的索引自 8.0.12 起必须是 SPATIAL（关键字可省略）",
+  "SPATIAL 索引自 8.0.12 起不允许 ASC/DESC",
+  "RTREE 类型名自 8.0.12 起只允许用于 SPATIAL",
+  "ENGINE_ATTRIBUTE / SECONDARY_ENGINE_ATTRIBUTE 自 8.0.21 起",
+  "index_type 写在 ON 之前已弃用",
+  "索引注释最长 1024 字符",
+  "索引名最长 64 字符"
+ ],
+ "exclusions": [
+  {
+   "feature": "information_schema.COLUMNS.IS_VISIBLE 列（不可见列）",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/invisible-columns.html",
+   "note": "8.0.22 查询该列报 1054（run work/evidence/B/create-index.json，label columns-is-visible-8.0.23）；不可见列及其索引属性不得作为 8.0.22 因子"
+  },
+  {
+   "feature": "不可见列（INVISIBLE 列属性）上的索引定义",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/invisible-columns.html",
+   "note": "列级 INVISIBLE 属 8.0.23；索引级 INVISIBLE（10.3.12）在 8.0.22 已可用，两者不要混淆"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/B/create-index.json",
+   "work/evidence/B2/core-ddl.json"
+  ],
+  "notes": "覆盖类别、前缀、表达式、多值、选项、可见性、并发选项、MyISAM 对照与一组负例；本轮多数步骤复用同一列建多个索引，因此普遍带 1831 重复索引警告，属预期噪声；未做第二连接并发观察，未测 NDB/MEMORY B2 新增：索引名 64/65 与重名、InnoDB DYNAMIC 3072 字节前缀上限、SHOW EXTENDED COLUMNS 不暴露函数式索引隐藏列。"
+ },
+ "omissions": [
+  "多值索引的 65221 字节/记录上限未测",
+  "分区表上的索引未测"
+ ],
+ "next": [
+  "补 EXPLAIN 观察函数式索引/多值索引的实际使用",
+  "补 ROW_FORMAT=COMPACT/REDUNDANT 的 767 字节前缀上限",
+  "补多值索引空数组/JSON null 与 65221 字节上限"
+ ],
+ "notes_for_integrator": "manual 中 10.3.12 invisible-indexes.html、11.2.1 identifier-length.html 不在 source/subpages.tsv，需要补；函数式索引的隐藏生成列在 8.0.22 的 information_schema.COLUMNS 中不可见，建议复核 SHOW EXTENDED COLUMNS B2 补充：8.0.22 的 SHOW EXTENDED COLUMNS 也不显示函数式索引隐藏列；InnoDB DYNAMIC utf8mb4 前缀 768 字符成功、769 报 1071；索引名 64 成功、65 报 1059。",
+ "card": {
+  "form": "CREATE [UNIQUE|FULLTEXT|SPATIAL] INDEX i [USING BTREE|HASH] ON t (col[(len)]|(expr) [ASC|DESC],...) [KEY_BLOCK_SIZE=n|USING m|WITH PARSER p|COMMENT 's'|VISIBLE|INVISIBLE|ENGINE_ATTRIBUTE='json'] [ALGORITHM=..] [LOCK=..]",
+  "aliases": "-",
+  "axes": "类别=普通|UNIQUE|FULLTEXT|SPATIAL；键项=单列|复合|前缀|表达式|多值；前缀=字符数|字节数|超限；排序=省略|ASC|DESC|混合；可见性=省略|VISIBLE|INVISIBLE；方法=省略|BTREE|HASH；选项=KEY_BLOCK_SIZE|WITH PARSER|COMMENT|ENGINE_ATTRIBUTE；并发=ALGORITHM|LOCK；引擎=InnoDB|MyISAM；索引名=普通|64 字符|65 字符|重复；隐藏列可见性=information_schema.COLUMNS|SHOW EXTENDED COLUMNS",
+  "variants": "对照 b 与 b(4) 的重复前缀与 UNIQUE 前缀判重；普通列与双括号表达式索引对照 STATISTICS.EXPRESSION 与 EXPLAIN；复合键交换列序并比较降序与不可见；同一列在 InnoDB 与 MyISAM 上比较 USING HASH 与 KEY_BLOCK_SIZE 的落地；把 InnoDB DYNAMIC utf8mb4 前缀从 768 改到 769 字符对照 3072 字节上限；把索引名从 64 改到 65 字符与重名对照 1059/1061；函数式索引后用 SHOW EXTENDED COLUMNS 与 information_schema.COLUMNS 对照是否暴露隐藏列",
+  "check": "核对 information_schema.STATISTICS 的类型/前缀/方向/可见性/注释、SHOW CREATE TABLE 的索引行、重复值写入错误码、EXPLAIN 实际选中的索引、失败后是否残留索引；新增核对 STATISTICS 中 64 字符索引、769 字符前缀 1071、SHOW EXTENDED COLUMNS 的行集合",
+  "limits": "方法与键类型受引擎限制；SPATIAL 列必须 NOT NULL 且单列；FULLTEXT 忽略前缀且仅 CHAR/VARCHAR/TEXT；索引级 KEY_BLOCK_SIZE 仅 MyISAM；CREATE INDEX 不能建主键；ON 之前的 index_type 已弃用；索引可见性不同于 8.0.23 新增的列可见性；InnoDB DYNAMIC 键长上限 3072 字节（utf8mb4 前缀 768 字符）；8.0.22 SHOW EXTENDED COLUMNS 也不显示函数式索引隐藏生成列"
+ }
+}

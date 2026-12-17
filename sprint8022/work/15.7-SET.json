@@ -1,0 +1,645 @@
+{
+ "id": "15.7-SET",
+ "name": "SET",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.6.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/set-variable.html",
+   "topic": "SET variable = expr [, variable = expr] ...；variable 可为 user_var、存储程序参数/局部变量、{GLOBAL|@@GLOBAL.}、{PERSIST|@@PERSIST.}、{PERSIST_ONLY|@@PERSIST_ONLY.}、[SESSION|@@SESSION.|@@] system_var；也支持 := 赋值；赋值语句不写 binlog；SET 出错时整条失败且不改变任何变量与 mysqld-auto.cnf；PERSIST 设置全局运行时值并写 mysqld-auto.cnf；PERSIST_ONLY 只写 mysqld-auto.cnf 不改运行时值；DEFAULT 恢复默认/全局值；多变量赋值时最近出现的 GLOBAL/PERSIST/PERSIST_ONLY/SESSION 关键字作用于后续无修饰变量"
+  },
+  {
+   "section": "7.1.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/using-system-variables.html",
+   "topic": "系统变量的设置、作用域、持久化与权限"
+  },
+  {
+   "section": "7.1.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/server-system-variables.html",
+   "topic": "各系统变量类型、默认值、是否可动态设置/持久化"
+  },
+  {
+   "section": "11.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/user-variables.html",
+   "topic": "用户自定义变量：会话范围、类型、赋值与表达式"
+  },
+  {
+   "section": "28.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/extended-show.html",
+   "topic": "SHOW ... WHERE 扩展（相关）"
+  }
+ ],
+ "syntax": "SET variable = expr [, variable = expr] ...；variable: user_var_name | param_name | local_var_name | {GLOBAL | @@GLOBAL.} sysvar | {PERSIST | @@PERSIST.} sysvar | {PERSIST_ONLY | @@PERSIST_ONLY.} sysvar | [SESSION | @@SESSION. | @@] sysvar。赋值可用 = 或 :=。另有会话级 SET NAMES / SET CHARACTER SET（独立条目）。",
+ "optional_items": [
+  {
+   "item": "用户变量 @var",
+   "meaning": "会话内用户自定义变量，可用 = 或 := 赋值任意表达式（含子查询）",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.6.1"
+  },
+  {
+   "item": "GLOBAL / @@GLOBAL.",
+   "meaning": "设置全局系统变量，只影响之后建立的会话；当前会话值不变",
+   "range": "需全局特权",
+   "version": "8.0.22",
+   "source": "15.7.6.1"
+  },
+  {
+   "item": "PERSIST / @@PERSIST.",
+   "meaning": "设置全局运行时值并写入 mysqld-auto.cnf，重启后保留",
+   "range": "8.0.22 实测 performance_schema.persisted_variables 可见",
+   "version": "8.0.22",
+   "source": "15.7.6.1"
+  },
+  {
+   "item": "PERSIST_ONLY / @@PERSIST_ONLY.",
+   "meaning": "只持久化到 mysqld-auto.cnf，不改变运行时值；适合只读变量",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.6.1"
+  },
+  {
+   "item": "SESSION / LOCAL / @@SESSION. / @@LOCAL. / @@ / 省略",
+   "meaning": "设置会话系统变量",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.6.1"
+  },
+  {
+   "item": "DEFAULT",
+   "meaning": "全局变量恢复编译默认值；会话变量恢复当前全局值",
+   "range": "用户变量 DEFAULT 报 1064；部分系统变量不可 DEFAULT",
+   "version": "8.0.22",
+   "source": "15.7.6.1"
+  },
+  {
+   "item": "多变量赋值",
+   "meaning": "逗号分隔多个赋值；最近的范围关键字作用于后续变量",
+   "range": "8.0.22 实测；任一失败整条回滚",
+   "version": "8.0.22",
+   "source": "15.7.6.1"
+  },
+  {
+   "item": "存储程序参数与局部变量",
+   "meaning": "在存储过程中用 SET 修改参数/局部变量",
+   "range": "需过程/函数上下文",
+   "version": "8.0.22",
+   "source": "15.7.6.1"
+  },
+  {
+   "item": "表达式中的系统变量引用 @@",
+   "meaning": "@@GLOBAL./@@SESSION./@@ 可用于表达式；@@PERSIST./@@PERSIST_ONLY. 不允许用于表达式",
+   "range": "实测 @@PERSIST.max_connections 报 1193",
+   "version": "8.0.22",
+   "source": "15.7.6.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SET @var = expr / @var := expr",
+   "subject": "用户变量赋值",
+   "preconditions": [
+    "root 连接",
+    "隔离实例"
+   ],
+   "setup": [],
+   "action": "SET @x = 1",
+   "variations": [
+    {
+     "axis": ":= 写法",
+     "replace": "SET @x := 2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多变量",
+     "replace": "SET @x = 3, @y = @x + 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表达式来源",
+     "replace": "SET @v = @@version; SELECT @v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "DEFAULT",
+     "replace": "SET @x = DEFAULT（1064）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "SELECT @x/@y 的值",
+    "多变量赋值右值是否引用前一个赋值",
+    "用户变量 DEFAULT 语法错误"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      75,
+      85,
+      86
+     ],
+     "proves": "= 与 := 赋值生效；多变量赋值 @y=@x+1 得到 3；用户变量取 @@version 成功；SET @x = DEFAULT 报 1064"
+    }
+   ],
+   "unknown": [
+    "用户变量类型转换/排序规则/大小写与 NULL 行为未系统测试"
+   ],
+   "branch_id": "15.7-SET#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SET [SESSION|LOCAL|@@SESSION.|@@LOCAL.|@@|省略] sysvar = value",
+   "subject": "会话系统变量",
+   "preconditions": [
+    "会话级可动态设置的变量"
+   ],
+   "setup": [],
+   "action": "SET SESSION sql_mode='TRADITIONAL'",
+   "variations": [
+    {
+     "axis": "LOCAL",
+     "replace": "SET LOCAL sql_mode=''",
+     "kind": "单因素"
+    },
+    {
+     "axis": "@@SESSION.",
+     "replace": "SET @@SESSION.sql_mode='ANSI'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "@@",
+     "replace": "SET @@sql_mode=''",
+     "kind": "单因素"
+    },
+    {
+     "axis": "无修饰",
+     "replace": "SET sql_mode=''",
+     "kind": "单因素"
+    },
+    {
+     "axis": "DEFAULT",
+     "replace": "SET sql_mode=DEFAULT 恢复全局值",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SELECT @@SESSION.sql_mode 的展开值",
+    "各写法等价",
+    "DEFAULT 后回到启动默认值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50
+     ],
+     "proves": "SET SESSION/LOCAL/@@SESSION./@@ 均修改会话 sql_mode；SET sql_mode=DEFAULT 恢复到初始值"
+    }
+   ],
+   "unknown": [
+    "仅测试 sql_mode 一个变量；其他会话变量可能受只读/类型/范围限制"
+   ],
+   "branch_id": "15.7-SET#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SET GLOBAL / @@GLOBAL. sysvar",
+   "subject": "全局系统变量与可见性",
+   "preconditions": [
+    "全局系统变量",
+    "root 或 SYSTEM_VARIABLES_ADMIN 等权限"
+   ],
+   "setup": [],
+   "action": "SET GLOBAL max_connections=100",
+   "variations": [
+    {
+     "axis": "@@GLOBAL.",
+     "replace": "SET @@GLOBAL.max_connections=120",
+     "kind": "单因素"
+    },
+    {
+     "axis": "当前会话可见性",
+     "replace": "SET GLOBAL 不改变当前会话同名会话值（max_connections 只有全局值，SELECT @@SESSION.max_connections 报 1238）",
+     "kind": "边界"
+    },
+    {
+     "axis": "DEFAULT",
+     "replace": "SET GLOBAL max_connections=DEFAULT 恢复 151",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SELECT @@GLOBAL.max_connections 变化",
+    "当前会话值不受影响（文档）",
+    "DEFAULT 恢复默认值 151"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      51,
+      52,
+      53,
+      54,
+      83,
+      84
+     ],
+     "proves": "SET GLOBAL 与 @@GLOBAL. 修改全局 max_connections；SELECT @@GLOBAL.max_connections, @@SESSION.max_connections 报 1238（该变量只有全局值）；SET GLOBAL ... DEFAULT 后恢复 151"
+    }
+   ],
+   "unknown": [
+    "未验证对有会话+全局双作用域变量（如 sql_mode）的 SET GLOBAL 不影响当前会话的行为"
+   ],
+   "branch_id": "15.7-SET#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "SET PERSIST / PERSIST_ONLY / @@PERSIST / @@PERSIST_ONLY",
+   "subject": "持久化系统变量",
+   "preconditions": [
+    "可持久化系统变量",
+    "mysqld-auto.cnf 可写"
+   ],
+   "setup": [],
+   "action": "SET PERSIST max_connections=130",
+   "variations": [
+    {
+     "axis": "PERSIST_ONLY",
+     "replace": "SET PERSIST_ONLY max_connections=140：运行时仍 130，persisted 为 140",
+     "kind": "单因素"
+    },
+    {
+     "axis": "@@PERSIST",
+     "replace": "SET @@PERSIST.max_connections=150：运行时 150",
+     "kind": "单因素"
+    },
+    {
+     "axis": "@@PERSIST_ONLY",
+     "replace": "SET @@PERSIST_ONLY.max_connections=155：运行时仍 150，persisted 155",
+     "kind": "单因素"
+    },
+    {
+     "axis": "PERSIST DEFAULT",
+     "replace": "SET PERSIST max_connections=DEFAULT 运行时恢复 151 且仍持久化",
+     "kind": "单因素"
+    },
+    {
+     "axis": "只读但可持久化",
+     "replace": "SET PERSIST_ONLY back_log=100 成功写入 persisted_variables",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不可持久化",
+     "replace": "SET PERSIST_ONLY port=3306（1238）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "@@GLOBAL 运行时值 vs performance_schema.persisted_variables 的值",
+    "RESET PERSIST 移除持久化项",
+    "不可持久化变量错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      71,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82
+     ],
+     "proves": "PERSIST 改变运行时值并写入 persisted_variables；PERSIST_ONLY 只改持久化值；@@PERSIST/@@PERSIST_ONLY 等价；PERSIST DEFAULT 恢复默认；port 报 1238；back_log 可 PERSIST_ONLY；RESET PERSIST 清除"
+    }
+   ],
+   "unknown": [
+    "未验证重启后 mysqld-auto.cnf 的实际加载",
+    "SET PERSIST 对插件变量的行为未测"
+   ],
+   "branch_id": "15.7-SET#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "SET 错误处理与多变量原子性",
+   "subject": "失败时的状态",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [],
+   "action": "SET @atomic=1, SESSION max_connections=1000",
+   "variations": [
+    {
+     "axis": "整条回滚",
+     "replace": "报 1229 后 SELECT @atomic 为 NULL，证明第一条也未生效",
+     "kind": "单因素"
+    },
+    {
+     "axis": "PERSIST 用于会话变量",
+     "replace": "SET PERSIST sql_log_bin=ON（1228）",
+     "kind": "负例"
+    },
+    {
+     "axis": "GLOBAL 用于会话变量",
+     "replace": "SET GLOBAL sql_log_bin=ON（1228）",
+     "kind": "负例"
+    },
+    {
+     "axis": "SESSION 用于全局变量",
+     "replace": "SET SESSION max_connections=1000（1229）",
+     "kind": "负例"
+    },
+    {
+     "axis": "无修饰用于全局变量",
+     "replace": "SET max_connections=1000（1229）",
+     "kind": "负例"
+    },
+    {
+     "axis": "只读变量",
+     "replace": "SET version='abc'（1238）",
+     "kind": "负例"
+    },
+    {
+     "axis": "表达式引用 PERSIST",
+     "replace": "SELECT @@PERSIST.max_connections（1193）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "错误码 1228/1229/1238/1193/1064",
+    "失败后变量与 @atomic 是否改变"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74
+     ],
+     "proves": "SET 作用域错误分别报 1228/1229/1238；多变量赋值中第二条失败时整条失败且 @atomic 保持 NULL；@@PERSIST 在表达式报 1193"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SET#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "SET 存储程序参数/局部变量",
+   "subject": "存储对象内 SET",
+   "preconditions": [
+    "存在存储过程/函数"
+   ],
+   "setup": [],
+   "action": "SET param/local（在存储过程中）",
+   "variations": [
+    {
+     "axis": "局部变量",
+     "replace": "SET counter = counter + increment",
+     "kind": "未执行"
+    },
+    {
+     "axis": "参数",
+     "replace": "SET param = ...",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "过程执行结果与参数值"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "本批未创建存储过程验证；probe 中可创建但未纳入本批"
+   ],
+   "branch_id": "15.7-SET#B6",
+   "citation": "candidate"
+  },
+  {
+   "form": "SET 权限、敏感变量与 binlog",
+   "subject": "权限与副作用",
+   "preconditions": [
+    "会话变量通常无需特殊权限；全局/持久化需特权；敏感变量日志脱敏；SET 不写 binlog"
+   ],
+   "setup": [],
+   "action": "SET GLOBAL/PERSIST（权限场景）",
+   "variations": [
+    {
+     "axis": "权限不足",
+     "replace": "未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "敏感变量脱敏",
+     "replace": "文档：general/audit 日志脱敏",
+     "kind": "未测"
+    },
+    {
+     "axis": "binlog",
+     "replace": "文档：SET 不写 binlog",
+     "kind": "未测"
+    }
+   ],
+   "observe": [
+    "错误码、日志与 binlog"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 固定 root 且未启用 general log/binlog，权限/脱敏/binlog 未测"
+   ],
+   "branch_id": "15.7-SET#B7",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "变量类型",
+   "normal": [
+    "用户变量 @var",
+    "会话系统变量",
+    "全局系统变量"
+   ],
+   "boundary": [
+    "存储程序参数/局部变量",
+    "PERSIST/PERSIST_ONLY 持久化变量"
+   ],
+   "abnormal": [
+    "只读变量（1238）",
+    "未知系统变量（1193/1193 类）"
+   ],
+   "note": "用户变量 DEFAULT 是 1064"
+  },
+  {
+   "axis": "作用域写法",
+   "normal": [
+    "SESSION",
+    "LOCAL",
+    "@@SESSION.",
+    "@@LOCAL.",
+    "@@",
+    "省略"
+   ],
+   "boundary": [
+    "GLOBAL",
+    "@@GLOBAL.",
+    "PERSIST",
+    "@@PERSIST.",
+    "PERSIST_ONLY",
+    "@@PERSIST_ONLY."
+   ],
+   "abnormal": [
+    "作用域与变量不匹配（1228/1229）",
+    "@@PERSIST 用于表达式（1193）"
+   ],
+   "note": "多变量赋值时最近关键字作用于后续变量"
+  },
+  {
+   "axis": "赋值操作符与值",
+   "normal": [
+    "=",
+    ":=",
+    "表达式/子查询",
+    "DEFAULT"
+   ],
+   "boundary": [
+    "多变量赋值",
+    "用户变量 DEFAULT（1064）",
+    "系统变量 DEFAULT"
+   ],
+   "abnormal": [
+    "失败赋值整条回滚"
+   ],
+   "note": "SET 出错时所有赋值都不生效"
+  },
+  {
+   "axis": "持久化状态",
+   "normal": [
+    "仅运行时 GLOBAL",
+    "PERSIST 同时运行时+持久化"
+   ],
+   "boundary": [
+    "PERSIST_ONLY 只持久化",
+    "PERSIST DEFAULT",
+    "RESET PERSIST 清除"
+   ],
+   "abnormal": [
+    "不可持久化变量（1238）"
+   ],
+   "note": "persisted_variables 可观察"
+  },
+  {
+   "axis": "权限与环境",
+   "normal": [
+    "root"
+   ],
+   "boundary": [
+    "全局/持久化特权"
+   ],
+   "abnormal": [
+    "权限不足（未测）"
+   ],
+   "note": "权限分支仅文档"
+  },
+  {
+   "axis": "版本",
+   "normal": [
+    "8.0.22 PERSIST/PERSIST_ONLY/@@PERSIST 均可用"
+   ],
+   "boundary": [
+    "PERSIST_AS_READ_ONLY 移除（8.0.0）后统一用 PERSIST_ONLY"
+   ],
+   "abnormal": [],
+   "note": "无 8.0.23+ 语法"
+  }
+ ],
+ "combinable": [
+  "可与 SHOW VARIABLES、SHOW STATUS、performance_schema.persisted_variables、RESET PERSIST、SET PERSIST 组合",
+  "可与 SET NAMES/SET CHARACTER SET/SET ROLE/SET TRANSACTION 等专门 SET 语句互斥（不同语法）",
+  "可与存储程序、触发器内局部变量组合"
+ ],
+ "exclusive": [
+  "SET @var = DEFAULT 语法错误",
+  "SET PERSIST/PERSIST_ONLY 不能用于仅有会话作用域的变量",
+  "SET SESSION 不能用于仅有全局作用域的变量",
+  "@@PERSIST./@@PERSIST_ONLY. 不能用于表达式",
+  "多变量赋值任一失败则全部不生效"
+ ],
+ "version_limits": [
+  "8.0.22 实测：PERSIST/PERSIST_ONLY/@@PERSIST/@@PERSIST_ONLY、GLOBAL/SESSION/LOCAL、用户变量 =/:=、多变量赋值与原子回滚均可用",
+  "SET PERSIST 自 8.0.0 引入；PERSIST_AS_READ_ONLY 在 8.0 已移除，使用 PERSIST_ONLY",
+  "手册未给 SET 语句本身标注 8.0.23+ 新语法；本批未发现需排除项"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/set_show.json"
+  ],
+  "notes": "覆盖用户/会话/全局/持久化变量、全部作用域写法、错误与原子性、DEFAULT、多变量赋值；未测存储程序局部变量、权限不足、日志脱敏、binlog、重启后持久化加载"
+ },
+ "omissions": [
+  "未验证存储过程/函数内 SET 参数与局部变量",
+  "未验证权限不足时的错误码",
+  "未验证重启后 mysqld-auto.cnf 的加载",
+  "未验证敏感变量脱敏与 binlog 不记录",
+  "未验证会话+全局双作用域变量在 SET GLOBAL 后的当前会话值"
+ ],
+ "next": [
+  "创建存储过程测试 SET local/param",
+  "用受限账户验证全局/持久化权限",
+  "重启隔离实例验证 mysqld-auto.cnf 生效",
+  "核对 8.0.22 敏感变量清单"
+ ],
+ "notes_for_integrator": "①2022 实测 SET @x=DEFAULT 是 1064，系统变量 DEFAULT 可用；②PERSIST_ONLY 只改持久化项不改运行时；③多变量赋值失败会整条回滚；④@@PERSIST 不能出现在 SELECT 表达式中（1193）；⑤SELECT @@GLOBAL.x, @@SESSION.x 对只有全局作用域的变量会报 1238。",
+ "card": {
+  "form": "SET variable = expr [, variable = expr] ...（变量可为用户变量、存储程序参数/局部变量、会话/全局/持久化系统变量，赋值可用 = 或 :=）",
+  "aliases": "-",
+  "axes": "变量类型=用户变量|会话系统变量|全局系统变量|PERSIST|PERSIST_ONLY；作用域写法=SESSION|LOCAL|@@SESSION|@@|省略|GLOBAL|@@GLOBAL|@@PERSIST；赋值=DEFAULT|=|:=|多变量；持久化=无|PERSIST|PERSIST_ONLY|RESET PERSIST；环境=root|受限账户|存储程序",
+  "variants": "把作用域在 SESSION/LOCAL/@@SESSION/@@/省略间切换，观察 sql_mode 会话值；把 GLOBAL 改为 PERSIST/PERSIST_ONLY 并对照 @@GLOBAL 与 persisted_variables；把作用域与变量类型错配（SESSION+全局变量、PERSIST+会话变量、只读变量）观察 1228/1229/1238；多变量赋值中制造一个失败观察整条回滚；用 DEFAULT 恢复默认",
+  "check": "SELECT @@SESSION/@@GLOBAL 的值、performance_schema.persisted_variables、错误 1064/1193/1228/1229/1238、失败后变量与用户变量是否保持不变",
+  "limits": "用户变量 DEFAULT 报 1064；PERSIST 不能用于会话变量；SESSION 不能用于全局变量；@@PERSIST 不能用于表达式；任一赋值失败整条不生效；SET 不写 binlog"
+ }
+}

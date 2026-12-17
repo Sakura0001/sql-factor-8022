@@ -1,0 +1,241 @@
+{
+ "label": "R3 subquery IN: 非相关 IN/NOT IN 基础形态与 NULL/空集语义，以及相关 IN、列数1241、LIMIT 1235、行构造 IN 与 NOT EXISTS 对照",
+ "connect": {
+  "autocommit": true
+ },
+ "steps": [
+  {
+   "label": "setup.db",
+   "sql": "CREATE DATABASE r3sub_in",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.use",
+   "sql": "USE r3sub_in",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t1",
+   "sql": "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t1i",
+   "sql": "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t2",
+   "sql": "CREATE TABLE t2(k INT PRIMARY KEY, w INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t2i",
+   "sql": "INSERT INTO t2 VALUES (1,100),(2,200),(3,300)",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t3",
+   "sql": "CREATE TABLE t3(x INT, y INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t3i",
+   "sql": "INSERT INTO t3 VALUES (1,10),(2,20)",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t5",
+   "sql": "CREATE TABLE t5(z INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t5i",
+   "sql": "INSERT INTO t5 VALUES (1),(2)",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.tnull",
+   "sql": "CREATE TABLE tnull(z INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.tnulli",
+   "sql": "INSERT INTO tnull VALUES (1),(NULL)",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.te",
+   "sql": "CREATE TABLE te(x INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.basic_in",
+   "sql": "SELECT id FROM t1 WHERE id IN (SELECT z FROM t5) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "label": "assert.basic_not_in",
+   "sql": "SELECT id FROM t1 WHERE id NOT IN (SELECT z FROM t5) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     3
+    ],
+    [
+     4
+    ]
+   ]
+  },
+  {
+   "label": "assert.eq_any",
+   "sql": "SELECT id FROM t1 WHERE id = ANY (SELECT z FROM t5) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "label": "assert.ne_all",
+   "sql": "SELECT id FROM t1 WHERE id <> ALL (SELECT z FROM t5) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     3
+    ],
+    [
+     4
+    ]
+   ]
+  },
+  {
+   "label": "assert.in_null_subquery",
+   "sql": "SELECT id FROM t1 WHERE id IN (SELECT z FROM tnull) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "label": "assert.not_in_null_subquery",
+   "sql": "SELECT id FROM t1 WHERE id NOT IN (SELECT z FROM tnull) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": []
+  },
+  {
+   "label": "assert.in_empty",
+   "sql": "SELECT id FROM t1 WHERE id IN (SELECT x FROM te) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": []
+  },
+  {
+   "label": "assert.not_in_empty",
+   "sql": "SELECT id FROM t1 WHERE id NOT IN (SELECT x FROM te) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ],
+    [
+     4
+    ]
+   ]
+  },
+  {
+   "label": "assert.null_left",
+   "sql": "SELECT id, v FROM t1 WHERE v IN (SELECT z FROM t5) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": []
+  },
+  {
+   "label": "assert.correlated_in",
+   "sql": "SELECT id FROM t1 WHERE id IN (SELECT k FROM t2 WHERE t2.w > t1.v*10) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     3
+    ]
+   ]
+  },
+  {
+   "label": "assert.neg_multi_column",
+   "sql": "SELECT id FROM t1 WHERE id IN (SELECT k,w FROM t2)",
+   "expect_errno": 1241
+  },
+  {
+   "label": "assert.neg_limit_in_subquery",
+   "sql": "SELECT id FROM t1 WHERE id IN (SELECT z FROM t5 ORDER BY z LIMIT 1)",
+   "expect_errno": 1235
+  },
+  {
+   "label": "assert.row_in",
+   "sql": "SELECT id, v FROM t1 WHERE (id,v) IN (SELECT x,y FROM t3) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ]
+   ]
+  },
+  {
+   "label": "assert.not_exists_null_contrast",
+   "sql": "SELECT id FROM t1 WHERE NOT EXISTS (SELECT 1 FROM tnull WHERE tnull.z=t1.id) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     2
+    ],
+    [
+     3
+    ],
+    [
+     4
+    ]
+   ]
+  },
+  {
+   "label": "assert.in_expression_list",
+   "sql": "SELECT id FROM t1 WHERE id IN (1,2) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "label": "assert.neg_eq_any_list",
+   "sql": "SELECT id FROM t1 WHERE id = ANY (1,2)",
+   "expect_errno": 1064
+  }
+ ]
+}

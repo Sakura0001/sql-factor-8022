@@ -1,0 +1,961 @@
+{
+  "schema": "catalog/8022/1",
+  "package": "T-type-polygon",
+  "target": "8.0.22",
+  "status": "candidate",
+  "measured": {
+    "state": "not_measured",
+    "reason": "D 阶段只登记候选因子与取值"
+  },
+  "type": {
+    "name": "POLYGON",
+    "category": "spatial",
+    "aliases": [
+      "POLYGON"
+    ],
+    "default_declaration": "POLYGON",
+    "context_value": "ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))')",
+    "storage_bytes": {
+      "value": "WKB 变长",
+      "source": "manual"
+    },
+    "range": {
+      "rule": "坐标范围取决于 SRID",
+      "source": "manual"
+    },
+    "parameters": [
+      {
+        "name": "SRID",
+        "meaning": "空间参考系",
+        "valid": null,
+        "default": 0
+      }
+    ],
+    "modifiers": [
+      "SRID",
+      "NOT NULL",
+      "DEFAULT"
+    ],
+    "charset_applicable": false,
+    "readback_expr": "ST_AsText(b)",
+    "value_unit": "none",
+    "notes": [
+      "按 WKB 存储",
+      "可用 ST_GeomFromText / ST_AsText 读写"
+    ],
+    "sources": [
+      {
+        "type": "manual",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-types.html",
+        "note": "空间类型按 WKB 存储；可用 SRID 属性"
+      }
+    ]
+  },
+  "declarations": [
+    {
+      "slug": "bare",
+      "sql": "POLYGON",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "polygon",
+        "column_type": "polygon"
+      },
+      "basis": ""
+    },
+    {
+      "slug": "srid",
+      "sql": "POLYGON SRID 4326",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "polygon"
+      },
+      "basis": "8.0 支持 SRID 列属性"
+    },
+    {
+      "slug": "not-null",
+      "sql": "POLYGON NOT NULL",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "polygon",
+        "is_nullable": "NO"
+      }
+    }
+  ],
+  "value_samples": [
+    {
+      "slug": "wkt",
+      "literal": "ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))')",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": "POLYGON((0 0,1 0,1 1,0 0))",
+      "readback_kind": "str",
+      "basis": "WKT 往返"
+    },
+    {
+      "slug": "null",
+      "literal": "NULL",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": null,
+      "readback_kind": "null",
+      "boundary": true
+    },
+    {
+      "slug": "invalid-wkt",
+      "literal": "ST_GeomFromText('NOT A GEOMETRY')",
+      "mode": "strict",
+      "outcome": "either",
+      "boundary": true,
+      "basis": "非法 WKT 的行为按观察记录"
+    },
+    {
+      "slug": "wrong-geometry-type",
+      "literal": "ST_GeomFromText('LINESTRING(0 0,1 1)')",
+      "mode": "strict",
+      "outcome": "either",
+      "boundary": true,
+      "basis": "类型不匹配时的行为按观察记录"
+    }
+  ],
+  "compare_samples": [],
+  "convert_samples": [],
+  "special": [
+    {
+      "slug": "srid-and-geomtype",
+      "declaration": "POLYGON",
+      "note": "空间类型的 SRID 与几何类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b POLYGON) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define"
+        },
+        {
+          "sql": "INSERT INTO t VALUES (ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))'))",
+          "expected": {},
+          "phase": "write"
+        },
+        {
+          "sql": "SELECT ST_SRID(b), ST_GeometryType(b) FROM t",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 0
+                },
+                {
+                  "kind": "any",
+                  "value": null
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "未指定 SRID 时为 0；ST_GeometryType 的返回形式按观察记录"
+        }
+      ]
+    },
+    {
+      "slug": "geomtype-function-missing",
+      "declaration": "POLYGON",
+      "note": "ST_GeomType 在 8.0.22 上不存在",
+      "expect": "reject",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b POLYGON) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define"
+        },
+        {
+          "sql": "INSERT INTO t VALUES (ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))'))",
+          "expected": {},
+          "phase": "write"
+        },
+        {
+          "sql": "SELECT ST_GeomType(b) FROM t",
+          "expected": {
+            "errno": 1305
+          },
+          "phase": "read",
+          "basis": "8.0.22 不存在 ST_GeomType 函数（应为 ST_GeometryType）"
+        }
+      ]
+    }
+  ],
+  "contexts": [
+    {
+      "slug": "generated-virtual-target",
+      "description": "作为 VIRTUAL 生成列的结果类型",
+      "outcome": "accept",
+      "basis": "手册：生成列的结果类型可以是任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b POLYGON, g POLYGON GENERATED ALWAYS AS (b) VIRTUAL) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "生成列定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES (ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))'))",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g' AND EXTRA LIKE '%GENERATED%'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在且带 GENERATED"
+        }
+      ]
+    },
+    {
+      "slug": "generated-stored-target",
+      "description": "作为 STORED 生成列的结果类型",
+      "outcome": "accept",
+      "basis": "手册：生成列的结果类型可以是任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b POLYGON, g POLYGON GENERATED ALWAYS AS (b) STORED) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "生成列定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES (ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))'))",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g' AND EXTRA LIKE '%GENERATED%'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在且带 GENERATED"
+        }
+      ]
+    },
+    {
+      "slug": "generated-source",
+      "description": "作为生成列表达式的来源列",
+      "outcome": "accept",
+      "basis": "手册：生成列表达式可引用同表的其他列",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b POLYGON, g BLOB GENERATED ALWAYS AS (b) VIRTUAL) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "以 b 为来源、目标为 BLOB 的生成列"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES (ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))'))",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在"
+        }
+      ]
+    },
+    {
+      "slug": "index-plain",
+      "description": "不带前缀长度的普通索引",
+      "outcome": "reject",
+      "error_class": "spatial_not_null",
+      "basis": "手册：BLOB/TEXT 建索引必须指定前缀长度；JSON 只能通过生成列索引；空间索引要求列 NOT NULL",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b POLYGON, KEY i(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {
+            "error_class": "spatial_not_null"
+          },
+          "phase": "define",
+          "basis": "索引定义"
+        }
+      ]
+    },
+    {
+      "slug": "index-prefix",
+      "description": "带前缀长度的索引",
+      "outcome": "either",
+      "basis": "前缀长度只适用于字符串与二进制列；其他类型的行为按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b POLYGON, KEY i(b(4))) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": null,
+          "phase": "define",
+          "basis": "前缀索引定义"
+        }
+      ]
+    },
+    {
+      "slug": "index-unique",
+      "description": "唯一索引",
+      "outcome": "reject",
+      "error_class": "spatial_unique",
+      "basis": "手册：唯一索引同样受前缀长度与类型限制；空间索引不能是唯一索引",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b POLYGON, UNIQUE KEY u(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {
+            "error_class": "spatial_unique"
+          },
+          "phase": "define",
+          "basis": "唯一索引定义"
+        }
+      ]
+    },
+    {
+      "slug": "default-literal",
+      "description": "DEFAULT 字面量",
+      "outcome": "reject",
+      "error_class": "syntax",
+      "basis": "手册：BLOB、TEXT、GEOMETRY、JSON 列不能有字面量默认值；空间类型没有合法字面量",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b POLYGON DEFAULT ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))')) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {
+            "error_class": "syntax"
+          },
+          "phase": "define",
+          "basis": "默认值定义"
+        }
+      ]
+    },
+    {
+      "slug": "default-expression",
+      "description": "DEFAULT (表达式)",
+      "outcome": "either",
+      "basis": "8.0.13 起支持表达式默认值；本类型是否接受按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b POLYGON DEFAULT (ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))'))) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": null,
+          "phase": "define",
+          "basis": "表达式默认值定义"
+        }
+      ]
+    },
+    {
+      "slug": "primary-key",
+      "description": "作为主键",
+      "outcome": "reject",
+      "error_class": "spatial_unique",
+      "basis": "手册：主键需要 NOT NULL 且可完整索引；BLOB/TEXT/JSON/空间类型不能作为主键",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b POLYGON NOT NULL PRIMARY KEY) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {
+            "error_class": "spatial_unique"
+          },
+          "phase": "define",
+          "basis": "主键定义"
+        }
+      ]
+    },
+    {
+      "slug": "auto-increment",
+      "description": "AUTO_INCREMENT",
+      "outcome": "reject",
+      "error_class": "column_specifier",
+      "basis": "MySQL 8.0 CREATE TABLE：整数或浮点列可带 AUTO_INCREMENT，且自增列必须定义为键；浮点自 8.0.17 起弃用（浮点见另一分支）",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b POLYGON NOT NULL AUTO_INCREMENT PRIMARY KEY) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {
+            "error_class": "column_specifier"
+          },
+          "phase": "define",
+          "basis": "自增定义"
+        }
+      ]
+    },
+    {
+      "slug": "foreign-key",
+      "description": "作为外键列",
+      "outcome": "reject",
+      "basis": "受限类型：父表先建成可用的索引形态，再单独验证**子表外键自身**的限制，避免把父表索引失败误当成子表外键的结论",
+      "steps": [
+        {
+          "sql": "CREATE TABLE p (b POLYGON NOT NULL, SPATIAL KEY k(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "父表（可建）"
+        },
+        {
+          "sql": "CREATE TABLE t (b POLYGON, CONSTRAINT fk FOREIGN KEY (b) REFERENCES p(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {
+            "error_class": "spatial_not_null"
+          },
+          "phase": "define",
+          "basis": "子表外键：被测主体"
+        }
+      ]
+    },
+    {
+      "slug": "partition-key",
+      "description": "作为分区键",
+      "outcome": "either",
+      "basis": "手册：BLOB/TEXT/JSON/空间类型不能作为分区键；其余类型按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b POLYGON) ENGINE=InnoDB PARTITION BY KEY(b) PARTITIONS 2",
+          "expected": null,
+          "phase": "define",
+          "basis": "KEY 分区"
+        }
+      ]
+    },
+    {
+      "slug": "trigger-new-old",
+      "description": "触发器中读取 NEW.b",
+      "outcome": "accept",
+      "basis": "手册：触发器可通过 NEW/OLD 引用普通列",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b POLYGON) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "CREATE TRIGGER tr BEFORE INSERT ON t FOR EACH ROW SET @seen = NEW.b",
+          "expected": {},
+          "phase": "define",
+          "basis": "触发器定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES (ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))'))",
+          "expected": {},
+          "phase": "write",
+          "basis": "插入"
+        },
+        {
+          "sql": "SELECT @seen IS NULL",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 0
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "触发器读到了 NEW.b"
+        }
+      ]
+    },
+    {
+      "slug": "view-column",
+      "description": "作为视图列",
+      "outcome": "accept",
+      "basis": "手册：视图列沿用基表列类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b POLYGON) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "CREATE VIEW v AS SELECT b FROM t",
+          "expected": {},
+          "phase": "define",
+          "basis": "视图定义"
+        },
+        {
+          "sql": "SELECT DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'v' AND COLUMN_NAME = 'b'",
+          "expected": null,
+          "phase": "observe",
+          "basis": "视图列类型"
+        }
+      ]
+    },
+    {
+      "slug": "temporary-table",
+      "description": "作为临时表列",
+      "outcome": "accept",
+      "basis": "手册：临时表支持与普通表相同的列类型",
+      "steps": [
+        {
+          "sql": "CREATE TEMPORARY TABLE tt (b POLYGON)",
+          "expected": {},
+          "phase": "define",
+          "basis": "临时表定义"
+        },
+        {
+          "sql": "INSERT INTO tt VALUES (ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))'))",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM tt",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "行数"
+        }
+      ]
+    },
+    {
+      "slug": "routine-parameter",
+      "description": "作为存储过程参数",
+      "outcome": "accept",
+      "basis": "手册：存储过程参数可使用任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE PROCEDURE p(IN x POLYGON) BEGIN END",
+          "expected": {},
+          "phase": "define",
+          "basis": "过程定义"
+        },
+        {
+          "sql": "DROP PROCEDURE p",
+          "expected": {},
+          "phase": "cleanup",
+          "basis": "清理"
+        }
+      ]
+    },
+    {
+      "slug": "prepare-binding",
+      "description": "SQL 级 PREPARE/EXECUTE 绑定",
+      "outcome": "accept",
+      "basis": "手册：SQL 级预处理可用 USING 绑定用户变量",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b POLYGON) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "PREPARE s FROM 'INSERT INTO t VALUES (?)'",
+          "expected": {},
+          "phase": "define",
+          "basis": "准备语句"
+        },
+        {
+          "sql": "SET @v = ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))')",
+          "expected": {},
+          "phase": "write",
+          "basis": "绑定值"
+        },
+        {
+          "sql": "EXECUTE s USING @v",
+          "expected": {},
+          "phase": "write",
+          "basis": "执行"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM t",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "行数"
+        },
+        {
+          "sql": "DEALLOCATE PREPARE s",
+          "expected": {},
+          "phase": "cleanup",
+          "basis": "释放"
+        }
+      ]
+    }
+  ],
+  "factors": [
+    {
+      "factor_id": "fac.T-type-polygon.declaration",
+      "name": "POLYGON 声明形式",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "POLYGON 列的声明写法",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-types.html",
+          "note": "空间类型按 WKB 存储；可用 SRID 属性"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-polygon.declaration.bare",
+          "slug": "bare",
+          "value": "POLYGON",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.declaration.srid",
+          "slug": "srid",
+          "value": "POLYGON SRID 4326",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.declaration.not-null",
+          "slug": "not-null",
+          "value": "POLYGON NOT NULL",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-polygon.value",
+      "name": "POLYGON 写入值",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "写入 POLYGON 列的单个值",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-types.html",
+          "note": "空间类型按 WKB 存储；可用 SRID 属性"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-polygon.value.wkt",
+          "slug": "wkt",
+          "value": "ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))')",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.value.null",
+          "slug": "null",
+          "value": "NULL",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.value.invalid-wkt",
+          "slug": "invalid-wkt",
+          "value": "ST_GeomFromText('NOT A GEOMETRY')",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.value.wrong-geometry-type",
+          "slug": "wrong-geometry-type",
+          "value": "ST_GeomFromText('LINESTRING(0 0,1 1)')",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-polygon.special",
+      "name": "POLYGON 特有行为",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "POLYGON 的类型特有行为",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-types.html",
+          "note": "空间类型按 WKB 存储；可用 SRID 属性"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-polygon.special.srid-and-geomtype",
+          "slug": "srid-and-geomtype",
+          "value": "空间类型的 SRID 与几何类型",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": "空间类型的 SRID 与几何类型"
+        },
+        {
+          "level_id": "lvl.T-type-polygon.special.geomtype-function-missing",
+          "slug": "geomtype-function-missing",
+          "value": "ST_GeomType 在 8.0.22 上不存在",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": "ST_GeomType 在 8.0.22 上不存在"
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-polygon.context",
+      "name": "POLYGON 对象上下文",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "POLYGON 在生成列、索引、默认值、主键、外键、分区、触发器等上下文中的适用性",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-types.html",
+          "note": "空间类型按 WKB 存储；可用 SRID 属性"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-polygon.context.generated-virtual-target",
+          "slug": "generated-virtual-target",
+          "value": "generated-virtual-target",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.context.generated-stored-target",
+          "slug": "generated-stored-target",
+          "value": "generated-stored-target",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.context.generated-source",
+          "slug": "generated-source",
+          "value": "generated-source",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.context.index-plain",
+          "slug": "index-plain",
+          "value": "index-plain",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.context.index-prefix",
+          "slug": "index-prefix",
+          "value": "index-prefix",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.context.index-unique",
+          "slug": "index-unique",
+          "value": "index-unique",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.context.default-literal",
+          "slug": "default-literal",
+          "value": "default-literal",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.context.default-expression",
+          "slug": "default-expression",
+          "value": "default-expression",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.context.primary-key",
+          "slug": "primary-key",
+          "value": "primary-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.context.auto-increment",
+          "slug": "auto-increment",
+          "value": "auto-increment",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.context.foreign-key",
+          "slug": "foreign-key",
+          "value": "foreign-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.context.partition-key",
+          "slug": "partition-key",
+          "value": "partition-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.context.trigger-new-old",
+          "slug": "trigger-new-old",
+          "value": "trigger-new-old",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.context.view-column",
+          "slug": "view-column",
+          "value": "view-column",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.context.temporary-table",
+          "slug": "temporary-table",
+          "value": "temporary-table",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.context.routine-parameter",
+          "slug": "routine-parameter",
+          "value": "routine-parameter",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-polygon.context.prepare-binding",
+          "slug": "prepare-binding",
+          "value": "prepare-binding",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    }
+  ],
+  "constraints": [],
+  "notes": "POLYGON：空间类型。"
+}

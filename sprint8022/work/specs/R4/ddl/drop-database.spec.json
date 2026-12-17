@@ -1,0 +1,32 @@
+{
+ "label": "R4 content DDL DROP DATABASE: only freshly created temp DBs; with/without tables, IF EXISTS, missing 1008, SCHEMATA/TABLES/ROUTINES/EVENTS before and after, DROP SCHEMA synonym",
+ "connect": {"autocommit": true},
+ "steps": [
+  {"label": "session.scheduler_off", "sql": "SET @@global.event_scheduler=OFF", "expect_errno": 0},
+  {"label": "session.create_a", "sql": "CREATE DATABASE r4ddl_a", "expect_errno": 0},
+  {"label": "setup.a_t1", "sql": "CREATE TABLE r4ddl_a.t1(a INT)", "expect_errno": 0},
+  {"label": "setup.a_t2", "sql": "CREATE TABLE r4ddl_a.t2(a INT)", "expect_errno": 0},
+  {"label": "session.create_empty", "sql": "CREATE DATABASE r4ddl_empty", "expect_errno": 0},
+  {"label": "pre.schemata", "sql": "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME IN ('r4ddl_a','r4ddl_empty')", "expect_errno": 0, "expect_rows": [[2]]},
+  {"label": "pre.a_tables", "sql": "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='r4ddl_a' ORDER BY TABLE_NAME", "expect_errno": 0, "expect_rows": [["t1"], ["t2"]]},
+  {"label": "action.drop_a", "sql": "DROP DATABASE r4ddl_a", "expect_errno": 0},
+  {"label": "post.a_gone", "sql": "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='r4ddl_a'", "expect_errno": 0, "expect_rows": [[0]]},
+  {"label": "post.a_tables_gone", "sql": "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='r4ddl_a'", "expect_errno": 0, "expect_rows": [[0]]},
+  {"label": "action.drop_empty", "sql": "DROP DATABASE r4ddl_empty", "expect_errno": 0},
+  {"label": "post.empty_gone", "sql": "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='r4ddl_empty'", "expect_errno": 0, "expect_rows": [[0]]},
+  {"label": "negative.missing", "sql": "DROP DATABASE r4ddl_missing", "expect_errno": 1008},
+  {"label": "action.if_exists_missing", "sql": "DROP DATABASE IF EXISTS r4ddl_missing", "expect_errno": 0},
+  {"label": "session.create_b", "sql": "CREATE DATABASE r4ddl_b", "expect_errno": 0},
+  {"label": "setup.b_table", "sql": "CREATE TABLE r4ddl_b.t1(a INT)", "expect_errno": 0},
+  {"label": "setup.b_view", "sql": "CREATE VIEW r4ddl_b.v1 AS SELECT 1 AS x", "expect_errno": 0},
+  {"label": "setup.b_proc", "sql": "CREATE PROCEDURE r4ddl_b.p1() SELECT 1", "expect_errno": 0},
+  {"label": "setup.b_event", "sql": "CREATE EVENT r4ddl_b.e1 ON SCHEDULE EVERY 1 HOUR DO SELECT 1", "expect_errno": 0},
+  {"label": "pre.b_meta", "sql": "SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='r4ddl_b'), (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='r4ddl_b'), (SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA='r4ddl_b'), (SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='r4ddl_b')", "expect_errno": 0, "expect_rows": [[2, 1, 1, 1]]},
+  {"label": "action.drop_b_if_exists", "sql": "DROP DATABASE IF EXISTS r4ddl_b", "expect_errno": 0},
+  {"label": "post.b_meta", "sql": "SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='r4ddl_b'), (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='r4ddl_b'), (SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA='r4ddl_b'), (SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='r4ddl_b')", "expect_errno": 0, "expect_rows": [[0, 0, 0, 0]]},
+  {"label": "session.create_s", "sql": "CREATE DATABASE r4ddl_s", "expect_errno": 0},
+  {"label": "action.drop_schema", "sql": "DROP SCHEMA r4ddl_s", "expect_errno": 0},
+  {"label": "post.s_gone", "sql": "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='r4ddl_s'", "expect_errno": 0, "expect_rows": [[0]]},
+  {"label": "final.schemata", "sql": "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME IN ('r4ddl_a','r4ddl_empty','r4ddl_b','r4ddl_s','r4ddl_missing')", "expect_errno": 0, "expect_rows": [[0]]}
+ ]
+}

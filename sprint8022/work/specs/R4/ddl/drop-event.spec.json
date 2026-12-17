@@ -1,0 +1,31 @@
+{
+ "label": "R4 content DDL DROP EVENT: scheduler OFF, EVENTS before/after, enabled/disabled drop, missing 1539, IF EXISTS Note 1305, qualified and name-collision boundaries",
+ "connect": {"autocommit": true},
+ "steps": [
+  {"label": "session.scheduler_off", "sql": "SET @@global.event_scheduler=OFF", "expect_errno": 0},
+  {"label": "pre.scheduler_off", "sql": "SELECT @@global.event_scheduler", "expect_errno": 0, "expect_rows": [["OFF"]]},
+  {"label": "session.create_db", "sql": "CREATE DATABASE r4de", "expect_errno": 0},
+  {"label": "session.use", "sql": "USE r4de", "expect_errno": 0},
+  {"label": "setup.e1", "sql": "CREATE EVENT e1 ON SCHEDULE EVERY 1 HOUR DO SELECT 1", "expect_errno": 0},
+  {"label": "setup.e2", "sql": "CREATE EVENT e2 ON SCHEDULE EVERY 1 HOUR DISABLE DO SELECT 1", "expect_errno": 0},
+  {"label": "pre.events", "sql": "SELECT EVENT_NAME, STATUS FROM information_schema.EVENTS WHERE EVENT_SCHEMA='r4de' ORDER BY EVENT_NAME", "expect_errno": 0, "expect_rows": [["e1", "ENABLED"], ["e2", "DISABLED"]]},
+  {"label": "action.drop_e1", "sql": "DROP EVENT e1", "expect_errno": 0},
+  {"label": "post.events", "sql": "SELECT EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA='r4de'", "expect_errno": 0, "expect_rows": [["e2"]]},
+  {"label": "action.drop_disabled", "sql": "DROP EVENT e2", "expect_errno": 0},
+  {"label": "post.empty", "sql": "SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA='r4de'", "expect_errno": 0, "expect_rows": [[0]]},
+  {"label": "post.scheduler_still_off", "sql": "SELECT @@global.event_scheduler", "expect_errno": 0, "expect_rows": [["OFF"]]},
+  {"label": "negative.missing", "sql": "DROP EVENT nosuch", "expect_errno": 1539},
+  {"label": "action.if_exists_missing", "sql": "DROP EVENT IF EXISTS nosuch", "expect_errno": 0},
+  {"label": "negative.qualified_missing", "sql": "DROP EVENT r4de.nosuch", "expect_errno": 1539},
+  {"label": "action.if_exists_qualified", "sql": "DROP EVENT IF EXISTS r4de.nosuch", "expect_errno": 0},
+  {"label": "setup.table", "sql": "CREATE TABLE t(a INT)", "expect_errno": 0},
+  {"label": "negative.on_table", "sql": "DROP EVENT t", "expect_errno": 1539},
+  {"label": "setup.q", "sql": "CREATE EVENT q ON SCHEDULE EVERY 1 HOUR DO SELECT 1", "expect_errno": 0},
+  {"label": "action.if_exists_existing", "sql": "DROP EVENT IF EXISTS q", "expect_errno": 0},
+  {"label": "post.q_gone", "sql": "SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA='r4de' AND EVENT_NAME='q'", "expect_errno": 0, "expect_rows": [[0]]},
+  {"label": "setup.qe", "sql": "CREATE EVENT qe ON SCHEDULE EVERY 1 HOUR DO SELECT 1", "expect_errno": 0},
+  {"label": "action.drop_qualified_existing", "sql": "DROP EVENT r4de.qe", "expect_errno": 0},
+  {"label": "post.qe_gone", "sql": "SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA='r4de' AND EVENT_NAME='qe'", "expect_errno": 0, "expect_rows": [[0]]},
+  {"label": "final.scheduler_still_off", "sql": "SELECT @@global.event_scheduler", "expect_errno": 0, "expect_rows": [["OFF"]]}
+ ]
+}

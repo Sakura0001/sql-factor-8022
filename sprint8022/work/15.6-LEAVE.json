@@ -1,0 +1,454 @@
+{
+ "id": "15.6-LEAVE",
+ "name": "LEAVE",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.6.5.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/leave.html",
+   "topic": "LEAVE label 语法；用于离开带该标签的流控制结构；标签是最外层存储程序块时 LEAVE 退出整个程序；可用于 BEGIN...END 与 LOOP/REPEAT/WHILE"
+  },
+  {
+   "section": "15.6.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/statement-labels.html",
+   "topic": "标签规则、标签作用域不含处理器代码"
+  },
+  {
+   "section": "15.6.5.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/return.html",
+   "topic": "存储函数用 RETURN 返回值；过程/触发器/事件用 LEAVE 退出"
+  }
+ ],
+ "syntax": "LEAVE label。离开带该标签的流控制结构（BEGIN ... END 块或 LOOP/REPEAT/WHILE 循环）；标签是最外层的存储程序块时，LEAVE 直接退出整个存储程序；离开后继续执行该结构之后的外层语句；标签必须包围该 LEAVE；块标签的作用域不包含该块内声明的处理器代码。",
+ "optional_items": [
+  {
+   "item": "label",
+   "meaning": "要离开的结构标签",
+   "range": "必须包围该语句；未定义、兄弟、后定义、处理器内引用的标签都报 1308；大小写不敏感",
+   "version": "8.0.22",
+   "source": "15.6.5.4"
+  }
+ ],
+ "branches": [
+  {
+   "form": "lp: LOOP SET i = i + 1; IF i >= 3 THEN LEAVE lp; END IF; END LOOP lp",
+   "subject": "离开循环",
+   "preconditions": [
+    "宿主是存储过程",
+    "用独立会话变量并显式置 NULL 避免残留值干扰"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE pl1() BEGIN DECLARE i INT DEFAULT 0; lp: LOOP SET i = i + 1; IF i >= 3 THEN LEAVE lp; END IF; END LOOP lp; SET @i = i; SET @after = 1; END",
+   "variations": [
+    {
+     "axis": "循环",
+     "replace": "WHILE 中的 LEAVE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "循环",
+     "replace": "REPEAT 中的 LEAVE（UNTIL 永不成立时用 LEAVE 退出）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "范围",
+     "replace": "内层循环 LEAVE 外层标签",
+     "kind": "单因素"
+    },
+    {
+     "axis": "范围",
+     "replace": "内层循环只 LEAVE 内层标签",
+     "kind": "单因素"
+    },
+    {
+     "axis": "结构",
+     "replace": "循环内的块用 LEAVE 离开块",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "循环在 i=3 时离开，循环之后的语句继续执行（@after=1）",
+    "WHILE 在 i=3 时离开；REPEAT 在 i=2 时离开（即使 UNTIL 条件尚未成立）",
+    "内层 LEAVE 外层标签：外层循环立即结束（i=1、n=2）",
+    "内层只 LEAVE 内层标签：外层继续（i=3、n=4）",
+    "循环内的块被 LEAVE 后，块内后续语句跳过、循环继续（@inner 保持上一次赋值）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/leave.json",
+     "seq": [
+      3,
+      4,
+      5,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33
+     ],
+     "proves": "LOOP 在 i=3 离开且后续语句执行；内层 LEAVE 外层得到 i=1/n=2；内层 LEAVE 内层得到 i=3/n=4；WHILE 在 i=3 离开；REPEAT 在 i=2 离开；循环内块 LEAVE 后循环继续"
+    },
+    {
+     "run": "work/evidence/S2/leave-supp2.json",
+     "seq": [
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "循环 LEAVE 之后过程尾部语句仍执行（@u3i=2、@u3after=7）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-LEAVE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "bl: BEGIN SET @a = 1; IF 1 THEN LEAVE bl; END IF; SET @b = 2; END bl; SET @c = 3;",
+   "subject": "离开块与离开最外层块",
+   "preconditions": [
+    "宿主是存储过程",
+    "每个过程使用独立会话变量并在 CALL 前置 NULL"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE pl2() BEGIN bl: BEGIN SET @p2a = 1; IF 1 THEN LEAVE bl; END IF; SET @p2b = 2; END bl; SET @p2c = 3; END",
+   "variations": [
+    {
+     "axis": "结构",
+     "replace": "块在循环之外、后面还有外层语句",
+     "kind": "单因素"
+    },
+    {
+     "axis": "结构",
+     "replace": "块是过程体本身（最外层带标签块）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "结构",
+     "replace": "最外层块被包在无标签 BEGIN...END 里，后面还有语句",
+     "kind": "单因素"
+    },
+    {
+     "axis": "结构",
+     "replace": "两个兄弟块，离开第一个",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "离开块后块内后续语句不执行（@p2b 为 NULL），块之后的外层语句照常执行（@p2c=3）",
+    "离开块时块内已执行的赋值保留（@p2a=1）",
+    "最外层带标签块即整个过程体时，LEAVE 直接退出程序，块内后续语句不执行",
+    "最外层块被包在无标签块里时，LEAVE 只离开该块，外层后续语句仍执行",
+    "兄弟块之间互不影响：离开 b1 后 b2 仍执行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/leave-supp2.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "离开块后块内后续语句跳过（@p2b 为 NULL）而块后语句执行（@p2c=3）；@q2c 为 NULL 证明 LEAVE 跳过了块内赋值；最外层带标签块 LEAVE 后 @r3b 为 NULL；被包住的最外层块 LEAVE 后外层 @s3after=9 仍执行；两个兄弟块依次执行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-LEAVE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "LEAVE <非法目标>",
+   "subject": "LEAVE 的目标标签合法性",
+   "preconditions": [
+    "宿主是存储过程"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE pl6() BEGIN LEAVE nosuch; END",
+   "variations": [
+    {
+     "axis": "目标",
+     "replace": "兄弟块的标签（不包围本语句）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "目标",
+     "replace": "后面才定义的标签",
+     "kind": "单因素"
+    },
+    {
+     "axis": "目标",
+     "replace": "处理器体内引用块标签或循环标签",
+     "kind": "单因素"
+    },
+    {
+     "axis": "目标",
+     "replace": "嵌套同名标签",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "LEAVE 不带标签",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "未定义、兄弟、后定义、处理器内引用的标签都在创建时报 1308 LEAVE with no matching label",
+    "嵌套同名标签报 1309 Redefining label",
+    "LEAVE 必须带标签，不带标签是语法错误 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/leave.json",
+     "seq": [
+      18,
+      19,
+      20,
+      21,
+      45
+     ],
+     "proves": "未定义标签、兄弟标签、处理器内标签、后定义标签均报 1308；嵌套同名标签报 1309"
+    },
+    {
+     "run": "work/evidence/S2/loop.json",
+     "seq": [
+      18
+     ],
+     "proves": "LOOP 内写不带标签的 LEAVE 报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-LEAVE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "LEAVE 在函数 / 触发器 / 事件体内",
+   "subject": "不同宿主中的 LEAVE",
+   "preconditions": [
+    "宿主是存储函数、触发器或事件"
+   ],
+   "setup": [
+    "CREATE TABLE tlv(id INT PRIMARY KEY, a INT) ENGINE=InnoDB"
+   ],
+   "action": "CREATE FUNCTION fl3() RETURNS INT DETERMINISTIC BEGIN DECLARE i INT DEFAULT 5; ol: BEGIN LEAVE ol; END ol; RETURN i; END",
+   "variations": [
+    {
+     "axis": "宿主",
+     "replace": "函数体本身是最外层带标签块且没有 RETURN",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "触发器体内循环 + LEAVE 写 NEW.a",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "事件体内 lbl: LOOP LEAVE lbl; END LOOP lbl",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "函数内离开块后继续执行 RETURN，返回 5",
+    "函数体本身是最外层带标签块且没有 RETURN 时创建失败，报 1320 No RETURN found in FUNCTION",
+    "触发器体内 LEAVE 循环后写 NEW.a=2",
+    "事件体的 LEAVE 定义可保存（事件 DISABLE，未调度执行）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/leave.json",
+     "seq": [
+      34,
+      35,
+      36,
+      37,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44
+     ],
+     "proves": "函数内离开块后 RETURN 仍执行返回 1；只有 LEAVE 没有 RETURN 的函数创建时报 1320；触发器 LEAVE 后 NEW.a=2；事件定义保存"
+    }
+   ],
+   "unknown": [
+    "未测：事件被调度执行时 LEAVE 的行为"
+   ],
+   "branch_id": "15.6-LEAVE#B4",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "目标结构",
+   "normal": [
+    "LOOP",
+    "WHILE",
+    "REPEAT",
+    "BEGIN 块"
+   ],
+   "boundary": [
+    "循环内的块",
+    "最外层块"
+   ],
+   "abnormal": [
+    "未定义 1308",
+    "兄弟 1308",
+    "后定义 1308",
+    "处理器内 1308"
+   ],
+   "note": "标签必须包围该 LEAVE"
+  },
+  {
+   "axis": "范围",
+   "normal": [
+    "离开内层",
+    "离开外层"
+   ],
+   "boundary": [
+    "多层嵌套"
+   ],
+   "abnormal": [
+    "嵌套同名 1309"
+   ],
+   "note": "内层可离开外层标签"
+  },
+  {
+   "axis": "离开后状态",
+   "normal": [
+    "结构之后的外层语句继续执行",
+    "已执行的赋值保留"
+   ],
+   "boundary": [
+    "最外层块被包住时外层继续"
+   ],
+   "abnormal": [
+    "最外层带标签块即程序体时直接退出程序"
+   ],
+   "note": "区分“离开块”与“退出程序”"
+  },
+  {
+   "axis": "宿主",
+   "normal": [
+    "存储过程",
+    "存储函数",
+    "触发器",
+    "事件"
+   ],
+   "boundary": [
+    "函数需要 RETURN"
+   ],
+   "abnormal": [
+    "函数无 RETURN 1320"
+   ],
+   "note": "过程/触发器/事件用 LEAVE 退出"
+  },
+  {
+   "axis": "语法",
+   "normal": [
+    "LEAVE label"
+   ],
+   "boundary": [
+    "标签大小写不同"
+   ],
+   "abnormal": [
+    "不带标签 1064"
+   ],
+   "note": "LEAVE 必须带标签"
+  }
+ ],
+ "combinable": [
+  "与 ITERATE 组合控制循环继续与终止",
+  "与 IF/CASE 组合决定何时离开",
+  "与 DECLARE HANDLER 组合（处理器内不能引用块标签）",
+  "与函数 RETURN 组合（离开块后仍需 RETURN）",
+  "与 DECLARE HANDLER 组合：处理器体内不能用 LEAVE 引用声明块外层标签（S2 labels seq 32/33 报 1308）"
+ ],
+ "exclusive": [
+  "LEAVE 必须带标签，没有“离开当前最内层结构”的默认行为",
+  "块标签的作用域不包含该块内声明的处理器代码",
+  "函数不能只靠 LEAVE 返回值，必须有 RETURN"
+ ],
+ "version_limits": [
+  "8.0.22 中非法标签引用在 CREATE 阶段报 1308；嵌套同名标签报 1309",
+  "8.0.22 中只有 LEAVE 没有 RETURN 的函数创建时报 1320 No RETURN found in FUNCTION",
+  "8.0.22 中离开最外层带标签块即退出整个存储程序（块之后没有外层语句可执行）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S2/leave.json",
+   "work/evidence/S2/leave-supp2.json",
+   "work/evidence/S2/loop.json"
+  ],
+  "notes": "已实测：离开 LOOP/WHILE/REPEAT、内层离开外层、离开块与块后语句继续、离开最外层块退出程序、兄弟块、非法标签 1308/1309、不带标签 1064、函数 1320 与 RETURN 组合、触发器与事件宿主。leave.json 中 pl2/pl3 两次创建因把带标签块当成过程体后又接语句而报 1064（这本身是“过程体只能是单条语句”的证据），改用 leave-supp2.json 的重跑版本并使用独立会话变量；leave-supp.json 的检查受会话变量残留干扰，未作为结论引用。"
+ },
+ "omissions": [
+  "未展开：事件被调度执行时的 LEAVE",
+  "未展开：LEAVE 与游标循环、NOT FOUND 处理器的组合",
+  "未展开：三层以上嵌套中 LEAVE 的目标选择"
+ ],
+ "next": [
+  "补测三层嵌套中 LEAVE 指向中间层的行为",
+  "与游标条目合并验证 LEAVE read_loop 的标准写法"
+ ],
+ "notes_for_integrator": "work/evidence/S2/leave-supp.json 的会话变量被上一步污染（同一 run 内 @c/@b 残留），其检查步骤不可作为结论引用；结论改引 leave-supp2.json（每个过程独立变量并在 CALL 前置 NULL）。",
+ "card": {
+  "form": "LEAVE 标签",
+  "aliases": "-",
+  "axes": "目标=循环|块|最外层块|未定义|兄弟|后定义；范围=内层|外层；循环=LOOP|WHILE|REPEAT；宿主=过程|函数|触发器|事件；语法=带标签|不带标签",
+  "variants": "改变目标，对比循环、块与最外层块；改变范围，对比内层与外层；改变宿主，对比过程、函数与触发器；改变标签合法性，对比未定义、兄弟、后定义与处理器内引用",
+  "check": "记录离开后执行位置（块后语句是否执行、已赋值是否保留）、计数器取值、错误码 1308/1309/1064/1320 与定义文本",
+  "limits": "存储程序内使用；必须带标签；函数仍需 RETURN；检查会话变量时需先置 NULL 避免残留"
+ }
+}

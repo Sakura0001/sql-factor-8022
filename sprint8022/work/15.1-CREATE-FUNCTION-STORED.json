@@ -1,0 +1,843 @@
+{
+ "id": "15.1-CREATE-FUNCTION-STORED",
+ "name": "CREATE FUNCTION (STORED)",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.1.17",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-procedure.html",
+   "topic": "存储函数语法骨架、RETURNS 必需且函数体必须含 RETURN、返回类型与实参类型的转换规则、形参只能是 IN、函数不得返回结果集、函数不得含显式或隐式提交、USE 禁止、确定性默认 NOT DETERMINISTIC、数据访问声明默认 CONTAINS SQL、SQL SECURITY 默认 DEFINER、IF NOT EXISTS 自 8.0.29 起、与可加载函数共用命名空间"
+  },
+  {
+   "section": "15.1.14",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-function.html",
+   "topic": "CREATE FUNCTION 同时用于存储函数与可加载函数；解析时按是否带 SONAME 区分"
+  },
+  {
+   "section": "11.2.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/identifier-length.html",
+   "topic": "函数名上限 64 字符"
+  }
+ ],
+ "syntax": "CREATE [DEFINER = user] FUNCTION [IF NOT EXISTS] sp_name ([func_parameter[,...]]) RETURNS type [characteristic ...] routine_body；func_parameter: param_name type（只能是 IN）；characteristic 与过程相同；RETURNS 必需；函数体必须包含 RETURN；8.0.22 没有 IF NOT EXISTS",
+ "optional_items": [
+  {
+   "item": "DEFINER = user",
+   "meaning": "执行时用于权限检查的账户",
+   "range": "'user'@'host' / CURRENT_USER / CURRENT_USER()",
+   "version": "8.0.22",
+   "source": "15.1.17"
+  },
+  {
+   "item": "IF NOT EXISTS",
+   "meaning": "同名例程已存在时不报错",
+   "range": "8.0.22 不支持",
+   "version": "8.0.29 引入",
+   "source": "15.1.17"
+  },
+  {
+   "item": "func_parameter",
+   "meaning": "param_name type；函数形参一律视为 IN，写 OUT/INOUT 会报语法错误",
+   "range": "0 到多个",
+   "version": "8.0.22",
+   "source": "15.1.17"
+  },
+  {
+   "item": "RETURNS type",
+   "meaning": "返回类型，必填；可带 CHARACTER SET/COLLATE；RETURN 的值会被强制转换为该类型",
+   "range": "任意合法数据类型",
+   "version": "8.0.22",
+   "source": "15.1.17"
+  },
+  {
+   "item": "characteristic",
+   "meaning": "COMMENT / LANGUAGE SQL / [NOT] DETERMINISTIC / 数据访问声明 / SQL SECURITY",
+   "range": "可重复书写",
+   "version": "8.0.22",
+   "source": "15.1.17"
+  },
+  {
+   "item": "routine_body",
+   "meaning": "单条 RETURN 或 BEGIN…END；不得返回结果集，不得含 COMMIT/ROLLBACK 与 DDL（隐式提交），不得含 USE",
+   "range": "必填",
+   "version": "8.0.22",
+   "source": "15.1.17"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE FUNCTION f() RETURNS T DETERMINISTIC RETURN <表达式>（最小形式）",
+   "subject": "函数 f_min",
+   "preconditions": [
+    "需要 CREATE ROUTINE 权限",
+    "记录 @@sql_mode、@@log_bin、@@log_bin_trust_function_creators（本实例均为 0）"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(a INT)",
+    "INSERT INTO t VALUES (1),(2)"
+   ],
+   "action": "CREATE FUNCTION f_min() RETURNS INT DETERMINISTIC RETURN 1",
+   "variations": [
+    {
+     "axis": "形参",
+     "replace": "带形参：CREATE FUNCTION f_p(x INT) RETURNS INT DETERMINISTIC RETURN x * 2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "SELECT f_p(NULL)",
+     "kind": "边界"
+    },
+    {
+     "axis": "命名",
+     "replace": "重名 CREATE FUNCTION f_min() RETURNS INT DETERMINISTIC RETURN 2",
+     "kind": "负例（1304）"
+    }
+   ],
+   "observe": [
+    "information_schema.ROUTINES 的 ROUTINE_TYPE / DTD_IDENTIFIER / IS_DETERMINISTIC / SQL_DATA_ACCESS / SECURITY_TYPE / ROUTINE_BODY",
+    "SHOW CREATE FUNCTION 的定义文本与 sql_mode",
+    "调用返回值与 NULL 传播",
+    "information_schema.PARAMETERS 中返回值行（ORDINAL_POSITION=0）与形参行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-function-stored.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      44
+     ],
+     "proves": "最小函数创建并调用返回 1；ROUTINES 记录 FUNCTION / int / YES / CONTAINS SQL / DEFINER；PARAMETERS 同时包含返回值行（ORDINAL_POSITION=0、名称与模式为 NULL）与形参行；传 NULL 得 NULL；重名报 1304"
+    }
+   ],
+   "unknown": [
+    "本实例 log_bin=0，未触发二进制日志对非确定性函数的限制"
+   ],
+   "branch_id": "15.1-CREATE-FUNCTION-STORED#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CREATE FUNCTION f_min() RETURNS INT DETERMINISTIC RETURN 1 后 SELECT f_min() 返回 1",
+     "重名创建 f_min 报 1304"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-function-stored.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/B/create-function-stored.json",
+      "seq": 44
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-function-stored.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/B/create-function-stored.json",
+      "seq": 44
+     }
+    ],
+    "basis": "B/create-function-stored.json#6 创建目标 f_min，#9 SELECT f_min() 显式 [[1]]；#44 重名创建 f_min 显式 expect_errno=1304。旧 #11/#12/#13 读的是另一函数 f_p，不能证明目标 f_min，已剔除。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "RETURNS 类型与返回值强制转换",
+   "subject": "f_c / f_b / f_d / f_j / f_e / f_cs",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE FUNCTION f_e() RETURNS ENUM('a','b','c') DETERMINISTIC RETURN 2",
+   "variations": [
+    {
+     "axis": "返回类型",
+     "replace": "RETURNS CHAR(50) / BINARY(4) / DECIMAL(10,2) / JSON",
+     "kind": "单因素"
+    },
+    {
+     "axis": "返回类型",
+     "replace": "RETURNS CHAR(10) CHARACTER SET latin1 COLLATE latin1_bin",
+     "kind": "单因素"
+    },
+    {
+     "axis": "值",
+     "replace": "BINARY(4) 返回 X'41'（短值补零）",
+     "kind": "边界"
+    },
+    {
+     "axis": "值",
+     "replace": "DECIMAL(10,2) 返回 1.234（截断）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "调用返回值的文本、HEX、长度",
+    "截断时的 Note 1265",
+    "ENUM 返回整数时是否转成对应成员",
+    "ROUTINES 的 DTD_IDENTIFIER / CHARACTER_SET_NAME / COLLATION_NAME"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-function-stored.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "CHAR 返回拼接结果；BINARY(4) 返回 X'41' 被补成 41000000（长度 4）；DECIMAL(10,2) 返回 1.234 被截为 1.23 并给 Note 1265；JSON 返回对象文本；ENUM 返回整数 2 被转成成员 'b'；带字符集的返回类型落到 ROUTINES 的 latin1 / latin1_bin"
+    },
+    {
+     "run": "work/evidence/B2/routines-events.json",
+     "seq": [
+      14,
+      15
+     ],
+     "proves": "RETURNS SET('a','b') 在 8.0.22 可创建，SELECT f_set() 返回成员字面量 a"
+    }
+   ],
+   "unknown": [
+    "SET 返回类型已由 B2 验证可创建并返回成员字面量；成员集合转换的更多细节未展开"
+   ],
+   "branch_id": "15.1-CREATE-FUNCTION-STORED#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "特征声明与默认值",
+   "subject": "f_nd / f_def / f_chr",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE FUNCTION f_chr(x INT) RETURNS INT COMMENT 'fn comment' LANGUAGE SQL DETERMINISTIC READS SQL DATA SQL SECURITY INVOKER BEGIN DECLARE v INT; SELECT COUNT(*) INTO v FROM t; RETURN v; END",
+   "variations": [
+    {
+     "axis": "确定性",
+     "replace": "NOT DETERMINISTIC 与全部省略",
+     "kind": "单因素"
+    },
+    {
+     "axis": "数据访问",
+     "replace": "省略时取 CONTAINS SQL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "安全",
+     "replace": "SQL SECURITY DEFINER",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ROUTINES 的 IS_DETERMINISTIC / SQL_DATA_ACCESS / SECURITY_TYPE / ROUTINE_COMMENT",
+    "省略确定性时是否为 NO",
+    "调用返回值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-function-stored.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33
+     ],
+     "proves": "显式 NOT DETERMINISTIC 与省略都记为 NO；省略数据访问声明时为 CONTAINS SQL；完整特征分别落 YES / READS SQL DATA / INVOKER / fn comment，调用返回 2"
+    }
+   ],
+   "unknown": [
+    "log_bin=1 且 log_bin_trust_function_creators=0 时非确定性函数被拒绝（1418）的分支未测"
+   ],
+   "branch_id": "15.1-CREATE-FUNCTION-STORED#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "NOT DETERMINISTIC 与省略确定性均记 IS_DETERMINISTIC=NO；省略数据访问声明记 CONTAINS SQL",
+     "f_chr 的 DETERMINISTIC/READS SQL DATA/SQL SECURITY INVOKER/COMMENT 落到 ROUTINES，调用返回 2"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-function-stored.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/B/create-function-stored.json",
+      "seq": 28
+     },
+     {
+      "run": "work/evidence/B/create-function-stored.json",
+      "seq": 31
+     },
+     {
+      "run": "work/evidence/B/create-function-stored.json",
+      "seq": 33
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-function-stored.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/B/create-function-stored.json",
+      "seq": 29
+     },
+     {
+      "run": "work/evidence/B/create-function-stored.json",
+      "seq": 30
+     },
+     {
+      "run": "work/evidence/B/create-function-stored.json",
+      "seq": 32
+     },
+     {
+      "run": "work/evidence/B/create-function-stored.json",
+      "seq": 33
+     }
+    ],
+    "basis": "B/create-function-stored.json#26/#28 创建 f_nd/f_def，#27/#29 读 IS_DETERMINISTIC 显式 NO、#30 读 SQL_DATA_ACCESS 显式 CONTAINS SQL；#31 创建 f_chr，#32 读 ROUTINES 四列匹配，#33 SELECT f_chr(1) 显式 [[2]]。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "函数体限制（结果集、提交、DDL、USE、缺 RETURN）",
+   "subject": "f_noreturn / f_rs / f_commit / f_ddl / f_use",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE FUNCTION f_rs() RETURNS INT DETERMINISTIC BEGIN SELECT a FROM t; RETURN 1; END",
+   "variations": [
+    {
+     "axis": "主体",
+     "replace": "BEGIN…END 中缺 RETURN",
+     "kind": "负例（1320，创建期）"
+    },
+    {
+     "axis": "主体",
+     "replace": "主体含 COMMIT",
+     "kind": "负例（1422）"
+    },
+    {
+     "axis": "主体",
+     "replace": "主体含 CREATE TABLE（隐式提交）",
+     "kind": "负例（1422）"
+    },
+    {
+     "axis": "主体",
+     "replace": "主体含 USE",
+     "kind": "负例（1314）"
+    }
+   ],
+   "observe": [
+    "错误发生在创建期还是调用期",
+    "各 errno",
+    "失败后 ROUTINES 中是否残留"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-function-stored.json",
+     "seq": [
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+     ],
+     "proves": "缺 RETURN 在创建期报 1320 且函数不存在（调用报 1305）；返回结果集报 1415；含 COMMIT 与含 CREATE TABLE 都报 1422；含 USE 报 1314"
+    }
+   ],
+   "unknown": [
+    "运行时才可判定返回结果集的语句（ER_SP_BADSELECT）未测"
+   ],
+   "branch_id": "15.1-CREATE-FUNCTION-STORED#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-function-stored.json",
+      "seq": 36
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-function-stored.json",
+      "seq": 36
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "函数体限制（结果集、提交、DDL、USE、缺 RETURN）；动作：CREATE FUNCTION f_rs() RETURNS INT DETERMINISTIC BEGIN SELECT a FROM t; RETURN 1; END"
+    ]
+   }
+  },
+  {
+   "form": "命名、语法与命名空间负例",
+   "subject": "f_min 重名、abs/concat 同名、OUT/INOUT 形参、缺括号、缺 RETURNS、名字长度、IF NOT EXISTS",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE FUNCTION f_out(OUT x INT) RETURNS INT DETERMINISTIC RETURN 1",
+   "variations": [
+    {
+     "axis": "形参",
+     "replace": "INOUT x INT",
+     "kind": "负例（1064）"
+    },
+    {
+     "axis": "语法",
+     "replace": "省略形参括号 / 省略 RETURNS",
+     "kind": "负例（1064）"
+    },
+    {
+     "axis": "命名",
+     "replace": "与内置函数同名 abs / concat",
+     "kind": "边界"
+    },
+    {
+     "axis": "命名空间",
+     "replace": "同名可加载函数声明 CREATE FUNCTION f_min RETURNS STRING SONAME 'nosuch_b.so'",
+     "kind": "边界"
+    },
+    {
+     "axis": "命名",
+     "replace": "64 字符与 65 字符函数名",
+     "kind": "边界（65 报 1059）"
+    },
+    {
+     "axis": "版本",
+     "replace": "IF NOT EXISTS",
+     "kind": "负例（1064）"
+    }
+   ],
+   "observe": [
+    "OUT/INOUT 是否为语法错误",
+    "与内置函数同名时的警告与调用解析（无参存储函数是否遮蔽内置）",
+    "与可加载函数是否共用命名空间",
+    "各负例 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-function-stored.json",
+     "seq": [
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      51,
+      52,
+      53
+     ],
+     "proves": "OUT/INOUT 形参、缺括号、缺 RETURNS 均报 1064；IF NOT EXISTS 报 1064（8.0.29 引入）；与内置函数同名创建成功并给 Note 1585，但带参调用 abs(-5) 仍返回内置结果 5；同名可加载函数声明走到加载路径报 1126；65 字符名 1059"
+    }
+   ],
+   "unknown": [
+    "手册称与内置函数同名会报语法错误（除非加空格），8.0.22 实测创建成功并给 1585 提示；无参调用 abs() 是否走存储函数未单独记录",
+    "存储函数与可加载函数共用命名空间的冲突未观察到（需真实库）"
+   ],
+   "branch_id": "15.1-CREATE-FUNCTION-STORED#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-function-stored.json",
+      "seq": 40
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-function-stored.json",
+      "seq": 40
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "命名、语法与命名空间负例；动作：CREATE FUNCTION f_out(OUT x INT) RETURNS INT DETERMINISTIC RETURN 1"
+    ]
+   }
+  },
+  {
+   "form": "参数类型检查与子查询",
+   "subject": "f_strict / f_sub",
+   "preconditions": [
+    "同 B1",
+    "严格模式"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE FUNCTION f_strict(x TINYINT) RETURNS TINYINT DETERMINISTIC RETURN x",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "SELECT f_strict(1000)（溢出）",
+     "kind": "边界（1264）"
+    },
+    {
+     "axis": "主体",
+     "replace": "RETURN (SELECT COUNT(*) FROM t)（子查询）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "命名",
+     "replace": "库名限定 CREATE FUNCTION d.f_qual() ...",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "溢出时的 errno",
+    "子查询返回值",
+    "限定名创建与调用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-function-stored.json",
+     "seq": [
+      56,
+      57,
+      58,
+      59,
+      54,
+      55
+     ],
+     "proves": "TINYINT 形参传 1000 在严格模式下报 1264；函数体可用标量子查询并返回 2；库名限定创建后可按 d.f_qual() 调用"
+    },
+    {
+     "run": "work/evidence/R2/readback/functions.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "R2 读回复测：TINYINT 形参溢出、标量子查询函数体与库名限定调用"
+    }
+   ],
+   "unknown": [
+    "非严格模式下的溢出行为未测"
+   ],
+   "branch_id": "15.1-CREATE-FUNCTION-STORED#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "f_strict(x TINYINT) 传 100 返回 100，传 1000 溢出报 1264",
+     "f_sub 标量子查询函数返回 2",
+     "库名限定函数 d.f_qual 创建并调用返回 7"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/readback/functions.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/readback/functions.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/readback/functions.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/readback/functions.json",
+      "seq": 10
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/readback/functions.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/readback/functions.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/readback/functions.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R2/readback/functions.json",
+      "seq": 11
+     }
+    ],
+    "basis": "R2/readback/functions.json#5 创建 f_strict，#6 合法调用 expect_rows=[[100]]、#7 溢出 expect_errno=1264；#8 创建 f_sub，#9 返回 [[2]]；#10 创建 d.f_qual，#11 返回 [[7]]。旧 #57 只有实际 errno 记录、无显式预期，不作判据。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "CREATE FUNCTION f(...) RETURNS T ... RETURN <表达式>（SET 返回类型、非严格溢出与主体缺表）",
+   "subject": "函数 f_set、f_over、f_badref",
+   "preconditions": [
+    "记录 @@sql_mode",
+    "允许切换非严格模式"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE FUNCTION f_set() RETURNS SET('a','b') DETERMINISTIC RETURN 'a'",
+   "variations": [
+    {
+     "axis": "返回类型",
+     "replace": "SET('a','b') 作为 RETURNS 类型",
+     "kind": "边界（S1）"
+    },
+    {
+     "axis": "模式",
+     "replace": "SET SESSION sql_mode='' 后 f_over(1000) 与 f_over(-1000)",
+     "kind": "溢出候选"
+    },
+    {
+     "axis": "主体",
+     "replace": "主体引用不存在的表 no_such_table",
+     "kind": "运行时错误（1146）"
+    }
+   ],
+   "observe": [
+    "CREATE FUNCTION 的 errno",
+    "SELECT 调用返回值与 SHOW WARNINGS",
+    "主体缺表时创建与调用分别是否报错"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/routines-events.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "主体引用不存在的表时 CREATE FUNCTION 成功、SELECT 调用报 1146；RETURNS SET('a','b') 创建成功且返回 a；非严格模式下 TINYINT 溢出调用返回 127 并带 Warning 1264，负数溢出返回 -128 并带 Warning 1264"
+    }
+   ],
+   "unknown": [
+    "log_bin=1 下非确定性函数/未声明 DETERMINISTIC 的限制仍未测",
+    "SET 返回类型成员的排序/转换细节未展开"
+   ],
+   "branch_id": "15.1-CREATE-FUNCTION-STORED#B7",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "返回类型",
+   "normal": [
+    "INT",
+    "CHAR(n)",
+    "BINARY(n)",
+    "DECIMAL(p,s)",
+    "JSON",
+    "ENUM"
+   ],
+   "boundary": [
+    "短值补零",
+    "小数截断",
+    "整数转 ENUM 成员"
+   ],
+   "abnormal": [
+    "缺 RETURNS（1064）"
+   ],
+   "note": "RETURN 的值被强制转换为声明类型"
+  },
+  {
+   "axis": "形参",
+   "normal": [
+    "无参 ()",
+    "一个或多个 IN 形参"
+   ],
+   "boundary": [
+    "传 NULL",
+    "传溢出值"
+   ],
+   "abnormal": [
+    "OUT/INOUT（1064）",
+    "缺括号（1064）"
+   ],
+   "note": "函数形参一律 IN"
+  },
+  {
+   "axis": "确定性",
+   "normal": [
+    "DETERMINISTIC",
+    "NOT DETERMINISTIC"
+   ],
+   "boundary": [
+    "省略时为 NOT DETERMINISTIC"
+   ],
+   "abnormal": [
+    "log_bin=1 且未设 log_bin_trust_function_creators 时被拒（未测）"
+   ],
+   "note": "服务器不校验声明是否诚实"
+  },
+  {
+   "axis": "主体",
+   "normal": [
+    "单条 RETURN",
+    "BEGIN…END",
+    "含标量子查询"
+   ],
+   "boundary": [
+    "缺 RETURN（1320）"
+   ],
+   "abnormal": [
+    "返回结果集（1415）",
+    "含 COMMIT 或 DDL（1422）",
+    "含 USE（1314）"
+   ],
+   "note": "函数不得产生隐式或显式提交"
+  },
+  {
+   "axis": "命名与命名空间",
+   "normal": [
+    "新名",
+    "库名限定"
+   ],
+   "boundary": [
+    "与内置函数同名（1585 Note）",
+    "64 字符"
+   ],
+   "abnormal": [
+    "重名（1304）",
+    "65 字符（1059）"
+   ],
+   "note": "与可加载函数共用命名空间（未观察到冲突）"
+  },
+  {
+   "axis": "存在性",
+   "normal": [
+    "新建"
+   ],
+   "boundary": [
+    "重名"
+   ],
+   "abnormal": [
+    "IF NOT EXISTS（8.0.22 报 1064）"
+   ],
+   "note": "IF NOT EXISTS 自 8.0.29 起"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE PROCEDURE 对照（形参模式、结果集、事务语句）",
+  "可与可加载函数（15.7.4.1）在同一条 CREATE FUNCTION 语法上做解析分流对照",
+  "可与 information_schema.ROUTINES / PARAMETERS、SHOW CREATE FUNCTION 对照"
+ ],
+ "exclusive": [
+  "函数形参不能是 OUT/INOUT",
+  "函数不得返回结果集",
+  "函数不得含显式或隐式提交（含 DDL）",
+  "函数体内不允许 USE",
+  "RETURNS 必需且函数体必须含 RETURN"
+ ],
+ "version_limits": [
+  "IF NOT EXISTS 自 8.0.29 起支持，8.0.22 报 1064",
+  "函数按创建时的 sql_mode 执行",
+  "函数名上限 64 字符",
+  "二进制日志开启时非确定性函数可能被拒绝（本实例 log_bin=0 未触发）",
+  "存储函数与可加载函数共用命名空间"
+ ],
+ "exclusions": [
+  {
+   "feature": "CREATE FUNCTION ... IF NOT EXISTS（存储函数）",
+   "introduced": "8.0.29",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/create-procedure.html",
+   "note": "手册写明自 8.0.29 起支持；实测 8.0.22 报 1064（run work/evidence/B/create-function-stored.json，label if-not-exists-8.0.29）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/B/create-function-stored.json",
+   "work/evidence/B2/routines-events.json"
+  ],
+  "notes": "覆盖返回类型与强制转换、特征默认值、函数体限制、命名与语法负例、参数类型检查；实测发现与内置函数同名的存储函数可创建（仅 Note 1585），带参调用仍解析到内置函数 B2 新增：SET 返回类型可创建、非严格模式溢出返回极值并带 Warning 1264、主体缺表创建成功而调用报 1146。"
+ },
+ "omissions": [
+  "log_bin=1 场景下非确定性函数被拒未测",
+  "无参调用同名存储函数是否遮蔽内置未单独记录",
+  "主体引用不存在的表在创建期不校验已由 B2 验证"
+ ],
+ "next": [
+  "补 log_bin=1 与非确定性函数的 1418 限制",
+  "补无参调用与内置函数同名时的解析结果",
+  "补 SET 返回类型的更多成员转换"
+ ],
+ "notes_for_integrator": "手册与实测分歧：15.1.17 称与内置函数同名的例程会报语法错误，8.0.22 实测存储函数创建成功并给 Note 1585；11.2.1 identifier-length.html 不在 source/subpages.tsv，需要补 B2 补充：RETURNS SET(...) 在 8.0.22 可用；非严格模式 TINYINT 溢出返回 127/-128 并给 1264；主体缺表创建成功、调用时报 1146。",
+ "card": {
+  "form": "CREATE [DEFINER=user] FUNCTION f(name type,...) RETURNS type [COMMENT 's'] [LANGUAGE SQL] [[NOT] DETERMINISTIC] [{CONTAINS SQL|NO SQL|READS SQL DATA|MODIFIES SQL DATA}] [SQL SECURITY {DEFINER|INVOKER}] 主体",
+  "aliases": "CREATE FUNCTION",
+  "axes": "返回=数值|文本|二进制|DECIMAL|JSON|ENUM；确定性=DETERMINISTIC|NOT DETERMINISTIC|省略；主体=RETURN 表达式|BEGIN…END|缺 RETURN|返回结果集|含提交|含 USE；形参=无|IN|OUT|INOUT；命名=新名|重名|内置函数名|64 字符|65 字符；存在性=新建|重名|IF NOT EXISTS；返回类型=常见类型|SET 成员集合；模式=严格|非严格溢出；主体表引用=存在|不存在",
+  "variants": "固定形参改返回类型并观察强制转换与截断；比较显式 NULL 输入与零字节输入；同一主体分别声明 DETERMINISTIC 与省略对照 ROUTINES 列；把主体换成缺 RETURN、返回结果集、含 COMMIT 对照创建期错误码；RETURNS SET('a','b') 与普通类型对照；非严格模式下 TINYINT 返回 1000/-1000 对照 127/-128 与 1264；主体引用缺表对照创建成功/调用 1146",
+  "check": "核验 SHOW CREATE FUNCTION、information_schema.ROUTINES 与 PARAMETERS、调用值与长度与类型、创建期与运行期错误码、失败后是否残留函数；新增核对 SET 返回类型可创建并返回成员、非严格溢出极值与 Warning 1264、调用期 1146",
+  "limits": "存储函数参数不使用 OUT 或 INOUT；函数不得返回结果集或含提交；RETURNS 必需；8.0.22 不支持 IF NOT EXISTS（8.0.29 引入）；函数按创建时 sql_mode 执行；实测与内置函数同名可创建但带参调用仍走内置；8.0.22 支持 RETURNS SET(...) 并返回成员字面量；非严格模式溢出返回类型极值并给 1264；主体缺表创建成功、调用时报 1146"
+ }
+}

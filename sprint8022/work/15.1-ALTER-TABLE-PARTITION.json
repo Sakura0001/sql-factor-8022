@@ -1,0 +1,1580 @@
+{
+ "id": "15.1-ALTER-TABLE-PARTITION",
+ "name": "ALTER TABLE PARTITION",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.1.9.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/alter-table-partition-operations.html",
+   "topic": "分区子句清单、各自语义、组合限制与维护类子句"
+  },
+  {
+   "section": "26.3.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/partitioning-management-exchange.html",
+   "topic": "EXCHANGE PARTITION 的用法与 VALIDATION"
+  },
+  {
+   "section": "26.3.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/partitioning-maintenance.html",
+   "topic": "ANALYZE/CHECK/OPTIMIZE/REBUILD/REPAIR PARTITION 的语义与限制"
+  }
+ ],
+ "syntax": "ALTER TABLE tbl_name partition_option [partition_option ...]（或把 PARTITION BY / REMOVE PARTITIONING 放在其它 alter 规格之后且必须是最后）。partition_option: ADD PARTITION (partition_definition) | DROP PARTITION partition_names | DISCARD PARTITION {partition_names|ALL} TABLESPACE | IMPORT PARTITION {partition_names|ALL} TABLESPACE | TRUNCATE PARTITION {partition_names|ALL} | COALESCE PARTITION number | REORGANIZE PARTITION partition_names INTO (partition_definitions) | EXCHANGE PARTITION partition_name WITH TABLE tbl_name [{WITH|WITHOUT} VALIDATION] | ANALYZE PARTITION {partition_names|ALL} | CHECK PARTITION {partition_names|ALL} | OPTIMIZE PARTITION {partition_names|ALL} | REBUILD PARTITION {partition_names|ALL} | REPAIR PARTITION {partition_names|ALL} | REMOVE PARTITIONING。ADD/DROP/COALESCE/REORGANIZE/ANALYZE/CHECK/REPAIR PARTITION 不能与其它 alter 规格同句；PARTITION BY、ADD PARTITION、DROP PARTITION、TRUNCATE PARTITION、EXCHANGE PARTITION、REORGANIZE PARTITION、COALESCE PARTITION、ANALYZE/CHECK/OPTIMIZE/REBUILD PARTITION、REMOVE PARTITIONING 每种在一条语句里只能出现一次。",
+ "optional_items": [
+  {
+   "item": "ADD PARTITION (partition_definition)",
+   "meaning": "增加分区",
+   "range": "RANGE/LIST 要求边界严格递增；HASH/KEY 用 PARTITIONS n 形式",
+   "version": "8.0.22",
+   "source": "15.1.9.1"
+  },
+  {
+   "item": "DROP PARTITION partition_names",
+   "meaning": "删除 RANGE/LIST 分区并丢弃其中数据",
+   "range": "不能用于 HASH/KEY（用 COALESCE）；不支持 IF EXISTS；不能删光所有分区",
+   "version": "8.0.22",
+   "source": "15.1.9.1"
+  },
+  {
+   "item": "TRUNCATE PARTITION {names|ALL}",
+   "meaning": "清空指定分区的行",
+   "range": "只删行，不改表与分区定义；等价于按分区条件的 DELETE",
+   "version": "8.0.22",
+   "source": "15.1.9.1"
+  },
+  {
+   "item": "COALESCE PARTITION number",
+   "meaning": "把 HASH/KEY 分区数减少 number 个",
+   "range": "最后 number 个分区的数据并入剩余分区",
+   "version": "8.0.22",
+   "source": "15.1.9.1"
+  },
+  {
+   "item": "REORGANIZE PARTITION names INTO (definitions)",
+   "meaning": "合并/拆分/改边界",
+   "range": "只复制发生变化的分区",
+   "version": "8.0.22",
+   "source": "15.1.9.1"
+  },
+  {
+   "item": "EXCHANGE PARTITION name WITH TABLE tbl [{WITH|WITHOUT} VALIDATION]",
+   "meaning": "分区与非分区表互换数据",
+   "range": "表结构必须一致；加过 INSTANT 列的分区表不能再交换",
+   "version": "8.0.22",
+   "source": "15.1.9.1"
+  },
+  {
+   "item": "ANALYZE / CHECK / OPTIMIZE / REBUILD / REPAIR PARTITION {names|ALL}",
+   "meaning": "分区维护",
+   "range": "InnoDB 不支持按分区优化，OPTIMIZE PARTITION 会重建整表并给 Note；REBUILD 不支持子分区；非分区表不支持这些子句",
+   "version": "8.0.22",
+   "source": "15.1.9.1"
+  },
+  {
+   "item": "DISCARD / IMPORT PARTITION {names|ALL} TABLESPACE",
+   "meaning": "分区级可传输表空间",
+   "range": "每个 InnoDB 分区有独立 .ibd；指定分区名时包含其子分区",
+   "version": "8.0.22",
+   "source": "15.1.9.1"
+  },
+  {
+   "item": "REMOVE PARTITIONING",
+   "meaning": "去掉分区但保留数据",
+   "range": "可与其它 alter 规格同句，但必须放最后",
+   "version": "8.0.22",
+   "source": "15.1.9.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "ALTER TABLE t1 ADD PARTITION (PARTITION p3 VALUES LESS THAN (2002))",
+   "subject": "RANGE 分区表 d.t1 的分区集合",
+   "preconditions": [
+    "InnoDB RANGE 分区表",
+    "记录 information_schema.PARTITIONS"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT, y INT) ENGINE=InnoDB PARTITION BY RANGE(y) (PARTITION p0 VALUES LESS THAN (1991), PARTITION p1 VALUES LESS THAN (1995), PARTITION p2 VALUES LESS THAN (1999))",
+    "INSERT INTO t1 VALUES (1,1985),(2,1992),(3,1996),(4,1998)"
+   ],
+   "action": "ALTER TABLE t1 ADD PARTITION (PARTITION p3 VALUES LESS THAN (2002))",
+   "variations": [
+    {
+     "axis": "边界",
+     "replace": "VALUES LESS THAN 值小于已有最大边界",
+     "kind": "边界"
+    },
+    {
+     "axis": "名称",
+     "replace": "与已有分区同名",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "保护",
+     "replace": "ADD PARTITION IF NOT EXISTS",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "分区类型",
+     "replace": "HASH 表用 ADD PARTITION PARTITIONS 2",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "information_schema.PARTITIONS 的 PARTITION_NAME / PARTITION_DESCRIPTION / TABLE_ROWS",
+    "新分区是否可写入新边界内的行",
+    "边界非递增报 1493；重名 1517；IF NOT EXISTS 报 1064（不支持）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-partitions.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      43,
+      44
+     ],
+     "proves": "ADD PARTITION 成功后 PARTITIONS 多出 p3 且可写入 2000；边界非递增 1493；重名 1517；IF NOT EXISTS 语法错误 1064；HASH 表 ADD PARTITION PARTITIONS 2 把分区数从 4 增到 6"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      43,
+      44
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：ADD PARTITION 成功后 PARTITIONS 多出 p3 且可写入 2000；边界非递增 1493；重名 1517；IF NOT EXISTS 语法错误 1064；HASH 表 ADD PARTITION PARTITIONS 2 把分区数从 4 增到 6"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-TABLE-PARTITION#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-partitions.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+      "seq": 6
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+      "seq": 6
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t1 ADD PARTITION (PARTITION p3 VALUES LESS THAN (2002))"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE t1 DROP PARTITION p0",
+   "subject": "被删分区中的数据",
+   "preconditions": [
+    "RANGE/LIST 分区表",
+    "被删分区中有数据"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT, y INT) ENGINE=InnoDB PARTITION BY RANGE(y) (PARTITION p0 VALUES LESS THAN (1991), PARTITION p1 VALUES LESS THAN (1995), PARTITION p2 VALUES LESS THAN (1999))",
+    "INSERT INTO t1 VALUES (1,1985),(2,1992),(3,1996),(4,1998)"
+   ],
+   "action": "ALTER TABLE t1 DROP PARTITION p0",
+   "variations": [
+    {
+     "axis": "数量",
+     "replace": "DROP PARTITION p1, p2（一次删多个）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分区类型",
+     "replace": "对 HASH 分区表执行 DROP PARTITION",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "保护",
+     "replace": "DROP PARTITION IF EXISTS nosuch",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "边界",
+     "replace": "删到只剩一个分区后再删",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "被删分区的行是否消失（实测消失）",
+    "PARTITIONS 视图剩余分区",
+    "HASH 表报 1512；IF EXISTS 报 1064；删光所有分区报 1508"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-partitions.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      42
+     ],
+     "proves": "DROP PARTITION 后该分区数据被丢弃、PARTITIONS 中消失；一次删两个分区成功；HASH 表 1512；IF EXISTS 1064；删到只剩一个分区时再 DROP 报 1508"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      42
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：DROP PARTITION 后该分区数据被丢弃、PARTITIONS 中消失；一次删两个分区成功；HASH 表 1512；IF EXISTS 1064；删到只剩一个分区时再 DROP 报 1508"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-TABLE-PARTITION#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-partitions.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+      "seq": 13
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+      "seq": 13
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t1 DROP PARTITION p0"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE t1 TRUNCATE PARTITION p3",
+   "subject": "指定分区中的行",
+   "preconditions": [
+    "RANGE 分区表",
+    "目标分区有数据"
+   ],
+   "setup": [
+    "CREATE TABLE t1(...) PARTITION BY RANGE(y) (...)",
+    "INSERT INTO t1 VALUES (5,2000)"
+   ],
+   "action": "ALTER TABLE t1 TRUNCATE PARTITION p3",
+   "variations": [
+    {
+     "axis": "范围",
+     "replace": "TRUNCATE PARTITION ALL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "负例",
+     "replace": "TRUNCATE PARTITION nosuch",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "分区内的行是否被清空而分区定义不变",
+    "PARTITIONS 的 PARTITION_DESCRIPTION 是否保持",
+    "未知分区报 1735"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-partitions.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "TRUNCATE PARTITION 清空该分区行但分区定义不变；ALL 清空全表；未知分区 1735"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：TRUNCATE PARTITION 清空该分区行但分区定义不变；ALL 清空全表；未知分区 1735"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-TABLE-PARTITION#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-partitions.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+      "seq": 20
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+      "seq": 20
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t1 TRUNCATE PARTITION p3"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE t1 REORGANIZE PARTITION p3 INTO (PARTITION p3a VALUES LESS THAN (2001), PARTITION p3b VALUES LESS THAN (2002))",
+   "subject": "分区拆分与合并",
+   "preconditions": [
+    "RANGE 分区表",
+    "记录拆分前后 PARTITIONS"
+   ],
+   "setup": [
+    "CREATE TABLE t1(...) PARTITION BY RANGE(y) (...)"
+   ],
+   "action": "ALTER TABLE t1 REORGANIZE PARTITION p3 INTO (PARTITION p3a VALUES LESS THAN (2001), PARTITION p3b VALUES LESS THAN (2002))",
+   "variations": [
+    {
+     "axis": "方向",
+     "replace": "REORGANIZE PARTITION p3a, p3b INTO (PARTITION p3 VALUES LESS THAN (2002))（合并）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "负例",
+     "replace": "REORGANIZE PARTITION nosuch INTO (...)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "子分区",
+     "replace": "对子分区名执行 REBUILD PARTITION",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "PARTITIONS 中分区名与边界的变化",
+    "行是否按新边界重新分布",
+    "未知分区报 1507；子分区 REBUILD 报 1507"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-partitions.json",
+     "seq": [
+      36,
+      37,
+      38,
+      39,
+      66,
+      67,
+      68
+     ],
+     "proves": "拆分后出现 p3a/p3b，合并后恢复 p3；未知分区 1507；子分区名 REBUILD 报 1507（REBUILD 不支持子分区）"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+     "seq": [
+      36,
+      37,
+      38,
+      39,
+      66,
+      67,
+      68
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：拆分后出现 p3a/p3b，合并后恢复 p3；未知分区 1507；子分区名 REBUILD 报 1507（REBUILD 不支持子分区）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-TABLE-PARTITION#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-partitions.json",
+      "seq": 36
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+      "seq": 36
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+      "seq": 36
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t1 REORGANIZE PARTITION p3 INTO (PARTITION p3a VALUES LESS THAN (2001), PARTITION p3b VALUES LESS THAN (2002))"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE EXCHANGE PARTITION：同构且行落在分区范围时成功；越界/结构不符/缺失分别报错",
+   "subject": "分区与非分区表的数据互换",
+   "preconditions": [
+    "t1 为分区表，nt 为结构相同的非分区表",
+    "未对 t1 使用过 ALGORITHM=INSTANT 加列"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT, y INT) ENGINE=InnoDB PARTITION BY RANGE(y) (PARTITION p0 VALUES LESS THAN (1991), PARTITION p1 VALUES LESS THAN MAXVALUE)",
+    "INSERT INTO t1 VALUES (1,1985),(2,1992)",
+    "CREATE TABLE nt(id INT, y INT) ENGINE=InnoDB",
+    "INSERT INTO nt VALUES (9,1980)"
+   ],
+   "action": "ALTER TABLE t1 EXCHANGE PARTITION p0 WITH TABLE nt",
+   "variations": [
+    {
+     "axis": "校验",
+     "replace": "nt 中放入不属于该分区边界的行后交换（默认 WITH VALIDATION）",
+     "kind": "边界"
+    },
+    {
+     "axis": "校验",
+     "replace": "同样数据加 WITHOUT VALIDATION",
+     "kind": "单因素"
+    },
+    {
+     "axis": "结构",
+     "replace": "与列结构不同的表交换",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "目标",
+     "replace": "与分区的表交换 / 分区名不存在 / 表不存在",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "前置",
+     "replace": "先对 t1 执行 ADD COLUMN ... ALGORITHM=INSTANT 再交换",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "交换后两边的行集合（实测分区得到 nt 的行、nt 得到分区原行）",
+    "越界行默认报 1737 Found a row that does not match the partition；WITHOUT VALIDATION 时越界行被直接放进分区",
+    "结构不同报 1736；分区名不存在 1735；表不存在 1146；与分区表交换 1732",
+    "INSTANT 加列后交换报 1736（结构不同）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-exchange-partition.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "交换双向生效；越界行 WITH VALIDATION 报 1737、WITHOUT VALIDATION 成功并把越界行放进分区；结构不同 1736；未知分区 1735；未知表 1146；INSTANT 加列后交换被拒 1736"
+    },
+    {
+     "run": "work/evidence/C/alter-table-partitions.json",
+     "seq": [
+      49,
+      50,
+      53,
+      54,
+      55,
+      56
+     ],
+     "proves": "用 CREATE TABLE LIKE 得到的分区表做交换目标报 1732 Table to exchange with partition is partitioned"
+    },
+    {
+     "run": "work/evidence/C2/alter-table-partition-combos.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "seq 22-24 创建分区表 pe 并用 INSTANT 加列；seq 25-27 证明加过 INSTANT 列后 EXCHANGE PARTITION 报 1731 Non matching attribute 'INSTANT COLUMN(s)'（WITHOUT VALIDATION 同样失败），补充此前仅有 1736 的观察"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：交换双向生效；越界行 WITH VALIDATION 报 1737、WITHOUT VALIDATION 成功并把越界行放进分区；结构不同 1736；未知分区 1735；未知表 1146；INSTANT 加列后交换被拒 1736"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+     "seq": [
+      49,
+      50,
+      53,
+      54,
+      55,
+      56
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：用 CREATE TABLE LIKE 得到的分区表做交换目标报 1732 Table to exchange with partition is partitioned"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-partition-combos.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：seq 22-24 创建分区表 pe 并用 INSTANT 加列；seq 25-27 证明加过 INSTANT 列后 EXCHANGE PARTITION 报 1731 Non matching attribute 'INSTANT COLUMN(s)'（WITHOUT VALIDATION 同样失败），补充此前仅有 1736 的观察"
+    }
+   ],
+   "unknown": [
+    "已补充 INSTANT 列导致 EXCHANGE 报 1731 的实测；仍需完整传输表空间导入导出闭环验证"
+   ],
+   "branch_id": "15.1-ALTER-TABLE-PARTITION#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-exchange-partition.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/C/alter-table-exchange-partition.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/C/alter-table-exchange-partition.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/C/alter-table-exchange-partition.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+      "seq": 23
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+      "seq": 21
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-exchange-partition.json",
+      "seq": 23
+     }
+    ],
+    "basis": "R1 repl-alter-table-exchange-partition #7-#23：相同结构成功交换及读回；越界 1737；WITHOUT VALIDATION 0 但 t1 含 1995 行；结构不符 1736；缺分区 1735；缺表 1146；加列后结构不符 1736。",
+    "reviewed": "r5-ambiguous-review",
+    "source": "review",
+    "target_facts": [
+     "t1 按 RANGE(id) 分为 p0(<1991)/p1(maxvalue)，p0 有 (1,1985)、p1 有 (2,1992)，nt 有 (9,1980)；结构相同且 nt 行落在 p0 时 EXCHANGE PARTITION p0 WITH TABLE nt 成功，两次交换读出 t1 与 nt 互换（#7-#11）",
+     "nt 含 y=1995（不在 p0 范围）时同一语句报 1737（#14）；WITHOUT VALIDATION 可执行（#15），但行可落入错误分区（#16）",
+     "结构不符 nt2 报 1736（#19）；t1 后加列 c 后与 nt 结构不符再报 1736（#23）；分区不存在报 1735（#20）；表不存在报 1146（#21）"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE t1 ANALYZE PARTITION p3",
+   "subject": "分区维护类子句",
+   "preconditions": [
+    "分区表",
+    "记录执行返回的结果集"
+   ],
+   "setup": [
+    "CREATE TABLE t1(...) PARTITION BY RANGE(y) (...)"
+   ],
+   "action": "ALTER TABLE t1 ANALYZE PARTITION p3",
+   "variations": [
+    {
+     "axis": "子句",
+     "replace": "CHECK PARTITION p3 / OPTIMIZE PARTITION p3 / REBUILD PARTITION p3 / REPAIR PARTITION p3",
+     "kind": "单因素"
+    },
+    {
+     "axis": "范围",
+     "replace": "ANALYZE PARTITION ALL / ANALYZE PARTITION p3, p3（重复名）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组合",
+     "replace": "ANALYZE PARTITION p3, ANALYZE PARTITION p3 / ANALYZE PARTITION p3, CHECK PARTITION p3 / ANALYZE PARTITION p3, ADD COLUMN c INT",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "对象",
+     "replace": "对非分区表执行 ANALYZE PARTITION p0",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "返回的结果集行（table / op / msg_type / msg_text）",
+    "OPTIMIZE PARTITION 在 InnoDB 上返回 note：Table does not support optimize on partitions. All partitions will be rebuilt and analyzed.",
+    "重复分区名返回 Error in list of partitions 且 status=Operation failed（errno 仍为 0）",
+    "同句出现两个分区子句或与 ADD COLUMN 同句均报 1064",
+    "非分区表执行返回 Error in list of partitions"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-partitions.json",
+     "seq": [
+      25,
+      26,
+      27,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      60
+     ],
+     "proves": "ANALYZE/CHECK/OPTIMIZE/REBUILD/REPAIR PARTITION 均已执行并记录返回；OPTIMIZE 返回 Note；重复分区名与两个子句同句报错；非分区表执行返回错误结果行"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+     "seq": [
+      25,
+      26,
+      27,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      60
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：ANALYZE/CHECK/OPTIMIZE/REBUILD/REPAIR PARTITION 均已执行并记录返回；OPTIMIZE 返回 Note；重复分区名与两个子句同句报错；非分区表执行返回错误结果行"
+    }
+   ],
+   "unknown": [
+    "CHECK/REPAIR PARTITION 在分区含重复键时报错的场景未构造"
+   ],
+   "branch_id": "15.1-ALTER-TABLE-PARTITION#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-partitions.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+      "seq": 25
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+      "seq": 25
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t1 ANALYZE PARTITION p3"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE t1 REMOVE PARTITIONING",
+   "subject": "去掉分区",
+   "preconditions": [
+    "分区表且有数据"
+   ],
+   "setup": [
+    "CREATE TABLE t1(...) PARTITION BY RANGE(y) (...)"
+   ],
+   "action": "ALTER TABLE t1 REMOVE PARTITIONING",
+   "variations": [
+    {
+     "axis": "组合",
+     "replace": "ADD COLUMN zz INT, PARTITION BY HASH(id) PARTITIONS 2（PARTITION BY 必须在最后）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "反向",
+     "replace": "对非分区表执行 PARTITION BY HASH(id) PARTITIONS 3",
+     "kind": "单因素"
+    },
+    {
+     "axis": "约束",
+     "replace": "对唯一键不含分区列的表执行 PARTITION BY",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE TABLE 是否还有 PARTITION BY",
+    "PARTITIONS 视图中该表是否还有分区",
+    "数据是否保留",
+    "PARTITION BY 不在最后报 1064；唯一键不含分区列报 1503"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-partitions.json",
+     "seq": [
+      57,
+      58,
+      59,
+      61,
+      62,
+      63,
+      64,
+      65
+     ],
+     "proves": "REMOVE PARTITIONING 后定义与 PARTITIONS 视图均无分区且数据保留；非分区表可改成 HASH 分区；PARTITION BY 未放最后报 1064；唯一键不含分区列报 1503"
+    },
+    {
+     "run": "work/evidence/C2/alter-table-partition-combos2.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "proves": "seq 5-7 证明 ALTER TABLE ... ADD COLUMN ... PARTITION BY HASH ...（PARTITION BY 放最后、无逗号）成功且数据保留 3 行、分区数 4；seq 8-9 证明 ADD COLUMN ... REMOVE PARTITIONING 成功且变为非分区（information_schema.PARTITIONS 返回 1 行）"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+     "seq": [
+      57,
+      58,
+      59,
+      61,
+      62,
+      63,
+      64,
+      65
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：REMOVE PARTITIONING 后定义与 PARTITIONS 视图均无分区且数据保留；非分区表可改成 HASH 分区；PARTITION BY 未放最后报 1064；唯一键不含分区列报 1503"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-partition-combos2.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：seq 5-7 证明 ALTER TABLE ... ADD COLUMN ... PARTITION BY HASH ...（PARTITION BY 放最后、无逗号）成功且数据保留 3 行、分区数 4；seq 8-9 证明 ADD COLUMN ... REMOVE PARTITIONING 成功且变为非分区（information_schema.PARTITIONS 返回 1 行）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-TABLE-PARTITION#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-table-partitions.json",
+      "seq": 57
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+      "seq": 57
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+      "seq": 57
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t1 REMOVE PARTITIONING"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE t2 DISCARD PARTITION p0 TABLESPACE",
+   "subject": "分区级可传输表空间",
+   "preconditions": [
+    "InnoDB 分区表",
+    "仅在一次性隔离实例内执行，会丢弃该分区的表空间文件"
+   ],
+   "setup": [
+    "CREATE TABLE t2(id INT, y INT) ENGINE=InnoDB PARTITION BY HASH(id) PARTITIONS 4",
+    "INSERT INTO t2 VALUES (1,1),(2,2),(3,3),(4,4),(5,5)"
+   ],
+   "action": "ALTER TABLE t2 DISCARD PARTITION p0 TABLESPACE",
+   "variations": [
+    {
+     "axis": "方向",
+     "replace": "ALTER TABLE t2 IMPORT PARTITION p0 TABLESPACE（缺少 .ibd/.cfg 时）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "范围",
+     "replace": "DISCARD PARTITION ALL TABLESPACE",
+     "kind": "单因素候选"
+    },
+    {
+     "axis": "引擎",
+     "replace": "ALTER TABLE sp ENGINE=MyISAM（分区表换引擎）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "DISCARD 后查询该分区报 1814 Tablespace has been discarded",
+    "IMPORT 在缺少文件时报 1812 Tablespace is missing",
+    "分区表改成无原生分区处理的引擎报 1178"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-table-partitions.json",
+     "seq": [
+      69,
+      70,
+      71,
+      72
+     ],
+     "proves": "DISCARD PARTITION 成功，随后查询该分区报 1814；IMPORT 在无文件时报 1812 并带 1810/1816 告警；分区表改 MyISAM 报 1178"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-partitions.json",
+     "seq": [
+      69,
+      70,
+      71,
+      72
+     ],
+     "proves": "R1 独立实例自包含复测显式断言：DISCARD PARTITION 成功后查询该分区报 1814；IMPORT 缺文件报 1812；分区表改 MyISAM 报 1178；步骤均带 expect_errno/expect_rows 且匹配。分支仍为 observed（完整导出导入闭环未验证）"
+    }
+   ],
+   "unknown": [
+    "完整的导出—导入闭环需要 FLUSH TABLES FOR EXPORT 与文件复制，probe 不提供，未验证"
+   ],
+   "branch_id": "15.1-ALTER-TABLE-PARTITION#B8",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER TABLE t1 ADD COLUMN c INT PARTITION BY HASH(id) PARTITIONS 4",
+   "subject": "分区子句与其它 alter 规格的组合顺序与分隔规则",
+   "preconditions": [
+    "已分区表 t1（RANGE）",
+    "分区维护子句与非分区表的边界"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT, y INT) PARTITION BY RANGE(y) (PARTITION p0 VALUES LESS THAN (1991), PARTITION p1 VALUES LESS THAN (1995), PARTITION p2 VALUES LESS THAN (1999))",
+    "INSERT INTO t1 VALUES (1,1990),(2,1993),(3,1998)",
+    "CREATE TABLE n(id INT)"
+   ],
+   "action": "ALTER TABLE t1 ADD COLUMN c INT PARTITION BY HASH(id) PARTITIONS 4",
+   "variations": [
+    {
+     "axis": "组合方式",
+     "replace": "ALTER TABLE t1 ADD COLUMN c INT PARTITION BY HASH(id) PARTITIONS 4（无逗号、PARTITION BY 最后）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组合方式",
+     "replace": "ALTER TABLE t1 ADD COLUMN c2 INT REMOVE PARTITIONING",
+     "kind": "单因素"
+    },
+    {
+     "axis": "顺序",
+     "replace": "ALTER TABLE t2 REMOVE PARTITIONING ADD COLUMN x INT",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "逗号",
+     "replace": "ALTER TABLE t2 ADD COLUMN x INT, PARTITION BY HASH(id) PARTITIONS 2",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "不可组合",
+     "replace": "ALTER TABLE t1 ADD PARTITION (...), ADD COLUMN c INT",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "不可组合",
+     "replace": "ALTER TABLE t2 ADD COLUMN x INT, ALGORITHM=INPLACE PARTITION BY HASH(id) PARTITIONS 2",
+     "kind": "边界"
+    },
+    {
+     "axis": "维护子句",
+     "replace": "ALTER TABLE t2 ANALYZE PARTITION p0, p1（一个子句多个名字）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "维护子句",
+     "replace": "ALTER TABLE t2 ANALYZE PARTITION p0, CHECK PARTITION p1 / ANALYZE ... , ANALYZE ...",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "重复子句",
+     "replace": "ALTER TABLE t1 ADD PARTITION (p9), ADD PARTITION (p10)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "非分区表",
+     "replace": "ALTER TABLE n ANALYZE PARTITION p0 / ALTER TABLE n TRUNCATE PARTITION p0",
+     "kind": "边界"
+    },
+    {
+     "axis": "分区类型",
+     "replace": "HASH 表 DROP PARTITION / HASH 表 ADD PARTITION ... VALUES LESS THAN",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "ALTER TABLE t1 RENAME PARTITION p0b TO p0c",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "PARTITION BY / REMOVE PARTITIONING 可与其它 alter 规格同句，但必须写在最后且与前一子句用空格分隔，不能加逗号",
+    "ALTER TABLE t1 ADD COLUMN c INT PARTITION BY HASH(id) PARTITIONS 4 成功，3 行数据保留，分区数变为 4",
+    "ALTER TABLE t1 ADD COLUMN c2 INT REMOVE PARTITIONING 成功，information_schema.PARTITIONS 对非分区表仍返回 1 行（单个表级行）",
+    "把 REMOVE PARTITIONING 放在前面或加逗号均报 1064；ADD PARTITION/ANALYZE 等与其它 alter 规格同句 1064",
+    "ADD COLUMN + ALGORITHM=INPLACE + PARTITION BY 报 1845（算法不支持，而非语法错误），需 COPY；ALGORITHM 后加逗号再接 PARTITION BY 报 1064",
+    "ANALYZE PARTITION p0, p1 一个子句列多个分区成功并返回结果行；ANALYZE... 与 CHECK... 或两个 ANALYZE... 均 1064",
+    "同一语句出现两个 ADD PARTITION 报 1064",
+    "非分区表 ANALYZE PARTITION 返回结果集（status=Error, 'Partition management on a not partitioned table is not possible'）而不抛错误码；TRUNCATE PARTITION 报 1505",
+    "HASH 表 DROP PARTITION 报 1512；HASH 表 ADD PARTITION ... VALUES LESS THAN 报 1480；不存在 RENAME PARTITION 语法（1064）",
+    "REORGANIZE PARTITION 拆分成功，数据保留"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/alter-table-partition-combos.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      20,
+      21,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33
+     ],
+     "proves": "seq 5-8 证明分区子句与其它 alter 规格用逗号组合报 1064；seq 11-14 证明重分区/COALESCE/分区计数；seq 15-18 证明维护子句组合与重复报 1064；seq 20-21 证明非分区表 ANALYZE 返回结果行、TRUNCATE 报 1505；seq 28-30 证明 HASH 表 DROP/ADD 报 1512/1480；seq 31-33 证明 REORGANIZE 拆分与数据保留"
+    },
+    {
+     "run": "work/evidence/C2/alter-table-partition-combos2.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "seq 5-9 证明无逗号且 PARTITION BY/REMOVE PARTITIONING 放最后时成功并保留数据；seq 11-17 证明顺序错误、加逗号、维护子句组合、算法位置均按上述错误码失败"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-partition-combos.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      20,
+      21,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：seq 5-8 证明分区子句与其它 alter 规格用逗号组合报 1064；seq 11-14 证明重分区/COALESCE/分区计数；seq 15-18 证明维护子句组合与重复报 1064；seq 20-21 证明非分区表 ANALYZE 返回结果行、TRUNCATE 报 1505；seq 28-30 证明 HASH 表 DROP/ADD 报 1512/1480；seq 31-33 证明 REORGANIZE 拆分与数据保留"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-table-partition-combos2.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：seq 5-9 证明无逗号且 PARTITION BY/REMOVE PARTITIONING 放最后时成功并保留数据；seq 11-17 证明顺序错误、加逗号、维护子句组合、算法位置均按上述错误码失败"
+    }
+   ],
+   "unknown": [
+    "LIST/子分区表的组合顺序未逐项复测",
+    "EXCHANGE PARTITION VALIDATION 语义与分区级可传输表空间完整闭环未测"
+   ],
+   "branch_id": "15.1-ALTER-TABLE-PARTITION#B9",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C2/alter-table-partition-combos2.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-partition-combos2.json",
+      "seq": 5
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-table-partition-combos2.json",
+      "seq": 5
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t1 ADD COLUMN c INT PARTITION BY HASH(id) PARTITIONS 4"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE ph COALESCE PARTITION 2 / ADD PARTITION PARTITIONS 2（HASH/KEY）",
+   "subject": "表 d.ph/pk 的分区数与数据",
+   "preconditions": [
+    "InnoDB HASH/KEY 分区表",
+    "记录 information_schema.PARTITIONS"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE ph(id INT) ENGINE=InnoDB PARTITION BY HASH(id) PARTITIONS 4",
+    "INSERT INTO ph VALUES (1),(2),(3),(4)"
+   ],
+   "action": "ALTER TABLE ph COALESCE PARTITION 2",
+   "variations": [
+    {
+     "axis": "数量",
+     "replace": "COALESCE PARTITION 10（超过现有分区数）",
+     "kind": "负例（1508）"
+    },
+    {
+     "axis": "增加",
+     "replace": "ADD PARTITION PARTITIONS 2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "KEY",
+     "replace": "KEY 分区表 ADD PARTITION PARTITIONS 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分区类型",
+     "replace": "HASH 表 DROP PARTITION p0",
+     "kind": "非法候选（1512）"
+    }
+   ],
+   "observe": [
+    "information_schema.PARTITIONS 的剩余分区行数",
+    "数据行数与内容是否保留",
+    "分区数减少/增加后的插入落点",
+    "1508/1512 等错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-ddl/alter-table-partition-new.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "R1 显式断言：COALESCE PARTITION 2 后分区数 4→2 且 4 行保留；ADD PARTITION PARTITIONS 2 后回到 4；COALESCE 10 报 1508；KEY 分区 ADD 1 后为 3"
+    }
+   ],
+   "unknown": [
+    "各分区上的实际数据分布与物理文件清理未在本分支展开"
+   ],
+   "citation": "behavior",
+   "branch_id": "15.1-ALTER-TABLE-PARTITION#B10",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/alter-table-partition-new.json",
+      "seq": 6
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/alter-table-partition-new.json",
+      "seq": 6
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE ph COALESCE PARTITION 2 / ADD PARTITION PARTITIONS 2（HASH/KEY）"
+    ]
+   }
+  },
+  {
+   "form": "ALTER TABLE pr PARTITION BY RANGE(a)（非分区表改分区）与 REMOVE PARTITIONING",
+   "subject": "非分区表 d.pr 的分区定义与数据",
+   "preconditions": [
+    "InnoDB 非分区表",
+    "分区列需满足主键/唯一键包含规则"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE pr(id INT, a INT) ENGINE=InnoDB",
+    "INSERT INTO pr VALUES (1,1),(2,2),(3,3)"
+   ],
+   "action": "ALTER TABLE pr PARTITION BY RANGE(a) (PARTITION p0 VALUES LESS THAN (2), PARTITION p1 VALUES LESS THAN MAXVALUE)",
+   "variations": [
+    {
+     "axis": "键约束",
+     "replace": "带 PRIMARY KEY(id) 且按 a 分区",
+     "kind": "负例（1503）"
+    },
+    {
+     "axis": "方向",
+     "replace": "REMOVE PARTITIONING 后查 PARTITIONS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类型",
+     "replace": "PARTITION BY HASH(a) / LIST(a)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "数据检查",
+     "replace": "PARTITION (p0) 只返回边界内行",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "information_schema.PARTITIONS 的 PARTITION_NAME/PARTITION_DESCRIPTION",
+    "数据行是否保留",
+    "分区选择 PARTITION (p0) 的行",
+    "REMOVE PARTITIONING 后 PARTITION_NAME 全为空"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-ddl/alter-table-partition-new.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "R1 显式断言：非分区表加 RANGE 分区成功、分区数 2、数据 3 行保留、PARTITION (p0) 返回 1 行；REMOVE PARTITIONING 后非空分区名计数 0、数据仍 3 行"
+    }
+   ],
+   "unknown": [
+    "分区键约束的完整规则（唯一键、表达式、列类型）未穷尽"
+   ],
+   "citation": "behavior",
+   "branch_id": "15.1-ALTER-TABLE-PARTITION#B11",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/alter-table-partition-new.json",
+      "seq": 17
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/alter-table-partition-new.json",
+      "seq": 17
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE pr PARTITION BY RANGE(a)（非分区表改分区）与 REMOVE PARTITIONING；动作：ALTER TABLE pr PARTITION BY RANGE(a) (PARTITION p0 VALUES LESS THAN (2), PARTITION p1 VALUES LESS THAN MAXVALUE)"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "分区子句",
+   "normal": [
+    "ADD PARTITION",
+    "DROP PARTITION",
+    "TRUNCATE PARTITION",
+    "COALESCE PARTITION",
+    "REORGANIZE PARTITION",
+    "EXCHANGE PARTITION"
+   ],
+   "boundary": [
+    "ANALYZE/CHECK/OPTIMIZE/REBUILD/REPAIR PARTITION",
+    "REMOVE PARTITIONING",
+    "PARTITION BY"
+   ],
+   "abnormal": [
+    "同句两个分区子句",
+    "与 ADD COLUMN 同句",
+    "子分区名 REBUILD"
+   ],
+   "note": "维护类子句不能与其它 alter 规格同句"
+  },
+  {
+   "axis": "分区类型",
+   "normal": [
+    "RANGE",
+    "LIST",
+    "HASH",
+    "KEY"
+   ],
+   "boundary": [
+    "子分区"
+   ],
+   "abnormal": [
+    "HASH/KEY 上用 DROP PARTITION",
+    "唯一键不含分区列"
+   ],
+   "note": "DROP PARTITION 只用于 RANGE/LIST"
+  },
+  {
+   "axis": "边界值",
+   "normal": [
+    "落在已有范围内",
+    "新增更大边界"
+   ],
+   "boundary": [
+    "恰好等于分界值",
+    "VALUES LESS THAN MAXVALUE"
+   ],
+   "abnormal": [
+    "边界非递增 1493",
+    "越界行交换 1737"
+   ],
+   "note": "EXCHANGE 默认校验行是否落在分区范围"
+  },
+  {
+   "axis": "目标对象",
+   "normal": [
+    "存在的分区",
+    "ALL"
+   ],
+   "boundary": [
+    "重复的分区名",
+    "最后一个分区"
+   ],
+   "abnormal": [
+    "不存在的分区 1735/1507",
+    "非分区表",
+    "删光所有分区 1508"
+   ],
+   "note": "重复分区名在维护类子句里表现为结果集错误而非 errno"
+  },
+  {
+   "axis": "变更后状态",
+   "normal": [
+    "PARTITIONS 视图与 SHOW CREATE TABLE 一致",
+    "数据按新边界重分布"
+   ],
+   "boundary": [
+    "TRUNCATE 只清行不改定义",
+    "REMOVE PARTITIONING 保留数据"
+   ],
+   "abnormal": [
+    "DROP PARTITION 丢数据",
+    "DISCARD 后分区不可读"
+   ],
+   "note": "DDL 要分清创建后/变更后/删除后的对象状态"
+  },
+  {
+   "axis": "组合语法",
+   "normal": [
+    "PARTITION BY 最后且无逗号",
+    "REMOVE PARTITIONING 最后且无逗号",
+    "一个维护子句列举多个分区名"
+   ],
+   "boundary": [
+    "ADD COLUMN + ALGORITHM=INPLACE + PARTITION BY 报 1845",
+    "非分区表 ANALYZE 返回结果行而非错误"
+   ],
+   "abnormal": [
+    "分区子句与 alter 规格用逗号连接 1064",
+    "维护子句与其它规格同句 1064",
+    "重复 ADD/ANALYZE PARTITION 1064",
+    "HASH DROP PARTITION 1512",
+    "HASH ADD ... VALUES LESS THAN 1480"
+   ],
+   "note": "PARTITION BY 与 REMOVE PARTITIONING 是唯一可与其它 alter_option 同句的分区子句"
+  }
+ ],
+ "combinable": [
+  "可与 information_schema.PARTITIONS、SELECT ... PARTITION (p)、SHOW CREATE TABLE 对照",
+  "可与 ALTER TABLE 的列/索引子句对照组合限制",
+  "可与 INSTANT 加列后的 EXCHANGE 限制组合"
+ ],
+ "exclusive": [
+  "ADD/DROP/COALESCE/REORGANIZE/ANALYZE/CHECK/REPAIR PARTITION 不能与其它 alter 规格同句",
+  "PARTITION BY 与 REMOVE PARTITIONING 可与其它规格同句但必须放最后",
+  "每种分区子句在一条语句中只能出现一次",
+  "REBUILD 不支持子分区",
+  "DROP PARTITION 不能用于 HASH/KEY，也不支持 IF EXISTS",
+  "加过 INSTANT 列的分区表不能再 EXCHANGE PARTITION",
+  "PARTITION BY/REMOVE PARTITIONING 必须位于语句最后且前面用空格分隔（不能加逗号）",
+  "分区维护子句（ADD/DROP/COALESCE/REORGANIZE/ANALYZE/CHECK/REPAIR/OPTIMIZE/REBUILD/TRUNCATE PARTITION 等）不能与其它 alter_option 同句",
+  "同一分区子句在一条语句中只能出现一次（实测两个 ADD/ANALYZE 均 1064）",
+  "加过 INSTANT 列的分区表 EXCHANGE PARTITION 报 1731"
+ ],
+ "version_limits": [
+  "8.0.22 中 ADD PARTITION 与 DROP PARTITION 不支持 IF [NOT] EXISTS（实测 1064）",
+  "InnoDB 不支持按分区优化：OPTIMIZE PARTITION 会重建并分析整表并给 Note",
+  "REBUILD 对子分区被明确禁止，会使 ALTER TABLE 失败",
+  "CHECK PARTITION 与 REPAIR PARTITION 在分区含重复键错误时失败",
+  "只有 InnoDB 与 NDB 有原生分区处理器，8.0 中 NDB 不再作为通用分区引擎支持",
+  "分区表的 RENAME 支持；单个分区改名只能通过 REORGANIZE PARTITION 间接完成且会复制数据",
+  "8.0.22 实测 PARTITION BY/REMOVE PARTITIONING 与其它 alter_option 同句时必须最后且不能加逗号",
+  "8.0.22 实测加过 INSTANT 列的分区表 EXCHANGE PARTITION 报 1731 Non matching attribute 'INSTANT COLUMN(s)'",
+  "8.0.22 非分区表 ANALYZE PARTITION 返回结果集错误行而非错误码；TRUNCATE PARTITION 报 1505",
+  "8.0.22 不支持 ALTER TABLE ... RENAME PARTITION（1064）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/C/alter-table-partitions.json",
+   "work/evidence/C/alter-table-exchange-partition.json",
+   "work/evidence/C2/alter-table-partition-combos.json",
+   "work/evidence/C2/alter-table-partition-combos2.json"
+  ],
+  "notes": "已实测 ADD/DROP/TRUNCATE/COALESCE/REORGANIZE/EXCHANGE/ANALYZE/CHECK/OPTIMIZE/REBUILD/REPAIR/REMOVE PARTITIONING 与 PARTITION BY 及各类负例；未测完整可传输表空间闭环、子分区拆分、CHECK/REPAIR 遇重复键 C2 新增：PARTITION BY/REMOVE PARTITIONING 组合顺序与无逗号规则、不可组合维护子句、重复子句、HASH 表错误、非分区表行为、INSTANT 列后 EXCHANGE 1731、REORGANIZE 拆分。"
+ },
+ "omissions": [
+  "未展开：LIST 分区与子分区表的 REORGANIZE",
+  "未展开：完整 DISCARD/IMPORT 闭环（需文件复制）",
+  "未展开：分区维护子句在含重复键时的失败行为",
+  "未逐项复测 LIST 分区与子分区组合",
+  "未验证 EXCHANGE PARTITION 的 WITH/WITHOUT VALIDATION 实际校验差异与完整传输表空间闭环"
+ ],
+ "next": [
+  "补测 LIST 分区与子分区表",
+  "在可控文件环境下验证分区级可传输表空间",
+  "用 LIST 与子分区表复测组合顺序",
+  "在可访问文件环境构造 IMPORT/EXPORT PARTITION 完整闭环"
+ ],
+ "notes_for_integrator": "- C2 重要修正：PARTITION BY/REMOVE PARTITIONING 与其它子句同句时不能加逗号；组合错误码与 1731 已实测。",
+ "card": {
+  "form": "ALTER TABLE 表 分区操作",
+  "aliases": "分区",
+  "axes": "操作=ADD PARTITION|DROP PARTITION|TRUNCATE PARTITION|COALESCE PARTITION|REORGANIZE PARTITION|EXCHANGE PARTITION|ANALYZE/CHECK/OPTIMIZE/REBUILD/REPAIR PARTITION|REMOVE PARTITIONING；分区类型=RANGE|LIST|HASH|KEY|子分区；边界=落在范围内|等于分界值|范围外|MAXVALUE；目标=存在的分区|ALL|重复名|不存在的分区",
+  "variants": "拆分后按分区读取并核对 PARTITIONS；空分区与有数据分区对照 DROP 与 TRUNCATE；EXCHANGE 分别用 WITH 与 WITHOUT VALIDATION 交换越界行；把 PARTITION BY 放在其它子句之前作负例",
+  "check": "核对 information_schema.PARTITIONS 的分区名/边界/行数、SHOW CREATE TABLE 与各分区行集合，并记录错误码或结果集里的 msg_text",
+  "limits": "DROP PARTITION 只用于 RANGE/LIST 且丢数据；不支持 IF EXISTS；维护类子句不可与其它 alter 规格同句；REBUILD 不支持子分区；INSTANT 加列后不可 EXCHANGE"
+ }
+}

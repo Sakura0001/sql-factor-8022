@@ -1,0 +1,456 @@
+{
+ "id": "15.6-DECLARE-CURSOR",
+ "name": "DECLARE CURSOR",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.6.6.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/declare-cursor.html",
+   "topic": "DECLARE cursor_name CURSOR FOR select_statement 语法；SELECT 的列数必须与 FETCH 的变量个数匹配；SELECT 不能有 INTO；游标声明必须在处理器声明之前、变量与条件声明之后；同一块内游标名必须唯一；可以有多个游标"
+  },
+  {
+   "section": "15.6.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/cursors.html",
+   "topic": "游标属性（asensitive、read only、nonscrollable）、声明顺序、标准 curdemo 示例"
+  },
+  {
+   "section": "15.6.4.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/local-variable-scope.html",
+   "topic": "游标 SELECT 中与列同名的引用被解释为局部变量"
+  }
+ ],
+ "syntax": "DECLARE cursor_name CURSOR FOR select_statement。声明一个游标并绑定一条 SELECT；之后用 OPEN 打开、FETCH 取行、CLOSE 关闭；SELECT 的列数必须与 FETCH INTO 的变量个数一致；SELECT 不能带 INTO；游标声明必须位于变量与条件声明之后、处理器声明之前；同一块内游标名必须唯一；游标是只读、不可回滚定位（nonscrollable）、服务器可能复制也可能不复制结果集（asensitive）。",
+ "optional_items": [
+  {
+   "item": "cursor_name",
+   "meaning": "游标名",
+   "range": "同一块内必须唯一（重复报 1333）；不区分大小写；与变量同名可创建；声明在别的块里时外层不可见（1324）",
+   "version": "8.0.22",
+   "source": "15.6.6.2"
+  },
+  {
+   "item": "select_statement",
+   "meaning": "绑定的查询",
+   "range": "不能带 INTO（1323）；可带 ORDER BY/LIMIT/JOIN/UNION/聚合/FOR UPDATE/子查询；可引用局部变量与参数；可查 INFORMATION_SCHEMA 与临时表；底层表在 OPEN 时才解析",
+   "version": "8.0.22",
+   "source": "15.6.6.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DECLARE c CURSOR FOR SELECT id, data FROM t1 ORDER BY id",
+   "subject": "基本游标声明（配合 OPEN/FETCH/CLOSE）",
+   "preconditions": [
+    "宿主是存储过程",
+    "变量声明在前、处理器声明在后"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, data VARCHAR(16)) ENGINE=InnoDB",
+    "INSERT INTO t1 VALUES (1,'a'),(2,'b'),(3,'c')"
+   ],
+   "action": "CREATE PROCEDURE pd1() BEGIN DECLARE v1 INT; DECLARE v2 VARCHAR(16); DECLARE c CURSOR FOR SELECT id, data FROM t1 ORDER BY id; OPEN c; FETCH c INTO v1, v2; SET @r = CONCAT(v1,':',v2); CLOSE c; END",
+   "variations": [
+    {
+     "axis": "查询",
+     "replace": "ORDER BY ... LIMIT 2 / JOIN / UNION / 聚合 / FOR UPDATE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "查询",
+     "replace": "查 INFORMATION_SCHEMA.TABLES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "查询",
+     "replace": "WHERE 引用参数或局部变量",
+     "kind": "单因素"
+    },
+    {
+     "axis": "查询",
+     "replace": "SELECT 中与列同名的未限定引用（被解释为变量）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "数量",
+     "replace": "同一条过程里声明两个游标",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称",
+     "replace": "游标名大小写不同 / 与变量同名",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "按 ORDER BY 顺序取到第一行（1:a）",
+    "ORDER BY DESC LIMIT 2 依次取到 3、2；JOIN/UNION/聚合/FOR UPDATE 都能声明并取到首行",
+    "可以声明游标查 INFORMATION_SCHEMA",
+    "WHERE 引用参数时按参数过滤（p=1 时取到 2）",
+    "游标 SELECT 中与列同名的未限定引用被解释为局部变量（id=2 命中）",
+    "同一过程可声明两个游标并分别 OPEN/FETCH/CLOSE；游标名不区分大小写"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/declare-cursor.json",
+     "seq": [
+      3,
+      4,
+      7,
+      8,
+      9,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      61,
+      62
+     ],
+     "proves": "基本声明取到 1:a；两个游标可同时声明（但把 VARCHAR 列 FETCH 进 INT 变量时报 1366）；游标名大小写不敏感；INFORMATION_SCHEMA 游标取到 t1；ORDER BY DESC LIMIT 2 取到 3、2；JOIN/UNION/聚合/FOR UPDATE 均可取首行；WHERE 引用参数取到 2；同名引用解释为变量取到 2；定义文本保留"
+    }
+   ],
+   "unknown": [
+    "两个游标的示例因 FETCH 类型不匹配（1366）未取到完整结果，类型转换规则见 FETCH 条目"
+   ],
+   "branch_id": "15.6-DECLARE-CURSOR#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "DECLARE <非法写法>",
+   "subject": "声明位置、重复名与语法限制",
+   "preconditions": [
+    "宿主是存储过程"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE pd2() BEGIN DECLARE c CURSOR FOR SELECT 1; DECLARE c CURSOR FOR SELECT 2; END",
+   "variations": [
+    {
+     "axis": "名称",
+     "replace": "SELECT 带 INTO 子句",
+     "kind": "单因素"
+    },
+    {
+     "axis": "顺序",
+     "replace": "游标声明在处理器之后",
+     "kind": "单因素"
+    },
+    {
+     "axis": "顺序",
+     "replace": "变量声明在游标之后",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法",
+     "replace": "DECLARE c CURSOR SELECT 1（缺 FOR）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "作用域",
+     "replace": "在内层块声明游标、在外层块使用",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "顺序",
+     "replace": "变量 → 游标 → 处理器（游标之后再声明处理器合法）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "同块重复游标名报 1333 Duplicate cursor",
+    "SELECT 带 INTO 报 1323 Cursor SELECT must not have INTO",
+    "游标声明在处理器之后报 1338；变量声明在游标之后报 1337",
+    "缺 FOR 报 1064",
+    "内层块声明的游标在外层不可见，报 1324 Undefined CURSOR"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/declare-cursor.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      48,
+      49
+     ],
+     "proves": "重复游标名 1333；SELECT INTO 1323；游标在处理器之后 1338；变量在游标之后 1337；缺 FOR 1064；内层块游标在外层使用 1324"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      53,
+      54,
+      55,
+      56
+     ],
+     "proves": "处理器先于游标报 1338 Cursor declaration after handler declaration；变量→游标→处理器顺序创建成功，CALL 后 OPEN/FETCH/CLOSE 并设置 @h8=1"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-DECLARE-CURSOR#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "DECLARE c CURSOR FOR SELECT ... FROM <运行期才解析的表>",
+   "subject": "底层表解析时机与不同宿主",
+   "preconditions": [
+    "表在创建过程之后才存在或已被删除"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, data VARCHAR(16)) ENGINE=InnoDB"
+   ],
+   "action": "CREATE PROCEDURE pd10() BEGIN DECLARE v INT; DECLARE c CURSOR FOR SELECT id FROM nosuchtable; OPEN c; FETCH c INTO v; CLOSE c; END",
+   "variations": [
+    {
+     "axis": "解析时机",
+     "replace": "过程创建成功后再调用（表不存在）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "解析时机",
+     "replace": "表存在时创建、表被 DROP 后调用",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "存储函数内声明游标并 RETURN",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "触发器内声明游标并写 NEW.a",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "事件体内声明游标",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "游标查临时表",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "底层表在 OPEN 时才解析：过程可以创建成功，调用时报 1146",
+    "表被删除后调用同样在 OPEN 时报 1146",
+    "函数内可以声明并使用游标（返回 1）；触发器内可用游标写 NEW.a=1",
+    "事件体中的游标定义可保存；临时表游标的过程可创建（临时表在会话内）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/declare-cursor.json",
+     "seq": [
+      22,
+      23,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60
+     ],
+     "proves": "表不存在的游标过程可创建、调用时报 1146；函数内游标返回 1；触发器内游标写 NEW.a=1；事件体游标定义保存；临时表游标过程可创建"
+    },
+    {
+     "run": "work/evidence/S2/cursor-open-fetch-close.json",
+     "seq": [
+      69,
+      70,
+      71,
+      72
+     ],
+     "proves": "表存在时创建过程、表被 DROP 后调用，在 OPEN 时报 1146"
+    }
+   ],
+   "unknown": [
+    "临时表游标 pd20 已创建但未调用（临时表生命周期与过程调用时机未进一步验证）"
+   ],
+   "branch_id": "15.6-DECLARE-CURSOR#B3",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "查询形态",
+   "normal": [
+    "单表",
+    "ORDER BY/LIMIT",
+    "JOIN",
+    "UNION",
+    "聚合",
+    "子查询"
+   ],
+   "boundary": [
+    "FOR UPDATE",
+    "INFORMATION_SCHEMA",
+    "临时表"
+   ],
+   "abnormal": [
+    "带 INTO 1323",
+    "表不存在 1146（OPEN 时）"
+   ],
+   "note": "SELECT 不能带 INTO"
+  },
+  {
+   "axis": "声明顺序",
+   "normal": [
+    "变量 → 游标 → 处理器"
+   ],
+   "boundary": [
+    "多个游标"
+   ],
+   "abnormal": [
+    "游标在处理器之后 1338",
+    "变量在游标之后 1337"
+   ],
+   "note": "顺序规则与 DECLARE VARIABLE 条目一致"
+  },
+  {
+   "axis": "游标名",
+   "normal": [
+    "唯一名",
+    "大小写不同"
+   ],
+   "boundary": [
+    "与变量同名"
+   ],
+   "abnormal": [
+    "同块重复 1333",
+    "跨块不可见 1324"
+   ],
+   "note": "作用域是声明它的块"
+  },
+  {
+   "axis": "名字解析",
+   "normal": [
+    "列名",
+    "参数",
+    "局部变量"
+   ],
+   "boundary": [
+    "与列同名的未限定引用"
+   ],
+   "abnormal": [
+    "缺 FOR 1064"
+   ],
+   "note": "未限定同名引用解释为变量"
+  },
+  {
+   "axis": "宿主",
+   "normal": [
+    "存储过程",
+    "存储函数",
+    "触发器",
+    "事件"
+   ],
+   "boundary": [
+    "事件仅保存定义"
+   ],
+   "abnormal": [
+    "游标名与变量名冲突未报错"
+   ],
+   "note": "定义文本可核对"
+  },
+  {
+   "axis": "游标属性",
+   "normal": [
+    "只读",
+    "单向不可回滚定位"
+   ],
+   "boundary": [
+    "asensitive（服务器可能复制结果集）"
+   ],
+   "abnormal": [
+    "不可用于预处理语句"
+   ],
+   "note": "手册 15.6.6"
+  }
+ ],
+ "combinable": [
+  "与 OPEN / FETCH / CLOSE 组成完整游标生命周期",
+  "与 DECLARE ... HANDLER FOR NOT FOUND 组合检测读完",
+  "与 DECLARE 局部变量、条件声明组合（顺序规则）",
+  "与 LOOP/WHILE/REPEAT 组合实现逐行遍历"
+ ],
+ "exclusive": [
+  "游标 SELECT 不能带 INTO",
+  "游标声明必须在处理器之前、变量之后",
+  "同一块内游标名必须唯一",
+  "游标只读、只能单向遍历、不能跳过行",
+  "游标名只在声明它的块内可见"
+ ],
+ "version_limits": [
+  "8.0.22 中底层表在 OPEN 时才解析，过程可以针对不存在的表创建成功",
+  "8.0.22 中重复游标名报 1333，SELECT INTO 报 1323，游标在处理器之后报 1338，变量在游标之后报 1337",
+  "8.0.22 中游标名不区分大小写，且可以与局部变量同名（创建时不报错）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S2/declare-cursor.json",
+   "work/evidence/S2/cursor-open-fetch-close.json",
+   "work/evidence/F2/conditions.json"
+  ],
+  "notes": "已实测：基本声明与取首行、多种查询形态、两个游标、名称大小写与同名变量、声明顺序 1338/1337、重复名 1333、SELECT INTO 1323、缺 FOR 1064、跨块不可见 1324、表在 OPEN 时解析 1146、函数/触发器/事件宿主。未实测：临时表游标的调用、游标在预处理语句中的限制、asensitive 行为；F2 补充游标声明顺序：处理器先于游标 1338，游标之后再声明处理器合法（conditions seq 53-56）"
+ },
+ "omissions": [
+  "未展开：临时表游标的实际调用结果",
+  "未展开：asensitive（服务器是否复制结果集）在并发修改下的表现",
+  "未展开：游标与 LOCK IN SHARE MODE / FOR UPDATE 的锁行为"
+ ],
+ "next": [
+  "补测临时表游标在同会话内的调用",
+  "补测游标打开期间底层表被修改时的可见性"
+ ],
+ "notes_for_integrator": "declare-cursor.json seq 16 的 1366 是把 VARCHAR 列 FETCH 进 INT 变量导致的类型错误（不是声明错误），已在分支 unknown 中说明。；F2 已补游标/处理器声明顺序正反例（conditions seq 53-56）",
+ "card": {
+  "form": "DECLARE 名 CURSOR FOR 查询",
+  "aliases": "-",
+  "axes": "结果=空|单行|多行；列数=单列|多列；查询=单表|ORDER BY/LIMIT|JOIN|UNION|聚合|FOR UPDATE|INFORMATION_SCHEMA|临时表；顺序=变量后|处理器后|变量在游标后；名称=唯一|重复|大小写|与变量同名|跨块；处理器顺序=处理器后游标1338|游标后处理器合法",
+  "variants": "改变查询形态，对比单表、排序限制、连接、并集与聚合；改变声明顺序，对比变量后、处理器后与变量在游标后；改变名称，对比唯一、重复与跨块；改变列数与目标类型，观察 FETCH 匹配",
+  "check": "按确定顺序 FETCH 并比对首行取值、错误码 1333/1323/1338/1337/1064/1324/1146/1366、定义文本是否保留",
+  "limits": "存储程序内使用；SELECT 不能带 INTO；游标只读且单向；底层表在 OPEN 时才解析"
+ }
+}

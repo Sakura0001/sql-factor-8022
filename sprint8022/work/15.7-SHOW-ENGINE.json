@@ -1,0 +1,414 @@
+{
+ "id": "15.7-SHOW-ENGINE",
+ "name": "SHOW ENGINE",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.7.7.15",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-engine.html",
+   "topic": "SHOW ENGINE engine_name {STATUS | MUTEX}；显示存储引擎的运行信息，需要 PROCESS 权限；变体有 SHOW ENGINE INNODB STATUS、SHOW ENGINE INNODB MUTEX、SHOW ENGINE PERFORMANCE_SCHEMA STATUS；INNODB STATUS 输出标准 InnoDB Monitor 的详细信息；INNODB MUTEX 输出 mutex 与 rw-lock 统计（Type、Name、Status 三列），只列出缓冲池之外且至少发生过一次 OS 级等待（os_waits=0 不列）的对象，并汇总 BUF_BLOCK_MUTEX；mutex 统计收集由 innodb_monitor_enable/reset/disable（'latch'、'all'）动态控制；PERFORMANCE_SCHEMA STATUS 用于查看 Performance Schema 内部缓冲区与内存占用"
+  },
+  {
+   "section": "17.17",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/innodb-monitors.html",
+   "topic": "InnoDB 标准监控与其它监控的输出内容"
+  },
+  {
+   "section": "17.16.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/monitor-innodb-mutex-waits-using-performance-schema.html",
+   "topic": "也可用 Performance Schema 表监控 InnoDB mutex 等待"
+  }
+ ],
+ "syntax": "SHOW ENGINE engine_name {STATUS | MUTEX}。engine_name 与 STATUS/MUTEX 都必须写（缺一报 1064）；关键字不区分大小写；未知引擎报 1286。",
+ "optional_items": [
+  {
+   "item": "engine_name",
+   "meaning": "存储引擎名",
+   "range": "INNODB、PERFORMANCE_SCHEMA 可用；MYISAM 等没有 STATUS 输出的引擎返回 0 行且不报错；未知引擎报 1286 Unknown storage engine",
+   "version": "8.0.22",
+   "source": "15.7.7.15"
+  },
+  {
+   "item": "STATUS | MUTEX",
+   "meaning": "要显示的信息类型",
+   "range": "两者都必须写；其它关键字报 1064",
+   "version": "8.0.22",
+   "source": "15.7.7.15"
+  },
+  {
+   "item": "innodb_monitor_enable / _reset / _disable",
+   "meaning": "动态控制 mutex 统计收集",
+   "range": "可用 'latch' 或 'all'；本轮开启 latch 后 SHOW ENGINE INNODB MUTEX 仍为 0 行（实例上没有任何 mutex 发生过 OS 级等待）",
+   "version": "8.0.22",
+   "source": "15.7.7.15"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW ENGINE INNODB STATUS",
+   "subject": "InnoDB 标准监控输出",
+   "preconditions": [
+    "root 具备 PROCESS 权限；记录 @@innodb_version"
+   ],
+   "setup": [
+    "SELECT VERSION(), @@innodb_version, @@innodb_monitor_enable"
+   ],
+   "action": "SHOW ENGINE INNODB STATUS",
+   "variations": [
+    {
+     "axis": "大小写",
+     "replace": "show engine innodb status",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "SHOW ENGINE MYISAM STATUS（没有 STATUS 输出的引擎）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "SHOW ENGINE NOSUCHENGINE STATUS",
+     "kind": "边界"
+    },
+    {
+     "axis": "关键字",
+     "replace": "SHOW ENGINE INNODB（不写 STATUS/MUTEX）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "关键字",
+     "replace": "SHOW ENGINE INNODB STATUSX / SHOW ENGINE STATUS / SHOW ENGINE INNODB STATUS EXTRA",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "引擎",
+     "replace": "SHOW ENGINE NDB STATUS（服务器未启用 NDB）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "输出 3 列：Type、Name、Status；INNODB STATUS 返回 1 行，Type=InnoDB、Name 为空串、Status 是多行监控文本（含 BACKGROUND THREAD、SEMAPHORES 等段落）",
+    "关键字大小写不敏感",
+    "SHOW ENGINE MYISAM STATUS 成功但返回 0 行（不是错误）",
+    "未知引擎报 1286 Unknown storage engine 'NOSUCHENGINE'",
+    "缺 STATUS/MUTEX、写成其它关键字、缺引擎名、多写参数都报 1064",
+    "未启用 NDB 时 SHOW ENGINE NDB STATUS 报 1286 Unknown storage engine 'NDB'（不是 0 行）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-engine.json",
+     "seq": [
+      8,
+      9,
+      13,
+      14,
+      15,
+      16,
+      17,
+      19,
+      20
+     ],
+     "proves": "3 列输出与 INNODB STATUS 的 1 行；小写可用；MYISAM 返回 0 行；未知引擎 1286；四种 1064 写法"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch4.json",
+     "seq": [
+      44
+     ],
+     "proves": "SHOW ENGINE NDB STATUS 在未启用 NDB 的 8.0.22 实例报 1286 Unknown storage engine"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-ENGINE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW ENGINE INNODB MUTEX（配合 innodb_monitor_enable='latch'）",
+   "subject": "InnoDB mutex 与 rw-lock 统计",
+   "preconditions": [
+    "默认 innodb_monitor_enable 为空；本实例是刚启动的一次性实例"
+   ],
+   "setup": [
+    "SET GLOBAL innodb_monitor_enable='latch'"
+   ],
+   "action": "SHOW ENGINE INNODB MUTEX",
+   "variations": [
+    {
+     "axis": "监控开关",
+     "replace": "不开启 latch 时直接执行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "监控开关",
+     "replace": "SET GLOBAL innodb_monitor_reset='latch' 后执行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "监控开关",
+     "replace": "SET GLOBAL innodb_monitor_disable='latch' 后执行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "SHOW ENGINE PERFORMANCE_SCHEMA MUTEX",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "输出 3 列（Type、Name、Status），默认与开启 latch 后都是 0 行",
+    "手册说明只列出缓冲池之外且至少发生过一次 OS 级等待（os_waits=0 不列）的 mutex/rw-lock，因此空闲实例返回 0 行是预期行为",
+    "SET GLOBAL innodb_monitor_enable / _reset / _disable 都成功执行",
+    "SHOW ENGINE PERFORMANCE_SCHEMA MUTEX 被接受并返回 0 行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-engine.json",
+     "seq": [
+      11,
+      18,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "INNODB MUTEX 在开启 latch 前后均为 0 行 3 列；三个监控变量设置成功；PERFORMANCE_SCHEMA MUTEX 返回 0 行"
+    }
+   ],
+   "unknown": [
+    "未测：制造负载让 mutex 产生 OS 级等待后 MUTEX 是否出现行（本轮未做压力注入）"
+   ],
+   "branch_id": "15.7-SHOW-ENGINE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW ENGINE PERFORMANCE_SCHEMA STATUS",
+   "subject": "Performance Schema 内部缓冲区与内存",
+   "preconditions": [
+    "root 具备 PROCESS 权限"
+   ],
+   "setup": [],
+   "action": "SHOW ENGINE PERFORMANCE_SCHEMA STATUS",
+   "variations": [
+    {
+     "axis": "对照",
+     "replace": "SHOW ENGINES（引擎清单）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT ... FROM performance_schema 的相关表（未在本轮展开）",
+     "kind": "候选"
+    }
+   ],
+   "observe": [
+    "输出 3 列（Type、Name、Status），本实例返回 243 行",
+    "Type 恒为 performance_schema；Name 形如 events_waits_current.size / .count / .memory；Status 是数值字符串",
+    "行数与内容依赖 Performance Schema 的配置，不能写死"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-engine.json",
+     "seq": [
+      12,
+      31
+     ],
+     "proves": "PERFORMANCE_SCHEMA STATUS 返回 243 行 3 列，Name/Status 形态如手册所述；同一次运行里 SHOW ENGINES 返回 9 行 6 列"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-ENGINE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "CALL d.p_eng() / p_eng2() / p_eng3()（DEFINER='u70'@'localhost' 的 SQL SECURITY DEFINER 过程）",
+   "subject": "只有 USAGE 与 EXECUTE ON d.*、没有 PROCESS 权限的账号",
+   "preconditions": [
+    "u70 已创建并被授予 EXECUTE ON d.*"
+   ],
+   "setup": [
+    "CREATE USER 'u70'@'localhost'",
+    "GRANT EXECUTE ON d.* TO 'u70'@'localhost'",
+    "CREATE DEFINER='u70'@'localhost' PROCEDURE d.p_eng() SQL SECURITY DEFINER SHOW ENGINE INNODB STATUS",
+    "CREATE DEFINER='u70'@'localhost' PROCEDURE d.p_eng2() SQL SECURITY DEFINER SHOW ENGINE INNODB MUTEX",
+    "CREATE DEFINER='u70'@'localhost' PROCEDURE d.p_eng3() SQL SECURITY DEFINER SHOW ENGINE PERFORMANCE_SCHEMA STATUS"
+   ],
+   "action": "CALL d.p_eng()",
+   "variations": [
+    {
+     "axis": "语句",
+     "replace": "CALL d.p_eng2()（INNODB MUTEX）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句",
+     "replace": "CALL d.p_eng3()（PERFORMANCE_SCHEMA STATUS）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "给 u70 授 PROCESS ON *.* 后再次 CALL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "GRANT PROCESS ON *.* 后由 DEFINER 过程执行 SHOW ENGINE INNODB STATUS",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "三种变体都报 1227 Access denied; you need (at least one of) the PROCESS privilege(s) for this operation",
+    "与手册“需要 PROCESS 权限”一致；手册未给错误码，1227 为 8.0.22 实测",
+    "授 PROCESS ON *.* 之后过程成功返回 1 行 3 列 InnoDB 状态文本（含 SEMAPHORES/TRANSACTIONS/FILE I/O 等段落）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-engine.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "u70 只有 USAGE 与 EXECUTE ON d.* 时三种 SHOW ENGINE 变体都报 1227 并点名 PROCESS 权限"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch4.json",
+     "seq": [
+      39,
+      40,
+      41,
+      42,
+      43
+     ],
+     "proves": "只有 PROCESS ON *.* 的 u_proc 通过 DEFINER 过程执行 SHOW ENGINE INNODB STATUS 成功，返回完整 InnoDB Monitor 文本"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-ENGINE#B4",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "引擎",
+   "normal": [
+    "INNODB",
+    "PERFORMANCE_SCHEMA"
+   ],
+   "boundary": [
+    "MYISAM（0 行）",
+    "PERFORMANCE_SCHEMA + MUTEX（0 行）"
+   ],
+   "abnormal": [
+    "未知引擎（1286；未启用 NDB 时 NDB 也报 1286）"
+   ],
+   "note": "没有 STATUS 输出的引擎返回 0 行而不是错误"
+  },
+  {
+   "axis": "信息类型",
+   "normal": [
+    "STATUS",
+    "MUTEX"
+   ],
+   "boundary": [
+    "-"
+   ],
+   "abnormal": [
+    "缺关键字 / 其它关键字（1064）"
+   ],
+   "note": "两个参数都必须写"
+  },
+  {
+   "axis": "监控开关",
+   "normal": [
+    "innodb_monitor_enable 为空"
+   ],
+   "boundary": [
+    "enable/reset/disable = 'latch'"
+   ],
+   "abnormal": [
+    "-"
+   ],
+   "note": "开启后仍可能 0 行（没有 OS 级等待）"
+  },
+  {
+   "axis": "权限",
+   "normal": [
+    "PROCESS"
+   ],
+   "boundary": [
+    "-"
+   ],
+   "abnormal": [
+    "无 PROCESS（1227）"
+   ],
+   "note": "三种变体都检查同一权限"
+  },
+  {
+   "axis": "输出规模",
+   "normal": [
+    "INNODB STATUS 1 行",
+    "PERFORMANCE_SCHEMA STATUS 243 行"
+   ],
+   "boundary": [
+    "MUTEX 0 行"
+   ],
+   "abnormal": [
+    "把行数写死"
+   ],
+   "note": "内容依赖实例状态与 Performance Schema 配置"
+  }
+ ],
+ "combinable": [
+  "与 SHOW ENGINES 对照可用引擎清单",
+  "与 innodb_monitor_enable / _reset / _disable 组合控制 mutex 统计",
+  "与 Performance Schema 表（如 mutex_instances）对照 mutex 信息",
+  "与 DEFINER 存储过程组合验证 PROCESS 权限分支"
+ ],
+ "exclusive": [
+  "INNODB STATUS 只有 1 行且 Name 为空串，Status 是整段文本，不能按行解析",
+  "MUTEX 只列出发生过 OS 级等待的对象，空闲实例返回 0 行不代表功能不可用",
+  "未知引擎是 1286，而缺参数是 1064，两类错误不能混用"
+ ],
+ "version_limits": [
+  "8.0.22 实测：INNODB STATUS 输出 1 行（Name 为空串），PERFORMANCE_SCHEMA STATUS 输出 243 行，MUTEX 在空闲实例上为 0 行",
+  "8.0.22 实测：MYISAM 的 STATUS 返回 0 行且不报错；未知引擎报 1286",
+  "8.0.22 实测：无 PROCESS 权限时三种变体都报 1227",
+  "8.0.22 实测：未启用 NDB 时 SHOW ENGINE NDB STATUS 报 1286 Unknown storage engine；授 PROCESS 后 INNODB STATUS 成功返回 1 行文本"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R4/show-engine.json",
+   "work/evidence/G2/g2-batch4.json"
+  ],
+  "notes": "已实测：三种变体的输出列与行数、大小写不敏感、MYISAM 0 行、未知引擎 1286、1064 矩阵、innodb_monitor_* 开关与 MUTEX 的 0 行、PERFORMANCE_SCHEMA STATUS 的 243 行、无 PROCESS 权限的 1227。未实测：制造 mutex 等待后的 MUTEX 行、授 PROCESS 后的成功路径。 G4 新增：NDB 未启用报 1286；PROCESS 权限成功路径。"
+ },
+ "omissions": [
+  "未展开：负载下 INNODB MUTEX 是否出现行及其 Name/Status 形态",
+  "未展开：INNODB STATUS 各段落（SEMAPHORES、TRANSACTIONS、FILE I/O 等）的具体内容解析",
+  "未展开：Performance Schema 缓冲区与 performance_schema 表的对照"
+ ],
+ "next": [
+  "用并发压力用例让 mutex 产生 OS 级等待后复测 INNODB MUTEX",
+  "补测授 PROCESS 权限后的受限账号输出"
+ ],
+ "notes_for_integrator": "手册页面 show-engine.html、innodb-monitors.html（17.17）已用；提示：INNODB STATUS 的 Name 列在 8.0.22 为空串，行数与文本长度依赖实例状态，断言不要写死。 G4 补充：NDB 未启用报 1286；PROCESS 授权成功路径已实测。",
+ "card": {
+  "form": "SHOW ENGINE engine_name {STATUS | MUTEX}",
+  "aliases": "-",
+  "axes": "引擎=INNODB|PERFORMANCE_SCHEMA|MYISAM|未知；类型=STATUS|MUTEX|缺失|错误关键字；监控开关=默认|enable latch|reset|disable；权限=PROCESS|无；大小写=大写|小写",
+  "variants": "同一实例比较 INNODB STATUS 与 INNODB MUTEX 与 PERFORMANCE_SCHEMA STATUS 的列与行数；把引擎换成 MYISAM 与未知引擎比较 0 行与 1286；开启与关闭 innodb_monitor_enable=latch 比较 MUTEX 行数；用无 PROCESS 权限账号执行比较 1227",
+  "check": "核对 3 个输出列名与顺序、各变体行数与 Type 取值、错误码 1286/1064/1227、INNODB STATUS 的 Name 是否为空串",
+  "limits": "行数与文本长度依赖实例状态不能写死；未做压力注入，MUTEX 恒为 0 行；权限分支用 DEFINER 过程间接验证"
+ }
+}

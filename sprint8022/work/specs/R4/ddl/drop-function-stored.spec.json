@@ -1,0 +1,32 @@
+{
+ "label": "R4 content DDL DROP FUNCTION stored: existing/missing/IF EXISTS/qualified, builtin and unregistered loadable boundary, ROUTINES before and after",
+ "connect": {"autocommit": true},
+ "steps": [
+  {"label": "session.create_db", "sql": "CREATE DATABASE r4df", "expect_errno": 0},
+  {"label": "session.use", "sql": "USE r4df", "expect_errno": 0},
+  {"label": "setup.fn", "sql": "CREATE FUNCTION f() RETURNS INT DETERMINISTIC RETURN 1", "expect_errno": 0},
+  {"label": "setup.proc", "sql": "CREATE PROCEDURE p() SELECT 1", "expect_errno": 0},
+  {"label": "setup.same_fn", "sql": "CREATE FUNCTION same() RETURNS INT DETERMINISTIC RETURN 5", "expect_errno": 0},
+  {"label": "setup.same_proc", "sql": "CREATE PROCEDURE same() SELECT 5", "expect_errno": 0},
+  {"label": "pre.routines", "sql": "SELECT ROUTINE_NAME, ROUTINE_TYPE FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='r4df' ORDER BY ROUTINE_NAME, ROUTINE_TYPE", "expect_errno": 0, "expect_rows": [["f", "FUNCTION"], ["p", "PROCEDURE"], ["same", "FUNCTION"], ["same", "PROCEDURE"]]},
+  {"label": "action.drop_f", "sql": "DROP FUNCTION f", "expect_errno": 0},
+  {"label": "post.f_gone", "sql": "SELECT ROUTINE_NAME, ROUTINE_TYPE FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='r4df' AND ROUTINE_NAME IN ('f','p') ORDER BY ROUTINE_NAME", "expect_errno": 0, "expect_rows": [["p", "PROCEDURE"]]},
+  {"label": "negative.call_f", "sql": "SELECT f()", "expect_errno": 1305},
+  {"label": "negative.missing", "sql": "DROP FUNCTION f", "expect_errno": 1305},
+  {"label": "action.if_exists_missing", "sql": "DROP FUNCTION IF EXISTS f", "expect_errno": 0},
+  {"label": "setup.qf", "sql": "CREATE FUNCTION r4df.qf() RETURNS INT DETERMINISTIC RETURN 1", "expect_errno": 0},
+  {"label": "action.drop_qualified", "sql": "DROP FUNCTION r4df.qf", "expect_errno": 0},
+  {"label": "post.qf_gone", "sql": "SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='r4df' AND ROUTINE_NAME='qf'", "expect_errno": 0, "expect_rows": [[0]]},
+  {"label": "negative.builtin", "sql": "DROP FUNCTION LOWER", "expect_errno": 1305},
+  {"label": "post.builtin_ok", "sql": "SELECT LOWER('AbC')", "expect_errno": 0, "expect_rows": [["abc"]]},
+  {"label": "negative.udf_unregistered", "sql": "DROP FUNCTION nosuch_udf", "expect_errno": 1305},
+  {"label": "post.mysql_func", "sql": "SELECT COUNT(*) FROM mysql.func", "expect_errno": 0, "expect_rows": [[0]]},
+  {"label": "action.if_exists_udf", "sql": "DROP FUNCTION IF EXISTS nosuch_udf", "expect_errno": 0},
+  {"label": "negative.wrong_type", "sql": "DROP FUNCTION p", "expect_errno": 1305},
+  {"label": "post.proc_remains", "sql": "SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='r4df' AND ROUTINE_NAME='p' AND ROUTINE_TYPE='PROCEDURE'", "expect_errno": 0, "expect_rows": [[1]]},
+  {"label": "action.drop_same_fn", "sql": "DROP FUNCTION same", "expect_errno": 0},
+  {"label": "post.same_proc_kept", "sql": "SELECT ROUTINE_NAME, ROUTINE_TYPE FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='r4df' AND ROUTINE_NAME='same'", "expect_errno": 0, "expect_rows": [["same", "PROCEDURE"]]},
+  {"label": "post.routines_remaining", "sql": "SELECT ROUTINE_NAME, ROUTINE_TYPE FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='r4df' ORDER BY ROUTINE_NAME, ROUTINE_TYPE", "expect_errno": 0, "expect_rows": [["p", "PROCEDURE"], ["same", "PROCEDURE"]]},
+  {"label": "negative.missing_db", "sql": "DROP FUNCTION r4df_nodb.x", "expect_errno": 1305}
+ ]
+}

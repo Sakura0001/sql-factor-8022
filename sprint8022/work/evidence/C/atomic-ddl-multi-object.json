@@ -1,0 +1,760 @@
+{
+ "label": "C-ATOMIC-DDL：多对象 DDL 失败是否整体回滚、IF EXISTS、隐式提交、RENAME 原子性（隔离实例，删表仅限本实例）",
+ "run_id": "probe-20261215T095847Z-56e150",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-f75rjb29/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.65
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "t1",
+   "sql": "CREATE TABLE t1(c1 INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.95
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "t2",
+   "sql": "CREATE TABLE t2(c1 INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.6
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "mem",
+   "sql": "CREATE TABLE m1(c1 INT) ENGINE=MEMORY",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.11
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "drop-mixed-missing",
+   "sql": "DROP TABLE t1, t3",
+   "expect_errno": 1051,
+   "expect_rows": null,
+   "errno": 1051,
+   "message": "Unknown table 'd.t3'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1051,
+     "Unknown table 'd.t3'"
+    ]
+   ],
+   "duration_ms": 0.77,
+   "errno_ok": true
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "tables-after-fail",
+   "sql": "SHOW TABLES",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     "m1"
+    ],
+    [
+     "t1"
+    ],
+    [
+     "t2"
+    ]
+   ],
+   "columns": [
+    "Tables_in_d"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.34
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "is-t1",
+   "sql": "SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' ORDER BY TABLE_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     "m1",
+     "MEMORY"
+    ],
+    [
+     "t1",
+     "InnoDB"
+    ],
+    [
+     "t2",
+     "InnoDB"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "ENGINE"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.65
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "drop-mem-missing",
+   "sql": "DROP TABLE m1, m3",
+   "expect_errno": 1051,
+   "expect_rows": null,
+   "errno": 1051,
+   "message": "Unknown table 'd.m3'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1051,
+     "Unknown table 'd.m3'"
+    ]
+   ],
+   "duration_ms": 0.37,
+   "errno_ok": true
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "tables-after-mem-fail",
+   "sql": "SHOW TABLES",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     "m1"
+    ],
+    [
+     "t1"
+    ],
+    [
+     "t2"
+    ]
+   ],
+   "columns": [
+    "Tables_in_d"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.51
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "drop-ok",
+   "sql": "DROP TABLE t1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.79
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "drop-ife",
+   "sql": "DROP TABLE IF EXISTS t1, t3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Note",
+     1051,
+     "Unknown table 'd.t1'"
+    ],
+    [
+     "Note",
+     1051,
+     "Unknown table 'd.t3'"
+    ]
+   ],
+   "duration_ms": 0.44
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "warn-after-ife",
+   "sql": "SHOW WARNINGS",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     "Note",
+     1051,
+     "Unknown table 'd.t1'"
+    ],
+    [
+     "Note",
+     1051,
+     "Unknown table 'd.t3'"
+    ]
+   ],
+   "columns": [
+    "Level",
+    "Code",
+    "Message"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Note",
+     1051,
+     "Unknown table 'd.t1'"
+    ],
+    [
+     "Note",
+     1051,
+     "Unknown table 'd.t3'"
+    ]
+   ],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "tables-after-ife",
+   "sql": "SHOW TABLES",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     "m1"
+    ],
+    [
+     "t2"
+    ]
+   ],
+   "columns": [
+    "Tables_in_d"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "view",
+   "sql": "CREATE VIEW v1 AS SELECT 1 AS x",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "dropview-missing",
+   "sql": "DROP VIEW v1, v2",
+   "expect_errno": 1051,
+   "expect_rows": null,
+   "errno": 1051,
+   "message": "Unknown table 'd.v2'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1051,
+     "Unknown table 'd.v2'"
+    ]
+   ],
+   "duration_ms": 0.26,
+   "errno_ok": true
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "views-after-fail",
+   "sql": "SELECT TABLE_NAME, TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' AND TABLE_TYPE='VIEW'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "v1",
+     "VIEW"
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "TABLE_TYPE"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.12
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "dropview-ife",
+   "sql": "DROP VIEW IF EXISTS v1, v2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Note",
+     1051,
+     "Unknown table 'd.v2'"
+    ]
+   ],
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "warn-view",
+   "sql": "SHOW WARNINGS",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "Note",
+     1051,
+     "Unknown table 'd.v2'"
+    ]
+   ],
+   "columns": [
+    "Level",
+    "Code",
+    "Message"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Note",
+     1051,
+     "Unknown table 'd.v2'"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "implicit-commit-begin",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "implicit-commit-insert",
+   "sql": "INSERT INTO t2 VALUES (1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.95
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "implicit-commit-ddl",
+   "sql": "ALTER TABLE t2 ADD COLUMN c2 INT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.54
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "implicit-commit-rollback",
+   "sql": "ROLLBACK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "rows-after-rollback",
+   "sql": "SELECT COUNT(*) FROM t2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.71
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "ren-a",
+   "sql": "CREATE TABLE ra(c INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.46
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "ren-b",
+   "sql": "CREATE TABLE rb(c INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.54
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "ren-conflict",
+   "sql": "RENAME TABLE ra TO rb, t2 TO t3",
+   "expect_errno": 1050,
+   "expect_rows": null,
+   "errno": 1050,
+   "message": "Table 'rb' already exists",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1050,
+     "Table 'rb' already exists"
+    ]
+   ],
+   "duration_ms": 0.43,
+   "errno_ok": true
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "ren-after-fail",
+   "sql": "SHOW TABLES",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": [
+    [
+     "m1"
+    ],
+    [
+     "ra"
+    ],
+    [
+     "rb"
+    ],
+    [
+     "t2"
+    ]
+   ],
+   "columns": [
+    "Tables_in_d"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.45
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "ren-ok",
+   "sql": "RENAME TABLE ra TO ra2, rb TO rb2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.14
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "ren-after-ok",
+   "sql": "SHOW TABLES",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": [
+    [
+     "m1"
+    ],
+    [
+     "ra2"
+    ],
+    [
+     "rb2"
+    ],
+    [
+     "t2"
+    ]
+   ],
+   "columns": [
+    "Tables_in_d"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.46
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "user-a",
+   "sql": "CREATE USER 'ua'@'%'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.24
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "user-multi",
+   "sql": "CREATE USER 'ua'@'%', 'ub'@'%'",
+   "expect_errno": 1396,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation CREATE USER failed for 'ua'@'%'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation CREATE USER failed for 'ua'@'%'"
+    ]
+   ],
+   "duration_ms": 0.51,
+   "errno_ok": true
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "user-list",
+   "sql": "SELECT user, host FROM mysql.user WHERE user IN ('ua','ub') ORDER BY user",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "ua",
+     "%"
+    ]
+   ],
+   "columns": [
+    "user",
+    "host"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "trunc",
+   "sql": "INSERT INTO t2(c1) VALUES (1),(2)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "trunc-do",
+   "sql": "TRUNCATE TABLE t2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.8
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "trunc-count",
+   "sql": "SELECT COUNT(*) FROM t2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.24
+  }
+ ]
+}

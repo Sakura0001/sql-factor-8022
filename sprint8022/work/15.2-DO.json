@@ -1,0 +1,874 @@
+{
+ "id": "15.2-DO",
+ "name": "DO",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.2.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/do.html",
+   "topic": "DO 语法、只执行表达式不返回结果集、可用于有副作用的函数、不能引用表"
+  }
+ ],
+ "syntax": "DO expr [, expr] ... ；expr 为任意表达式（含函数调用、用户变量赋值、标量子查询），但不能带顶层 FROM，也不能是列引用。DO 不产生结果集，作用上相当于不取结果的 SELECT expr, ...。",
+ "optional_items": [
+  {
+   "item": "expr 列表",
+   "meaning": "要执行但不返回的表达式",
+   "range": "1..N 个，逗号分隔",
+   "version": "8.0.22",
+   "source": "15.2.3"
+  },
+  {
+   "item": "副作用函数",
+   "meaning": "借 DO 执行有副作用的函数",
+   "range": "如 RELEASE_LOCK()、SLEEP()、LAST_INSERT_ID(expr)、用户变量赋值",
+   "version": "8.0.22",
+   "source": "15.2.3"
+  },
+  {
+   "item": "标量子查询",
+   "meaning": "表达式内的子查询",
+   "range": "必须返回至多一行，否则报 1242",
+   "version": "8.0.22",
+   "source": "15.2.3"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DO expr",
+   "subject": "会话级表达式求值（无表）",
+   "preconditions": [
+    "记录 sql_mode",
+    "记录会话变量初值"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "DO 1+1",
+   "variations": [
+    {
+     "axis": "表达式",
+     "replace": "DO NULL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表达式数",
+     "replace": "DO 1, 2, 3",
+     "kind": "单因素"
+    },
+    {
+     "axis": "副作用",
+     "replace": "DO SLEEP(0)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "是否产生结果集（rows/columns 是否为空）",
+    "errno 与警告",
+    "affected 字段",
+    "耗时（duration_ms）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/do-basic.json",
+     "seq": [
+      5,
+      6,
+      16,
+      17
+     ],
+     "proves": "DO 1+1、DO SLEEP(0)、DO 1,2,3、DO NULL 均成功且不返回结果集（rows 为 null）"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-do.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "R1 显式断言：DO 1+1、多表达式、NULL、SLEEP(0) 均成功且无结果集"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-DO#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/do-basic.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-do.json",
+      "seq": 9
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-do.json",
+      "seq": 9
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "DO expr；动作：DO 1+1"
+    ]
+   }
+  },
+  {
+   "form": "DO <有副作用的表达式>",
+   "subject": "用户变量、LAST_INSERT_ID()、命名锁",
+   "preconditions": [
+    "会话内无其他语句干扰",
+    "记录调用前后的变量值"
+   ],
+   "setup": [
+    "SELECT GET_LOCK('lk',1)"
+   ],
+   "action": "DO @a:=1+1",
+   "variations": [
+    {
+     "axis": "副作用",
+     "replace": "DO LAST_INSERT_ID(7) 后 SELECT LAST_INSERT_ID()",
+     "kind": "单因素"
+    },
+    {
+     "axis": "副作用",
+     "replace": "DO RELEASE_LOCK('lk')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "子查询",
+     "replace": "DO (SELECT MAX(v) FROM t)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SELECT @a 的值",
+    "LAST_INSERT_ID() 读回值",
+    "命名锁是否释放",
+    "警告（用户变量赋值弃用 1287）",
+    "标量子查询是否被实际执行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/do-basic.json",
+     "seq": [
+      7,
+      8
+     ],
+     "proves": "DO @a:=1+1 成功并带 1287 弃用警告，随后 SELECT @a 得到 2"
+    },
+    {
+     "run": "work/evidence/E/do-basic.json",
+     "seq": [
+      9,
+      10
+     ],
+     "proves": "DO LAST_INSERT_ID(7) 之后 SELECT LAST_INSERT_ID() 得到 7"
+    },
+    {
+     "run": "work/evidence/E/do-basic.json",
+     "seq": [
+      13,
+      14,
+      15
+     ],
+     "proves": "GET_LOCK 后 DO RELEASE_LOCK('lk') 成功执行"
+    },
+    {
+     "run": "work/evidence/E/do-basic.json",
+     "seq": [
+      11,
+      12
+     ],
+     "proves": "DO (SELECT MAX(v) FROM t) 与单行标量子查询均成功执行且无结果集"
+    },
+    {
+     "run": "work/evidence/E2/call-do-handler-import-extra.json",
+     "seq": [
+      32,
+      33,
+      34
+     ],
+     "proves": "DO RELEASE_LOCK('e2lock') 后另一连接 SELECT IS_FREE_LOCK 返回 1，确认命名锁已释放"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-do.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "R1 显式断言：DO 赋值表达式后 @a=2；LAST_INSERT_ID(7) 后读回 7；命名锁加锁/释放成功"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-DO#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/do-basic.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-do.json",
+      "seq": 13
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-do.json",
+      "seq": 13
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "DO <有副作用的表达式>；动作：DO @a:=1+1"
+    ]
+   }
+  },
+  {
+   "form": "DO <带诊断的表达式>",
+   "subject": "表达式求值产生的警告",
+   "preconditions": [
+    "严格模式默认开启（STRICT_TRANS_TABLES）"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO t VALUES (1,10),(2,20)"
+   ],
+   "action": "DO CAST('x' AS DATE)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "DO NULL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "子查询行数",
+     "replace": "DO (SELECT id FROM t)（多行）",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "警告码与文本（1292）",
+    "是否报错中止",
+    "多行子查询的 errno（1242）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/do-basic.json",
+     "seq": [
+      18
+     ],
+     "proves": "DO CAST('x' AS DATE) 成功但产生警告 1292 Incorrect datetime value: 'x'"
+    },
+    {
+     "run": "work/evidence/E/do-basic.json",
+     "seq": [
+      23
+     ],
+     "proves": "DO (SELECT id FROM t) 因子查询返回多行报 1242"
+    },
+    {
+     "run": "work/evidence/R2/dml-rest/r2-do.json",
+     "seq": [
+      3
+     ],
+     "proves": "R2 新运行：DO CAST('x' AS DATE) 显式 expect_errno=0，warnings 记录 1292 警告"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-DO#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "DO CAST('x' AS DATE) 执行成功（errno=0），不因非法日期报错"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/do-basic.json",
+      "seq": 18
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml-rest/r2-do.json",
+      "seq": 3
+     }
+    ],
+    "basis": "R2 新运行 r2-do.json：seq3 目标 DO CAST('x' AS DATE) 显式 expect_errno=0 且匹配；该步 warnings 字段记录 1292 Incorrect datetime value: 'x'，说明成功执行并产生诊断警告。旧 E/do-basic 第18步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DO <非法形态>",
+   "subject": "语法层负例",
+   "preconditions": [
+    "表 t 存在"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT) ENGINE=InnoDB"
+   ],
+   "action": "DO id FROM t",
+   "variations": [
+    {
+     "axis": "表引用",
+     "replace": "DO 1 FROM t",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "通配",
+     "replace": "DO *",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "嵌套",
+     "replace": "SELECT (DO 1)",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "errno 与 message",
+    "是否在解析阶段失败",
+    "DO * 的错误码与其它负例不同（1096）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/do-basic.json",
+     "seq": [
+      20,
+      22
+     ],
+     "proves": "DO id FROM t 与 DO 1 FROM t 报 1064 语法错误"
+    },
+    {
+     "run": "work/evidence/E/do-basic.json",
+     "seq": [
+      21
+     ],
+     "proves": "DO * 报 1096 No tables used（不是 1064）"
+    },
+    {
+     "run": "work/evidence/E/do-basic.json",
+     "seq": [
+      24,
+      25
+     ],
+     "proves": "DO 不能作为子表达式出现在 SELECT (DO 1) 或 WHERE DO 1 中，报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-DO#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/do-basic.json",
+      "seq": 20
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/E/do-basic.json",
+      "seq": 20
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "DO <非法形态>；动作：DO id FROM t"
+    ]
+   }
+  },
+  {
+   "form": "DO 与 ROW_COUNT()",
+   "subject": "DO 之后的 ROW_COUNT()",
+   "preconditions": [
+    "probe 每步后自动执行 SHOW WARNINGS"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT) ENGINE=InnoDB"
+   ],
+   "action": "DO 1+1",
+   "variations": [
+    {
+     "axis": "取值位置",
+     "replace": "下一步 SELECT ROW_COUNT()",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ROW_COUNT() 是否为 -1",
+    "与 affected 字段的关系"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/E/do-basic.json",
+     "seq": [
+      5,
+      19
+     ],
+     "proves": "DO 1+1 成功且无结果集；紧随其后的 SELECT ROW_COUNT() 得到 -1（受 probe 每步后 SHOW WARNINGS 影响，不能作为 DO 的语义证据）"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-do.json",
+     "seq": [
+      5,
+      19,
+      20
+     ],
+     "proves": "R1 显式断言：存储过程内紧跟 DO 后 ROW_COUNT() 为 0；调用者侧下一步 ROW_COUNT() 仍受 probe SHOW WARNINGS 影响"
+    }
+   ],
+   "unknown": [
+    "DO 是否改变 ROW_COUNT() 需要不受 SHOW WARNINGS 干扰的执行器才能判断"
+   ],
+   "branch_id": "15.2-DO#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "DO（空表达式列表）",
+   "subject": "DO 缺少表达式的语法边界",
+   "preconditions": [
+    "单连接、默认 sql_mode"
+   ],
+   "setup": [],
+   "action": "DO",
+   "variations": [
+    {
+     "axis": "表达式个数",
+     "replace": "DO 1+1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法",
+     "replace": "DO id FROM t1",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "errno 1064 与错误位置",
+    "与合法 DO 的对比"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/call-do-handler-import-extra.json",
+     "seq": [
+      25
+     ],
+     "proves": "DO 后无表达式报 1064 语法错误"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-do.json",
+     "seq": [
+      21
+     ],
+     "proves": "R1 显式断言：DO 无表达式报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-DO#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/call-do-handler-import-extra.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-do.json",
+      "seq": 21
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-do.json",
+      "seq": 21
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "DO（空表达式列表）"
+    ]
+   }
+  },
+  {
+   "form": "存储函数内 DO 1+1 / BEFORE INSERT 触发器内 DO 1+1",
+   "subject": "DO 在禁止返回结果集的存储程序语境中的可用性",
+   "preconditions": [
+    "存储函数 fdo() 与触发器 dt_bd 的块体使用 DO"
+   ],
+   "setup": [
+    "CREATE FUNCTION fdo() RETURNS INT DETERMINISTIC BEGIN DO 1+1; RETURN 42; END",
+    "CREATE TRIGGER dt_bd BEFORE INSERT ON dt FOR EACH ROW DO 1+1"
+   ],
+   "action": "SELECT fdo()",
+   "variations": [
+    {
+     "axis": "语境",
+     "replace": "CREATE TRIGGER dt_bd BEFORE INSERT ON dt FOR EACH ROW DO 1+1 后 INSERT INTO dt VALUES (1,1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "副作用",
+     "replace": "把 DO 1+1 换成 DO SLEEP(0)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "函数返回值 42",
+    "触发器创建与插入是否成功",
+    "是否产生结果集"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/call-do-handler-import-extra.json",
+     "seq": [
+      26,
+      27,
+      29,
+      30,
+      31
+     ],
+     "proves": "存储函数内 DO 可执行且函数返回 42；BEFORE INSERT 触发器块体用 DO 可创建且插入成功"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-do.json",
+     "seq": [
+      6,
+      22,
+      23,
+      24
+     ],
+     "proves": "R1 显式断言：存储函数内 DO 后返回 42；触发器块体用 DO 可建且插入成功"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-DO#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/call-do-handler-import-extra.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-do.json",
+      "seq": 22
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-do.json",
+      "seq": 22
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "存储函数内 DO 1+1 / BEFORE INSERT 触发器内 DO 1+1；动作：SELECT fdo()"
+    ]
+   }
+  },
+  {
+   "form": "DO RELEASE_LOCK('e2lock') / DO 1/0, CAST('x' AS UNSIGNED)",
+   "subject": "DO 的副作用、诊断与跨连接观察",
+   "preconditions": [
+    "另一连接 c2 可执行 IS_FREE_LOCK",
+    "先 GET_LOCK 获取命名锁"
+   ],
+   "setup": [
+    "SELECT GET_LOCK('e2lock',0)"
+   ],
+   "action": "DO RELEASE_LOCK('e2lock')",
+   "variations": [
+    {
+     "axis": "诊断",
+     "replace": "DO 1/0, CAST('x' AS UNSIGNED)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表达式数",
+     "replace": "DO 1, 2, 3",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "另一连接 IS_FREE_LOCK 是否为 1",
+    "warning 1365/1292",
+    "errno 与 affected"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/call-do-handler-import-extra.json",
+     "seq": [
+      32,
+      33,
+      34,
+      35
+     ],
+     "proves": "DO RELEASE_LOCK 后另一连接 IS_FREE_LOCK('e2lock')=1；DO 1/0 与 CAST 非法值产生 1365 与 1292 警告且 errno=0"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-do.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28
+     ],
+     "proves": "R1 显式断言：DO RELEASE_LOCK 后 IS_FREE_LOCK=1；DO 1/0 与 CAST 非法值产生警告但 errno=0"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-DO#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/call-do-handler-import-extra.json",
+      "seq": 33
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-do.json",
+      "seq": 26
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-do.json",
+      "seq": 26
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "DO RELEASE_LOCK('e2lock') / DO 1/0, CAST('x' AS UNSIGNED)"
+    ]
+   }
+  },
+  {
+   "form": "DO (SELECT v FROM t)（子查询多行）",
+   "subject": "DO 中标量子查询的行数限制",
+   "preconditions": [
+    "t(id INT PRIMARY KEY, v INT) 至少两行"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO t VALUES (1,10),(2,20)"
+   ],
+   "action": "DO (SELECT v FROM t)",
+   "variations": [
+    {
+     "axis": "单行子查询",
+     "replace": "DO (SELECT v FROM t WHERE id=1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "聚合子查询",
+     "replace": "DO (SELECT MAX(v) FROM t)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno 是否为 1242",
+    "DO 是否部分执行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-do.json",
+     "seq": [
+      29
+     ],
+     "proves": "R1 显式断言：DO 中不加限制的标量子查询返回多行时报 1242"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-DO#B9",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-do.json",
+      "seq": 29
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-do.json",
+      "seq": 29
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "DO (SELECT v FROM t)（子查询多行）"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "表达式数",
+   "normal": [
+    "1 个",
+    "多个"
+   ],
+   "boundary": [
+    "空（DO 后无表达式）"
+   ],
+   "abnormal": [
+    "非表达式（DO *）"
+   ],
+   "note": "空 DO 形态未实测"
+  },
+  {
+   "axis": "表达式类型",
+   "normal": [
+    "常量运算",
+    "NULL",
+    "函数",
+    "标量子查询",
+    "用户变量赋值"
+   ],
+   "boundary": [
+    "产生警告的转换",
+    "单行子查询"
+   ],
+   "abnormal": [
+    "多行子查询",
+    "列引用",
+    "顶层 FROM"
+   ],
+   "note": "多行子查询报 1242"
+  },
+  {
+   "axis": "副作用",
+   "normal": [
+    "LAST_INSERT_ID(expr)",
+    "RELEASE_LOCK()",
+    "SLEEP()",
+    "@var:=expr"
+   ],
+   "boundary": [
+    "SLEEP(0)"
+   ],
+   "abnormal": [
+    "抛错的函数"
+   ],
+   "note": "@var:= 形式带 1287 弃用警告"
+  },
+  {
+   "axis": "返回与诊断",
+   "normal": [
+    "无结果集"
+   ],
+   "boundary": [
+    "警告"
+   ],
+   "abnormal": [
+    "1064 语法错误",
+    "1096",
+    "1242"
+   ],
+   "note": "DO 不返回行，需靠副作用与 SHOW WARNINGS 观察"
+  },
+  {
+   "axis": "执行语境",
+   "normal": [
+    "顶层语句",
+    "存储函数",
+    "BEFORE 触发器"
+   ],
+   "boundary": [
+    "空表达式列表"
+   ],
+   "abnormal": [
+    "带 FROM 或列引用"
+   ],
+   "note": "空 DO 报 1064；存储函数/触发器可用 DO"
+  }
+ ],
+ "combinable": [
+  "可用于存储函数或触发器等禁止产生结果集的语境",
+  "可与用户变量、命名锁、LAST_INSERT_ID() 组合",
+  "可与命名锁、第二连接观察、存储函数/触发器语境组合"
+ ],
+ "exclusive": [
+  "不能带顶层 FROM 或直接引用列",
+  "不能作为子表达式嵌入其它语句"
+ ],
+ "version_limits": [
+  "refman/8.0 的 do.html 未标注 8.0.23 及之后新增内容",
+  "用户变量赋值 @var:=expr 在 8.0.22 已带 1287 弃用警告（实测）",
+  "DO 后无表达式报 1064（E2 call-do-handler-import seq 25）",
+  "DO 可出现在存储函数与触发器块体中而不产生结果集（E2 seq 26,27,29-31）",
+  "DO 的副作用可在另一连接观察，如 RELEASE_LOCK 后 IS_FREE_LOCK=1（E2 seq 32-34）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/E/do-basic.json",
+   "work/evidence/E/rowcount-artifact.json",
+   "work/evidence/E2/call-do-handler-import-extra.json",
+   "work/evidence/R1/E-dml/r1-do.json"
+  ],
+  "notes": "覆盖最小形式、副作用表达式、警告、语法负例；命名锁释放未用第二连接验证，ROW_COUNT() 受工具副作用影响；E2 新增覆盖空 DO、存储函数/触发器内 DO、RELEASE_LOCK 跨连接与多警告"
+ },
+ "omissions": [
+  "未测：DO 之后紧接其它语句的协议层行为（是否需要读结果集）",
+  "未测：DO 的多行标量子查询与存储函数返回结果集限制的更多组合"
+ ],
+ "next": [
+  "补协议层观察（无结果集时客户端是否仍需 nextset）",
+  "补更多多行子查询边界"
+ ],
+ "notes_for_integrator": "DO * 的错误码是 1096 而非 1064，卡片里不要写成统一语法错误。ROW_COUNT() 为 -1 是 probe 副作用。 E2 补充：空 DO 1064；存储函数/触发器内 DO 可用；RELEASE_LOCK 跨连接确认（E2 call-do-handler-import seq 25-35）。",
+ "card": {
+  "form": "DO expr [, expr ...]",
+  "aliases": "-",
+  "axes": "表达式数=单个|多个|空；表达式=常量|NULL|函数|标量子查询|用户变量赋值|列引用；副作用=LAST_INSERT_ID|RELEASE_LOCK|SLEEP|无；诊断=正常|转换告警|语法错误|子查询多行；执行语境=顶层|存储函数|触发器",
+  "variants": "比较 DO 1+2 与 SELECT 1+2 的返回差异；改成 DO ABS(-1), (SELECT COUNT(*) FROM t)；尝试直接附加 FROM 或引用列；用 DO LAST_INSERT_ID(7) 后读回 LAST_INSERT_ID()；写空 DO 作负例；放进存储函数与触发器块体；用另一连接 IS_FREE_LOCK 验证 DO RELEASE_LOCK",
+  "check": "采集协议中有无结果集、errno、SHOW WARNINGS、会话变量与 LAST_INSERT_ID() 变化；核对空 DO 1064、函数返回值与另一连接锁状态",
+  "limits": "不能带顶层 FROM 或直接引用列；多行标量子查询报 1242；DO 不返回行，成功不代表表达式结果正确；用户变量赋值带 1287 弃用警告；空 DO 报 1064；可安全用于存储函数/触发器；副作用可跨连接观察"
+ }
+}

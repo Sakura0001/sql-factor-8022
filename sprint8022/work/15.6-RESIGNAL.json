@@ -1,0 +1,693 @@
+{
+ "id": "15.6-RESIGNAL",
+ "name": "RESIGNAL",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.6.7.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/resignal.html",
+   "topic": "RESIGNAL [condition_value] [SET signal_information_item [, ...]]；三种用法（单独/SET/条件值+SET）；要求当前上下文为条件处理器；条件值与信号项规则同 SIGNAL；诊断区栈的弹出与追加"
+  },
+  {
+   "section": "15.6.7.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/signal.html",
+   "topic": "condition_value（SQLSTATE [VALUE] 或命名条件）与 SET 项规则；SQLSTATE 00 非法、命名条件必须 SQLSTATE 定义、重复项与 NULL 限制"
+  },
+  {
+   "section": "15.6.7.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/diagnostics-area.html",
+   "topic": "RESIGNAL 改变诊断区栈；处理器激活压栈；RESIGNAL 恢复/弹出栈；带条件值追加条件；max_error_count 与 RESIGNAL 追加"
+  },
+  {
+   "section": "15.6.7.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/declare-handler.html",
+   "topic": "处理器上下文、处理器作用域；处理器内语句会清空当前诊断区"
+  },
+  {
+   "section": "27.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/stored-program-restrictions.html",
+   "topic": "RESIGNAL 不可作为预处理语句，但在存储程序内允许"
+  }
+ ],
+ "syntax": "RESIGNAL [condition_value] [SET signal_information_item [, signal_information_item] ...]；condition_value: SQLSTATE [VALUE] sqlstate_value | condition_name；signal_information_item: condition_information_item_name = simple_value_specification。所有形式都必须在条件处理器上下文执行（否则 1645）。三种形式：RESIGNAL;（原样传递并弹出诊断区栈）、RESIGNAL SET ...;（修改若干项后传递）、RESIGNAL condition_value [SET ...];（向当前诊断区追加新条件并弹出栈）。condition_information_item_name 同 SIGNAL（MESSAGE_TEXT、MYSQL_ERRNO、CLASS_ORIGIN、SUBCLASS_ORIGIN、CONSTRAINT_CATALOG、CONSTRAINT_SCHEMA、CONSTRAINT_NAME、CATALOG_NAME、SCHEMA_NAME、TABLE_NAME、COLUMN_NAME、CURSOR_NAME）。",
+ "optional_items": [
+  {
+   "item": "condition_value",
+   "meaning": "可选；省略表示沿用当前处理器激活条件的错误信息",
+   "range": "SQLSTATE [VALUE] 'xxxxx' 或条件名；条件名必须由 SQLSTATE 定义（否则 1646）；追加条件时旧条件保留（实测 2 条错误）",
+   "version": "8.0.22",
+   "source": "15.6.7.4"
+  },
+  {
+   "item": "SET signal_information_item",
+   "meaning": "修改要传递的条件信息项",
+   "range": "每项只能出现一次（1641）；值不能为 NULL（1231）；值类型同 SIGNAL；可只写 SET 不写 condition_value",
+   "version": "8.0.22",
+   "source": "15.6.7.4"
+  },
+  {
+   "item": "RESIGNAL 单独",
+   "meaning": "无修改地向上传递条件并弹出诊断区栈",
+   "range": "保留原 SQLSTATE、MYSQL_ERRNO、MESSAGE_TEXT；处理器内先执行的其他语句不影响被传递的原始条件",
+   "version": "8.0.22",
+   "source": "15.6.7.4"
+  },
+  {
+   "item": "RESIGNAL condition_value 的位置",
+   "meaning": "带条件值时向当前诊断区追加条件，而不是替换原条件",
+   "range": "实测 max_error_count=2 时原 1051 条件与新 5/45000 条件并存；客户端返回新条件的 errno",
+   "version": "8.0.22",
+   "source": "15.6.7.4"
+  },
+  {
+   "item": "处理器上下文",
+   "meaning": "必须在条件处理器内；在存储函数/触发器/过程中调用但不在处理器上下文同样非法",
+   "range": "顶层 RESIGNAL、过程体直接 RESIGNAL、处理器中调用存储函数并在函数内 RESIGNAL 均 1645",
+   "version": "8.0.22",
+   "source": "15.6.7.4"
+  },
+  {
+   "item": "命名条件的定义形式",
+   "meaning": "condition_name 只能使用 SQLSTATE 定义的条件",
+   "range": "用 MySQL 错误号定义的条件名在 CREATE 时报 1646；未定义条件名预期类似 SIGNAL 的 1319（未在 RESIGNAL 单独实测）",
+   "version": "8.0.22",
+   "source": "15.6.7.4"
+  }
+ ],
+ "branches": [
+  {
+   "form": "RESIGNAL;（原样传递）",
+   "subject": "EXIT 处理器内先做其他操作，再用 RESIGNAL 无修改传递原错误",
+   "preconditions": [
+    "处理器声明在存储过程/触发器内",
+    "条件由 DROP TABLE 不存在表触发"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE r_alone() BEGIN DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN SET @rc=@rc+1; RESIGNAL; END; DROP TABLE no_such; END",
+   "variations": [
+    {
+     "axis": "修改",
+     "replace": "去掉 RESIGNAL（处理器吞掉条件）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "修改",
+     "replace": "处理器内在 RESIGNAL 前执行 SET/SELECT 等其他语句",
+     "kind": "单因素"
+    },
+    {
+     "axis": "修改",
+     "replace": "RESIGNAL SET MYSQL_ERRNO = 5（只改错误号）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "CALL 返回的错误号/错误消息是否保持原值 1051/Unknown table",
+    "@rc 是否增加表示处理器确实执行",
+    "RESIGNAL 前语句是否改变最终传递的原始条件"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      83,
+      84,
+      85,
+      86
+     ],
+     "proves": "r_alone 的 EXIT 处理器先 SET @rc=@rc+1 再 RESIGNAL，CALL 仍返回 1051 Unknown table 'd.no_such'，@rc=1，证明原样传递原错误"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      87,
+      88
+     ],
+     "proves": "RESIGNAL SET MYSQL_ERRNO=5 后 CALL 返回 errno=5 但消息仍为 Unknown table 'd.no_such'，未改 SQLSTATE/消息"
+    }
+   ],
+   "unknown": [
+    "未测：处理器内多个语句后 RESIGNAL 保留原始诊断区信息的全部项（仅验证 errno/message 与一条 SET）"
+   ],
+   "branch_id": "15.6-RESIGNAL#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "RESIGNAL SET MESSAGE_TEXT = 'changed' / 其他项",
+   "subject": "只修改部分条件信息后传递；保留 SQLSTATE 与未修改项",
+   "preconditions": [
+    "在 EXIT/CONTINUE 处理器内",
+    "条件可为异常类或警告类"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE r_cap() BEGIN DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN GET STACKED DIAGNOSTICS CONDITION 1 @r1_state=RETURNED_SQLSTATE, @r1_errno=MYSQL_ERRNO, @r1_msg=MESSAGE_TEXT; RESIGNAL SET MESSAGE_TEXT='changed'; END; DROP TABLE no_such; END",
+   "variations": [
+    {
+     "axis": "修改项",
+     "replace": "RESIGNAL SET MESSAGE_TEXT='changed'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "修改项",
+     "replace": "RESIGNAL SET MYSQL_ERRNO=5",
+     "kind": "单因素"
+    },
+    {
+     "axis": "警告类",
+     "replace": "对 SIGNAL '01000' 的 SQLWARNING 处理器内 RESIGNAL SET MESSAGE_TEXT='rw changed'",
+     "kind": "边界"
+    },
+    {
+     "axis": "重复项",
+     "replace": "RESIGNAL SET MESSAGE_TEXT='a', MESSAGE_TEXT='b'",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "NULL",
+     "replace": "RESIGNAL SET MESSAGE_TEXT=NULL",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "处理器内 GET STACKED 先读到原始 42S02/1051/Unknown table",
+    "RESIGNAL SET MESSAGE_TEXT 后 CALL 返回 1051 但消息变为 changed",
+    "警告类条件经 RESIGNAL 后仍为 Warning 1642 但消息改变",
+    "重复项 1641、NULL 1231"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/diagnostics.json",
+     "seq": [
+      72,
+      73,
+      74
+     ],
+     "proves": "r_cap 处理器先 GET STACKED 读到 @r1_state=42S02、@r1_errno=1051、@r1_msg=Unknown table；再 RESIGNAL SET MESSAGE_TEXT='changed'，CALL 返回 errno=1051 消息 changed"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics-supp2.json",
+     "seq": [
+      24,
+      25,
+      26
+     ],
+     "proves": "SIGNAL '01000' 的 SQLWARNING 处理器 GET STACKED 读到 01000/1642/orig warn；RESIGNAL SET MESSAGE_TEXT='rw changed' 后 CALL 返回 Warning 1642 消息 rw changed，原 SQLSTATE 保持 01000"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      103
+     ],
+     "proves": "RESIGNAL SET MESSAGE_TEXT 重复出现两次报 1641 Duplicate condition information item 'MESSAGE_TEXT'"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      105,
+      106
+     ],
+     "proves": "RESIGNAL SET MESSAGE_TEXT=NULL 在 CALL 时报 1231 Variable 'MESSAGE_TEXT' can't be set to the value of 'NULL'"
+    }
+   ],
+   "unknown": [
+    "未测：RESIGNAL SET 修改 SN 的其余 12 项逐项读回",
+    "未测：RESIGNAL SET 后未修改项是否全部保留（只验证了 SQLSTATE/原 errno/消息）"
+   ],
+   "branch_id": "15.6-RESIGNAL#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "RESIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 5",
+   "subject": "带条件值的 RESIGNAL：向诊断区追加条件并弹出栈",
+   "preconditions": [
+    "处理器内",
+    "会话 max_error_count 可配置"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE r_condval() BEGIN DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN RESIGNAL SQLSTATE '45000' SET MYSQL_ERRNO=5; END; DROP TABLE no_such; END",
+   "variations": [
+    {
+     "axis": "条件值形式",
+     "replace": "RESIGNAL SQLSTATE VALUE '45000' SET MYSQL_ERRNO=5",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件值形式",
+     "replace": "RESIGNAL e（e CONDITION FOR SQLSTATE '45000'）SET MESSAGE_TEXT='changed'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "上限",
+     "replace": "SET SESSION max_error_count=2 后执行带条件值的 RESIGNAL",
+     "kind": "边界"
+    },
+    {
+     "axis": "错误",
+     "replace": "RESIGNAL 引用错误号 1051 定义的条件 e",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "CALL 返回 errno=5 且 SQLSTATE 45000（消息仍为 Unknown table）",
+    "客户端 SHOW WARNINGS/SHOW ERRORS 看见原 1051 条件与新 5/45000 条件两条（追加而非替换）",
+    "命名 SQLSTATE 条件可用；错误号定义条件在 CREATE 时报 1646"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      90,
+      91,
+      92,
+      93
+     ],
+     "proves": "SET max_error_count=2 后 CALL r_condval() 返回 errno=5；probe 捕获的 warnings 同时含 ['Error',1051,'Unknown table'] 与 ['Error',5,'Unknown table']，证明条件值形式追加新条件而非替换旧条件"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      94,
+      95
+     ],
+     "proves": "命名 SQLSTATE 条件 e 用于 RESIGNAL 并 SET MESSAGE_TEXT='changed'，CALL 返回 1644 消息 changed"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      98
+     ],
+     "proves": "用错误号 1051 定义的条件名用于 RESIGNAL 在 CREATE 时报 1646 SIGNAL/RESIGNAL can only use a CONDITION defined with SQLSTATE"
+    }
+   ],
+   "unknown": [
+    "未测：RESIGNAL 条件值写 SQLSTATE '00000' 的 1407 错误（规则同 SIGNAL，未在 RESIGNAL 单独执行）",
+    "未测：RESIGNAL 引用未定义条件名的 1319 错误（规则同 SIGNAL，未单独执行）"
+   ],
+   "branch_id": "15.6-RESIGNAL#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "条件处理器上下文要求与嵌套传播",
+   "subject": "RESIGNAL 在处理器外/函数内非法；嵌套处理器中的向外传递；内层处理器拦截与不拦截的区别",
+   "preconditions": [
+    "过程/函数/嵌套块组合"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE r_no() RESIGNAL",
+   "variations": [
+    {
+     "axis": "上下文",
+     "replace": "顶层直接执行 RESIGNAL",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "上下文",
+     "replace": "存储过程体直接 RESIGNAL（无处理器）后 CALL",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "上下文",
+     "replace": "EXIT 处理器中调用存储函数 f_res()，f_res 内 RESIGNAL",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "传播",
+     "replace": "内层处理器 RESIGNAL；外层声明 SQLSTATE '45000' EXIT 处理器",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "内层处理器直接处理而不 RESIGNAL，观察外层处理器是否触发",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "顶层/过程体/函数内 RESIGNAL 均 1645 RESIGNAL when handler not active",
+    "嵌套 RESIGNAL 能被外层处理器捕获",
+    "内层处理器不 RESIGNAL 时外层处理器不触发（条件被内层处理）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      77
+     ],
+     "proves": "顶层 RESIGNAL 报 1645 RESIGNAL when handler not active"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      78,
+      79
+     ],
+     "proves": "CREATE PROCEDURE r_no() RESIGNAL 创建成功，CALL 时报 1645"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      80,
+      81,
+      82
+     ],
+     "proves": "过程 r_func 的 EXIT 处理器调用存储函数 f_res()，f_res 内 RESIGNAL 报 1645，说明函数调用有独立上下文、不属于处理器上下文"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      100,
+      101,
+      102
+     ],
+     "proves": "内层块 EXIT 处理器 FOR SQLEXCEPTION 执行 RESIGNAL 后，外层 FOR SQLSTATE '45000' 的 EXIT 处理器捕获并设置 @outer=1"
+    },
+    {
+     "run": "work/evidence/F2/diagnostics-supp.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34
+     ],
+     "proves": "对照：内层 EXIT 处理器捕获条件但不 RESIGNAL 时，外层处理器不触发；内层块结束后外层语句继续"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-RESIGNAL#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "触发器处理器中的 RESIGNAL",
+   "subject": "触发器内 SIGNAL + 处理器 RESIGNAL 后的 INSERT 错误",
+   "preconditions": [
+    "触发器有 BEFORE INSERT 处理器"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT) ENGINE=InnoDB"
+   ],
+   "action": "CREATE TRIGGER trg_res BEFORE INSERT ON t FOR EACH ROW BEGIN DECLARE EXIT HANDLER FOR SQLEXCEPTION RESIGNAL; SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='trgres'; END",
+   "variations": [
+    {
+     "axis": "处理器",
+     "replace": "处理器内 RESIGNAL SET MESSAGE_TEXT='new'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "去掉触发器内处理器，直接 SIGNAL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "存储函数处理器内 RESIGNAL",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "INSERT 触发触发器后返回 1644 消息 trgres",
+    "处理器存在时错误仍传播到客户端",
+    "存储函数处理器内 RESIGNAL 是否可用（未测）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      107,
+      108
+     ],
+     "proves": "BEFORE INSERT 触发器内处理器捕获 SQLEXCEPTION 并 RESIGNAL；INSERT INTO t 返回 1644 消息 'trgres'，说明原 SIGNAL 信息被传播到客户端"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      68,
+      69
+     ],
+     "proves": "无处理器的触发器 SIGNAL 同样使 INSERT 返回 1644 消息 'trg'（对照）"
+    }
+   ],
+   "unknown": [
+    "未测：触发器内处理器 RESIGNAL SET 修改消息/错误号",
+    "未测：存储函数条件处理器内 RESIGNAL（函数自身不作为处理器上下文，但函数内若声明处理器并处于该处理器内应可用）"
+   ],
+   "branch_id": "15.6-RESIGNAL#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "RESIGNAL 边界：错误号定义条件、未定义条件、无效 SQLSTATE（候选/负例）",
+   "subject": "条件值错误与非法用法",
+   "preconditions": [
+    "在处理器内或创建处理器时"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE r_cond_errno() BEGIN DECLARE e CONDITION FOR 1051; DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN RESIGNAL e; END; SIGNAL SQLSTATE '45000'; END",
+   "variations": [
+    {
+     "axis": "条件定义",
+     "replace": "DECLARE e CONDITION FOR SQLSTATE '45000' 后 RESIGNAL e",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件定义",
+     "replace": "RESIGNAL 引用未定义条件名 no_such",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "SQLSTATE",
+     "replace": "RESIGNAL SQLSTATE '00000'",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "重复项",
+     "replace": "RESIGNAL SET MYSQL_ERRNO=1, MYSQL_ERRNO=2",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "错误号定义条件在 CREATE 时 1646",
+    "未定义条件/非法 SQLSTATE 预期同 SIGNAL 的 1319/1407（待测）",
+    "重复 SET 项 1641"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      98
+     ],
+     "proves": "RESIGNAL 引用错误号 1051 定义的条件名 e 在 CREATE PROCEDURE 时报 1646"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      103
+     ],
+     "proves": "RESIGNAL SET 重复项报 1641"
+    },
+    {
+     "run": "work/evidence/F2/signal.json",
+     "seq": [
+      105,
+      106
+     ],
+     "proves": "RESIGNAL SET NULL 值报 1231"
+    }
+   ],
+   "unknown": [
+    "未测：RESIGNAL 引用未定义条件名的错误码（按 SIGNAL 规则应为 1319）",
+    "未测：RESIGNAL SQLSTATE '00000' 的错误码（按 SIGNAL 规则应为 1407）",
+    "未测：RESIGNAL 使用错误号范围边界的 MYSQL_ERRNO"
+   ],
+   "branch_id": "15.6-RESIGNAL#B6",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "形式",
+   "normal": [
+    "RESIGNAL;",
+    "RESIGNAL SET ...",
+    "RESIGNAL condition_value [SET ...]"
+   ],
+   "boundary": [
+    "带条件值与 SET 同时使用"
+   ],
+   "abnormal": [
+    "处理器外 RESIGNAL（1645）"
+   ],
+   "note": "带条件值会向诊断区追加新条件"
+  },
+  {
+   "axis": "上下文",
+   "normal": [
+    "过程 EXIT 处理器",
+    "过程 CONTINUE 处理器",
+    "触发器处理器"
+   ],
+   "boundary": [
+    "嵌套处理器向外传递",
+    "函数内处理器（未测）"
+   ],
+   "abnormal": [
+    "顶层/过程体直接 RESIGNAL（1645）",
+    "处理器中调用函数、函数内 RESIGNAL（1645）"
+   ],
+   "note": "所有形式都要求当前处于条件处理器上下文"
+  },
+  {
+   "axis": "condition_value",
+   "normal": [
+    "省略",
+    "SQLSTATE [VALUE]",
+    "SQLSTATE 定义的条件名"
+   ],
+   "boundary": [
+    "警告类 01 条件"
+   ],
+   "abnormal": [
+    "错误号定义的条件名（1646）",
+    "未定义条件名（待测）",
+    "SQLSTATE '00000'（待测）"
+   ],
+   "note": "命名条件必须由 SQLSTATE 定义"
+  },
+  {
+   "axis": "SET 条件项",
+   "normal": [
+    "MESSAGE_TEXT",
+    "MYSQL_ERRNO",
+    "其余 10 项（规则同 SIGNAL，未逐项测）"
+   ],
+   "boundary": [
+    "只改一项保留其余"
+   ],
+   "abnormal": [
+    "重复项（1641）",
+    "NULL 值（1231）",
+    "函数表达式值（按 SIGNAL 为 1064）"
+   ],
+   "note": "每项只能出现一次，非法值规则继承 SIGNAL"
+  },
+  {
+   "axis": "条件类",
+   "normal": [
+    "异常类 42S02",
+    "异常类 45000",
+    "警告类 01000"
+   ],
+   "boundary": [
+    "未找到类 02（未测）"
+   ],
+   "abnormal": [
+    "无效 SQLSTATE 类（未测）"
+   ],
+   "note": "RESIGNAL 保留原 SQLSTATE 类，可修改消息/错误号"
+  },
+  {
+   "axis": "诊断区效果",
+   "normal": [
+    "原样传递原条件",
+    "修改指定项后传递"
+   ],
+   "boundary": [
+    "条件值追加条件（max_error_count 内保留旧条件）"
+   ],
+   "abnormal": [
+    "RESIGNAL 后客户端只收到新条件的错误号但旧条件仍在诊断区"
+   ],
+   "note": "RESIGNAL 弹出处理器栈；max_error_count 影响可见条件数"
+  },
+  {
+   "axis": "max_error_count",
+   "normal": [
+    "默认 64"
+   ],
+   "boundary": [
+    "max_error_count=2 时追加条件仍保留旧条件"
+   ],
+   "abnormal": [
+    "max_error_count=0（未测）"
+   ],
+   "note": "手册称 RESIGNAL 追加的条件总会加入，必要时丢弃旧条件"
+  }
+ ],
+ "combinable": [
+  "与 DECLARE HANDLER（EXIT/CONTINUE、具体/类条件）组合，处理后再向外传递",
+  "与 SIGNAL 组合：先 SIGNAL 产生条件，处理器内 RESIGNAL 修改后传播",
+  "与 GET DIAGNOSTICS（CURRENT/STACKED）组合，在 RESIGNAL 前后读取条件信息",
+  "与嵌套 BEGIN ... END 块和外层处理器组合验证传播链",
+  "可在存储过程、函数、触发器、事件的处理器内使用（本次实测过程与触发器）"
+ ],
+ "exclusive": [
+  "所有形式都必须在条件处理器上下文内，否则 1645",
+  "引用的命名条件必须由 SQLSTATE 定义，否则 1646",
+  "SET 中每个条件信息项只能出现一次（1641），且不能赋 NULL（1231）",
+  "不得作为预处理语句（1295，见 27.8）",
+  "RESIGNAL 传递的是处理器激活时的条件信息，而不是对当前诊断区普通赋值"
+ ],
+ "version_limits": [
+  "摆动手册 15.6.7.4 未标注 8.0.23 及之后新增语法，本条目按 8.0.22 实测",
+  "8.0.22 实测：处理器外/过程体/函数内 RESIGNAL 均报 1645；错误号定义条件名用于 RESIGNAL 在 CREATE 时报 1646",
+  "8.0.22 实测：RESIGNAL SET 重复项 1641、NULL 1231；带条件值的 RESIGNAL 追加条件（SHOW WARNINGS 可见原条件+新条件两条）",
+  "8.0.22 实测：RESIGNAL 可传递警告类条件（01000 仍为 Warning 1642，但消息可改）",
+  "8.0.22 实测：RESIGNAL 不可预处理（1295），但在存储程序内允许（27.8 例外）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F2/signal.json",
+   "work/evidence/F2/diagnostics.json",
+   "work/evidence/F2/diagnostics-supp.json",
+   "work/evidence/F2/diagnostics-supp2.json"
+  ],
+  "notes": "已实测：RESIGNAL 单独原样传递原错误；RESIGNAL SET 修改 MESSAGE_TEXT/MYSQL_ERRNO 并保留 SQLSTATE/其他项；警告类条件传递；带条件值追加条件（两条件并存）；命名 SQLSTATE 条件；错误号定义条件 1646；重复项 1641；NULL 1231；处理器外/过程体/函数内 1645；嵌套 RESIGNAL 被外层处理器捕获；内层不 RESIGNAL 时外层不触发；触发器处理器 RESIGNAL 传播到 INSERT。未测：未定义条件名与非法 SQLSTATE 的 RESIGNAL 专用错误码、SET 其余项、函数内处理器、事件宿主。"
+ },
+ "omissions": [
+  "未测：RESIGNAL 引用未定义条件名（预期 1319）与 SQLSTATE '00000'（预期 1407）",
+  "未测：RESIGNAL SET 其余 10 个条件项的逐项读回",
+  "未测：存储函数内部处理器、事件处理器中的 RESIGNAL",
+  "未测：CONTINUE 处理器中 RESIGNAL 后的控制流（是否会终止当前块）",
+  "未测：max_error_count=0 或极小值时 RESIGNAL 追加条件的保留策略"
+ ],
+ "next": [
+  "补 RESIGNAL 未定义条件名、非法 SQLSTATE、CONTINUE 处理器中传播的控制流",
+  "补存储函数内部处理器与事件处理器中的 RESIGNAL",
+  "补 RESIGNAL SET 全部条件项的读回与边界"
+ ],
+ "notes_for_integrator": "15.6.7.4 resignal.html 已在 source/subpages.tsv；15.6.7.6 handler-scope.html、15.6.7.7 diagnostics-area.html 若要引用需补 subpages。实测要点：过程体直接 RESIGNAL 在 CALL 时 1645；RESIGNAL 带条件值时诊断区中旧条件与新条件并存（manual 示例的 SHOW ERRORS 两条在 8.0.22 用 SHOW WARNINGS/诊断区同样可观察）。",
+ "card": {
+  "form": "RESIGNAL [condition_value] [SET condition_information_item = simple_value_specification [, ...]]",
+  "aliases": "-",
+  "axes": "形式=单独|仅SET|条件值|条件值+SET；上下文=过程处理器|触发器处理器|嵌套块处理器|函数内处理器|处理器外；条件值=省略|SQLSTATE|SQLSTATE VALUE|命名SQLSTATE条件|命名错误号条件；条件类=警告01|未找到02|异常>02|40类；SET项=MESSAGE_TEXT|MYSQL_ERRNO|其他10项|重复项|NULL；条件数=单条件|追加条件|max_error_count截断",
+  "variants": "把 RESIGNAL 从单独形式改为 SET MESSAGE_TEXT/MYSQL_ERRNO，观察原 SQLSTATE 与原错误号是否保留；把处理器外/过程体外 RESIGNAL 与处理器内对比，观察 1645；用带条件值的 RESIGNAL 对照单独形式，观察诊断区是否追加第二条条件；用错误号定义的条件名做 RESIGNAL，观察 1646；用重复 SET 项与 NULL 值观察 1641/1231；嵌套处理器中 RESIGNAL 后由外层处理器捕获",
+  "check": "CALL/触发器触发后的 errno、SQLSTATE、消息文本、诊断区条件条数与 SHOW WARNINGS/ERRORS、外层处理器是否触发、GET STACKED 捕获的原始项",
+  "limits": "必须在条件处理器上下文；命名条件必须 SQLSTATE 定义；SET 项不可重复且不可 NULL；只能传递/修改激活条件信息；条件值形式追加条件；不能预处理；实测过程与触发器，未测函数/事件处理器"
+ }
+}

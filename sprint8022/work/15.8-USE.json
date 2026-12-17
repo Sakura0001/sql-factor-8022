@@ -1,0 +1,412 @@
+{
+ "id": "15.8-USE",
+ "name": "USE",
+ "category": "工具",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.8.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/use.html",
+   "topic": "USE db_name；把命名库设为后续语句的默认（当前）库；需要该库或其中对象的某些权限；默认库保持到会话结束或再次 USE；库名必须在单行指定，数据库名含换行不支持；不阻止访问其他库的表（可用 db.table）"
+  },
+  {
+   "section": "8.2.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/account-names.html",
+   "topic": "数据库名/标识符书写（相关）"
+  },
+  {
+   "section": "15.7.6.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/set-character-set.html",
+   "topic": "character_set_database 影响 SET CHARACTER SET 的 connection（相关）"
+  }
+ ],
+ "syntax": "USE db_name；db_name 为标识符（可加反引号）；不能是字符串、不能带 .table、不能省略。",
+ "optional_items": [
+  {
+   "item": "db_name 标识符",
+   "meaning": "可加反引号引用含 '-' 等特殊字符的库名",
+   "range": "8.0.22 实测反引号与大小写库名",
+   "version": "8.0.22",
+   "source": "15.8.4"
+  },
+  {
+   "item": "权限",
+   "meaning": "需要该库或其中对象的某些权限",
+   "range": "未用受限账户测试",
+   "version": "8.0.22",
+   "source": "15.8.4"
+  },
+  {
+   "item": "单行限制",
+   "meaning": "数据库名必须单行指定，名称含换行不支持",
+   "range": "未构造",
+   "version": "8.0.22",
+   "source": "15.8.4"
+  }
+ ],
+ "branches": [
+  {
+   "form": "USE db_name",
+   "subject": "设置/切换当前默认库",
+   "preconditions": [
+    "库存在且有权限"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "CREATE DATABASE d2",
+    "CREATE TABLE d.t(a INT)",
+    "CREATE TABLE d2.t(a INT)"
+   ],
+   "action": "USE d",
+   "variations": [
+    {
+     "axis": "初始无默认库",
+     "replace": "SELECT DATABASE(), SCHEMA() 均为 NULL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "切换",
+     "replace": "USE d2 后 DATABASE()=d2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "未限定表名解析",
+     "replace": "未限定 t 解析到当前库 d2.t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "访问其他库",
+     "replace": "USE d2 后仍可 SELECT * FROM d.t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "恢复",
+     "replace": "再次 USE d",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "DATABASE()/SCHEMA() 返回值",
+    "未限定表名解析到的库",
+    "跨库访问仍可用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      30
+     ],
+     "proves": "初始 DATABASE()/SCHEMA() 为 NULL；USE d 后为 d；USE d2 后未限定 t 解析到 d2.t；同时仍可访问 d.t；再次 USE d 恢复"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.8-USE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "USE 库名书写与不支持写法",
+   "subject": "标识符与语法边界",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "CREATE DATABASE `d-2`"
+   ],
+   "action": "USE 'd'",
+   "variations": [
+    {
+     "axis": "反引号",
+     "replace": "USE `d` 成功",
+     "kind": "单因素"
+    },
+    {
+     "axis": "大写库名",
+     "replace": "USE D 成功，DATABASE() 返回 d",
+     "kind": "单因素"
+    },
+    {
+     "axis": "含连字符库",
+     "replace": "USE `d-2` 成功；USE d-2 报 1064",
+     "kind": "单因素"
+    },
+    {
+     "axis": "字符串",
+     "replace": "USE 'd' 报 1064",
+     "kind": "负例"
+    },
+    {
+     "axis": "带表名",
+     "replace": "USE d.t 报 1064",
+     "kind": "负例"
+    },
+    {
+     "axis": "无参数",
+     "replace": "USE 报 1064",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "库名标识符大小写/反引号行为",
+    "1064 错误"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "USE `d`、USE D（大写在 lctn=2 下解析到 d）成功；USE `d-2` 成功而 USE d-2 报 1064；USE 'd'/d.t/无参数均 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.8-USE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "USE 不存在的库",
+   "subject": "错误路径",
+   "preconditions": [
+    "库不存在"
+   ],
+   "setup": [],
+   "action": "USE nosuchdb",
+   "variations": [
+    {
+     "axis": "未知库",
+     "replace": "报 1049 Unknown database",
+     "kind": "负例"
+    },
+    {
+     "axis": "成功后当前库保持",
+     "replace": "失败后 DATABASE() 不改变（未在下一步读取）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "1049"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      23
+     ],
+     "proves": "USE nosuchdb 报 1049 Unknown database 'nosuchdb'"
+    }
+   ],
+   "unknown": [
+    "失败后当前库是否保持未直接读取"
+   ],
+   "branch_id": "15.8-USE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "USE information_schema / 系统库",
+   "subject": "系统库切换",
+   "preconditions": [
+    "有相应访问权限"
+   ],
+   "setup": [],
+   "action": "USE information_schema",
+   "variations": [
+    {
+     "axis": "成功",
+     "replace": "DATABASE()=information_schema",
+     "kind": "单因素"
+    },
+    {
+     "axis": "mysql/performance_schema/sys",
+     "replace": "按权限；未逐一执行",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "DATABASE() 值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      28,
+      29
+     ],
+     "proves": "USE information_schema 成功，DATABASE()=information_schema"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.8-USE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "USE 的权限/换行/存储程序场景",
+   "subject": "权限与限制",
+   "preconditions": [
+    "需要库或其中对象权限；库名不能含换行；存储程序/预处理内"
+   ],
+   "setup": [],
+   "action": "USE db（权限/存储程序场景）",
+   "variations": [
+    {
+     "axis": "无权限用户",
+     "replace": "文档：需要某权限；未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "库名含换行",
+     "replace": "文档不支持；未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "存储程序内动态 USE",
+     "replace": "未执行",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "权限错误与作用域"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 固定 root，权限/换行/存储程序分支未测"
+   ],
+   "branch_id": "15.8-USE#B5",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "库状态",
+   "normal": [
+    "存在的库",
+    "系统库 information_schema"
+   ],
+   "boundary": [
+    "无默认库初始状态"
+   ],
+   "abnormal": [
+    "不存在的库（1049）"
+   ],
+   "note": "失败时当前库是否保持未直接验证"
+  },
+  {
+   "axis": "库名写法",
+   "normal": [
+    "标识符",
+    "反引号",
+    "大写"
+   ],
+   "boundary": [
+    "含连字符/特殊字符需反引号"
+   ],
+   "abnormal": [
+    "字符串（1064）",
+    "db.table（1064）",
+    "无参数（1064）",
+    "未加引号含连字符（1064）"
+   ],
+   "note": "库名是标识符不是字符串"
+  },
+  {
+   "axis": "会话范围",
+   "normal": [
+    "当前会话当前默认库"
+   ],
+   "boundary": [
+    "新连接无默认库"
+   ],
+   "abnormal": [
+    "跨会话影响（不影响其他会话）"
+   ],
+   "note": "保持到会话结束或再次 USE"
+  },
+  {
+   "axis": "对象访问",
+   "normal": [
+    "未限定表名用当前库"
+   ],
+   "boundary": [
+    "显式 db.table 访问其他库"
+   ],
+   "abnormal": [],
+   "note": "USE 不阻止跨库访问"
+  },
+  {
+   "axis": "权限/限制",
+   "normal": [
+    "root"
+   ],
+   "boundary": [
+    "需库/对象权限"
+   ],
+   "abnormal": [
+    "无权限（未测）",
+    "库名含换行（不支持）"
+   ],
+   "note": "权限分支未测"
+  }
+ ],
+ "combinable": [
+  "与 DATABASE()/SCHEMA()、SET CHARACTER SET（character_set_database）、SHOW TABLES、未限定表名解析、db.table 限定组合",
+  "与客户端连接初始库、mysql 客户端 USE 命令对应"
+ ],
+ "exclusive": [
+  "USE 只接受库标识符，不接受字符串或 db.table",
+  "不存在的库报 1049",
+  "当前默认库保持到会话结束或再次 USE",
+  "USE 不限制访问其他库"
+ ],
+ "version_limits": [
+  "8.0.22 实测：USE 标识符/反引号/大写、1064/1049、information_schema；无 8.0.23+ 新语法",
+  "手册未给 USE 标注版本相关新增；无排除项",
+  "本实例 lower_case_table_names=2，USE D 解析到 d"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/tools.json"
+  ],
+  "notes": "已验证设置/切换默认库、未限定表名解析、跨库访问、各类库名写法与错误、系统库；未测权限不足、失败后当前库保持、库名换行、存储程序内行为"
+ },
+ "omissions": [
+  "未验证失败后当前库是否保持",
+  "未用受限账户验证权限要求",
+  "未验证库名含换行",
+  "未验证存储程序/预处理中的 USE"
+ ],
+ "next": [
+  "用受限账户验证 USE 所需权限",
+  "USE 失败后立即 SELECT DATABASE() 验证当前库保持",
+  "测试存储过程/预处理中的 USE 行为"
+ ],
+ "notes_for_integrator": "①USE 只接受标识符，不接受字符串或 db.table；②反引号可引用含连字符库名，大写库名在 lctn=2 下解析为小写；③不存在的库报 1049；④USE 不影响其他会话、不阻止跨库访问；⑤初始未 USE 时 DATABASE()/SCHEMA() 为 NULL。",
+ "card": {
+  "form": "USE db_name",
+  "aliases": "-",
+  "axes": "库状态=存在|不存在|系统库|无默认库；库名写法=标识符|反引号|大写|含连字符需反引号|字符串|db.table|无参数；会话=当前会话|新连接；对象访问=未限定表名|db.table 跨库；权限=root|库/对象权限",
+  "variants": "用 USE d/d2 切换并 SELECT DATABASE()；未限定表名与 db.table 对照；把库名改为字符串、db.table、无参数观察 1064；用不存在的库观察 1049；用反引号/大写/含连字符库名；切换 information_schema；用受限账户执行观察权限",
+  "check": "DATABASE()/SCHEMA() 值、未限定表名解析库、错误 1049/1064、跨库访问、其他会话不受影响",
+  "limits": "库名必须是标识符（可反引号）；不能字符串或 db.table；需库或对象权限；不存在的库 1049；只影响当前会话；不阻止跨库访问"
+ }
+}

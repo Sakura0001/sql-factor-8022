@@ -1,0 +1,102 @@
+str-substring	SUBSTRING/SUBSTR/MID 的起点和长度	固定 A中，分别用 BINARY(5)、VARBINARY(5)、utf8mb4 VARCHAR(5)；N 按实际值分单位	先只改起点 −N−1、−N、−1、0、1、N、N+1、NULL，再对比长度省略、0、1、负数与两种语法	预列字节和字符单元，HEX 回读；分别报告主测与辅助调用	写入补齐本身归类型；语法别名逐个核对
+str-length	LENGTH/OCTET_LENGTH/CHAR_LENGTH/CHARACTER_LENGTH	同一文本的字节数、码点数与定长补齐	对照空串、NULL、A中、组合音标、四字节字符和尾零字节	用预列编码表独立计数，核对数值与 NULL	不凭界面可见字符数判断
+str-bitlen	BIT_LENGTH 与实际编码	字符集和输入字节宽度	空串、NUL、空格、中文，列与十六进制字面量对照	与预列字节数乘八比较，检查 NULL	不涉及 BIT 列定义
+str-left	LEFT/RIGHT 两端截取	固定 A中B，二进制和文本分别计算 N	改变长度 −1、0、1、N−1、N、N+1、NULL	核对首尾 HEX 与单位；核验返回列元数据	中段位置归 SUBSTRING
+str-split	SUBSTRING_INDEX 的分隔符与次数	重复片段和多字符分隔符	首尾分隔符、连续分隔符、不存在、正负次数、0	按手工分词结果核对 HEX、空串和 NULL	不评估正则
+str-concat	CONCAT 混合参数	文本、二进制和数字分量	插入空串及 NULL，交换二进制参数位置，试单参数	逐段拼接预期字节，检查 CHARSET、COLLATION、NULL	分隔符语义单列
+str-ws	CONCAT_WS 的跳过策略	分隔符和元素作为独立角色	空分隔符、NULL 分隔符、空元素、连续 NULL、全空值	预列连接后的边界位置及 HEX	不混入分组聚合
+str-pad	LPAD/RPAD 左右填充	源、填充片段和目标长度分开	空填充、长度小于源、非整倍数、多字节填充与 NULL	以按字符展开的期望序列对照二进制 HEX	列声明填充归类型
+str-trim	TRIM/LTRIM/RTRIM 的移除单位	默认空格与显式片段；方向、重复次数	前后空格、制表符、重复 ab、末尾仅 a、内部空格	手工列出应保留片段，HEX 验证末尾	不将任意空白等同空格
+str-change	INSERT 字符串函数的区间替换	固定多字节输入改变起点和覆盖长度	起点 0/1/末位/越界，覆盖长 0/过长，替换串为空	预列前缀和后缀，核对结果及 NULL	排除 INSERT 语句
+str-replace	REPLACE 函数匹配与替换	重叠候选、大小写和替换串	aaa 匹配 aa，空查找串，混合大小写，多字节片段	检查替换次数、残留字节和结果元数据	排除 REPLACE 写入语句
+str-locate	LOCATE/INSTR/POSITION 查找位置	同一重复串，控制参数顺序、起点和字符集	首个与后续匹配、空目标、未找到、多字节前缀	以手工坐标对照索引；检查 0 和 NULL	正则位置单列
+str-case	UPPER/UCASE/LOWER/LCASE 大小写	同一字节输入分文本与二进制	拉丁字母、重音、非大小写字符、空串及 NULL	比较 HEX、别名、结果编码；多码点变化无依据留观察	不对全部语言作泛化
+str-repeat	REPEAT/SPACE 的长度参数	片段中含空格或零字节，次数限定 0 到 16 及 −1、NULL	同字节数不同字符数；对比 SPACE 与空格片段	按重复计数核对长度和 HEX	不生成大字符串
+str-reverse	REVERSE 反转单位	用 A中、组合字符、二进制串	对照文本、二进制、空串、NULL	检查单次 HEX，对可逆输入再做两次反转	不推断字形簇规则
+str-hex	HEX/UNHEX 参数解释	数字与文本 12、十六进制字面量	比较奇偶位数、非十六进制字符、前导零、NULL	先用固定向量校验，再做往返；记录诊断	不把数字解释推广到字节串
+str-codes	ASCII/ORD/CHAR 字符码	首字符为英文、中文、零字节	对比空串与 NULL；CHAR 加或不加 USING 子句	独立列出输入字节与首字符数值，核对输出 HEX	限定已核实可用的字符集
+str-quote	QUOTE 与转义表示	输入含引号、反斜线、零字节和 NULL	控制模式，用参数固定输入字节，检查不同转义	按字节核验返回字符串，区分 SQL NULL 和文本 NULL	不拼接执行输出
+str-pick	ELT/FIELD/FIND_IN_SET 的序号	固定候选集合带重复项	索引 0/1/末项/越界，缺失、重复、含逗号和 NULL	核对首个位置、未命中及结果类型	不等同 SET 存储类型
+str-bitset	MAKE_SET/EXPORT_SET 位选择	位掩码、顺序、分隔符	0、1、交替位、空元素、改变显式位数至 8	按低八位手算元素列表与顺序	不测试超大输出
+str-base64	TO_BASE64/FROM_BASE64 的编码边界	固定任意字节串，改变长度余数	0、1、2、3、57、58 字节，换行和错误填充文本	用标准库向量对照编码、换行和解码结果	无外部输入
+str-format	FORMAT 的舍入与地域展示	十进制精确输入、位数、地区	正负半值、千位分组、0 和 2 位，两个已知地区	预列格式化字符串与字节，检查语言参数诊断	数值 ROUND 单列
+str-compare	STRCMP 与权重表示	固定字符集，控制大小写、重音、尾空格	同一对字符串交换顺序，对照两种已枚举排序规则	核对符号反对称性；WEIGHT_STRING 仅留本构建观察	不推断跨版本排序权重
+str-phonetic	SOUNDEX 与 SOUNDS LIKE	英文近音对和异音对	空串、标点、英文、非英文，控制大小写	记录编码结果并比对语法等价关系；无独立依据留观察	不作自然语言质量结论
+re-like	REGEXP_LIKE 与 REGEXP/RLIKE	短文本、模式标志与二进制属性	固定简单锚点、大小写、换行；单独改一端为二进制	分清编译、执行、返回布尔值和拒绝阶段，核对版本	不构造高复杂度表达式
+re-instr	REGEXP_INSTR 起点与出现次数	重复匹配前放多字节前缀	改变 occurrence、position、return_option 与未命中情形	核对开始和结束位置、NULL、错误码	只用固定长度简单模式
+re-substr	REGEXP_SUBSTR 返回片段	同一短串中有多个片段	首个、第二个、未命中、空匹配与 NULL	按预列位置核对返回 HEX 和字符集	不评价性能
+re-replace	REGEXP_REPLACE 单次与全局替换	固定简单模式，替换参数独立变化	第 0、1、2 个，空替换、起点从中间、未匹配	手算保留前后缀及替换次数	捕获语法先按目标文档确认
+math-round	ROUND/TRUNCATE 精确与近似输入	同值按 DECIMAL 与浮点形式输入	正负半值、整数位进位，位数 −1/0/2	精确值独立十进制计算；浮点用明确容差和平台记录	不混同字符串 FORMAT
+math-floor	FLOOR/CEIL/CEILING 的符号与边界	固定精确小数及整数相邻值	正负非整数、整数、零、NULL	检查上下界及别名一致性，保存结果类型	不覆盖近似数舍入策略
+math-abs	ABS/SIGN 的数值范围	有符号整型和精确数分别对照	零、正负一、最小整数及显式扩宽类型	核对符号、绝对值和越界阶段，捕获诊断	不推导其他运算符
+math-mod	MOD、% 与 DIV 商余关系	定点与整数，正负被除数和除数	整除、余数非零、零除、NULL	非零整数核对商余恒等式，零除单列警告	纯表达式，写入模式独立
+math-pow	POW/POWER/SQRT 的定义域	固定小整数和小数	零、负底数、奇偶幂、负指数、负数开方	精确点与容差点分开，核查 NULL 及诊断	限定小幅输入
+math-log	LOG/LN/LOG2/LOG10/EXP 的底与真数	一参和二参分开	底 1、底 2、真数负/零/1/正，指数 0/1	已知值和独立数值计算双检，记录域外结果	不以互逆关系作为唯一证据
+math-trig	SIN/COS/TAN/COT 与角度	PI、RADIANS、DEGREES 关联	0、π/4、π/2，避开奇点做数值对照，奇点单列	独立数学库核对容差和诊断	不把浮点近似值当精确零
+math-inverse	ASIN/ACOS/ATAN/ATAN2 定义域和象限	单参数与双参数	−1、0、1、界外；四象限对称点、坐标轴	核对象限、弧度及边界行为	零向量单独记观察
+math-conv	CONV/BIN/OCT 的进制表达	固定同一整数与数值文本	二、八、十、十六进制，符号、无效数位与前导零	按手工向量核对有效转换；记录部分解析和警告	不包括 CAST 类型语法
+math-rand	RAND 的可重复性	相同构建、固定行序和种子	常量种子、列种子、无种子，分别跨两条新会话	核对范围和可重复输入；无种子不指定精确值	不作随机质量结论
+math-crc	CRC32 的字节输入	固定 ASCII 和二进制标准向量	空串、123456789、含零及 NULL	独立标准库按无符号值对照	仅数据处理函数
+cmp-range	BETWEEN、IN 与 NOT IN 的三值	固定上下界和集合	边界两端、反转、集合含 NULL、目标为 NULL	按三值表核对，区分 SELECT 表达式与过滤	子查询集合由语句模块负责
+cmp-order	普通比较、NULL 安全相等与 IS	同类型和跨类型输入对	相同值、不同值、单边和双边 NULL、布尔判断	列三值表并检查交换方向、转换警告	排序规则行为另列
+cmp-least	GREATEST/LEAST 的共同类型	整数、精确小数、数值文本	参数换序、极值重复、含 NULL 与显式同型	比较返回值与字段元数据，保留转换诊断	聚合 MIN/MAX 另列
+cmp-like	LIKE 与 ESCAPE 占位符	短多字节文本与字面通配符	百分号、下划线、显式转义、尾空格和换行	预列真值及 NULL，检查模式差别	不涉及正则或执行计划
+cmp-row	行值比较和行构造器	二元组按字典序变化	首列已决、次列才决、各列 NULL、元数不等	逐列判断并记录拒绝阶段	不含子查询多行判断
+logic-bool	AND/OR/XOR/NOT 的三值	0、1、NULL、非零数	先列两两真值表，再对照括号与默认优先级	独立真值表比对，注明会话模式	不以副作用推断求值顺序
+logic-case	CASE 表达式的匹配与返回类型	简单式、搜索式，分支混合类型	多个真条件、无 ELSE、NULL 与显式类型一致对照	核对选中值和返回元数据	存储程序 CASE 语句另列
+logic-null	IF/IFNULL/NULLIF/COALESCE 分支	NULL、空值、0、相同与不同参数	改变首个非空位置、真假判断和返回类型	逐函数建立预期表，检查类型推导与空值传播	不使用带副作用表达式
+logic-bit	位运算与 BIT_COUNT 的操作数类型	无符号数字与二进制串	按位与或异或、取反、移位，短等长与异长串	预列位图核对 HEX、位数和类型拒绝，按运算符拆批	不使用大位串
+math-basic	加减乘除及一元符号的类型推导	有符号、无符号和 DECIMAL	跨零、精度差、负号与除法精度设置单独对照	精确有理数核验，比较返回精度、警告和溢出	商余、舍入另列
+date-fields	YEAR/QUARTER/MONTH/DAY 系列字段	固定闰年样本，按年月日切换	年界、季度界、闰日、NULL；对照 DAYOFMONTH 和 DAYOFYEAR	按公历独立计算并校验字段取值	零日期按模式另列
+date-clock	HOUR/MINUTE/SECOND/MICROSECOND	时刻与带符号时长区分	负值、超过 24 小时、分秒边界、微秒位数	预列时长各分量，核对符号及小数处理	不等同时间列存储
+date-week	WEEK/WEEKOFYEAR/YEARWEEK 的周定义	年界日期、周起点、周编号模式	显式模式 0 至 7 与省略参数，交叉周一及周日	分模式列参考日历，注明年度归属与默认设置	不把全部模式等同 ISO 周
+date-names	DAYNAME/MONTHNAME/WEEKDAY/DAYOFWEEK	同一星期跨两种已安装语言	周一、周日和月界，对照数字与名称	核对周序映射，记录 lc_time_names 与输出编码	不要求系统安装额外区域
+date-current	NOW/CURRENT_TIMESTAMP/CURDATE/CURTIME 与 UTC 系列	记录会话时区，控制可固定的时间基准	同一语句多次引用，精度 0/3/6，切换固定偏移	按语句内一致性和 UTC 差值核对，保留原始时间	SYSDATE 单独观察，不断言等于 NOW
+date-add	DATE_ADD/DATE_SUB/ADDDATE/SUBDATE	日、月、年和组合时间单位	月底加一月、闰日加一年、负间隔、跨日	手算公历结果并检查返回类型	不假设月加减一定可逆
+date-diff	DATEDIFF/TIMESTAMPDIFF 的方向和完整单位	同一对时间交换左右顺序	不足一天、跨午夜、未满整月、微秒差	分别核对自然日和完整间隔，记录符号	不共享同一参数方向假设
+date-timestamp	TIMESTAMP/TIMESTAMPADD 与 DATE/TIME 提取	固定日期和时间表达式	单参、双参、分钟进位和跨日，选择两种单位	核对日期部分、时间部分和元数据	显式类型转换归类型
+date-duration	ADDTIME/SUBTIME/TIMEDIFF 与秒数换算	时间点、时长和小数秒分别绑定	负差、借位、跨 24 小时、SEC_TO_TIME 与 TIME_TO_SEC	用微秒整数计算并检查范围和警告	不做大值压力
+date-part	EXTRACT 的简单及组合单位	同一含微秒日期时间	年月、日时、秒微秒和省略分量的对照	核对字段拼接、位数和类型	不与 COLUMN EXTRACT 混淆
+date-format	DATE_FORMAT/TIME_FORMAT/GET_FORMAT	固定日期、时刻与语言设置	年月日、12/24 小时、周、微秒、字面百分号	按独立格式表逐字段比对字符和宽度	仅覆盖展示，不等同解析
+date-parse	STR_TO_DATE 格式解析	固定格式与匹配输入	缺字段、尾随字符、分隔符变化、闰日、NULL	核对返回类型、值和诊断；日期有效性按目标版本查证	排除后续版本规则直接套用
+date-month	LAST_DAY/MAKEDATE/MAKETIME 的日期构造	闰年与平年、月末、日序号	日序 0/1/365/366、负小时、秒含小数	按日历或微秒基准验证，收集无效参数诊断	与存储范围分离
+date-serial	TO_DAYS/FROM_DAYS/TO_SECONDS	现代日期及相邻日	闰日、年界、午夜前后一秒	核对相邻差值与有效日期往返	不推广至历史历法
+date-period	PERIOD_ADD/PERIOD_DIFF 的年月	固定四位年份与两位年对照	跨年、零个月、负间隔、月边界	年乘十二加月份核验有效样本，异常月份单列	不作日期天数运算
+date-unix	UNIX_TIMESTAMP/FROM_UNIXTIME	固定 UTC 与两个显式偏移	纪元起点、显式小数、有效区间内往返和边界外候选	对照独立 UTC 秒数及返回精度	不将本地歧义时间视为必可逆
+date-zone	CONVERT_TZ 的输入与依赖	固定偏移对照具名时区	跨日换算、无效时区、可用时增加夏令时样本	记录时区表可用性，缺数据时阻塞具名组	不修改主机配置或导入时区表
+agg-count	COUNT 的对象与去重	含重复、空值和多列的极小表	COUNT(*)、常量、单列、DISTINCT 多列，空集	手工枚举行和组合计数	不测试执行速度
+agg-sum	SUM/AVG 精度与空集	DECIMAL 与浮点两张等值小表	正负抵销、全空、无行、重复值与 DISTINCT	按十进制和容差分别核验，记录字段精度	不混入窗口帧
+agg-minmax	MIN/MAX 与值域顺序	数值、文本和二进制输入	重复极值、NULL、空组、排序规则变化	按输入候选及预期序核对，等权时允许多解	标量最大最小另列
+agg-stat	STDDEV、VARIANCE 及样本总体变体	样本数 0、1、2 和常量组	重复值、含 NULL，分母 n 与 n−1	独立公式核验及别名对照，标明容差	不做大规模随机采样
+agg-bits	BIT_AND/BIT_OR/BIT_XOR 聚合	数字组和等长二进制串	空组、全空、重复串、异长串	按固定宽度手算，区分中性值、NULL 和拒绝	不同于标量位运算
+agg-concat	GROUP_CONCAT 的顺序、去重与长度	组内有序列和值，显式分隔符	重复项、空值、空串、多字节和小会话上限	核对顺序和截断诊断，恢复原会话值	不以无 ORDER BY 的顺序作断言
+agg-json	JSON_ARRAYAGG/JSON_OBJECTAGG	同一小组行含重复键和空值	唯一键、重复键、空键、空组；可控时显式排序	数组无序场景按多重集检查，对象按键检查，记录歧义	不比较原始对象键顺序
+win-rank	ROW_NUMBER/RANK/DENSE_RANK	固定分区中有同分和 NULL	唯一顺序与并列顺序，小组及单行	手列占位与跳号，行号不对未定序作硬断言	纯窗口语法另列
+win-distribution	CUME_DIST/PERCENT_RANK/NTILE	分区有 1 行和 5 行	并列、桶数少于及多于行数、非法桶数候选	独立核验比例、桶大小和诊断，核对 8.0.22 限制	窗口语法另列
+win-shift	LAG/LEAD 的位移和缺省	固定总序与分区边界	位移 0/1/越界，缺省值与真实 NULL，负值和动态参数作版本核对	按行号比对相邻值和拒绝阶段	不把实际 NULL 当成缺行
+win-first	FIRST_VALUE/LAST_VALUE/NTH_VALUE	固定总序，改变帧和目标位次	当前帧、完整帧、超出帧、NULL 和零位次	独立枚举帧内行，区分参数限制与无目标行	帧语法合法性归语句
+json-create	JSON_ARRAY/JSON_OBJECT 构造	数值、文本、空值与嵌套对象	零参、重复键、奇数参数、键为 NULL	结构化解析对比类型及键集合，记录诊断	不比较格式化字符串
+json-quote	JSON_QUOTE/JSON_UNQUOTE	包含引号、斜线、控制符的文本	空串、Unicode 转义、NULL 和转义模式	预列原始字节并对照往返和错误阶段	避免与 SQL 字面量解码混淆
+json-shape	JSON_TYPE/VALID/DEPTH/LENGTH/KEYS	标量、数组、对象、JSON null、SQL NULL	空容器、嵌套、缺路径、非 JSON 文本	按预列树逐项检查，区分错误和 false	每个函数单列适用签名
+json-get	JSON_EXTRACT、箭头与 JSON_VALUE	固定 JSON 列，路径命中与缺失	单路径、多路径、标量、非标量、空值与返回类型选项	核对 JSON 类型、解包值和诊断；限定可比子集	不对所有操作符假定同签名
+json-has	JSON_CONTAINS/CONTAINS_PATH/OVERLAPS 与 MEMBER OF	元素同值但类型不同	空集合、嵌套、部分交集、单路径与全部路径	手列布尔表及 NULL；按函数分别限制路径	不依赖多值索引
+json-find	JSON_SEARCH 的路径与转义	有多个同值叶节点	one/all、含通配符的字面量、路径限定和未找到	按可接受路径集合比对，单一命中不要求固定顺序	排除复杂正则
+json-set	JSON_SET/INSERT/REPLACE 文档修改	固定初始对象和数组	已有键、缺失键、数组尾、连续两次修改同一路径	逐步列出期望树，核对参数顺序；验证原始输入	不假定物理局部更新
+json-arr	JSON_ARRAY_APPEND/ARRAY_INSERT/REMOVE	固定有序数组与相邻路径	头、中、尾、越界、连续操作引起下标变化	按顺序模拟数组变化，分离未命中和错误	不把数组次序忽略
+json-merge	JSON_MERGE_PATCH/PRESERVE 与旧名	两个有重叠键的对象	嵌套、数组、JSON null、顺序交换	分别核对结构和弃用警告；旧名先确认	排除 SQL NULL 传播之外的类型转换
+json-schema	JSON_SCHEMA_VALID/VALIDATION_REPORT	最小对象模式与必填字段	缺键、类型不同、有效对象及错误模式	手列是否满足约束，报告按字段核对	只用本地自包含模式
+json-show	JSON_PRETTY/STORAGE_SIZE/STORAGE_FREE	同一文档常量与 JSON 列	短值更新为等长、更短、恢复原值	重新解析展示结果，空间数据作为本构建观察	不承诺物理优化
+geo-io	ST_GeomFromText、WKB 与输出别名	简单点、线、多边形，固定平面 SRID	文本与 WKB 往返、不同别名、改变坐标	比较几何类型、SRID 和坐标，不依赖格式空格	子类型构造器由清单补齐
+geo-json	ST_AsGeoJSON/ST_GeomFromGeoJSON	平面点和简单线	精度选项、坐标顺序和明确 SRID	结构化核对坐标与容差；保留警告	不访问外部地图
+geo-parts	ST_X/Y、端点、环与成员提取	固定点线面和小集合	首位、末位、越界、错误几何类型	按手工坐标表检查成员及数量；分签名核验	不混用坐标系
+geo-relation	ST_Contains/Within/Touches/Intersects 与 MBR 系列	平面小方形和凹形	内部、边界、外部、在外包框内但在形状外	按图形坐标预列关系，对照精确和包络判断	其余谓词由清单补齐
+geo-measure	ST_Distance/Length/Area 与 Centroid	笛卡尔直角三角形、线、矩形	平移、交换点、等距和不适用类型	欧氏公式及简单面积公式核验，注明容差	地理坐标距离单独规划
+geo-set	ST_Intersection/Union/Difference/SymDifference	同一 SRID 的矩形	重合、部分相交、完全分离	手算面积及交并关系，检查返回几何类型	不比较环起点顺序
+geo-srs	ST_SRID/SwapXY/Transform 与经纬度	仅选择目标实例内可用 SRS	同坐标不同 SRID、轴顺序交换、可用时转换	记录目录依赖，用已知点及容差核实，区分标记和投影	不修改 SRS
+util-net	INET_ATON/NTOA/INET6 系列与 IS_IPV4/6	固定文档保留地址字符串	IPv4、IPv6、映射形式、空值和非法文本	标准库按字节对照，分别记录解析和判定差异	仅本地字符串，无网络请求
+util-uuid	IS_UUID、UUID_TO_BIN 与 BIN_TO_UUID	固定合成 UUID，控制交换标志	合法形式、大小写、长度偏差，交换与逆交换	检查 HEX 字节布局和往返；生成函数仅验形态	不使用真实标识
+util-compress	COMPRESS/UNCOMPRESS/UNCOMPRESSED_LENGTH	短文本、尾部空格与任意字节	空串、NUL、重复片段、NULL	先查库能力，再核对往返及未压缩长度	不用大数据或损坏流
+util-digest	MD5、SHA、SHA1、SHA2 的固定文本摘要	固定非敏感文本与空串	文本和字节串、位数选项、NULL	标准库摘要向量比较，记录返回字符集与选项诊断	只做数据函数兼容
+util-info	VERSION/DATABASE/CONNECTION_ID 与会话字符信息	固定隔离测试库及两个短连接	切换默认临时库，比较同一会话与新会话	以环境记录和连接边界验证，不固定数值 ID	不读取账号或业务身份
+util-rows	ROW_COUNT/LAST_INSERT_ID/FOUND_ROWS	单连接临时自增表，保留相邻步骤	插入、无变化更新、有限查询，在目标语句后立即取值	对照受影响行数与生成键，明确诊断读取造成的干扰	不推广到连接池
+util-meta	CHARSET/COLLATION/COERCIBILITY	文本列、字面量、显式排序规则与二进制串	同值改变来源与表达式组合	记录三项函数结果及协议元数据，对照声明和表达式	不重复全量枚举

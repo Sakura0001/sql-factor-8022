@@ -1,0 +1,967 @@
+{
+ "id": "15.2-VALUES",
+ "name": "VALUES",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.2.19",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/values.html",
+   "topic": "VALUES 语句语法、ROW 构造、隐式列名、混型、ORDER BY/LIMIT、上下文与 DEFAULT 限制"
+  },
+  {
+   "section": "15.2.14",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/set-operations.html",
+   "topic": "VALUES 作为集合运算 query_block 与列名规则"
+  },
+  {
+   "section": "15.2.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/select.html",
+   "topic": "VALUES 在 SELECT 中的来源与别名/列名"
+  },
+  {
+   "section": "https://dev.mysql.com/doc/refman/8.0-relnotes-en/news-8-0-23.html",
+   "topic": "8.0.23 发行说明：VALUES 语句 ORDER BY 未解析的 Bug #31387510 修复"
+  }
+ ],
+ "syntax": "VALUES ROW(value_list) [, ROW(value_list)] ... [ORDER BY column_index] [LIMIT {[offset,] number | number OFFSET offset}]；value_list 为一个或多个标量值/表达式；列名固定为 column_0、column_1...；独立 VALUES 没有 WHERE、没有表别名、不支持 DEFAULT；ORDER BY 只能写 column_index（8.0.22 中被解析但实测不排序）；LIMIT 自 8.0.21 起生效。",
+ "optional_items": [
+  {
+   "item": "ROW(value_list) 的数量",
+   "meaning": "一行或多行，至少一个 ROW；每行至少一列",
+   "range": "1 个及以上 ROW；每 ROW 至少 1 个值",
+   "version": "8.0.22",
+   "source": "15.2.19"
+  },
+  {
+   "item": "ORDER BY column_index",
+   "meaning": "按 column_N 形式指定排序列；8.0.22 语法接受但不解析排序",
+   "range": "column_0|column_1|...；实测也接受序数与表达式但不排序",
+   "version": "8.0.22",
+   "source": "15.2.19；8.0.23 发行说明 Bug #31387510"
+  },
+  {
+   "item": "LIMIT",
+   "meaning": "限制输出行数，可选偏置；8.0.21 前被接受但无效",
+   "range": "LIMIT n|LIMIT offset,n|LIMIT n OFFSET m；非负整数常量",
+   "version": "8.0.22",
+   "source": "15.2.19"
+  },
+  {
+   "item": "值列表类型",
+   "meaning": "每列可混用不同类型，结果按隐式转换/聚合类型输出",
+   "range": "常量|表达式|NULL|空串|不同数值/字符串类型",
+   "version": "8.0.22",
+   "source": "15.2.19"
+  },
+  {
+   "item": "派生表列名列表",
+   "meaning": "包在 SELECT 外层可用 AS v(a,b) 显式命名",
+   "range": "列数必须等于 VALUES 列数",
+   "version": "8.0.22",
+   "source": "15.2.14/15.2.13"
+  }
+ ],
+ "branches": [
+  {
+   "form": "VALUES ROW(expr, ...) [, ROW(...) ...]",
+   "subject": "独立 VALUES 的最小形式、列名与行序",
+   "preconditions": [
+    "至少一个 ROW，每 ROW 至少一列",
+    "记录隐式列名与行顺序"
+   ],
+   "setup": [
+    "SELECT 1"
+   ],
+   "action": "VALUES ROW(1,-2,3), ROW(5,7,9), ROW(4,6,8)",
+   "variations": [
+    {
+     "axis": "行数",
+     "replace": "VALUES ROW(1), ROW(2), ROW(3)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类型",
+     "replace": "VALUES ROW('q',42,'2019-12-18'), ROW(23,'abc',98.6)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "NULL/空串",
+     "replace": "VALUES ROW(NULL,''), ROW(1,'x')",
+     "kind": "边界"
+    },
+    {
+     "axis": "表达式",
+     "replace": "VALUES ROW(1+1, UPPER('a'))",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "输出列名是否为 column_0/column_1/column_2",
+    "每列混型时的返回字符串",
+    "NULL 与空串是否原样保留",
+    "表达式是否求值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/missing-four.json",
+     "seq": [
+      44,
+      46,
+      48,
+      49,
+      60
+     ],
+     "proves": "seq44：三行三列输出列名依次 column_0..column_2，行顺序为源顺序；seq46：VALUES ROW(1),ROW(2),ROW(3) LIMIT 2 得 1、2；seq48：三列混合字符串/数字/日期后全部以字符串形式返回；seq49：NULL 与空串原样返回；seq60：VALUES ROW(1+1,UPPER('a')) 返回 2、'A'。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-VALUES#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "VALUES ... ORDER BY column_index",
+   "subject": "8.0.22 中 ORDER BY 的解析与实际效果（版本关键）",
+   "preconditions": [
+    "8.0.22 上 ORDER BY 被解析但不排序",
+    "用外层 SELECT 对照真正的排序"
+   ],
+   "setup": [
+    "SELECT 1"
+   ],
+   "action": "VALUES ROW(2), ROW(1), ROW(3) ORDER BY column_0",
+   "variations": [
+    {
+     "axis": "方向",
+     "replace": "VALUES ROW(2), ROW(1), ROW(3) ORDER BY column_0 DESC",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多列",
+     "replace": "VALUES ROW(1,9), ROW(2,8), ROW(3,7) ORDER BY column_1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "序号",
+     "replace": "VALUES ROW(3,1), ROW(2,2), ROW(1,3) ORDER BY 1",
+     "kind": "边界"
+    },
+    {
+     "axis": "ORDER BY+LIMIT",
+     "replace": "VALUES ROW(1,9), ROW(2,8), ROW(3,7) ORDER BY column_1 DESC LIMIT 2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "外层 SELECT 排序",
+     "replace": "SELECT * FROM (VALUES ROW(1,9), ROW(2,8), ROW(3,7)) AS v(a,b) ORDER BY b",
+     "kind": "对照"
+    }
+   ],
+   "observe": [
+    "ORDER BY 后行序是否改变",
+    "ORDER BY+LIMIT 是否先排序再截取",
+    "外层 SELECT ORDER BY 是否真正排序"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/values-order.json",
+     "seq": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      12
+     ],
+     "proves": "seq1/2：VALUES ROW(2),ROW(1),ROW(3) 的 ORDER BY column_0 升序与 DESC 都返回原序 2,1,3；seq3/4：ORDER BY column_1 升序/DESC 均返回原序 1,9；2,8；3,7；seq5：ORDER BY column_1 DESC LIMIT 2 返回原序前两行 1,9；2,8；seq6：仅 LIMIT 2 结果相同；seq7：包在 SELECT 中 ORDER BY b 返回 3,7；2,8；1,9；seq8/9：ORDER BY 1/2 也不排序；seq12：ORDER BY column_0 LIMIT 1 返回原首行 2。"
+    },
+    {
+     "run": "work/evidence/D2/missing-four.json",
+     "seq": [
+      45,
+      54
+     ],
+     "proves": "seq45：ORDER BY column_1 的三行多列 VALUES 仍按源顺序返回；seq54：ORDER BY 1 的两行 VALUES 仍为 2,1。"
+    }
+   ],
+   "unknown": [
+    "8.0.23 发行说明称 Bug #31387510 已修复，8.0.23+ 的排序结果未在目标实例验证"
+   ],
+   "branch_id": "15.2-VALUES#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "VALUES ... LIMIT",
+   "subject": "LIMIT 与 OFFSET 的行数边界",
+   "preconditions": [
+    "8.0.22 的 LIMIT 自 8.0.21 起生效"
+   ],
+   "setup": [
+    "SELECT 1"
+   ],
+   "action": "VALUES ROW(1), ROW(2), ROW(3) LIMIT 2",
+   "variations": [
+    {
+     "axis": "偏置",
+     "replace": "VALUES ROW(1), ROW(2), ROW(3) LIMIT 1 OFFSET 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "零行",
+     "replace": "VALUES ROW(1), ROW(2) LIMIT 0",
+     "kind": "边界"
+    },
+    {
+     "axis": "超出行数",
+     "replace": "VALUES ROW(1), ROW(2) LIMIT 5",
+     "kind": "边界"
+    },
+    {
+     "axis": "字符串常量",
+     "replace": "VALUES ROW(1) LIMIT '1'",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "负常量",
+     "replace": "VALUES ROW(1) LIMIT -1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "偏移耗尽",
+     "replace": "VALUES ROW(1) LIMIT 1 OFFSET 1",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "LIMIT 是否真正截断行数",
+    "OFFSET 是否跳过首行",
+    "非整数/负/字符串 LIMIT 的错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/missing-four.json",
+     "seq": [
+      46,
+      47,
+      63,
+      64
+     ],
+     "proves": "seq46：LIMIT 2 得 1、2；seq47：LIMIT 1 OFFSET 1 得 2；seq63：LIMIT 0 得空集；seq64：LIMIT 5 得 1、2。"
+    },
+    {
+     "run": "work/evidence/D2/followups-cte-values-union.json",
+     "seq": [
+      40,
+      41,
+      42
+     ],
+     "proves": "seq40：LIMIT '1' 报 1064；seq41：LIMIT -1 报 1064；seq42：LIMIT 1 OFFSET 1 得空集。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-VALUES#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "VALUES ROW(...) 的非法构造",
+   "subject": "空 ROW、行宽不等、DEFAULT、WHERE/别名",
+   "preconditions": [
+    "逐项记录错误码，不预设"
+   ],
+   "setup": [
+    "SELECT 1"
+   ],
+   "action": "VALUES ROW(1,2), ROW(3)",
+   "variations": [
+    {
+     "axis": "空 ROW",
+     "replace": "VALUES ROW()",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "DEFAULT",
+     "replace": "VALUES ROW(DEFAULT)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "WHERE",
+     "replace": "VALUES ROW(1) WHERE column_0=1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "别名",
+     "replace": "VALUES ROW(1) AS v",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "派生表内未知列名",
+     "replace": "SELECT * FROM (VALUES ROW(1), ROW(2)) v WHERE x=1",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "各非法构造的错误码",
+    "独立 VALUES 是否接受 WHERE/别名",
+    "默认列名是否 column_0 而非自定义名"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/missing-four.json",
+     "seq": [
+      50,
+      51,
+      52,
+      66
+     ],
+     "proves": "seq50：VALUES ROW() 报 3942；seq51：VALUES ROW(1,2), ROW(3) 报 1136 Column count doesn't match value count at row 2；seq52：VALUES ROW(DEFAULT) 报 3943；seq66：把默认列名当 x 引用报 1054。"
+    },
+    {
+     "run": "work/evidence/D2/followups-cte-values-union.json",
+     "seq": [
+      47,
+      48
+     ],
+     "proves": "seq47：VALUES ROW(1) AS v 报 1064；seq48：VALUES ROW(1) WHERE column_0=1 报 1064。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-VALUES#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "VALUES 作为来源：派生表、UNION、IN、INSERT、SELECT",
+   "subject": "VALUES 在其它语句中的形态与列名传递",
+   "preconditions": [
+    "上下文来源不同，列名/别名规则不同"
+   ],
+   "setup": [
+    "CREATE TABLE t2(a INT, b INT)",
+    "CREATE TABLE t3(x INT)"
+   ],
+   "action": "SELECT * FROM (VALUES ROW(2), ROW(1)) AS v(x) ORDER BY x",
+   "variations": [
+    {
+     "axis": "默认列名派生表",
+     "replace": "SELECT * FROM (VALUES ROW(2), ROW(1)) AS v ORDER BY column_0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "UNION",
+     "replace": "SELECT x AS c FROM t3 UNION VALUES ROW(10) ORDER BY c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "IN 来源",
+     "replace": "SELECT 1 IN (VALUES ROW(1), ROW(2))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "INSERT 提供行",
+     "replace": "INSERT INTO t2 VALUES ROW(10,20), ROW(30,40)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "INSERT SELECT 派生 VALUES",
+     "replace": "INSERT INTO t3 SELECT column_0 FROM (VALUES ROW(7)) v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列名列表",
+     "replace": "SELECT * FROM (VALUES ROW(1), ROW(2)) AS v(x) ORDER BY x",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "显式列名列表是否生效",
+    "默认列名 column_0 是否保留",
+    "UNION 列名是否取首分支",
+    "VALUES 是否可作 IN/INSERT 来源"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/missing-four.json",
+     "seq": [
+      55,
+      56,
+      57,
+      59,
+      61,
+      62
+     ],
+     "proves": "seq55：AS v(x) 命名生效，外层 ORDER BY x 得 1、2；seq56：缺省列名 column_0 可被外层 ORDER BY 引用；seq57：INSERT INTO t2 VALUES ROW(10,20),ROW(30,40) 插入 2 行；seq59：IN (VALUES ROW(10),ROW(30)) 筛选出 10、30；seq61/62：VALUES ROW(1) 与 UNION ALL 得 1 行/2 行。"
+    },
+    {
+     "run": "work/evidence/D2/followups-cte-values-union.json",
+     "seq": [
+      43,
+      44,
+      45
+     ],
+     "proves": "seq43：SELECT x AS c FROM t3 UNION VALUES ROW(10) ORDER BY c 得 1、2、10，列名 c 取首分支；seq44：派生表 AS v(id,s) 的列名生效；seq45：INSERT INTO t3 SELECT column_0 FROM (VALUES ROW(7)) v 插入 7。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-VALUES#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "VALUES ROW(...) 基础返回行",
+   "subject": "独立 VALUES 的基础行列输出",
+   "preconditions": [
+    "至少一个 ROW，每 ROW 至少一列",
+    "无 ORDER BY 时的行序按 8.0.22 实测记录，不作为通用排序保证"
+   ],
+   "setup": [
+    "USE r4dml_values_basic"
+   ],
+   "action": "VALUES ROW(1,2), ROW(3,4); VALUES ROW(1+1, UPPER('a')), ROW(NULL, '')",
+   "variations": [
+    {
+     "axis": "行数",
+     "replace": "VALUES ROW(1), ROW(2), ROW(3)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表达式/NULL/空串",
+     "replace": "VALUES ROW(1+1, UPPER('a')), ROW(NULL, '')",
+     "kind": "边界"
+    },
+    {
+     "axis": "混型",
+     "replace": "VALUES ROW('q',42,'2019-12-18'), ROW(23,'abc',98.6)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "两行两列返回 [[1,2],[3,4]]",
+    "多行单列返回 [[1],[2],[3]]",
+    "表达式求值且 NULL/空串保留",
+    "混型列按字符串化结果返回"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/dml/values-basic.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6
+     ],
+     "proves": "seq3 VALUES ROW(1,2), ROW(3,4) 返回 [[1,2],[3,4]] 且列名 column_0/column_1；seq4 三行单列返回 [[1],[2],[3]]；seq5 表达式与 NULL/空串返回 [[2,'A'],[NULL,'']]；seq6 混型值返回字符串化行 ['q','42','2019-12-18'] 与 ['23','abc','98.6']。所有步骤带显式 expect_rows 且 flags 非 False；无 ORDER BY 的行序仅为 8.0.22 实测观察，不构成通用排序保证。"
+    }
+   ],
+   "unknown": [
+    "无 ORDER BY 的行序不是通用排序保证；需可靠顺序时应使用外层 SELECT ... ORDER BY"
+   ],
+   "branch_id": "15.2-VALUES#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "VALUES ROW(...) 基础返回精确行：多列多行 [[1,2],[3,4]]、多行单列 [[1],[2],[3]]、表达式/NULL/空串 [[2,'A'],[NULL,'']]、混型列字符串化；列名为 column_0 起"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R4/dml/values-basic.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R4/dml/values-basic.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R4/dml/values-basic.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R4/dml/values-basic.json",
+      "seq": 6
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R4/dml/values-basic.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R4/dml/values-basic.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R4/dml/values-basic.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R4/dml/values-basic.json",
+      "seq": 6
+     }
+    ],
+    "basis": "R4 values-basic.json seq3-6 均以 expect_rows 精确验证 VALUES 的行列、表达式/NULL/空串与混型字符串化；所有 rows_ok/errno_ok 均非 False。无 ORDER BY 的行序仅列为 8.0.22 观察，不作为通用排序保证。",
+    "reviewed": "r4-content-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "VALUES 去重/UNION、列数、LIMIT 与非法构造",
+   "subject": "VALUES 作为 UNION 操作数与限量/形状约束",
+   "preconditions": [
+    "8.0.22 只支持 UNION 系列，INTERSECT/EXCEPT 不可用",
+    "LIMIT 自 8.0.21 起生效",
+    "LIMIT 无 ORDER BY 时的具体行序按实测记录，不作为通用排序保证"
+   ],
+   "setup": [
+    "USE r4dml_values_var"
+   ],
+   "action": "VALUES ROW(1), ROW(1) UNION VALUES ROW(1); SELECT COUNT(*) FROM (VALUES ROW(1), ROW(2) UNION VALUES ROW(2), ROW(3)) AS v; VALUES ROW(1,2), ROW(3); VALUES ROW(1), ROW(2), ROW(3) LIMIT 2",
+   "variations": [
+    {
+     "axis": "去重",
+     "replace": "UNION / UNION ALL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "NULL",
+     "replace": "VALUES ROW(NULL), ROW(NULL) UNION VALUES ROW(NULL)",
+     "kind": "边界"
+    },
+    {
+     "axis": "列数",
+     "replace": "VALUES ROW(1,2), ROW(3)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "限量",
+     "replace": "LIMIT 2 / LIMIT 1 OFFSET 1 / 非法 LIMIT",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "UNION 去重为 1 行，UNION ALL 保留 2 行",
+    "NULL UNION 去重为 1 行",
+    "UNION 后 COUNT=3，外层 ORDER BY column_0 得 1,2,3",
+    "LIMIT 2 的行数为 2，LIMIT 1 OFFSET 1 在 8.0.22 返回 [[2]]（观察）",
+    "列宽不等 1136、空 ROW 3942、LIMIT '1'/LIMIT -1 报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/dml/values-variation.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "seq3 VALUES ROW(1),ROW(1) UNION VALUES ROW(1) 返回 [[1]]；seq4 UNION ALL 返回 [[1],[1]]；seq5 NULL 经 UNION 去重返回 [[NULL]]；seq6 UNION 后的 COUNT(*)=3；seq7 外层 ORDER BY column_0 返回 [[1],[2],[3]]；seq8 LIMIT 2 返回 [[1],[2]]（8.0.22 观察）；seq9 LIMIT 2 的 COUNT(*)=2；seq10 LIMIT 1 OFFSET 1 返回 [[2]]（8.0.22 观察）；seq11 列宽不等报 1136；seq12 空 ROW 报 3942；seq13/seq14 LIMIT '1'/LIMIT -1 报 1064。全部带显式 expect_errno/expect_rows 且 flags 非 False。"
+    }
+   ],
+   "unknown": [
+    "LIMIT/OFFSET 无 ORDER BY 时的具体行序仅为 8.0.22 观察，不能外推为通用保证"
+   ],
+   "branch_id": "15.2-VALUES#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "VALUES UNION 去重为 [[1]]、UNION ALL 为 [[1],[1]]；NULL UNION 去重为 [[NULL]]；UNION 后 COUNT=3 且外层 ORDER BY column_0 返回 [[1],[2],[3]]；LIMIT 2 行数为 2、LIMIT 1 OFFSET 1 在 8.0.22 观察返回 [[2]]；列宽不等 1136、空 ROW 3942、LIMIT '1'/-1 报 1064"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 14
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R4/dml/values-variation.json",
+      "seq": 14
+     }
+    ],
+    "basis": "R4 values-variation.json seq3-7 以 expect_rows 验证 UNION 去重/ALL、NULL 去重、COUNT 与外层 ORDER BY，seq8-10 验证 LIMIT 的行数/COUNT 与 8.0.22 观察行序，seq11/12 以 expect_errno=1136/3942，seq13/14 以 expect_errno=1064；所有 flags 非 False。LIMIT 无 ORDER BY 的行序仅为观察，不写成通用保证。",
+    "reviewed": "r4-content-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "独立 VALUES 的 ORDER BY 观察 vs 外层 SELECT 的明确排序保证",
+   "subject": "8.0.22 VALUES ORDER BY 与可靠排序方式",
+   "preconditions": [
+    "8.0.22 独立 VALUES 的 ORDER BY 被解析但不保证排序（8.0.23 修复 Bug #31387510 未在本实例验证）",
+    "明确排序保证由外层 SELECT ... ORDER BY 提供",
+    "独立 VALUES 的 ORDER BY 排列结果不作为通用保证"
+   ],
+   "setup": [
+    "USE r4dml_values_order"
+   ],
+   "action": "VALUES ROW(2), ROW(1), ROW(3) ORDER BY column_0; SELECT * FROM (VALUES ROW(2), ROW(1), ROW(3)) AS v(x) ORDER BY x",
+   "variations": [
+    {
+     "axis": "独立 VALUES 观察",
+     "replace": "VALUES ... ORDER BY column_0 DESC / ORDER BY ... LIMIT 1",
+     "kind": "边界"
+    },
+    {
+     "axis": "外层保证排序",
+     "replace": "SELECT * FROM (VALUES ...) AS v(x) ORDER BY x",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多列",
+     "replace": "SELECT * FROM (VALUES ...) AS v(a,b) ORDER BY b",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "独立 VALUES ORDER BY column_0/DESC 在 8.0.22 返回源序 2,1,3（仅是版本观察，不是保证）",
+    "独立 VALUES ORDER BY ... LIMIT 1 返回首行 [[2]]（观察）",
+    "外层 SELECT ... AS v(x) ORDER BY x 返回 1,2,3（明确排序保证）",
+    "外层多列 ORDER BY b 返回 [[3,7],[2,8],[1,9]]",
+    "默认列名 column_0 也可在外层 ORDER BY 中使用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/dml/values-order.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+     ],
+     "proves": "seq3 独立 VALUES ROW(2),ROW(1),ROW(3) ORDER BY column_0 返回 [[2],[1],[3]]（8.0.22 观察，不排序）；seq4 ORDER BY column_0 DESC 同样返回 [[2],[1],[3]]（观察）；seq5 ORDER BY column_0 LIMIT 1 返回 [[2]]（观察）；seq6 外层 SELECT * FROM (...) AS v(x) ORDER BY x 返回 [[1],[2],[3]]（明确排序保证）；seq7 外层多列 ORDER BY b 返回 [[3,7],[2,8],[1,9]]（明确排序保证）；seq8 默认列名 column_0 的外层 ORDER BY 返回 [[1],[2],[3]]（明确排序保证）。全部带显式 expect_rows 且 flags 非 False。"
+    }
+   ],
+   "unknown": [
+    "8.0.23 修复 Bug #31387510 后的独立 VALUES ORDER BY 实际排序未在本 8.0.22 实例验证"
+   ],
+   "branch_id": "15.2-VALUES#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "8.0.22 独立 VALUES ORDER BY column_0/DESC 输出 [[2],[1],[3]]，是版本观察、不构成排序保证；独立 VALUES ORDER BY ... LIMIT 1 返回 [[2]]，也是观察；外层 SELECT ... AS v(x) ORDER BY x 返回 [[1],[2],[3]]，外层 ORDER BY b 返回 [[3,7],[2,8],[1,9]]，外层 ORDER BY column_0 返回 [[1],[2],[3]]，形成明确排序保证"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R4/dml/values-order.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R4/dml/values-order.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R4/dml/values-order.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R4/dml/values-order.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R4/dml/values-order.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R4/dml/values-order.json",
+      "seq": 8
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R4/dml/values-order.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R4/dml/values-order.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R4/dml/values-order.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R4/dml/values-order.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R4/dml/values-order.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R4/dml/values-order.json",
+      "seq": 8
+     }
+    ],
+    "basis": "R4 values-order.json seq3/4/5 以 expect_rows 记录 8.0.22 独立 VALUES ORDER BY 不排序的观察；seq6/7/8 以 expect_rows 记录外层 SELECT ORDER BY 的明确排序保证。结论限定 8.0.22，独立 VALUES 的 ORDER BY 排列不写成通用保证；8.0.23 发行说明称 Bug #31387510 已修复，但 8.0.23+ 行为未在目标实例验证。所有 flags 非 False。",
+    "reviewed": "r4-content-dml",
+    "source": "review"
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "列形状",
+   "normal": [
+    "单列",
+    "多列同宽"
+   ],
+   "boundary": [
+    "行宽不等（1136）"
+   ],
+   "abnormal": [
+    "空 ROW（3942）",
+    "DEFAULT（3943）"
+   ],
+   "note": "每个 ROW 至少一列；所有 ROW 列数一致"
+  },
+  {
+   "axis": "输入值",
+   "normal": [
+    "同型常量",
+    "混型值按列合并"
+   ],
+   "boundary": [
+    "NULL",
+    "空串",
+    "算术/字符串表达式"
+   ],
+   "abnormal": [
+    "DEFAULT 关键字"
+   ],
+   "note": "列名固定 column_0 起，输出多为字符串化混型值"
+  },
+  {
+   "axis": "排序",
+   "normal": [
+    "无 ORDER BY"
+   ],
+   "boundary": [
+    "ORDER BY column_N（8.0.22 不排序）",
+    "ORDER BY 序号/表达式（不排序）"
+   ],
+   "abnormal": [
+    "ORDER BY 未知 column_N（8.0.22 实测不报错）"
+   ],
+   "note": "8.0.22 语法接受 ORDER BY 但结果不排序；外层 SELECT 才能可靠排序"
+  },
+  {
+   "axis": "限量",
+   "normal": [
+    "LIMIT n",
+    "LIMIT offset,n",
+    "LIMIT n OFFSET m"
+   ],
+   "boundary": [
+    "LIMIT 0",
+    "OFFSET 超行数"
+   ],
+   "abnormal": [
+    "LIMIT 负数/字符串/小数"
+   ],
+   "note": "8.0.21 起 LIMIT 才生效"
+  },
+  {
+   "axis": "上下文",
+   "normal": [
+    "独立语句",
+    "派生表（可加列名列表）",
+    "UNION 操作数",
+    "INSERT/REPLACE 来源",
+    "IN 子查询来源",
+    "SELECT 列表/UNION 混用"
+   ],
+   "boundary": [
+    "CREATE TABLE ... SELECT 来源"
+   ],
+   "abnormal": [
+    "WHERE",
+    "独立别名",
+    "作为标量子查询多行/多列（见 VALUES 标量崩溃证据）"
+   ],
+   "note": "这些上下文均按 query_block/派生表规则解析"
+  }
+ ],
+ "combinable": [
+  "可与 UNION 组合并作为 query_block",
+  "可包在 SELECT 派生表中并配合显式列名列表",
+  "可作 IN/= ANY 子查询来源",
+  "可作 INSERT/REPLACE 的行来源，也支持 INSERT ... WITH ... SELECT 派生值",
+  "可作 CREATE TABLE ... SELECT / CREATE VIEW 的来源（手册）"
+ ],
+ "exclusive": [
+  "独立 VALUES 不允许 WHERE、别名、DEFAULT",
+  "8.0.22 中 ORDER BY 被解析但不排序；不能靠它保证输出顺序",
+  "INTERSECT/EXCEPT 不可用（8.0.31）",
+  "空 ROW 3942、行宽不等 1136、DEFAULT 3943",
+  "VALUES 多行直接作为标量子查询会报 1242 或触发已知崩溃边界（见 SCALAR SUBQUERY 证据）"
+ ],
+ "version_limits": [
+  "VALUES 语句自 MySQL 8.0.19 引入",
+  "LIMIT 自 8.0.21 起生效（此前允许但不起作用）",
+  "独立 VALUES 的 ORDER BY 在 8.0.22 中不被解析为排序；8.0.23 发行说明记载 Bug #31387510 已修复",
+  "DEFAULT 仅在 INSERT 的 VALUES 来源中允许，独立 VALUES 报 3943",
+  "列名固定 column_0 起；派生表可用显式列名列表重命名",
+  "INTERSECT/EXCEPT 与 VALUES 的组合自 8.0.31 起"
+ ],
+ "exclusions": [
+  {
+   "feature": "VALUES 语句 ORDER BY 的实际排序（Bug #31387510 修复）",
+   "introduced": "8.0.23",
+   "source": "https://docs.oracle.com/cd/E17952_01/mysql-8.0-relnotes-en/news-8-0-23.html",
+   "note": "8.0.22 实测 ORDER BY column_0/column_1/DESC 均返回源顺序，ORDER BY+LIMIT 也先截取不排序（values-order seq1-6,8,9,12）；8.0.23 发行说明称该子句此前未被解析并已修复。8.0.23+ 的实际排序行为未在 8.0.22 实例验证。"
+  },
+  {
+   "feature": "VALUES 与 INTERSECT / EXCEPT 集合运算",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/values.html",
+   "note": "8.0.22 只有 UNION；INTERSECT/EXCEPT 为 8.0.31 起"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/D2/missing-four.json",
+   "work/evidence/D2/followups-cte-values-union.json",
+   "work/evidence/D2/values-order.json",
+   "work/evidence/R4/dml/values-basic.json",
+   "work/evidence/R4/dml/values-variation.json",
+   "work/evidence/R4/dml/values-order.json"
+  ],
+  "notes": "D2 新证据覆盖：独立 VALUES 行列、类型混合、NULL/空串/表达式、ORDER BY 在 8.0.22 不排序及外层 SELECT 对照、LIMIT/OFFSET 边界、空 ROW/行宽不等/DEFAULT/WHERE/别名错误、INSERT/IN/UNION/派生表上下文；另发现并引用 8.0.23 发行说明 Bug #31387510 修复 VALUES ORDER BY 的版本边界。 R4 补：独立 VALUES 基础行/表达式/混型、UNION 去重与列数 1136、空 ROW 3942、LIMIT 边界及非法 LIMIT 1064；将 8.0.22 ORDER BY 不排序观察与外层 SELECT ORDER BY 的明确排序保证分列。 R4 补：独立 VALUES 基础行/表达式/混型、UNION 去重与列数 1136、空 ROW 3942、LIMIT 边界及非法 LIMIT 1064；将 8.0.22 ORDER BY 不排序观察与外层 SELECT ORDER BY 的明确排序保证分列。 R4 补：独立 VALUES 基础行/表达式/混型、UNION 去重与列数 1136、空 ROW 3942、LIMIT 边界及非法 LIMIT 1064；将 8.0.22 ORDER BY 不排序观察与外层 SELECT ORDER BY 的明确排序保证分列。"
+ },
+ "omissions": [
+  "未覆盖：VALUES 与 CREATE TABLE ... SELECT / CREATE VIEW 的列类型落表对照",
+  "未覆盖：多列混型时的精确列类型推导（DECIMAL/DOUBLE/JSON/日期）",
+  "未覆盖：VALUES 在存储过程/预处理语句中与参数占位符的配合",
+  "未覆盖：8.0.23+ 修复后 ORDER BY 排序行为的独立实例对照（本环境唯一版本 8.0.22）",
+  "R4 未展开：VALUES 列类型推导矩阵与预处理语句参数配合。",
+  "R4 未展开：VALUES 列类型推导矩阵与预处理语句参数配合。",
+  "R4 未展开：8.0.23+ 修复后 VALUES ORDER BY 行为的独立实例对照。"
+ ],
+ "next": [
+  "补 CREATE TABLE ... SELECT FROM (VALUES ...) 的列类型/可空性对照",
+  "补 VALUES 列类型推导矩阵（整数、DECIMAL、DOUBLE、日期、JSON）",
+  "补 ORDER BY 在 8.0.23+ 实例的对照（如有条件）",
+  "补预处理语句中 VALUES 与 ? 的组合",
+  "补 VALUES 列类型推导矩阵与 CREATE TABLE ... SELECT 类型落表（R4 未开展）。"
+ ],
+ "notes_for_integrator": "滚动手册 15.2.19 的示例展示 ORDER BY column_1 排序，但 8.0.22 实测不排序；8.0.23 发行说明明确 Bug #31387510 修复该子句，故 8.0.22 必须按不排序记录。原 catalog limits 只写“ORDER BY column_0/LIMIT”，建议在 source 中补 ORDER BY 版本差异。新增证据在 work/evidence/D2/。",
+ "card": {
+  "form": "VALUES ROW(expr,...)[, ROW(...)] ... [ORDER BY column_N] [LIMIT n [OFFSET m]]",
+  "aliases": "VALUES ROW|TABLE VALUE CONSTRUCTOR",
+  "axes": "列形状=单列|多列|不等宽|空ROW；输入=同型|混型|NULL|空串|表达式|DEFAULT；排序=无|ORDER BY column_N（8.0.22不排序）|外层SELECT排序；限量=无|LIMIT n|LIMIT offset,n|LIMIT 0|非法；上下文=独立|派生表|UNION|IN|INSERT",
+  "variants": "把两行 VALUES 交换顺序后加 ORDER BY column_0 观察 8.0.22 不排序；把 WHERE/别名加到独立 VALUES 上作 1064 负例；用 AS v(x) 重命名与默认 column_0 对照；把 ROW() 留空或 DEFAULT 作 3942/3943 负例",
+  "check": "核对输出列名、行数/行序、每列字符串化返回值、LIMIT 截断，以及错误码 1064/1136/1241/3942/3943",
+  "limits": "VALUES 自 8.0.19；LIMIT 自 8.0.21 生效；8.0.22 ORDER BY 不排序（8.0.23 修复 Bug #31387510）；无 WHERE/别名/DEFAULT"
+ }
+}

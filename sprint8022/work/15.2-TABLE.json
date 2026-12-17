@@ -1,0 +1,836 @@
+{
+ "id": "15.2-TABLE",
+ "name": "TABLE",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.2.16",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/table.html",
+   "topic": "TABLE 语句自 8.0.19 引入、语法（ORDER BY / LIMIT / OFFSET / INTO）、与 SELECT 的两点差异（总是返回全部列、不支持 WHERE）、可用于临时表、可替代 SELECT 的位置（集合运算、子查询、INSERT/REPLACE、CREATE TABLE/VIEW、INTO）"
+  },
+  {
+   "section": "15.2.13.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/select-into.html",
+   "topic": "INTO OUTFILE / DUMPFILE / INTO var 的选项"
+  },
+  {
+   "section": "15.1.20.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/invisible-columns.html",
+   "topic": "TABLE 输出不含不可见列（不可见列自 8.0.23 起）"
+  },
+  {
+   "section": "15.2.14",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/set-operations.html",
+   "topic": "TABLE 与 SELECT / VALUES 混用做集合运算"
+  }
+ ],
+ "syntax": "TABLE table_name [ORDER BY column_name] [LIMIT number [OFFSET number]] [INTO OUTFILE 'file_name' [{FIELDS|COLUMNS} [TERMINATED BY 'string'] [[OPTIONALLY] ENCLOSED BY 'char'] [ESCAPED BY 'char']] [LINES [STARTING BY 'string'] [TERMINATED BY 'string']] | INTO DUMPFILE 'file_name' | INTO var_name [, var_name] ...]",
+ "optional_items": [
+  {
+   "item": "ORDER BY",
+   "meaning": "对输出排序",
+   "range": "列名或列序号；不支持 WHERE",
+   "version": "8.0.22",
+   "source": "15.2.16"
+  },
+  {
+   "item": "LIMIT",
+   "meaning": "限制返回行数",
+   "range": "LIMIT n、LIMIT n OFFSET m；不接受负数",
+   "version": "8.0.22",
+   "source": "15.2.16"
+  },
+  {
+   "item": "INTO OUTFILE / DUMPFILE",
+   "meaning": "写文件",
+   "range": "FIELDS/COLUMNS TERMINATED BY / ENCLOSED BY / ESCAPED BY、LINES STARTING BY / TERMINATED BY",
+   "version": "8.0.22",
+   "source": "15.2.13.1"
+  },
+  {
+   "item": "INTO var_name",
+   "meaning": "写入用户变量",
+   "range": "变量个数必须等于列数且结果必须单行",
+   "version": "8.0.22",
+   "source": "15.2.13.1"
+  },
+  {
+   "item": "替代 SELECT 的位置",
+   "meaning": "TABLE 可用的上下文",
+   "range": "UNION 等集合运算、IN / 标量子查询、派生表、CTE、INSERT / REPLACE、CREATE TABLE ... SELECT、CREATE VIEW ... SELECT、EXPLAIN",
+   "version": "8.0.22",
+   "source": "15.2.16"
+  }
+ ],
+ "branches": [
+  {
+   "form": "TABLE t [ORDER BY col] [LIMIT n [OFFSET m]]",
+   "subject": "被读取的表 t 的全部列",
+   "preconditions": [
+    "表中有多行且有可排序列",
+    "记录返回列名与顺序"
+   ],
+   "setup": [
+    "CREATE TABLE t1 (x INT, y INT) ENGINE=InnoDB",
+    "INSERT INTO t1 VALUES ROW(4,-2), ROW(5,9), ROW(4,-2)"
+   ],
+   "action": "TABLE t1",
+   "variations": [
+    {
+     "axis": "ORDER BY",
+     "replace": "TABLE t1 ORDER BY y",
+     "kind": "单因素"
+    },
+    {
+     "axis": "ORDER BY",
+     "replace": "TABLE t1 ORDER BY 2（列序号）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "LIMIT",
+     "replace": "TABLE t1 LIMIT 2 / TABLE t1 ORDER BY y LIMIT 2 / TABLE t1 ORDER BY y LIMIT 2 OFFSET 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "LIMIT",
+     "replace": "TABLE t1 ORDER BY y LIMIT 2 OFFSET 10（越界）",
+     "kind": "边界"
+    },
+    {
+     "axis": "限定名",
+     "replace": "TABLE d.t1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "与 SELECT * FROM t1 是否完全一致",
+    "ORDER BY 是否按列排序（含重复行）",
+    "OFFSET 越界是否返回空集",
+    "列序号排序是否可用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S3/table-union.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      18,
+      20,
+      21
+     ],
+     "proves": "TABLE t1 与 SELECT * FROM t1 结果一致；ORDER BY y、ORDER BY 2 都按 y 升序返回 (4,-2),(4,-2),(5,9)；LIMIT 2、ORDER BY+LIMIT 2、LIMIT 2 OFFSET 1 分别返回预期行；OFFSET 越界返回空集；库名限定 TABLE d.t1 可用"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-TABLE#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S3/table-union.json",
+      "seq": 9
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/S3/table-union.json",
+      "seq": 9
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "TABLE t [ORDER BY col] [LIMIT n [OFFSET m]]；动作：TABLE t1"
+    ]
+   }
+  },
+  {
+   "form": "TABLE 与 SELECT 的差异：全列、无 WHERE、无列选择",
+   "subject": "TABLE 语句不支持的子句",
+   "preconditions": [
+    "对照 SELECT 的等价写法"
+   ],
+   "setup": [
+    "CREATE TABLE t1 (x INT, y INT) ENGINE=InnoDB",
+    "INSERT INTO t1 VALUES ROW(4,-2), ROW(5,9), ROW(4,-2)",
+    "CREATE TABLE tone (v INT)",
+    "INSERT INTO tone VALUES (42)"
+   ],
+   "action": "TABLE t1 WHERE x > 4",
+   "variations": [
+    {
+     "axis": "子句",
+     "replace": "TABLE t1 GROUP BY x",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "子句",
+     "replace": "TABLE t1 (x)（列选择）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "子句",
+     "replace": "TABLE t1 AS z（表别名）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "子句",
+     "replace": "TABLE t1 LIMIT -1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "对象",
+     "replace": "TABLE nosuch（不存在的表）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "对象",
+     "replace": "TABLE 临时表 / TABLE 视图",
+     "kind": "单因素"
+    },
+    {
+     "axis": "标量上下文",
+     "replace": "SELECT (TABLE tone)（单行单列）与 SELECT (TABLE t1)（多列）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "WHERE / GROUP BY / 列选择 / 表别名是否报 1064",
+    "LIMIT 负数是否报 1064",
+    "不存在表是否报 1146",
+    "临时表与视图是否可读",
+    "标量上下文的列数与行数错误码（1241/1242）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S3/table-union.json",
+     "seq": [
+      15,
+      16,
+      17,
+      19,
+      22,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      35,
+      37,
+      41,
+      42,
+      59,
+      60
+     ],
+     "proves": "WHERE、GROUP BY、列选择、表别名、LIMIT -1 都报 1064；ORDER BY 未知列报 1054；不存在的表报 1146；临时表与视图可用 TABLE 读取；IN (TABLE t2)（两列）报 1241；SELECT (TABLE t1row)（两列单行）与 SELECT (TABLE t2) 都报 1241；SELECT (TABLE tone) 单行单列返回 42；不可见列 DDL 在 8.0.22 报 1064"
+    },
+    {
+     "run": "work/evidence/R1/B-derived/table-statement.json",
+     "seq": [
+      9,
+      10,
+      11
+     ],
+     "proves": "R1 自包含复测显式断言：x IN (TABLE t2)（两列）与 SELECT (TABLE t2)（两列）均报 errno=1241（Operand should contain 1 column(s)）；SELECT (TABLE t1row)（两列单行）同为 1241。旧第35步无 errno 且 expected_rows=[]、第42步 expected 1242 均已更正为 1241。"
+    }
+   ],
+   "unknown": [
+    "多行单列表在标量上下文应报 1242，本次用两列表覆盖到 1241，单列多行的 1242 未单独构造"
+   ],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/S3/table-union.json",
+      "seq": 35,
+      "role": "target",
+      "expected": "expect_errno 未设置；expect_rows=[]",
+      "actual": "errno=1241，message=Operand should contain 1 column(s)；rows=None",
+      "disposition": "expected_errno_corrected",
+      "basis": "x IN (TABLE t2) 中 t2 有两列而左操作数 x 是单列，MySQL 按手册 15.2.15.10 的子查询列数规则报 1241，不是成功空集。原始第35步与新运行 table-statement.json 第9步均为 errno=1241（errno_ok=true）；旧步骤缺 errno 且写了 expected_rows=[]，已更正为 errno 1241 且无结果行。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/table-statement.json",
+       "seq": [
+        9
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/S3/table-union.json",
+      "seq": 42,
+      "role": "target",
+      "expected": "expect_errno=1242",
+      "actual": "errno=1241，message=Operand should contain 1 column(s)",
+      "disposition": "expected_errno_corrected",
+      "basis": "SELECT (TABLE t2) 的 TABLE 结果是两列，标量上下文先检查列数报 1241；1242 是单列却多行的错误（手册 15.2.15.10）。原始第42步与新运行 table-statement.json 第11步均为 1241；第10步另验 SELECT (TABLE t1row)（两列单行）同为 1241。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/table-statement.json",
+       "seq": [
+        10,
+        11
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.2-TABLE#B2",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S3/table-union.json",
+      "seq": 35
+     },
+     {
+      "run": "work/evidence/S3/table-union.json",
+      "seq": 42
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-derived/table-statement.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R1/B-derived/table-statement.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R1/B-derived/table-statement.json",
+      "seq": 11
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "TABLE 与 SELECT 的差异：全列、无 WHERE、无列选择；动作：TABLE t1 WHERE x > 4"
+    ]
+   }
+  },
+  {
+   "form": "TABLE 替代 SELECT 的位置",
+   "subject": "TABLE 作为查询来源的宿主上下文",
+   "preconditions": [
+    "每次只换一个宿主上下文",
+    "写操作后回读"
+   ],
+   "setup": [
+    "CREATE TABLE t1 (x INT, y INT) ENGINE=InnoDB",
+    "INSERT INTO t1 VALUES ROW(4,-2), ROW(5,9), ROW(4,-2)",
+    "CREATE TABLE t2 (a INT, b INT) ENGINE=InnoDB",
+    "INSERT INTO t2 VALUES ROW(1,2), ROW(3,4)",
+    "CREATE TABLE t1row (p INT, q INT) ENGINE=InnoDB",
+    "INSERT INTO t1row VALUES (7,8)"
+   ],
+   "action": "TABLE t1 UNION TABLE t2",
+   "variations": [
+    {
+     "axis": "集合运算",
+     "replace": "TABLE t1 UNION SELECT * FROM t2 / TABLE t2 UNION TABLE t1（列名取自第一个）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "子查询",
+     "replace": "SELECT * FROM (TABLE t2) AS dt / SELECT * FROM (TABLE t2) AS t(x,y)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "CTE",
+     "replace": "WITH c AS (TABLE t1) SELECT * FROM c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "写语句",
+     "replace": "INSERT INTO t3 TABLE t1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "DDL",
+     "replace": "CREATE TABLE t4 AS TABLE t1 / CREATE VIEW v2 AS TABLE t1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "INTO",
+     "replace": "TABLE t1row INTO @p, @q / TABLE t1 INTO OUTFILE '...' FIELDS TERMINATED BY '|' ENCLOSED BY '\"'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "EXPLAIN",
+     "replace": "EXPLAIN TABLE t1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "UNION 结果与列名来源",
+    "派生表与列名列表是否可用",
+    "INSERT / CREATE TABLE AS / CREATE VIEW 是否接受 TABLE",
+    "INTO 变量与 OUTFILE 的字节内容",
+    "EXPLAIN 是否可用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S3/table-union.json",
+     "seq": [
+      30,
+      31,
+      32,
+      33,
+      34,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58
+     ],
+     "proves": "TABLE 与 TABLE / SELECT 的 UNION 结果一致且列名取自第一个查询块；派生表与带列名列表的派生表可用；CTE 内可用；INSERT INTO t3 TABLE t1 写入 3 行；CREATE TABLE t4 AS TABLE t1 生成同结构表；CREATE VIEW v2 AS TABLE t1 可查询；INTO @p,@q 得到 7/8；OUTFILE 默认格式字节为 34092D320A...（TAB 分隔、LF 结尾），自定义 FIELDS 后为 \"4\"|\"-2\" 形式；EXPLAIN TABLE t1 可用"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-TABLE#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S3/table-union.json",
+      "seq": 30
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/S3/table-union.json",
+      "seq": 30
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "TABLE 替代 SELECT 的位置；动作：TABLE t1 UNION TABLE t2"
+    ]
+   }
+  },
+  {
+   "form": "TABLE t FOR UPDATE（手册语法未列出）",
+   "subject": "TABLE 语句与锁定子句",
+   "preconditions": [
+    "对照手册 15.2.16 的语法列表"
+   ],
+   "setup": [
+    "CREATE TABLE t1 (x INT, y INT) ENGINE=InnoDB",
+    "INSERT INTO t1 VALUES ROW(4,-2), ROW(5,9)"
+   ],
+   "action": "TABLE t1 FOR UPDATE",
+   "variations": [
+    {
+     "axis": "锁定子句",
+     "replace": "TABLE t1 LOCK IN SHARE MODE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT * FROM t1 FOR UPDATE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "TABLE t1 后接 WHERE（确认锁定子句之外仍不支持 WHERE）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "TABLE 是否接受锁定子句（手册语法未列出）",
+    "是否返回结果集",
+    "与 SELECT ... FOR UPDATE 的差异"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/S3/table-union.json",
+     "seq": [
+      23
+     ],
+     "proves": "TABLE t1 FOR UPDATE 在 8.0.22 返回结果集且 errno=0（手册 15.2.16 的语法列表未包含锁定子句）"
+    },
+    {
+     "run": "work/evidence/R1/B-derived/table-statement.json",
+     "seq": [
+      12
+     ],
+     "proves": "R1 自包含复测显式断言：TABLE t1 FOR UPDATE 返回 errno=0 且 rows=[[4,-2],[5,9],[4,-2]]（errno_ok/rows_ok=true）；旧 expected 1064 已更正，仍保留 observed（真实加锁行为未在本运行验证）。"
+    }
+   ],
+   "unknown": [
+    "未验证该语句是否真的加行锁（需第二连接 + 事务）；未验证 LOCK IN SHARE MODE 的行为"
+   ],
+   "citation": "observed",
+   "review": {
+    "citation": "observed",
+    "mismatches": [
+     {
+      "run": "work/evidence/S3/table-union.json",
+      "seq": 23,
+      "role": "target",
+      "expected": "expect_errno=1064",
+      "actual": "errno=0，rows=[[4, -2], [5, 9], [4, -2]]",
+      "disposition": "expected_errno_corrected",
+      "basis": "手册 15.2.16 的 TABLE 语法未列锁定子句，但 8.0.22 实测 TABLE t1 FOR UPDATE 可执行并返回全部行；旧 expected 1064 与原始第23步实测及分支文字矛盾。新运行 table-statement.json 第12步显式 expect_errno=0、expect_rows=[[4,-2],[5,9],[4,-2]]，errno_ok/rows_ok=true。是否真正加行锁仍未在本分支验证，因此保持 observed。",
+      "recheck": {
+       "run": "work/evidence/R1/B-derived/table-statement.json",
+       "seq": [
+        12
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.2-TABLE#B4",
+   "claim_review": {
+    "verdict": "observed",
+    "target_steps": [
+     {
+      "run": "work/evidence/S3/table-union.json",
+      "seq": 23
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-derived/table-statement.json",
+      "seq": 12
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "invalidated": "behavior requires verified status"
+   }
+  },
+  {
+   "form": "TABLE t FOR UPDATE / FOR SHARE / LOCK IN SHARE MODE",
+   "subject": "TABLE 的锁定子句解析与真实加锁",
+   "preconditions": [
+    "手册 15.2.16 语法未列出锁定子句",
+    "两会话验证 TABLE ... FOR UPDATE 是否真的持有行锁"
+   ],
+   "setup": [
+    "CREATE TABLE lk(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO lk VALUES (1,10),(2,20),(3,30)"
+   ],
+   "action": "TABLE lk FOR UPDATE",
+   "variations": [
+    {
+     "axis": "FOR SHARE",
+     "replace": "TABLE lk FOR SHARE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "LOCK IN SHARE MODE",
+     "replace": "TABLE lk LOCK IN SHARE MODE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "事务中 TABLE FOR UPDATE",
+     "replace": "c2: START TRANSACTION; TABLE lk FOR UPDATE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "并发 NOWAIT",
+     "replace": "c2 持表后 c3: SELECT * FROM lk WHERE id=1 FOR UPDATE NOWAIT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "三种锁定写法是否被 8.0.22 接受",
+    "TABLE ... FOR UPDATE 是否真正加行锁",
+    "并发 NOWAIT 是否报 3572"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/pqe-explain-routine-locking.json",
+     "seq": [
+      54,
+      55,
+      56,
+      57,
+      58,
+      59
+     ],
+     "proves": "seq54：TABLE lk LOCK IN SHARE MODE 被接受并返回 3 行；seq55：TABLE lk FOR SHARE 被接受并返回 3 行；seq56-58：c2 事务中执行 TABLE lk FOR UPDATE 后，c1 对 id=1 执行 FOR UPDATE NOWAIT 报 3572（共享/排他冲突），证明 TABLE ... FOR UPDATE 实际持有行锁；seq59 c2 回滚。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-TABLE#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "TABLE 作为派生表/IN 来源与非法组合",
+   "subject": "TABLE 在 SELECT 子句中的兼容范围",
+   "preconditions": [
+    "TABLE 在 FROM/IN/WITH 中可用；WHERE/GROUP BY/多表/表达式子查询不支持"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+    "CREATE TABLE u(id INT PRIMARY KEY, w INT)",
+    "INSERT INTO u VALUES (1,100),(2,200)",
+    "CREATE TABLE t3(x INT)",
+    "INSERT INTO t3 VALUES (1),(3)"
+   ],
+   "action": "SELECT * FROM (TABLE t) AS dt ORDER BY id",
+   "variations": [
+    {
+     "axis": "IN 单列 TABLE",
+     "replace": "SELECT id FROM t WHERE id IN (TABLE t3) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "IN 多列 TABLE",
+     "replace": "SELECT * FROM t WHERE id IN (TABLE u)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "WITH + TABLE",
+     "replace": "WITH c AS (SELECT 1 AS a) TABLE c",
+     "kind": "边界"
+    },
+    {
+     "axis": "TABLE 多表",
+     "replace": "TABLE t, u",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "TABLE 子查询表达式",
+     "replace": "TABLE (SELECT 1)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "TABLE WHERE",
+     "replace": "TABLE t WHERE id=1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "INTO 变量",
+     "replace": "TABLE t ORDER BY id LIMIT 1 INTO @tv1, @tv2, @tv3",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "TABLE 作为派生表/IN/WITH 是否可用",
+    "多列 TABLE 作为 IN 来源错误码",
+    "TABLE 后接 WHERE/多表/括号 SELECT 是否 1064",
+    "TABLE ... INTO 变量是否写入"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/core-select-join-table.json",
+     "seq": [
+      93,
+      94,
+      95,
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105
+     ],
+     "proves": "seq99：SELECT * FROM (TABLE t) AS dt 返回 4 行；seq100：IN (TABLE t3) 返回 id=1,3；seq104：IN (TABLE u) 多列报 1241；seq101：WITH c AS (...) TABLE c 返回 1；seq98：TABLE t,u 报 1064；seq105：TABLE (SELECT 1) 报 1064；seq97：TABLE t GROUP BY id 报 1064；seq93：TABLE t ORDER BY id LIMIT 1 返回 id=1；seq94：LIMIT 2 OFFSET 1 返回 id=2,3；seq95/96：TABLE t LIMIT 1 INTO @tv1,@tv2,@tv3 写入并回读 1,10,'a'；seq103：TABLE t FOR UPDATE 返回 4 行。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-TABLE#B6",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "子句",
+   "normal": [
+    "无",
+    "ORDER BY",
+    "LIMIT",
+    "ORDER BY + LIMIT",
+    "LIMIT ... OFFSET"
+   ],
+   "boundary": [
+    "OFFSET 越界",
+    "ORDER BY 列序号"
+   ],
+   "abnormal": [
+    "WHERE（1064）",
+    "GROUP BY（1064）",
+    "列选择（1064）",
+    "表别名（1064）",
+    "LIMIT 负数（1064）",
+    "ORDER BY 未知列（1054）"
+   ],
+   "note": "TABLE 只支持 ORDER BY / LIMIT / INTO"
+  },
+  {
+   "axis": "对象",
+   "normal": [
+    "基表",
+    "临时表",
+    "视图",
+    "库名限定表"
+   ],
+   "boundary": [
+    "单行表（标量上下文）"
+   ],
+   "abnormal": [
+    "不存在的表（1146）",
+    "不可见列（8.0.23 起才有）"
+   ],
+   "note": "TABLE 总是返回全部列"
+  },
+  {
+   "axis": "宿主上下文",
+   "normal": [
+    "UNION",
+    "派生表",
+    "CTE",
+    "IN 子查询",
+    "标量子查询",
+    "INSERT",
+    "CREATE TABLE AS",
+    "CREATE VIEW",
+    "EXPLAIN"
+   ],
+   "boundary": [
+    "INTO 变量",
+    "INTO OUTFILE / DUMPFILE"
+   ],
+   "abnormal": [
+    "多列 IN 源（1241）",
+    "多行标量（1242 未单独构造）"
+   ],
+   "note": "可替代 SELECT 的位置"
+  },
+  {
+   "axis": "输出",
+   "normal": [
+    "全部列",
+    "全部行"
+   ],
+   "boundary": [
+    "空结果（OFFSET 越界）"
+   ],
+   "abnormal": [
+    "变量个数与列数不符",
+    "INTO 变量时多行（1172）"
+   ],
+   "note": "列名与顺序同 SELECT *"
+  },
+  {
+   "axis": "锁定子句",
+   "normal": [
+    "无"
+   ],
+   "boundary": [
+    "FOR UPDATE（实测可用）"
+   ],
+   "abnormal": [
+    "LOCK IN SHARE MODE（未测）"
+   ],
+   "note": "手册语法未列出锁定子句"
+  }
+ ],
+ "combinable": [
+  "可与 UNION / 集合运算、SELECT、VALUES 混用",
+  "可作为 IN / 标量子查询 / 派生表 / CTE 的来源",
+  "可用于 INSERT / REPLACE / CREATE TABLE ... SELECT / CREATE VIEW ... SELECT",
+  "可与 ORDER BY / LIMIT / OFFSET / INTO OUTFILE / INTO 变量组合"
+ ],
+ "exclusive": [
+  "TABLE 总是返回全部列（不支持列选择）",
+  "TABLE 不支持 WHERE",
+  "TABLE 不能带表别名（需放进派生表再加）",
+  "多列表不能直接作为 IN 源或标量子查询（1241）"
+ ],
+ "version_limits": [
+  "TABLE 语句自 MySQL 8.0.19 引入",
+  "TABLE 的输出不含不可见列，而不可见列自 8.0.23 起才有（8.0.22 实测 INVISIBLE DDL 报 1064）",
+  "8.0.19 起 TABLE 可用于集合运算、子查询、INSERT/REPLACE、CREATE TABLE/VIEW",
+  "TABLE 与 INTERSECT / EXCEPT 的组合自 8.0.31 起（8.0.22 报 1064）",
+  "8.0.22 中 TABLE 接受 FOR UPDATE/FOR SHARE/LOCK IN SHARE MODE（手册 15.2.16 语法未列，实测有效并持有行锁）",
+  "TABLE 作为 IN 来源时目标表必须单列（多列 1241）；多表 TABLE t,u 与 TABLE (SELECT ...) 报 1064"
+ ],
+ "exclusions": [
+  {
+   "feature": "不可见列（INVISIBLE）及 TABLE 对不可见列的隐藏",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/invisible-columns.html",
+   "note": "8.0.22 实测 CREATE TABLE ... INVISIBLE 报 1064（table-union.json seq 59）"
+  },
+  {
+   "feature": "TABLE 与 INTERSECT / EXCEPT 组合",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/set-operations.html",
+   "note": "8.0.22 实测 INTERSECT / EXCEPT 报 1064（table-union.json seq 94/95）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S3/table-union.json",
+   "work/evidence/D2/pqe-explain-routine-locking.json",
+   "work/evidence/D2/core-select-join-table.json"
+  ],
+  "notes": "已实测：最小形式与 ORDER BY / LIMIT / OFFSET / 列序号 / 库名限定、与 SELECT * 的等价性、WHERE/GROUP BY/列选择/别名/负 LIMIT 的 1064、未知排序列 1054、不存在表 1146、临时表与视图、标量上下文 1241/单行单列可用、UNION / 派生表 / CTE / INSERT / CREATE TABLE AS / CREATE VIEW / EXPLAIN / INTO 变量 / INTO OUTFILE（含 FIELDS 选项字节级读回）。手册与实测分歧：TABLE t FOR UPDATE 返回结果集且不报错（seq 23），而手册 15.2.16 的语法未列出锁定子句，语义未验证。未实测：LOCK IN SHARE MODE、单列多行的 1242、DUMPFILE、TABLE 在存储过程/触发器中的使用。 D2 补：TABLE 接受 FOR UPDATE/FOR SHARE/LOCK IN SHARE MODE（手册语法未列），并发验证 TABLE ... FOR UPDATE 真正持有行锁；TABLE 作为派生表/IN 单列/WITH 可用，多表/括号 SELECT/WHERE/GROUP BY 1064。"
+ },
+ "omissions": [
+  "未展开：TABLE 的锁定语义（是否加行锁、是否可在事务中配合）",
+  "未展开：TABLE ... INTO DUMPFILE 与二进制内容",
+  "未展开：TABLE 在存储过程、触发器、预处理语句中的使用",
+  "未展开：TABLE 与分区表、生成列的交互"
+ ],
+ "next": [
+  "用两个连接验证 TABLE t FOR UPDATE / LOCK IN SHARE MODE 是否真正加锁",
+  "补单列多行表的标量上下文 1242 与 INTO 变量多行 1172",
+  "补 TABLE ... INTO DUMPFILE 与生成列/分区表的输出",
+  "补 TABLE 锁定语义在 READ COMMITTED/REPEATABLE READ 下的范围锁行为",
+  "补 TABLE ... INTO DUMPFILE 与二进制内容"
+ ],
+ "notes_for_integrator": "① TABLE t FOR UPDATE 在 8.0.22 可执行且返回结果集（table-union.json seq 23），手册 15.2.16 语法未列锁定子句，需复核是否属于未文档化能力；② 跨条目缺陷线索：CREATE TABLE 带 FOREIGN KEY 且带 SELECT（外键满足时）在 8.0.22 导致 mysqld signal 11（work/evidence/S3/crash5.json seq 5，栈在 SELECT_LEX::cleanup ← Sql_cmd_create_table::execute），而 TABLE / WITH 都可以出现在 CREATE TABLE ... SELECT 语境，请转交 15.1-CREATE-TABLE 复核；③ 手册页面 table.html 已存在，无需补 subpages。",
+ "card": {
+  "form": "TABLE t [ORDER BY col] [LIMIT n [OFFSET m]] [INTO OUTFILE 'f' [FIELDS ...] [LINES ...] | INTO DUMPFILE 'f' | INTO @v [, @v]]",
+  "aliases": "-",
+  "axes": "子句=无|ORDER BY|LIMIT|LIMIT OFFSET|ORDER BY 列序号|INTO OUTFILE|INTO 变量；非法子句=WHERE|GROUP BY|列选择|表别名|LIMIT 负数|ORDER BY 未知列；对象=基表|临时表|视图|库名限定|不存在的表；宿主上下文=UNION|派生表|CTE|IN 子查询|标量子查询|INSERT|CREATE TABLE AS|CREATE VIEW|EXPLAIN",
+  "variants": "把 TABLE t 与 SELECT * FROM t 对照结果；加 ORDER BY、LIMIT、LIMIT ... OFFSET 与列序号排序；把 WHERE、GROUP BY、列选择、表别名分别接到 TABLE 后面看 1064；把 TABLE 放进 UNION、派生表（带列名列表）、CTE、INSERT、CREATE TABLE AS、CREATE VIEW 与 EXPLAIN；用 INTO 变量与 INTO OUTFILE（自定义 FIELDS）并读回字节",
+  "check": "比较与 SELECT * 的行与列名、1064/1054/1146/1241 错误码、UNION 列名来源、INSERT 与 CREATE TABLE AS 后的表内容、INTO 变量的值、OUTFILE 的 HEX 字节",
+  "limits": "自 8.0.19 引入；总是返回全部列且不支持 WHERE；多列表不能直接作 IN 源或标量子查询（1241）；不可见列自 8.0.23 起；TABLE t FOR UPDATE 实测可用但手册未列（语义待验证）"
+ }
+}

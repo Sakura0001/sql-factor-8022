@@ -1,0 +1,883 @@
+{
+ "id": "15.1-CREATE-PROCEDURE",
+ "name": "CREATE PROCEDURE",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.1.17",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-procedure.html",
+   "topic": "存储过程与存储函数语法骨架、形参模式 IN/OUT/INOUT、characteristic 五类、DEFINER 与 SQL SECURITY、主体可为单句或 BEGIN…END、过程可含结果集与事务语句、USE 禁止、参数类型可带 CHARACTER SET/COLLATE、sql_mode 记录、IF NOT EXISTS 自 8.0.29 起"
+  },
+  {
+   "section": "11.2.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/identifier-length.html",
+   "topic": "存储程序名上限 64 字符（该页不在 source/subpages.tsv，需补）"
+  }
+ ],
+ "syntax": "CREATE [DEFINER = user] PROCEDURE [IF NOT EXISTS] sp_name ([proc_parameter[,...]]) [characteristic ...] routine_body；proc_parameter: [IN | OUT | INOUT] param_name type；characteristic: {COMMENT 'string' | LANGUAGE SQL | [NOT] DETERMINISTIC | {CONTAINS SQL | NO SQL | READS SQL DATA | MODIFIES SQL DATA} | SQL SECURITY {DEFINER | INVOKER}}；参数列表括号必须存在（无参写 ()）；8.0.22 没有 IF NOT EXISTS",
+ "optional_items": [
+  {
+   "item": "DEFINER = user",
+   "meaning": "执行时用于权限检查的账户；省略时为创建者",
+   "range": "'user'@'host' / CURRENT_USER / CURRENT_USER()",
+   "version": "8.0.22",
+   "source": "15.1.17"
+  },
+  {
+   "item": "IF NOT EXISTS",
+   "meaning": "同名例程已存在时不报错",
+   "range": "8.0.22 不支持",
+   "version": "8.0.29 引入",
+   "source": "15.1.17"
+  },
+  {
+   "item": "IN | OUT | INOUT",
+   "meaning": "形参模式；省略即 IN；OUT 初值在过程内为 NULL，INOUT 由调用方初始化",
+   "range": "仅 PROCEDURE 可用",
+   "version": "8.0.22",
+   "source": "15.1.17"
+  },
+  {
+   "item": "param_name type",
+   "meaning": "形参名与任意合法数据类型，可带 CHARACTER SET/COLLATE",
+   "range": "名字不区分大小写",
+   "version": "8.0.22",
+   "source": "15.1.17"
+  },
+  {
+   "item": "COMMENT 'string'",
+   "meaning": "例程注释，SHOW CREATE 与 ROUTINES.ROUTINE_COMMENT 可见",
+   "range": "字符串",
+   "version": "8.0.22",
+   "source": "15.1.17"
+  },
+  {
+   "item": "LANGUAGE SQL",
+   "meaning": "例程语言；服务器只支持 SQL，该特性被忽略",
+   "range": "仅 SQL",
+   "version": "8.0.22",
+   "source": "15.1.17"
+  },
+  {
+   "item": "[NOT] DETERMINISTIC",
+   "meaning": "确定性声明；省略时为 NOT DETERMINISTIC；服务器不校验诚实性",
+   "range": "二选一或省略",
+   "version": "8.0.22",
+   "source": "15.1.17"
+  },
+  {
+   "item": "CONTAINS SQL | NO SQL | READS SQL DATA | MODIFIES SQL DATA",
+   "meaning": "数据访问声明，仅作提示，不约束主体；省略时为 CONTAINS SQL",
+   "range": "四选一或省略",
+   "version": "8.0.22",
+   "source": "15.1.17"
+  },
+  {
+   "item": "SQL SECURITY {DEFINER | INVOKER}",
+   "meaning": "执行时的权限上下文；默认 DEFINER",
+   "range": "二选一或省略",
+   "version": "8.0.22",
+   "source": "15.1.17"
+  },
+  {
+   "item": "routine_body",
+   "meaning": "单条语句或 BEGIN…END 复合语句；过程可返回结果集、可含 DDL 与事务语句，不可含 USE",
+   "range": "必填",
+   "version": "8.0.22",
+   "source": "15.1.17"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE PROCEDURE p() <单条语句>（最小形式）",
+   "subject": "过程 p_min",
+   "preconditions": [
+    "需要 CREATE ROUTINE 权限",
+    "记录 @@sql_mode、@@log_bin、@@log_bin_trust_function_creators"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(a INT)",
+    "INSERT INTO t VALUES (1),(2)"
+   ],
+   "action": "CREATE PROCEDURE p_min() SELECT 1",
+   "variations": [
+    {
+     "axis": "主体",
+     "replace": "BEGIN ... END 复合语句",
+     "kind": "单因素"
+    },
+    {
+     "axis": "命名",
+     "replace": "带库名限定 CREATE PROCEDURE d.p_qual() SELECT 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "存在性",
+     "replace": "重名 CREATE PROCEDURE p_min() SELECT 2",
+     "kind": "负例（1304）"
+    }
+   ],
+   "observe": [
+    "information_schema.ROUTINES 的 ROUTINE_TYPE / IS_DETERMINISTIC / SQL_DATA_ACCESS / SECURITY_TYPE / ROUTINE_BODY / ROUTINE_DEFINITION / DEFINER",
+    "SHOW CREATE PROCEDURE 的定义文本与 sql_mode",
+    "CALL 的返回",
+    "重名的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-procedure.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9,
+      58,
+      45
+     ],
+     "proves": "最小过程创建成功，ROUTINES 记录 PROCEDURE / NOT DETERMINISTIC / CONTAINS SQL / DEFINER / SQL，SHOW CREATE PROCEDURE 带 DEFINER 与创建时 sql_mode，CALL 返回结果集；重名报 1304"
+    },
+    {
+     "run": "work/evidence/R2/ddl/create-procedure.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+     ],
+     "proves": "R2 隔离实例最小复测：CREATE PROCEDURE p_min() SELECT 1 显式 expect_errno=0；ROUTINES 元数据、SHOW CREATE PROCEDURE、CALL p_min() 返回 [[1]] 均为显式期望行并匹配；重名 1304、d.p_qual 合格名创建成功。"
+    }
+   ],
+   "unknown": [
+    "本实例 log_bin=0，二进制日志相关的 SUPER 权限要求未触发"
+   ],
+   "branch_id": "15.1-CREATE-PROCEDURE#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CREATE PROCEDURE p_min() SELECT 1 创建成功（expect_errno=0）",
+     "information_schema.ROUTINES 记录 PROCEDURE / NOT DETERMINISTIC / CONTAINS SQL / DEFINER / SQL / ROUTINE_DEFINITION=SELECT 1（期望行匹配）",
+     "SHOW CREATE PROCEDURE 返回带 DEFINER 与创建时 sql_mode 的定义文本（期望行匹配）",
+     "CALL p_min() 返回结果集 [[1]]",
+     "重名 CREATE PROCEDURE p_min() 报 1304",
+     "d.p_qual 合格名称创建成功"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/ddl/create-procedure.json",
+      "seq": 3
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/ddl/create-procedure.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-procedure.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-procedure.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-procedure.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-procedure.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-procedure.json",
+      "seq": 8
+     }
+    ],
+    "basis": "R2 新运行 create-procedure 为自包含最小复测：目标 DDL 第 3 步显式 expect_errno=0；第 4/5/6 步分别以显式 expect_rows 断言 ROUTINES、SHOW CREATE PROCEDURE、CALL 返回；第 7 步断言重名 1304。",
+    "reviewed": "r2-highfreq-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "CREATE PROCEDURE p(IN|OUT|INOUT x T) ... 与 CALL",
+   "subject": "p_in / p_out / p_io / p_defmode 的形参与调用方变量",
+   "preconditions": [
+    "同 B1",
+    "OUT/INOUT 必须传用户变量"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE PROCEDURE p_out(OUT y INT) BEGIN SET @inside_out = y; SET y = 42; END",
+   "variations": [
+    {
+     "axis": "模式",
+     "replace": "IN x INT（过程内修改对调用方不可见）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "INOUT z INT（调用方初始化、过程修改回传）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "省略模式（默认 IN）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "调用",
+     "replace": "CALL p_in()（参数个数不符）",
+     "kind": "负例（1318）"
+    },
+    {
+     "axis": "调用",
+     "replace": "CALL p_out(1)（OUT 传字面量）",
+     "kind": "负例（1414）"
+    }
+   ],
+   "observe": [
+    "information_schema.PARAMETERS 的 PARAMETER_MODE",
+    "OUT 形参在过程内的初值是否为 NULL",
+    "调用后调用方变量的值",
+    "参数个数不符与 OUT 传字面量的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-procedure.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      56,
+      57
+     ],
+     "proves": "IN 传值在过程内可见；OUT 在过程内初值为 NULL 且返回后调用方变量为 42；INOUT 从 1 变为 2；省略模式记为 IN；参数个数不符报 1318，OUT 传字面量报 1414"
+    }
+   ],
+   "unknown": [
+    "未处理的条件（异常）对 OUT/INOUT 的影响未测（属 15.6.7.8）"
+   ],
+   "branch_id": "15.1-CREATE-PROCEDURE#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "IN 传值在过程内可见（@v=5）",
+     "OUT 形参过程内初值 NULL、调用后调用方变量 @o=42",
+     "INOUT 从 1 变 2",
+     "省略参数模式记为 IN（PARAMETERS.PARAMETER_MODE=IN）",
+     "参数个数不符报 1318，OUT 传字面量报 1414"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 21
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 56
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 57
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 56
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 57
+     }
+    ],
+    "basis": "B/create-procedure.json#10/#11 后 #12 读 @v 显式 [[5]]；#13/#14 后 #15 读 @o,@inside_out 显式 [[42,None]]；#16-18 后 #19 读 @i 显式 [[2]]；#21 后 #22 读 p_defmode 模式显式 IN；#56/#57 显式 expect_errno=1318/1414。读回都针对本分支声明/调用的过程与参数。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "CREATE PROCEDURE p(...) [characteristic ...]",
+   "subject": "p_chr / p_nosql / p_mod / p_def 的特征声明",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE PROCEDURE p_chr(x INT) COMMENT 'chr comment' LANGUAGE SQL NOT DETERMINISTIC READS SQL DATA SQL SECURITY INVOKER BEGIN SELECT COUNT(*) INTO @cnt FROM t; END",
+   "variations": [
+    {
+     "axis": "数据访问",
+     "replace": "NO SQL 与 MODIFIES SQL DATA",
+     "kind": "单因素"
+    },
+    {
+     "axis": "安全",
+     "replace": "SQL SECURITY DEFINER（默认）与 DEFINER = CURRENT_USER",
+     "kind": "单因素"
+    },
+    {
+     "axis": "确定性",
+     "replace": "DETERMINISTIC",
+     "kind": "单因素"
+    },
+    {
+     "axis": "注释",
+     "replace": "COMMENT 'chr comment'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ROUTINES 的 IS_DETERMINISTIC / SQL_DATA_ACCESS / SECURITY_TYPE / ROUTINE_COMMENT / ROUTINE_BODY",
+    "CALL 后 @cnt 的值",
+    "声明是否真的约束主体（本轮 NO SQL 过程内仍执行了 SET）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-procedure.json",
+     "seq": [
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "五个特征分别落到 ROUTINES 对应列（NO / READS SQL DATA / INVOKER / chr comment / SQL）；NO SQL 过程仍可执行 SET；DEFINER 记为 root@localhost 且 SECURITY_TYPE 为 DEFINER"
+    }
+   ],
+   "unknown": [
+    "SQL SECURITY INVOKER 与 DEFINER 在不同用户下的权限差异未测（需要额外账户）"
+   ],
+   "branch_id": "15.1-CREATE-PROCEDURE#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "p_chr 的 COMMENT/NOT DETERMINISTIC/READS SQL DATA/SQL SECURITY INVOKER 落到 ROUTINES 对应列，CALL 后 @cnt=2",
+     "p_nosql 记 NO SQL",
+     "p_mod 记 MODIFIES SQL DATA"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 29
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 28
+     },
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 30
+     }
+    ],
+    "basis": "B/create-procedure.json#23 创建 p_chr，#24 读 ROUTINES 显式整行匹配；#25 CALL 后 #26 读 @cnt 显式 [[2]]；#27/#29 创建 p_nosql/p_mod，#28/#30 读 ROUTINES 的 SQL_DATA_ACCESS 显式匹配。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "主体形态：复合语句、DDL、事务语句、结果集、USE",
+   "subject": "p_body / p_ddl / p_commit / p_rs / p_use",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE PROCEDURE p_body(n INT) BEGIN DECLARE i INT DEFAULT 0; DECLARE CONTINUE HANDLER FOR SQLEXCEPTION BEGIN END; WHILE i < n DO INSERT INTO t VALUES (i); SET i = i + 1; END WHILE; SELECT COUNT(*) AS c FROM t; END",
+   "variations": [
+    {
+     "axis": "主体",
+     "replace": "主体含 CREATE TABLE（DDL）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "主体",
+     "replace": "主体含 COMMIT（事务语句）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "主体",
+     "replace": "主体返回结果集（SELECT 无 INTO）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "主体",
+     "replace": "主体含 USE",
+     "kind": "负例（1314）"
+    },
+    {
+     "axis": "主体",
+     "replace": "主体引用不存在的表",
+     "kind": "边界（创建成功，运行时才失败）"
+    }
+   ],
+   "observe": [
+    "创建是否成功（过程主体不做对象存在性校验）",
+    "CALL 的返回与表内行数",
+    "DDL 是否真的建出表",
+    "USE 的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-procedure.json",
+     "seq": [
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ],
+     "proves": "复合语句过程可创建并执行（t 变为 4 行）；主体含 CREATE TABLE 可执行并建出 inner_t；主体含 COMMIT 可创建；过程可返回结果集；主体含 USE 报 1314"
+    }
+   ],
+   "unknown": [
+    "主体引用不存在的表在创建期是否报错未单独记录（存储函数侧已观察）"
+   ],
+   "branch_id": "15.1-CREATE-PROCEDURE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "命名与语法负例",
+   "subject": "p_min 重名、内置函数名、缺括号、名字长度、IF NOT EXISTS",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE PROCEDURE IF NOT EXISTS p_min() SELECT 3",
+   "variations": [
+    {
+     "axis": "版本",
+     "replace": "去掉 IF NOT EXISTS（8.0.22 的合法形态）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "命名",
+     "replace": "与内置函数同名：CREATE PROCEDURE abs() SELECT 1",
+     "kind": "边界"
+    },
+    {
+     "axis": "命名",
+     "replace": "64 字符与 65 字符过程名",
+     "kind": "边界（65 报 1059）"
+    },
+    {
+     "axis": "语法",
+     "replace": "省略参数列表括号：CREATE PROCEDURE p_noparen SELECT 1",
+     "kind": "负例（1064）"
+    },
+    {
+     "axis": "命名空间",
+     "replace": "同名但类型不同：CREATE FUNCTION p_min() RETURNS INT ...",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "IF NOT EXISTS 在 8.0.22 是否报语法错误",
+    "与内置函数同名是否可创建与可调用",
+    "过程与函数是否共用命名空间",
+    "各负例的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-procedure.json",
+     "seq": [
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      53,
+      54,
+      55
+     ],
+     "proves": "IF NOT EXISTS 在 8.0.22 报 1064；与内置函数同名的过程 abs() 可创建且可 CALL；过程与函数不共用命名空间（p_min 的 PROCEDURE 与 FUNCTION 同时存在）；缺括号 1064；65 字符名 1059"
+    }
+   ],
+   "unknown": [
+    "手册称与内置函数同名会报语法错误（除非加空格），8.0.22 实测过程定义与调用均成功；该分歧需主模型复核",
+    "IF NOT EXISTS 在 8.0.29+ 的行为未在本环境验证"
+   ],
+   "branch_id": "15.1-CREATE-PROCEDURE#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 46
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-procedure.json",
+      "seq": 46
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "命名与语法负例；动作：CREATE PROCEDURE IF NOT EXISTS p_min() SELECT 3"
+    ]
+   }
+  },
+  {
+   "form": "形参类型带 CHARACTER SET/COLLATE",
+   "subject": "p_cs 的形参 x",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE PROCEDURE p_cs(x CHAR(10) CHARACTER SET latin1 COLLATE latin1_bin) BEGIN SET @cs = x; END",
+   "variations": [
+    {
+     "axis": "字符集",
+     "replace": "只给 CHARACTER SET 不给 COLLATE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "字符集",
+     "replace": "都不给（取创建时库默认）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "information_schema.PARAMETERS 的 CHARACTER_SET_NAME / COLLATION_NAME",
+    "调用时传入多字节字符串的行为"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-procedure.json",
+     "seq": [
+      43,
+      44
+     ],
+     "proves": "形参的字符集与排序规则落到 PARAMETERS（latin1 / latin1_bin）"
+    },
+    {
+     "run": "work/evidence/B2/routines-events.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8
+     ],
+     "proves": "只给 CHARACTER SET latin1 的形参在 information_schema.PARAMETERS 中为 latin1/latin1_swedish_ci；都不给时继承 utf8mb4/utf8mb4_0900_ai_ci"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-CREATE-PROCEDURE#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "CREATE PROCEDURE p() <主体>（创建时不解析主体引用的表）",
+   "subject": "过程 p_badref",
+   "preconditions": [
+    "存在默认库 d",
+    "表 d.no_such_table 不存在"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE p_badref() SELECT * FROM no_such_table",
+   "variations": [
+    {
+     "axis": "主体",
+     "replace": "主体改写为已存在表",
+     "kind": "正常对照"
+    },
+    {
+     "axis": "调用",
+     "replace": "CALL p_badref()",
+     "kind": "运行时错误（1146）"
+    }
+   ],
+   "observe": [
+    "CREATE PROCEDURE 的 errno",
+    "SHOW CREATE PROCEDURE 是否保留主体",
+    "CALL 时的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/routines-events.json",
+     "seq": [
+      9,
+      10,
+      11
+     ],
+     "proves": "CREATE PROCEDURE p_badref() SELECT * FROM no_such_table 创建成功（errno 0），SHOW CREATE PROCEDURE 显示主体定义；调用时才报 1146 Table d.no_such_table does not exist"
+    }
+   ],
+   "unknown": [
+    "主体中语法/权限错误与运行时错误的边界未系统分类"
+   ],
+   "branch_id": "15.1-CREATE-PROCEDURE#B7",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "形参模式",
+   "normal": [
+    "省略",
+    "IN",
+    "OUT",
+    "INOUT"
+   ],
+   "boundary": [
+    "OUT 在过程内初值为 NULL"
+   ],
+   "abnormal": [
+    "OUT/INOUT 传字面量（1414）",
+    "参数个数不符（1318）"
+   ],
+   "note": "仅 PROCEDURE 可用"
+  },
+  {
+   "axis": "特征",
+   "normal": [
+    "COMMENT",
+    "LANGUAGE SQL",
+    "DETERMINISTIC",
+    "NO SQL",
+    "READS SQL DATA",
+    "MODIFIES SQL DATA",
+    "SQL SECURITY DEFINER/INVOKER"
+   ],
+   "boundary": [
+    "全部省略取默认值"
+   ],
+   "abnormal": [
+    "声明与主体不符（服务器不校验）"
+   ],
+   "note": "落在 ROUTINES 各列"
+  },
+  {
+   "axis": "主体",
+   "normal": [
+    "单条语句",
+    "BEGIN…END",
+    "含 DDL",
+    "含事务语句",
+    "返回结果集"
+   ],
+   "boundary": [
+    "引用不存在的对象"
+   ],
+   "abnormal": [
+    "含 USE（1314）",
+    "含 ALTER EVENT（运行时失败）"
+   ],
+   "note": "过程可返回结果集，函数不可"
+  },
+  {
+   "axis": "命名",
+   "normal": [
+    "新名",
+    "库名限定"
+   ],
+   "boundary": [
+    "64 字符",
+    "与内置函数同名"
+   ],
+   "abnormal": [
+    "重名（1304）",
+    "65 字符（1059）",
+    "缺参数列表括号（1064）"
+   ],
+   "note": "过程与函数命名空间分离"
+  },
+  {
+   "axis": "存在性",
+   "normal": [
+    "新建"
+   ],
+   "boundary": [
+    "重名"
+   ],
+   "abnormal": [
+    "IF NOT EXISTS（8.0.22 不支持，1064）"
+   ],
+   "note": "IF NOT EXISTS 自 8.0.29 起"
+  },
+  {
+   "axis": "会话与模式",
+   "normal": [
+    "创建时 sql_mode 被记录并固定执行"
+   ],
+   "boundary": [
+    "严格模式与非严格模式下的参数赋值"
+   ],
+   "abnormal": [
+    "创建后修改库默认字符集需重建例程"
+   ],
+   "note": "sql_mode 记录在 SHOW CREATE PROCEDURE"
+  }
+ ],
+ "combinable": [
+  "可与 CALL、ALTER PROCEDURE、DROP PROCEDURE 组合",
+  "可与存储函数、触发器、事件在主体中互相调用",
+  "可与 information_schema.ROUTINES / PARAMETERS、SHOW CREATE PROCEDURE 对照"
+ ],
+ "exclusive": [
+  "IN/OUT/INOUT 仅对 PROCEDURE 有效",
+  "主体内不允许 USE",
+  "8.0.22 不支持 IF NOT EXISTS",
+  "过程可返回结果集而存储函数不可"
+ ],
+ "version_limits": [
+  "IF NOT EXISTS 自 8.0.29 起支持，8.0.22 报 1064",
+  "例程按创建时的 sql_mode 执行",
+  "例程名上限 64 字符",
+  "二进制日志开启时 CREATE FUNCTION 可能需要 SUPER 权限（本实例 log_bin=0 未触发）",
+  "创建例程后自动授予 ALTER ROUTINE 与 EXECUTE（automatic_sp_privileges=1 时）"
+ ],
+ "exclusions": [
+  {
+   "feature": "CREATE PROCEDURE ... IF NOT EXISTS",
+   "introduced": "8.0.29",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/create-procedure.html",
+   "note": "手册写明自 8.0.29 起支持；实测 8.0.22 报 1064（run work/evidence/B/create-procedure.json，label if-not-exists-8.0.29）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/B/create-procedure.json",
+   "work/evidence/B2/routines-events.json"
+  ],
+  "notes": "覆盖最小形式、三种形参模式、五类特征、主体形态、命名与语法负例、形参字符集；实测发现过程与函数命名空间分离、与内置函数同名可创建（与手册措辞不一致） B2 新增：只给 CHARACTER SET 的形参定义与创建期不校验主体表引用（调用时报 1146）。"
+ },
+ "omissions": [
+  "SQL SECURITY 在多用户下的权限差异未测",
+  "未处理条件对 OUT/INOUT 的影响未测",
+  "ALTER/DROP PROCEDURE 对照未测",
+  "过程主体引用的表在创建期不校验已由 B2 验证；主体语法/权限校验边界未测"
+ ],
+ "next": [
+  "补 SQL SECURITY INVOKER/DEFINER 的多用户权限差异",
+  "补异常处理对 OUT/INOUT 的影响",
+  "补主体语法/权限错误在创建期的校验边界"
+ ],
+ "notes_for_integrator": "手册与实测分歧：15.1.17 称例程名与内置函数同名会报语法错误（除非加空格），8.0.22 实测 CREATE PROCEDURE abs() 与 CALL abs() 均成功；另 11.2.1 identifier-length.html 不在 source/subpages.tsv，需要补 B2 补充：只给 CHARACTER SET 的形参取该字符集默认排序规则；主体引用不存在的表在创建期不报错、调用时报 1146。",
+ "card": {
+  "form": "CREATE [DEFINER=user] PROCEDURE p([IN|OUT|INOUT] name type,...) [COMMENT 's'] [LANGUAGE SQL] [[NOT] DETERMINISTIC] [{CONTAINS SQL|NO SQL|READS SQL DATA|MODIFIES SQL DATA}] [SQL SECURITY {DEFINER|INVOKER}] 主体",
+  "aliases": "-",
+  "axes": "参数=无|IN|OUT|INOUT；主体=单句|BEGIN…END|含 DDL|含事务语句|返回结果集|含 USE；访问声明=NO SQL|READS SQL DATA|MODIFIES SQL DATA|CONTAINS SQL；身份=DEFINER|INVOKER；确定性=DETERMINISTIC|NOT DETERMINISTIC；命名=新名|重名|内置函数名|64 字符|65 字符；形参字符集=省略|仅 CHARACTER SET|带 COLLATE；主体校验=引用存在的表|引用不存在的表",
+  "variants": "无参调用与传 NULL 对照；固定参数类型，对比 OUT 和 INOUT 在调用前后的变量值；同一主体分别声明 NO SQL 与 MODIFIES SQL DATA 对照 ROUTINES 列；把主体换成含 USE 或含 DDL 对照创建期与运行期报错；形参只给 CHARACTER SET 与都不给对照 PARAMETERS；主体引用不存在的表时对照 CREATE 成功与 CALL 报 1146",
+  "check": "核对 information_schema.ROUTINES 与 PARAMETERS、SHOW CREATE PROCEDURE、CALL 的返回集与输出变量、创建期与运行期错误码、失败后是否残留例程；新增核对 PARAMETERS.CHARACTER_SET_NAME/COLLATION_NAME、主体缺表时创建期与调用期错误码",
+  "limits": "8.0.22 不支持 IF NOT EXISTS（8.0.29 引入）；参数列表括号必需；主体内禁止 USE；OUT/INOUT 必须传变量；例程按创建时 sql_mode 执行；实测过程与函数命名空间分离；8.0.22 创建期不解析过程主体引用的表，调用时才报 1146；形参只给 CHARACTER SET 取该字符集默认排序规则"
+ }
+}

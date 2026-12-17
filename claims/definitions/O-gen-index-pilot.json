@@ -1,0 +1,174 @@
+{
+  "package": "O-gen-index-pilot",
+  "claims": [
+    {
+      "claim_id": "clm.O-gen-index-pilot.four-cells",
+      "statement": "g BINARY(4) GENERATED ALWAYS AS (b) 在 VIRTUAL/STORED × 建表内 KEY i(g)/建表后 ALTER ADD INDEX 四格中均可建立普通单列二级索引（建表与建索引步骤 errno=0，STATISTICS 记录 i(g) 且 NON_UNIQUE=1）；写入 'A' 后改为 'B'，HEX(g) 由 41000000 变为 42000000；新谓词 g = X'42000000' 命中 1 行、旧谓词 g = X'41000000' 命中 0 行。",
+      "conditions": {
+        "table": "空表 InnoDB DYNAMIC",
+        "b": "VARBINARY(4)",
+        "g": "BINARY(4) GENERATED ALWAYS AS (b)",
+        "index": "普通完整单列二级索引 i(g)",
+        "storage": "VIRTUAL / STORED",
+        "index_path": "建表内 KEY i(g) / 建表后 ALTER TABLE t ADD INDEX i(g)",
+        "sql_mode": "实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "预期由生成列语义与索引定义独立推出：g 为 b 右补 0x00 至 4 字节的值，更新后新谓词命中 1 行、旧谓词命中 0 行；STATISTICS 中 i(g) 为非唯一索引（计划 step.basis 记为手册 create-table-generated-columns / create-index）。",
+      "evidence": [
+        {
+          "select": {
+            "factors": {
+              "fac.O-gen-index-pilot.index-path": "lvl.O-gen-index-pilot.index-path.create"
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "GENERATED ALWAYS AS (b)",
+              "actual_errno": 0
+            },
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "KEY i(g)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t(b) VALUES ('A')",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(b), HEX(g) FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s04",
+              "expect_phase": "write",
+              "sql_contains": "UPDATE t SET b = 'B'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s05",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(g) FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s06",
+              "expect_phase": "read",
+              "sql_contains": "SELECT COUNT(*) FROM t WHERE g = X'42000000'",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s07",
+              "expect_phase": "read",
+              "sql_contains": "SELECT COUNT(*) FROM t WHERE g = X'41000000'",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s08",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT INDEX_NAME, COLUMN_NAME, NON_UNIQUE FROM information_schema.STATISTICS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "建表内 KEY i(g) 的两格（VIRTUAL/STORED）：s01 建表含 KEY i(g)、s02 写入 'A'、s03 回读 HEX(b)/HEX(g)=41/41000000、s04 UPDATE、s05 回读 HEX(g)=42000000、s06/s07 新旧谓词命中 1/0 行、s08 STATISTICS 记录 i/g/NON_UNIQUE=1。"
+        },
+        {
+          "select": {
+            "factors": {
+              "fac.O-gen-index-pilot.index-path": "lvl.O-gen-index-pilot.index-path.alter"
+            }
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "GENERATED ALWAYS AS (b)",
+              "actual_errno": 0
+            },
+            {
+              "step": "s02",
+              "expect_phase": "define",
+              "sql_contains": "ALTER TABLE t ADD INDEX i(g)",
+              "actual_errno": 0
+            },
+            {
+              "step": "s03",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t(b) VALUES ('A')",
+              "actual_errno": 0
+            },
+            {
+              "step": "s04",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(b), HEX(g) FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s05",
+              "expect_phase": "write",
+              "sql_contains": "UPDATE t SET b = 'B'",
+              "actual_errno": 0
+            },
+            {
+              "step": "s06",
+              "expect_phase": "read",
+              "sql_contains": "SELECT HEX(g) FROM t",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s07",
+              "expect_phase": "read",
+              "sql_contains": "SELECT COUNT(*) FROM t WHERE g = X'42000000'",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s08",
+              "expect_phase": "read",
+              "sql_contains": "SELECT COUNT(*) FROM t WHERE g = X'41000000'",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s09",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT INDEX_NAME, COLUMN_NAME, NON_UNIQUE FROM information_schema.STATISTICS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "建表后 ALTER ADD INDEX 的两格（VIRTUAL/STORED）：s01 建表、s02 ALTER ADD INDEX i(g)、s03 写入、s04 回读、s05 UPDATE、s06 回读 HEX(g)=42000000、s07/s08 新旧谓词命中 1/0 行、s09 STATISTICS 记录 i/g/NON_UNIQUE=1。"
+        }
+      ],
+      "notes": [
+        "不含已有数据、唯一性与优化器是否选用索引"
+      ]
+    }
+  ]
+}

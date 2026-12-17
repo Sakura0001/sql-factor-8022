@@ -1,0 +1,421 @@
+{
+ "id": "15.6-WHILE",
+ "name": "WHILE",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.6.5.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/while.html",
+   "topic": "[begin_label:] WHILE search_condition DO statement_list END WHILE [end_label] 语法；条件为真时重复执行循环体；循环体由一条或多条以分号结束的语句组成；可带标签"
+  },
+  {
+   "section": "15.6.5.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/repeat.html",
+   "topic": "REPEAT 至少执行一次，与 WHILE 先判断条件的差异"
+  },
+  {
+   "section": "15.6.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/statement-labels.html",
+   "topic": "WHILE 的标签规则与 end_label 约束"
+  }
+ ],
+ "syntax": "[begin_label:] WHILE search_condition DO statement_list END WHILE [end_label]。先求值 search_condition，为真才执行循环体，执行完回到条件重新求值；条件一开始就为假时循环体一次都不执行；循环体由一条或多条以分号结尾的语句组成（不能为空）；必须写 DO；可带标签，可用 LEAVE 提前离开、ITERATE 回到条件判断处。",
+ "optional_items": [
+  {
+   "item": "search_condition",
+   "meaning": "进入条件",
+   "range": "在循环体之前求值；为 NULL 视为不成立；可以是变量、比较表达式、子查询",
+   "version": "8.0.22",
+   "source": "15.6.5.8"
+  },
+  {
+   "item": "DO",
+   "meaning": "必需关键字",
+   "range": "省略报 1064",
+   "version": "8.0.22",
+   "source": "15.6.5.8"
+  },
+  {
+   "item": "begin_label / end_label",
+   "meaning": "循环标签",
+   "range": "begin_label 后必须跟冒号；end_label 不一致报 1310",
+   "version": "8.0.22",
+   "source": "15.6.2"
+  },
+  {
+   "item": "statement_list",
+   "meaning": "循环体",
+   "range": "至少一条语句；空循环体（DO END WHILE 或 DO ; END WHILE）报 1064",
+   "version": "8.0.22",
+   "source": "15.6.5.8"
+  }
+ ],
+ "branches": [
+  {
+   "form": "WHILE i < n DO SET i = i + 1; END WHILE",
+   "subject": "带计数器的 WHILE 循环",
+   "preconditions": [
+    "宿主是存储过程",
+    "用计数器验证执行次数"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE pw1(n INT) BEGIN DECLARE i INT DEFAULT 0; WHILE i < n DO SET i = i + 1; END WHILE; SET @i1 = i; END",
+   "variations": [
+    {
+     "axis": "条件",
+     "replace": "n=0（条件一开始为假）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "n=-1（条件一开始为假）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "条件是变量 v（初值 NULL）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "条件是子查询 (SELECT COUNT(*) FROM t)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "同样条件的 REPEAT 版本",
+     "kind": "单因素"
+    },
+    {
+     "axis": "终止",
+     "replace": "条件为 NULL 且用 LEAVE 保护",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "n=3 时循环体执行 3 次；n=0 与 n=-1 时一次都不执行（i 保持 0）",
+    "条件为 NULL 时一次都不执行（与 REPEAT 至少执行一次相反）",
+    "子查询条件可用（3 行表 → 循环 3 次）",
+    "条件为 NULL 时即使循环体里有 LEAVE 保护也不会进入循环体"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/while.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      16,
+      17,
+      18,
+      33,
+      34,
+      35,
+      36,
+      37,
+      51
+     ],
+     "proves": "n=3/0/-1 分别得到 3/0/0；NULL 条件循环体零次执行（@c2=0）；带 LEAVE 保护的 NULL 条件同样零次进入（@i4=0）；子查询条件循环 3 次；SHOW CREATE PROCEDURE 保留定义"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-WHILE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "wl: WHILE i < 10 DO SET i = i + 1; IF i = 3 THEN LEAVE wl; END IF; END WHILE wl",
+   "subject": "标签、LEAVE 与 ITERATE",
+   "preconditions": [
+    "循环带标签"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE pw5() BEGIN DECLARE i INT DEFAULT 0; wl: WHILE i < 10 DO SET i = i + 1; IF i = 3 THEN LEAVE wl; END IF; END WHILE wl; SET @i5 = i; END",
+   "variations": [
+    {
+     "axis": "终止",
+     "replace": "用 ITERATE wl 跳过偶数轮",
+     "kind": "单因素"
+    },
+    {
+     "axis": "标签",
+     "replace": "只带 begin_label / 带配对标签",
+     "kind": "单因素"
+    },
+    {
+     "axis": "标签",
+     "replace": "end_label 与 begin_label 不一致",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "结构",
+     "replace": "双层 WHILE 嵌套",
+     "kind": "单因素"
+    },
+    {
+     "axis": "终止",
+     "replace": "条件恒真且没有 LEAVE（无终止条件）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "LEAVE 在 i=3 时离开循环，循环后语句继续执行",
+    "ITERATE 跳过偶数轮，只统计奇数（n=3）",
+    "带配对标签与只带 begin_label 都可执行",
+    "end_label 不一致报 1310；双层嵌套得到 i=3、j=2、total=6",
+    "条件恒真且无 LEAVE 的 WHILE 可以创建（调用会死循环，本轮未调用）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/while.json",
+     "seq": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      38,
+      39,
+      40,
+      49,
+      50
+     ],
+     "proves": "LEAVE 在 i=3 离开；ITERATE 得到 i=5/n=3；带配对标签得到 i=2；end_label 不一致 1310；双层嵌套 i=3/j=2/total=6；条件恒真的 WHILE 可创建且 ROUTINES 中存在"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-WHILE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "WHILE <语法错误> / 在函数、触发器、事件体内",
+   "subject": "语法边界与宿主",
+   "preconditions": [
+    "宿主分别是过程、函数、触发器、事件"
+   ],
+   "setup": [
+    "CREATE TABLE twh(id INT PRIMARY KEY, a INT) ENGINE=InnoDB"
+   ],
+   "action": "CREATE PROCEDURE pw9() BEGIN WHILE 1 SET @x=1; END WHILE; END",
+   "variations": [
+    {
+     "axis": "语法",
+     "replace": "空循环体 DO END WHILE / DO ; END WHILE",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "缺 END WHILE",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "宿主",
+     "replace": "CREATE FUNCTION ... WHILE ... RETURN i; END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "CREATE TRIGGER ... WHILE ... SET NEW.a = i; END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "CREATE EVENT ... DO BEGIN ... WHILE ... END WHILE; END",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "缺 DO、空循环体（两种写法）、缺 END WHILE 都报 1064",
+    "函数体内 WHILE 计数后 RETURN 返回 4",
+    "触发器体内 WHILE 三轮后写 NEW.a=3",
+    "事件体的 WHILE 定义保存在 information_schema.EVENTS"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/while.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48
+     ],
+     "proves": "缺 DO、空循环体两种写法、缺 END WHILE 均 1064；函数内 WHILE 返回 4；触发器内 WHILE 后 NEW.a=3；事件定义保存"
+    }
+   ],
+   "unknown": [
+    "未测：事件被调度执行时 WHILE 的行为"
+   ],
+   "branch_id": "15.6-WHILE#B3",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "条件",
+   "normal": [
+    "比较表达式",
+    "变量",
+    "子查询"
+   ],
+   "boundary": [
+    "条件一开始就为假",
+    "条件为 NULL"
+   ],
+   "abnormal": [
+    "条件恒真且无 LEAVE（死循环）"
+   ],
+   "note": "条件在循环体之前求值"
+  },
+  {
+   "axis": "执行次数",
+   "normal": [
+    "多次",
+    "一次"
+   ],
+   "boundary": [
+    "零次"
+   ],
+   "abnormal": [
+    "永不退出"
+   ],
+   "note": "与 REPEAT 至少一次相反"
+  },
+  {
+   "axis": "终止",
+   "normal": [
+    "条件变假",
+    "LEAVE 标签",
+    "函数内 RETURN"
+   ],
+   "boundary": [
+    "ITERATE 跳到条件判断"
+   ],
+   "abnormal": [
+    "没有终止条件"
+   ],
+   "note": "ITERATE 回到条件求值处"
+  },
+  {
+   "axis": "语法",
+   "normal": [
+    "DO ... END WHILE"
+   ],
+   "boundary": [
+    "带配对标签"
+   ],
+   "abnormal": [
+    "缺 DO 1064",
+    "空循环体 1064",
+    "缺 END WHILE 1064",
+    "end_label 不一致 1310"
+   ],
+   "note": "DO 是必需关键字"
+  },
+  {
+   "axis": "宿主",
+   "normal": [
+    "存储过程",
+    "存储函数",
+    "触发器",
+    "事件"
+   ],
+   "boundary": [
+    "事件仅保存定义"
+   ],
+   "abnormal": [
+    "程序之外 1064"
+   ],
+   "note": "定义文本可核对"
+  },
+  {
+   "axis": "嵌套",
+   "normal": [
+    "单层",
+    "双层"
+   ],
+   "boundary": [
+    "WHILE 内嵌 LOOP"
+   ],
+   "abnormal": [
+    "嵌套同名标签 1309"
+   ],
+   "note": "内层可引用外层标签"
+  }
+ ],
+ "combinable": [
+  "与 REPEAT/LOOP 对照进入次数",
+  "与 LEAVE / ITERATE 组合",
+  "与 IF/CASE 组合决定终止与跳过",
+  "与 DECLARE 局部变量、子查询条件组合",
+  "与函数 RETURN、触发器 NEW 赋值组合",
+  "与 SIGNAL/DECLARE HANDLER 组合：循环体内 SIGNAL 可被处理器捕获或传播（见 15.6-SIGNAL/15.6-DECLARE-HANDLER 条目）"
+ ],
+ "exclusive": [
+  "WHILE 先判断条件，条件为假时循环体零次执行（REPEAT 至少一次）",
+  "DO 是必需关键字，循环体不能为空",
+  "条件为 NULL 时视为不成立，循环体不执行",
+  "没有终止条件的 WHILE 会死循环，创建时不报错"
+ ],
+ "version_limits": [
+  "8.0.22 中缺 DO、空循环体（两种写法）、缺 END WHILE 都在创建时报 1064",
+  "8.0.22 中条件为 NULL 的 WHILE 循环体一次都不执行；同样条件的 REPEAT（UNTIL NOT NULL）永不退出",
+  "8.0.22 中条件恒真的 WHILE 可以创建成功，调用时才表现为死循环"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S2/while.json",
+   "work/evidence/F2/signal.json"
+  ],
+  "notes": "已实测：计数循环（n=3/0/-1）、零次执行、NULL 条件、子查询条件、LEAVE、ITERATE、标签与 end_label 1310、双层嵌套、缺 DO/空循环体/缺 END WHILE 的 1064、函数/触发器/事件宿主、无终止条件可创建。while.json seq 14 是对照用的 REPEAT（UNTIL NOT NULL 永不成立）导致的死循环，被 probe 客户端 30 秒读超时打断（2013），不是服务端错误码；该步仅用于说明 REPEAT 与 WHILE 的差异，不作为 WHILE 的结论。"
+ },
+ "omissions": [
+  "未展开：事件被调度执行时的 WHILE",
+  "未展开：WHILE 条件中子查询返回多行",
+  "未展开：WHILE 与游标 + NOT FOUND 处理器的组合"
+ ],
+ "next": [
+  "补测 WHILE 条件中子查询返回多行的错误码",
+  "与游标条目合并验证 WHILE + FETCH 的写法"
+ ],
+ "notes_for_integrator": "while.json seq 14 的 2013 是客户端读超时（对照用 REPEAT 死循环），引用时不要当作服务端行为。",
+ "card": {
+  "form": "WHILE 条件 DO 语句 END WHILE",
+  "aliases": "-",
+  "axes": "进入=零次|一次|多次；条件=真|假|NULL|子查询|恒真；终止=条件变假|LEAVE|ITERATE|无终止条件；语法=DO 齐全|缺 DO|空循环体|缺 END WHILE|end_label 不一致；宿主=过程|函数|触发器|事件",
+  "variants": "改变进入，对比零次、一次与多次；改变条件，对比真、假、NULL 与子查询；改变终止，对比条件变假、LEAVE 与 ITERATE；改变语法，对比缺 DO、空循环体与缺 END WHILE",
+  "check": "记录循环次数与进入次数、计数器取值、与 REPEAT 的差异、错误码 1064/1310、定义文本",
+  "limits": "存储程序内使用；DO 必需且循环体不能为空；条件为假时零次执行；无终止条件会死循环"
+ }
+}

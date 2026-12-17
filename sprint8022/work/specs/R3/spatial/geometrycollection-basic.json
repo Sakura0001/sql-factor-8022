@@ -1,0 +1,18 @@
+{
+  "label": "R3 GEOMETRYCOLLECTION 基础形态：列元数据、混合成员写入与属性读回、成员访问、类型与良构负例",
+  "session": ["CREATE DATABASE d", "USE d"],
+  "steps": [
+    {"label": "create_table", "sql": "CREATE TABLE gc_basic(id INT AUTO_INCREMENT PRIMARY KEY, g GEOMETRYCOLLECTION) ENGINE=InnoDB", "expect_errno": 0},
+    {"label": "insert_mixed", "sql": "INSERT INTO gc_basic(g) VALUES (ST_GeomFromText('GEOMETRYCOLLECTION(POINT(10 10),POINT(30 30),LINESTRING(15 15,20 20))'))", "expect_errno": 0},
+    {"label": "insert_single_point", "sql": "INSERT INTO gc_basic(g) VALUES (ST_GeomFromText('GEOMETRYCOLLECTION(POINT(1 1))'))", "expect_errno": 0},
+    {"label": "metadata", "sql": "SELECT DATA_TYPE, COLUMN_TYPE, IS_NULLABLE, SRS_ID FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='gc_basic' AND COLUMN_NAME='g'", "expect_rows": [["geomcollection", "geomcollection", "YES", null]]},
+    {"label": "read_attrs", "sql": "SELECT id, ST_AsText(g), LENGTH(g), ST_SRID(g), ST_GeometryType(g), ST_Dimension(g), ST_NumGeometries(g), ST_IsEmpty(g), ST_IsSimple(g), ST_IsValid(g) FROM gc_basic ORDER BY id", "expect_rows": [[1, "GEOMETRYCOLLECTION(POINT(10 10),POINT(30 30),LINESTRING(15 15,20 20))", 96, 0, "GEOMCOLLECTION", 1, 3, 0, 1, 1], [2, "GEOMETRYCOLLECTION(POINT(1 1))", 34, 0, "GEOMCOLLECTION", 0, 1, 0, 1, 1]]},
+    {"label": "geometryn", "sql": "SELECT ST_AsText(ST_GeometryN(g,1)), ST_AsText(ST_GeometryN(g,2)), ST_AsText(ST_GeometryN(g,3)), ST_AsText(ST_GeometryN(g,4)) FROM gc_basic WHERE id=1", "expect_rows": [["POINT(10 10)", "POINT(30 30)", "LINESTRING(15 15,20 20)", null]]},
+    {"label": "reject_point", "sql": "INSERT INTO gc_basic(g) VALUES (ST_GeomFromText('POINT(1 1)'))", "expect_errno": 1416},
+    {"label": "reject_linestring", "sql": "INSERT INTO gc_basic(g) VALUES (ST_GeomFromText('LINESTRING(0 0,1 1)'))", "expect_errno": 1416},
+    {"label": "reject_empty_member", "sql": "SELECT ST_AsText(ST_GeomFromText('GEOMETRYCOLLECTION(POINT EMPTY)'))", "expect_errno": 3037},
+    {"label": "reject_3d", "sql": "SELECT ST_AsText(ST_GeomFromText('GEOMETRYCOLLECTION(POINT(1 2 3))'))", "expect_errno": 3037},
+    {"label": "alias_ok", "sql": "SELECT ST_AsText(ST_GeomCollFromText('GEOMETRYCOLLECTION(POINT(1 1))'))", "expect_rows": [["GEOMETRYCOLLECTION(POINT(1 1))"]]},
+    {"label": "alias_missing", "sql": "SELECT ST_AsText(GeomCollFromText('GEOMETRYCOLLECTION(POINT(1 1))'))", "expect_errno": 1305}
+  ]
+}

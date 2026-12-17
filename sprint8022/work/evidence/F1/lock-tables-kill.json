@@ -1,0 +1,487 @@
+{
+ "label": "F1 LOCK TABLES 会话终止与持锁会话自身操作：KILL 后表锁释放、READ 锁下 TRUNCATE 被拒、WRITE 锁下 TRUNCATE 允许（隔离实例内执行破坏性 TRUNCATE，仅作用于测试表 d.t）",
+ "run_id": "probe-20261215T101915Z-82b56e",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ],
+   "c2": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-bmrxc1of/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.72
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE t(a INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.61
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "session",
+   "sql": "INSERT INTO t VALUES (1),(2)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.33
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE cid(id INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.6
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "session",
+   "sql": "SET SESSION lock_wait_timeout=2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 7,
+   "conn": "c2",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 8,
+   "conn": "c2",
+   "label": "c2 记录连接 id",
+   "sql": "INSERT INTO cid VALUES (CONNECTION_ID())",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.6
+  },
+  {
+   "seq": 9,
+   "conn": "c2",
+   "label": "c2 锁表 WRITE",
+   "sql": "LOCK TABLES t WRITE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "c1 读被阻塞",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": 1205,
+   "expect_rows": null,
+   "errno": 1205,
+   "message": "Lock wait timeout exceeded; try restarting transaction",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1205,
+     "Lock wait timeout exceeded; try restarting transaction"
+    ]
+   ],
+   "duration_ms": 2006.76,
+   "errno_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "c1 读 c2 连接 id",
+   "sql": "SELECT id INTO @cid FROM cid",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.0
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "c1 KILL c2",
+   "sql": "KILL @cid",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "c1 读成功(表锁随会话终止释放)",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     2
+    ]
+   ],
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.99,
+   "rows_ok": true
+  },
+  {
+   "seq": 14,
+   "conn": "c2",
+   "label": "c2 已被杀",
+   "sql": "SELECT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 2006,
+   "message": "MySQL server has gone away (BrokenPipeError(32, 'Broken pipe'))",
+   "rows": null,
+   "columns": null,
+   "warnings": null,
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "c1 锁表 READ",
+   "sql": "LOCK TABLES t READ",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "READ 锁下 TRUNCATE",
+   "sql": "TRUNCATE TABLE t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1099,
+   "message": "Table 't' was locked with a READ lock and can't be updated",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1099,
+     "Table 't' was locked with a READ lock and can't be updated"
+    ]
+   ],
+   "duration_ms": 0.49
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "READ 锁下 DROP",
+   "sql": "DROP TABLE t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1099,
+   "message": "Table 't' was locked with a READ lock and can't be updated",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1099,
+     "Table 't' was locked with a READ lock and can't be updated"
+    ]
+   ],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "c1 解锁",
+   "sql": "UNLOCK TABLES",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "c1 锁表 WRITE",
+   "sql": "LOCK TABLES t WRITE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "WRITE 锁下 TRUNCATE",
+   "sql": "TRUNCATE TABLE t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 6.4
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "WRITE 锁下行数",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "c1 解锁",
+   "sql": "UNLOCK TABLES",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "解锁后行数",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "持锁会话自身读其他会话?",
+   "sql": "LOCK TABLES t WRITE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "持 WRITE 锁读本表",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "解锁",
+   "sql": "UNLOCK TABLES",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "最终行数",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.17
+  }
+ ]
+}

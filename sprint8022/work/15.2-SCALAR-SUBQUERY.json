@@ -1,0 +1,801 @@
+{
+ "id": "15.2-SCALAR-SUBQUERY",
+ "name": "SCALAR SUBQUERY",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.2.15.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/scalar-subqueries.html",
+   "topic": "标量子查询作为操作数的特性、数据类型与可空性、不能使用子查询的上下文、TABLE 作为标量子查询"
+  },
+  {
+   "section": "15.2.15.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/subquery-errors.html",
+   "topic": "1241（列数）与 1242（行数）错误"
+  },
+  {
+   "section": "15.2.15.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/comparisons-using-subqueries.html",
+   "topic": "与标量比较时子查询必须返回标量"
+  }
+ ],
+ "syntax": "标量子查询是返回单个值的子查询，写法为 (subquery)，可出现在任何允许单个列值或字面量的位置（select 列表、WHERE/HAVING 条件、ORDER BY、GROUP BY、函数参数、算术表达式、行构造元素、赋值表达式等）；它具有数据类型、长度与可空性，但可空性不继承自源列；结果为空集时返回 NULL。",
+ "optional_items": [
+  {
+   "item": "位置",
+   "meaning": "标量子查询可出现的位置",
+   "range": "select 列表 / WHERE / HAVING / ORDER BY / GROUP BY / 函数参数 / 表达式 / 行构造 / 赋值",
+   "version": "8.0.22",
+   "source": "15.2.15.1"
+  },
+  {
+   "item": "内层来源",
+   "meaning": "子查询内部来源",
+   "range": "SELECT / TABLE（自 8.0.19）",
+   "version": "8.0.22",
+   "source": "15.2.15.1"
+  },
+  {
+   "item": "内层子句",
+   "meaning": "可用来把结果压到一行",
+   "range": "ORDER BY ... LIMIT 1、聚合函数、GROUP BY、DISTINCT",
+   "version": "8.0.22",
+   "source": "15.2.15"
+  },
+  {
+   "item": "结果类型",
+   "meaning": "由内层 select 列表决定",
+   "range": "类型与长度取自源列；可空性恒为可空",
+   "version": "8.0.22",
+   "source": "15.2.15.1"
+  },
+  {
+   "item": "不能使用的上下文",
+   "meaning": "只接受字面量的位置",
+   "range": "LIMIT 的参数、LOAD DATA 的文件名",
+   "version": "8.0.22",
+   "source": "15.2.15.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "(SELECT col FROM t WHERE cond) 作为操作数",
+   "subject": "标量子查询返回的单值",
+   "preconditions": [
+    "子查询最多返回一行一列"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+    "CREATE TABLE tn(x INT)",
+    "INSERT INTO tn VALUES (NULL)",
+    "CREATE TABLE tc(c CHAR(5) NOT NULL)",
+    "INSERT INTO tc VALUES ('abcde')",
+    "CREATE TABLE te(x INT)"
+   ],
+   "action": "SELECT (SELECT s FROM t1 WHERE id=1)",
+   "variations": [
+    {
+     "axis": "行数",
+     "replace": "SELECT (SELECT v FROM t1 WHERE id=999) IS NULL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "值",
+     "replace": "SELECT (SELECT x FROM tn) IS NULL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "可空性",
+     "replace": "SELECT (SELECT c FROM tc WHERE c='zzzzz') IS NULL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "SELECT UPPER((SELECT s FROM t1 WHERE id=1))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "SELECT id, (SELECT MAX(w) FROM t2) AS mx FROM t1 ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "SELECT (SELECT 1)+1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "SELECT (SELECT (SELECT 1))",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "空集是否返回 NULL",
+    "单行 NULL 是否返回 NULL",
+    "源列为 NOT NULL 但结果为空时是否仍为 NULL",
+    "函数参数与算术表达式是否接受",
+    "投影中是否对每行求值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/scalar-subquery.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      28,
+      29,
+      40,
+      41
+     ],
+     "proves": "最小形式返回 'a'；空集、单行 NULL 与 NOT NULL 源列的空结果三种情况 IS NULL 都为 1；UPPER() 参数与算术表达式、嵌套标量子查询都被接受；投影中的子查询对 4 行都返回 300"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SCALAR-SUBQUERY#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "标量上下文的行数与列数约束",
+   "subject": "子查询返回的行数与列数",
+   "preconditions": [
+    "记录错误码与文本"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)",
+    "CREATE TABLE t5(z INT)",
+    "INSERT INTO t5 VALUES (1),(2)"
+   ],
+   "action": "SELECT (SELECT v FROM t1 WHERE v=10)",
+   "variations": [
+    {
+     "axis": "行数",
+     "replace": "SELECT (SELECT id, v FROM t1 WHERE id=1)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "行数",
+     "replace": "SELECT (TABLE t5)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "行数",
+     "replace": "SELECT (SELECT v FROM t1 WHERE v=10 LIMIT 1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行数",
+     "replace": "SELECT (SELECT COUNT(*) FROM te)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "内层子句",
+     "replace": "SELECT (SELECT DISTINCT v FROM t1 WHERE v=10 LIMIT 1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "内层子句",
+     "replace": "SELECT (SELECT v FROM t1 GROUP BY v ORDER BY v LIMIT 1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "受限上下文",
+     "replace": "SELECT id FROM t1 LIMIT (SELECT 1)",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "多行是否报 1242",
+    "多列是否报 1241",
+    "LIMIT 1 是否避免 1242",
+    "聚合是否总是返回一行",
+    "LIMIT 参数位置是否接受子查询"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/scalar-subquery.json",
+     "seq": [
+      26,
+      27,
+      30,
+      31,
+      32,
+      37,
+      38,
+      42,
+      43
+     ],
+     "proves": "两行子查询报 1242 'Subquery returns more than 1 row'；两列子查询报 1241 'Operand should contain 1 column(s)'；多行 TABLE 作为标量子查询报 1242；LIMIT 1 与聚合（COUNT(*) 返回 0）都返回单值；LIMIT (SELECT 1) 是 1064 语法错"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SCALAR-SUBQUERY#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "标量子查询结果的数据类型、长度与可空性",
+   "subject": "标量子查询作为表达式时的类型推导",
+   "preconditions": [
+    "用 CREATE TABLE ... AS SELECT 落表后读 SHOW CREATE TABLE"
+   ],
+   "setup": [
+    "CREATE TABLE tc(c CHAR(5) NOT NULL)",
+    "INSERT INTO tc VALUES ('abcde')",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)"
+   ],
+   "action": "CREATE TABLE ct AS SELECT (SELECT c FROM tc) AS col",
+   "variations": [
+    {
+     "axis": "源类型",
+     "replace": "CREATE TABLE ct2 AS SELECT (SELECT MAX(w) FROM t2) AS col",
+     "kind": "单因素"
+    },
+    {
+     "axis": "可空性",
+     "replace": "SELECT col IS NULL FROM ct",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空集",
+     "replace": "SELECT (SELECT c FROM tc WHERE c='zzzzz')",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "落表后的列类型与长度",
+    "落表后的列是否可为 NULL（源列为 NOT NULL 时）",
+    "空集是否返回 NULL"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/scalar-subquery.json",
+     "seq": [
+      44,
+      45,
+      46,
+      47,
+      48
+     ],
+     "proves": "(SELECT c FROM tc) 落表后为 `col` varchar(5) DEFAULT NULL，即长度取自源列但可空性不继承；该列上 IS NULL 为 0（当前行有值）；(SELECT MAX(w) FROM t2) 落表后为 bigint DEFAULT NULL"
+    }
+   ],
+   "unknown": [
+    "字符集与排序规则是否完全继承源列本次未单独核对（落表结果使用库的默认 utf8mb4_0900_ai_ci）"
+   ],
+   "branch_id": "15.2-SCALAR-SUBQUERY#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "标量子查询在 WHERE / ORDER BY / GROUP BY / HAVING / 写语句中的位置",
+   "subject": "标量子查询参与过滤、排序、分组与赋值",
+   "preconditions": [
+    "相关子查询按外层行求值"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)",
+    "CREATE TABLE t5(z INT)"
+   ],
+   "action": "SELECT id FROM t1 WHERE v=(SELECT MAX(v) FROM t1) ORDER BY id",
+   "variations": [
+    {
+     "axis": "位置",
+     "replace": "SELECT id FROM t1 ORDER BY (SELECT MAX(w) FROM t2), id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "SELECT COUNT(*) AS c FROM t1 GROUP BY (SELECT 1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "SELECT COUNT(*) AS c FROM t1 HAVING COUNT(*) > (SELECT 1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "相关",
+     "replace": "SELECT id, (SELECT COUNT(*) FROM t2 WHERE t2.k=t1.id) AS c FROM t1 ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "写语句",
+     "replace": "UPDATE t1 SET v = (SELECT MAX(w) FROM t2) WHERE id=4",
+     "kind": "单因素"
+    },
+    {
+     "axis": "写语句",
+     "replace": "INSERT INTO t5 VALUES ((SELECT MAX(k) FROM t2))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行构造",
+     "replace": "SELECT id FROM t1 WHERE (id, v) = ((SELECT k FROM t2 WHERE k=1), 10)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "各位置是否接受标量子查询",
+    "相关子查询是否按外层行求值",
+    "写语句中的赋值是否生效",
+    "行构造中是否可嵌套标量子查询"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/scalar-subquery.json",
+     "seq": [
+      33,
+      34,
+      35,
+      36,
+      39,
+      49,
+      50,
+      51,
+      52,
+      53
+     ],
+     "proves": "WHERE/ORDER BY/GROUP BY/HAVING 都接受标量子查询；相关子查询按外层 id 返回 1、1、1、0；UPDATE 把 id=4 的 v 改为 300；INSERT ... VALUES ((SELECT ...)) 插入 3；行构造中嵌套标量子查询可用并返回 id=1"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SCALAR-SUBQUERY#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "标量子查询在 CHECK/生成列/DEFAULT/LIMIT 中的限制",
+   "subject": "标量子查询宿主表达式与基数错误",
+   "preconditions": [
+    "记录多行/多列/空集及 DDL 限制"
+   ],
+   "setup": [
+    "CREATE TABLE s1(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO s1 VALUES (1,10),(2,20),(3,20)",
+    "CREATE TABLE s2(id INT, w INT)",
+    "INSERT INTO s2 VALUES (1,100),(2,200)"
+   ],
+   "action": "CREATE TABLE badcheck(a INT CHECK (a > (SELECT 0)))",
+   "variations": [
+    {
+     "axis": "多行",
+     "replace": "SELECT (SELECT id FROM s1)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "多列",
+     "replace": "SELECT (SELECT id, v FROM s1 WHERE id=1)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "空集",
+     "replace": "SELECT (SELECT v FROM s1 WHERE id=99) AS e",
+     "kind": "边界"
+    },
+    {
+     "axis": "相关标量逐行",
+     "replace": "SELECT id, (SELECT MAX(w) FROM s2 WHERE s2.id=s1.id) AS mx FROM s1 ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "ORDER BY 中标量",
+     "replace": "SELECT id FROM s1 ORDER BY (SELECT MAX(w) FROM s2)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "生成列",
+     "replace": "CREATE TABLE badgen(a INT, b INT AS (a + (SELECT 1)))",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "DEFAULT",
+     "replace": "CREATE TABLE baddef(a INT DEFAULT (SELECT 1))",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "LIMIT",
+     "replace": "SELECT id FROM s1 LIMIT (SELECT 1)",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "多行 1242",
+    "多列 1241",
+    "空集返回 NULL",
+    "相关标量按外层行求值",
+    "CHECK 3815/生成列 3102/DEFAULT 1064/LIMIT 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/subquery-window-derived.json",
+     "seq": [
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+     ],
+     "proves": "seq40：SELECT (SELECT id FROM s1) 报 1242；seq41：标量位置返回两列报 1241；seq42：空集返回 NULL；seq43：相关标量子查询按 s1 行返回 100/300/null；seq44：ORDER BY 中标量子查询可用；seq45：CHECK 中报 3815；seq46：生成列中报 3102；seq47：DEFAULT 报 1064；seq48：LIMIT 中标量子查询报 1064。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SCALAR-SUBQUERY#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "标量子查询作为单值操作数：`(SELECT col FROM t WHERE cond)` 返回一行一列",
+   "subject": "标量子查询的单值结果、空集/NULL 与源列可空性不继承",
+   "preconditions": [
+    "子查询最多返回一行一列",
+    "隔离实例 mysql-8.0.22，逐条显式写 expect_rows"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)",
+    "INSERT INTO t2 VALUES (1,100),(2,200),(3,300)",
+    "CREATE TABLE tn(x INT)",
+    "INSERT INTO tn VALUES (NULL)",
+    "CREATE TABLE tc(c CHAR(5) NOT NULL)",
+    "INSERT INTO tc VALUES ('abcde')",
+    "CREATE TABLE te(x INT)"
+   ],
+   "action": "SELECT (SELECT s FROM t1 WHERE id=1)",
+   "variations": [
+    {
+     "axis": "空集",
+     "replace": "SELECT (SELECT v FROM t1 WHERE id=999) IS NULL AS is_null",
+     "kind": "单因素"
+    },
+    {
+     "axis": "单行 NULL",
+     "replace": "SELECT (SELECT x FROM tn) IS NULL AS is_null",
+     "kind": "单因素"
+    },
+    {
+     "axis": "可空性",
+     "replace": "SELECT (SELECT c FROM tc WHERE c='zzzzz') IS NULL AS is_null",
+     "kind": "单因素"
+    },
+    {
+     "axis": "标量比较与表达式",
+     "replace": "SELECT (SELECT v FROM t1 WHERE id=1) = 10 AS eq, (SELECT v FROM t1 WHERE id=1)+5 AS plus, UPPER((SELECT s FROM t1 WHERE id=1)) AS up",
+     "kind": "单因素"
+    },
+    {
+     "axis": "WHERE 位置",
+     "replace": "SELECT id FROM t1 WHERE v=(SELECT MAX(v) FROM t1) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "相关",
+     "replace": "SELECT id, (SELECT COUNT(*) FROM t2 WHERE t2.k=t1.id) AS c FROM t1 ORDER BY id",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "单行单列是否返回单值",
+    "空集、单行 NULL 与 NOT NULL 源列空结果是否都为 NULL",
+    "是否可用于标量比较、算术与函数参数",
+    "WHERE 与相关标量是否按预期求值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/subquery/scalar.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "seq12 基础标量子查询返回 'a'；seq13-15 空集、单行 NULL、NOT NULL 源列空结果 IS NULL 均为 1；seq16 标量比较为 1、算术为 15、UPPER 为 'A'；seq17 WHERE 过滤返回 id=2；seq18 相关标量逐行返回 1/1/1/0。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SCALAR-SUBQUERY#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "标量子查询 (SELECT s FROM t1 WHERE id=1) 返回单值 'a'",
+     "子查询空集、单行 NULL 与 NOT NULL 源列的空结果均返回 NULL",
+     "标量子查询可用于标量比较、算术、函数参数、WHERE 与相关逐行求值"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 12
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 18
+     }
+    ],
+    "basis": "R3 新建独立可复跑运行，seq12-18 均有显式 expect_rows 且 rows_ok=true，覆盖基础形态、空集/NULL 与标量比较。",
+    "reviewed": "r3-content-subquery",
+    "source": "review"
+   }
+  },
+  {
+   "form": "标量子查询的行数与列数约束：多行 1242、多列 1241，LIMIT 1 与聚合压到单行",
+   "subject": "标量上下文中的行数/列数错误及可用压行手段",
+   "preconditions": [
+    "记录错误码与结果",
+    "隔离实例 mysql-8.0.22"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)",
+    "INSERT INTO t2 VALUES (1,100),(2,200),(3,300)",
+    "CREATE TABLE tn(x INT)",
+    "INSERT INTO tn VALUES (NULL)",
+    "CREATE TABLE tc(c CHAR(5) NOT NULL)",
+    "INSERT INTO tc VALUES ('abcde')",
+    "CREATE TABLE te(x INT)"
+   ],
+   "action": "SELECT (SELECT v FROM t1 WHERE v=10) AS c",
+   "variations": [
+    {
+     "axis": "列数",
+     "replace": "SELECT (SELECT id, v FROM t1 WHERE id=1) AS c",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "行数",
+     "replace": "SELECT (SELECT v FROM t1 WHERE v=10 LIMIT 1) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "聚合",
+     "replace": "SELECT (SELECT COUNT(*) FROM te) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "投影位置",
+     "replace": "SELECT id, (SELECT MAX(w) FROM t2) AS mx FROM t1 ORDER BY id",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "两行是否报 1242",
+    "两列是否报 1241",
+    "LIMIT 1 与聚合是否避免 1242",
+    "非相关标量子查询在投影中是否适用于每行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/subquery/scalar.json",
+     "seq": [
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "seq19 两行标量子查询报 1242；seq20 两列报 1241；seq21 LIMIT 1 返回单值 10；seq22 COUNT(*) 在空表返回 0；seq23 非相关标量子查询在投影中对 4 行均返回 300。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SCALAR-SUBQUERY#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "标量子查询返回两行报 1242",
+     "标量子查询返回两列报 1241",
+     "内层 LIMIT 1 与 COUNT(*) 聚合使子查询压到一行"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 19
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 21
+     },
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 23
+     }
+    ],
+    "basis": "R3 新建独立可复跑运行，seq19-23 均有显式 expect_errno/expect_rows 且匹配。",
+    "reviewed": "r3-content-subquery",
+    "source": "review"
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "行数",
+   "normal": [
+    "0",
+    "1"
+   ],
+   "boundary": [
+    "1 行 NULL"
+   ],
+   "abnormal": [
+    "2 行（1242）"
+   ],
+   "note": "空集与单行 NULL 都得到 NULL"
+  },
+  {
+   "axis": "列数",
+   "normal": [
+    "1"
+   ],
+   "boundary": [
+    "1 列多行"
+   ],
+   "abnormal": [
+    "2 列（1241）"
+   ],
+   "note": "标量上下文要求单列"
+  },
+  {
+   "axis": "值",
+   "normal": [
+    "非 NULL",
+    "NULL"
+   ],
+   "boundary": [
+    "空集"
+   ],
+   "abnormal": [
+    "源列 NOT NULL 但结果为空"
+   ],
+   "note": "可空性不继承源列"
+  },
+  {
+   "axis": "位置",
+   "normal": [
+    "投影",
+    "WHERE",
+    "HAVING",
+    "ORDER BY",
+    "GROUP BY",
+    "函数参数"
+   ],
+   "boundary": [
+    "行构造元素",
+    "赋值表达式"
+   ],
+   "abnormal": [
+    "LIMIT 参数"
+   ],
+   "note": "只接受字面量的位置不可用"
+  },
+  {
+   "axis": "内层来源",
+   "normal": [
+    "SELECT"
+   ],
+   "boundary": [
+    "TABLE",
+    "聚合",
+    "ORDER BY+LIMIT 1",
+    "DISTINCT",
+    "GROUP BY"
+   ],
+   "abnormal": [
+    "多行 TABLE"
+   ],
+   "note": "TABLE 自 8.0.19 起"
+  }
+ ],
+ "combinable": [
+  "可与比较运算符、算术、函数、行构造、CASE、赋值表达式组合",
+  "可与相关子查询、聚合、窗口函数所在的查询组合"
+ ],
+ "exclusive": [
+  "标量上下文要求子查询最多一行一列",
+  "LIMIT 与 LOAD DATA 文件名等只接受字面量的位置不能用子查询"
+ ],
+ "version_limits": [
+  "TABLE 作为标量子查询自 8.0.19 起可用（SELECT (TABLE t) FROM ...）",
+  "标量子查询的类型与长度取自内层 select 列表，可空性恒为可空（实测落表为 DEFAULT NULL）",
+  "相关标量子查询转派生表的优化自 8.0.24 起",
+  "8.0.22 中 CHECK 与生成列禁止子查询（3815/3102）；DEFAULT 与 LIMIT 不允许子查询"
+ ],
+ "exclusions": [
+  {
+   "feature": "相关标量子查询转派生表（subquery_to_derived）",
+   "introduced": "8.0.24",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/correlated-subqueries.html",
+   "note": "8.0.22 不具备"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/D/scalar-subquery.json",
+   "work/evidence/D/values-scalar-crash.json",
+   "work/evidence/D/values-scalar-crash-c2.json",
+   "work/evidence/D/values-scalar-crash-boundary.json",
+   "work/evidence/D2/subquery-window-derived.json",
+   "work/evidence/R3/subquery/scalar.json"
+  ],
+  "notes": "覆盖空集/单行 NULL/多行/多列、函数参数与表达式、各子句位置、写语句赋值、类型与可空性落表观察；另在三次独立运行中复现了 SELECT (VALUES ROW(1), ROW(2)) 导致服务端连接丢失（2013）且第二连接报 2006 的现象，详见 unknown D2 补：标量子查询多行 1242/多列 1241/空集 NULL；CHECK 3815、生成列 3102、DEFAULT 与 LIMIT 1064。；R3 subquery/scalar.json 新建 23 步（基础与变化各 1 个 behavior 分支）。"
+ },
+ "omissions": [
+  "未展开：标量子查询在 CHECK 约束、生成列、默认值中的可用性",
+  "未展开：标量子查询结果的字符集与排序规则继承细节",
+  "未展开：标量子查询的优化（常量折叠、每行求值次数）"
+ ],
+ "next": [
+  "补标量子查询结果字符集与排序规则的落表核对",
+  "补 VALUES 多行标量子查询崩溃的最小复现与错误日志确认（需项目原执行器或可保留数据目录的实例）",
+  "补标量子查询在生成列与默认值中的限制"
+ ],
+ "notes_for_integrator": "重要发现需复核：SELECT (VALUES ROW(1), ROW(2)) 在 8.0.22 的三次独立 probe 运行中都返回 2013 'Lost connection to MySQL server during query'，且同实例第二连接随后报 2006 'MySQL server has gone away'（values-scalar-crash-c2.json seq 8-9、values-scalar-crash-boundary.json seq 14-15），说明服务端进程在该语句上异常退出而非仅关闭连接；等价写法 (SELECT * FROM (VALUES ROW(1),ROW(2)) AS vv) 与 (SELECT z FROM (SELECT 1 AS z UNION SELECT 2) AS u) 都正常报 1242，单行 (VALUES ROW(1)) 正常。崩溃后同一 run 中后续步骤的 errno=0 记录无效，不要引用。建议主模型用可保留数据目录的实例确认错误日志与 core dump。",
+ "card": {
+  "form": "(SELECT col FROM t [WHERE cond] [ORDER BY ... LIMIT 1]) 作为单值操作数",
+  "aliases": "-",
+  "axes": "行数=0|1|2；列数=1|2；值=NULL|非NULL；位置=投影|WHERE|HAVING|ORDER BY|GROUP BY|函数参数|行构造|赋值；内层来源=SELECT|TABLE|聚合|LIMIT 1",
+  "variants": "对照空集、单行 NULL 与两行子查询；把标量子查询从投影移到 WHERE、ORDER BY 与行构造；用 CREATE TABLE ... AS SELECT 落表观察类型与可空性；把内层 SELECT 换成 TABLE t 与多行 VALUES",
+  "check": "比较空集结果、输出可空性、多行 1242 与多列 1241 错误码、落表后的列类型与 DEFAULT NULL、LIMIT 位置是否报 1064",
+  "limits": "单值上下文要求单列且最多一行；可空性不继承源列；LIMIT 等只接受字面量的位置不可用；多行 VALUES 直接作为标量子查询在 8.0.22 会导致连接丢失（待复核）"
+ }
+}

@@ -1,0 +1,457 @@
+{
+ "id": "15.5-DEALLOCATE-PREPARE",
+ "name": "DEALLOCATE PREPARE",
+ "category": "预处理",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.5.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/deallocate-prepare.html",
+   "topic": "{DEALLOCATE | DROP} PREPARE stmt_name 语法、释放后再执行报错、max_prepared_stmt_count 上限"
+  },
+  {
+   "section": "15.5.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/prepare.html",
+   "topic": "同名 PREPARE 会隐式释放旧语句；语句作用域为会话；会话结束（正常或异常）时语句不再存在"
+  },
+  {
+   "section": "15.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/sql-prepared-statements.html",
+   "topic": "存储过程内创建的语句在过程结束后仍存在；会话结束自动释放；SQL 级预处理不能嵌套"
+  }
+ ],
+ "syntax": "{DEALLOCATE | DROP} PREPARE stmt_name；释放由 PREPARE 创建的预处理语句；释放后再 EXECUTE 该名字报错；释放不存在的名字报错；同名重新 PREPARE 会隐式释放旧语句；会话结束（正常或异常）时其全部预处理语句自动释放；未释放的语句数受 max_prepared_stmt_count 限制",
+ "optional_items": [
+  {
+   "item": "DEALLOCATE / DROP",
+   "meaning": "两种等价写法",
+   "range": "等价",
+   "version": "8.0.22",
+   "source": "15.5.3"
+  },
+  {
+   "item": "stmt_name",
+   "meaning": "要释放的预处理语句名",
+   "range": "不存在或已释放报 1243；名称不区分大小写（与 PREPARE 一致）",
+   "version": "8.0.22",
+   "source": "15.5.3"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DEALLOCATE PREPARE s2",
+   "subject": "c1 的预处理语句 s2",
+   "preconditions": [
+    "s2 已准备"
+   ],
+   "setup": [
+    "PREPARE s2 FROM 'SELECT SQRT(POW(?,2) + POW(?,2)) AS h'"
+   ],
+   "action": "DEALLOCATE PREPARE s2",
+   "variations": [
+    {
+     "axis": "语法",
+     "replace": "DROP PREPARE s9",
+     "kind": "单因素"
+    },
+    {
+     "axis": "后续",
+     "replace": "释放后 EXECUTE s2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "后续",
+     "replace": "释放后重新 PREPARE 同名语句",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "释放是否成功",
+    "释放后 EXECUTE 是否报 1243",
+    "DROP PREPARE 是否等价",
+    "释放后是否可重新准备同名语句"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      34,
+      35,
+      37,
+      38,
+      39
+     ],
+     "proves": "DEALLOCATE PREPARE 后 EXECUTE 报 1243；DROP PREPARE 与 DEALLOCATE PREPARE 等价，释放后执行同样报 1243"
+    },
+    {
+     "run": "work/evidence/F1/ps-scope.json",
+     "seq": [
+      27,
+      28
+     ],
+     "proves": "释放后 Prepared_stmt_count 归零"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.5-DEALLOCATE-PREPARE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "DEALLOCATE PREPARE <不存在或已释放的名字>",
+   "subject": "句柄不存在时的错误",
+   "preconditions": [
+    "名字从未准备或已释放"
+   ],
+   "setup": [
+    "PREPARE s2 FROM 'SELECT 1'",
+    "DEALLOCATE PREPARE s2"
+   ],
+   "action": "DEALLOCATE PREPARE s2",
+   "variations": [
+    {
+     "axis": "句柄",
+     "replace": "从未准备的名字 nope",
+     "kind": "负例"
+    },
+    {
+     "axis": "句柄",
+     "replace": "同名 PREPARE 失败后的名字",
+     "kind": "负例"
+    },
+    {
+     "axis": "对照",
+     "replace": "EXECUTE 不存在的名字（同样 1243）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误码是否为 1243",
+    "错误信息中是否带语句名与命令（DEALLOCATE PREPARE / EXECUTE）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      32,
+      33,
+      36,
+      20,
+      21
+     ],
+     "proves": "未准备的名字、重复释放与同名 PREPARE 失败后的名字均报 1243，错误信息区分 EXECUTE 与 DEALLOCATE PREPARE"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.5-DEALLOCATE-PREPARE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "会话终止时的自动释放",
+   "subject": "c2 准备的语句与服务器计数",
+   "preconditions": [
+    "c2 准备了一条语句并记录 CONNECTION_ID()",
+    "c1 观察 Prepared_stmt_count"
+   ],
+   "setup": [
+    "c2: PREPARE sc FROM 'SELECT 1'",
+    "c2: INSERT INTO cid VALUES (CONNECTION_ID())"
+   ],
+   "action": "KILL @cid",
+   "variations": [
+    {
+     "axis": "终止方式",
+     "replace": "客户端正常断开（probe 无法直接执行）",
+     "kind": "候选"
+    },
+    {
+     "axis": "观察",
+     "replace": "KILL 前后 SHOW STATUS LIKE 'Prepared_stmt_count'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "另一会话执行该语句（1243）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "KILL 后计数是否减少",
+    "另一会话是否始终不可见该语句",
+    "c2 后续语句的错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-scope.json",
+     "seq": [
+      19,
+      20,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "c1 无法执行 c2 的语句（1243）；KILL c2 之后 Prepared_stmt_count 由 2 降为 1，c2 后续语句返回 2006"
+    }
+   ],
+   "unknown": [
+    "客户端正常断开时的释放时机未单独验证；手册说明正常或异常结束都会释放"
+   ],
+   "branch_id": "15.5-DEALLOCATE-PREPARE#B3",
+   "citation": "restricted"
+  },
+  {
+   "form": "DEALLOCATE PREPARE 与 max_prepared_stmt_count",
+   "subject": "未释放语句数与上限",
+   "preconditions": [
+    "c1 为 root",
+    "默认 @@max_prepared_stmt_count=16382"
+   ],
+   "setup": [
+    "SET GLOBAL max_prepared_stmt_count = 1",
+    "PREPARE m1 FROM 'SELECT 1'"
+   ],
+   "action": "DEALLOCATE PREPARE m1",
+   "variations": [
+    {
+     "axis": "上限",
+     "replace": "未释放时再 PREPARE m2（1461）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "上限",
+     "replace": "释放 m1 后再 PREPARE m2（成功）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "超限时是否报 1461",
+    "释放后是否可继续准备",
+    "上限恢复后是否正常"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-scope.json",
+     "seq": [
+      6,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35
+     ],
+     "proves": "max_prepared_stmt_count=1 时第二个 PREPARE 报 1461，DEALLOCATE PREPARE 释放后再次准备成功；恢复默认 16382 后正常"
+    }
+   ],
+   "unknown": [
+    "max_prepared_stmt_count=0 的禁止效果未测"
+   ],
+   "branch_id": "15.5-DEALLOCATE-PREPARE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "释放存储过程内创建的语句",
+   "subject": "过程 pp 内准备的 sp1 在过程外的生命周期",
+   "preconditions": [
+    "过程 pp 已创建并调用"
+   ],
+   "setup": [
+    "CREATE PROCEDURE pp() BEGIN PREPARE sp1 FROM 'SELECT 42'; END",
+    "CALL pp()"
+   ],
+   "action": "DEALLOCATE PREPARE sp1",
+   "variations": [
+    {
+     "axis": "作用域",
+     "replace": "过程外 EXECUTE sp1（过程结束后仍存在）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "在存储过程内部释放（未测）",
+     "kind": "候选"
+    }
+   ],
+   "observe": [
+    "过程外是否可执行",
+    "过程外是否可释放",
+    "释放后计数是否归零"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-scope.json",
+     "seq": [
+      8,
+      9,
+      10,
+      27,
+      28
+     ],
+     "proves": "过程内准备的语句在过程外可执行（返回 42）并可被 DEALLOCATE PREPARE 释放，释放后 Prepared_stmt_count 为 0"
+    },
+    {
+     "run": "work/evidence/F2/prepared-supp.json",
+     "seq": [
+      86,
+      87,
+      88
+     ],
+     "proves": "存储过程 p_dyn 内 PREPARE s FROM 'SELECT 1'、EXECUTE s、DEALLOCATE PREPARE s 成功（CALL 返回 1）；过程外 EXECUTE s 报 1243，证明过程内释放生效"
+    },
+    {
+     "run": "work/evidence/F2/stored-restrictions.json",
+     "seq": [
+      40
+     ],
+     "proves": "CREATEPROCEDURE p_prep 内含 PREPARE/EXECUTE/DEALLOCATE 可创建成功"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.5-DEALLOCATE-PREPARE#B5",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/ps-scope.json",
+      "seq": 27
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "释放存储过程内创建的语句；动作：DEALLOCATE PREPARE sp1"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "语法",
+   "normal": [
+    "DEALLOCATE PREPARE 名",
+    "DROP PREPARE 名"
+   ],
+   "boundary": [
+    "名称大小写不同写法"
+   ],
+   "abnormal": [
+    "缺少 PREPARE 关键字"
+   ],
+   "note": "两种写法等价"
+  },
+  {
+   "axis": "句柄状态",
+   "normal": [
+    "存在",
+    "同名刚被重新准备"
+   ],
+   "boundary": [
+    "已释放后再次释放"
+   ],
+   "abnormal": [
+    "从未准备（1243）",
+    "同名 PREPARE 失败后（1243）",
+    "另一会话的语句（1243）"
+   ],
+   "note": "错误信息带语句名与命令"
+  },
+  {
+   "axis": "生命周期",
+   "normal": [
+    "显式释放",
+    "同名 PREPARE 隐式释放"
+   ],
+   "boundary": [
+    "会话终止自动释放",
+    "过程结束后仍存在"
+   ],
+   "abnormal": [
+    "释放后仍执行（1243）"
+   ],
+   "note": "作用域为会话"
+  },
+  {
+   "axis": "上限",
+   "normal": [
+    "默认 16382"
+   ],
+   "boundary": [
+    "上限=1 时超限（1461）",
+    "释放后继续准备"
+   ],
+   "abnormal": [
+    "上限=0（未测）"
+   ],
+   "note": "未释放语句数受上限约束"
+  },
+  {
+   "axis": "观察方式",
+   "normal": [
+    "释放后 EXECUTE 的错误码",
+    "SHOW STATUS LIKE 'Prepared_stmt_count'"
+   ],
+   "boundary": [
+    "KILL 前后计数变化"
+   ],
+   "abnormal": [
+    "仅凭计数判断具体语句归属"
+   ],
+   "note": "计数为实例级"
+  }
+ ],
+ "combinable": [
+  "可与 PREPARE / EXECUTE 组成完整流程",
+  "可与存储过程组合（过程内创建、过程外释放）",
+  "可与 max_prepared_stmt_count 调整配合"
+ ],
+ "exclusive": [
+  "不能释放其他会话的语句",
+  "不能释放不存在的语句（报 1243）",
+  "不能嵌套（不能作为被准备语句，1295）",
+  "不能在存储函数或触发器中与 PREPARE 一起使用（1336）"
+ ],
+ "version_limits": [
+  "15.5.3 手册未标注 DEALLOCATE PREPARE 在 8.0.23 及之后有新增语法项；本条目按 8.0.22 实测",
+  "8.0.22 实测 DROP PREPARE 与 DEALLOCATE PREPARE 等价；不存在或已释放的名字报 1243",
+  "8.0.22 实测会话被 KILL 后其预处理语句被释放（Prepared_stmt_count 减少）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F1/ps-basic.json",
+   "work/evidence/F1/ps-scope.json",
+   "work/evidence/F2/prepared-supp.json",
+   "work/evidence/F2/stored-restrictions.json"
+  ],
+  "notes": "覆盖最小释放、DROP 别名、重复释放与未知名字、会话终止自动释放、上限与释放的关系、过程内创建语句的过程外释放；F2 补充：过程内 PREPARE/EXECUTE/DEALLOCATE 成功，过程外释放后 1243（prepared-supp seq 86-88）"
+ },
+ "omissions": [
+  "未测：max_prepared_stmt_count=0 的禁止效果",
+  "未测：客户端正常断开时的释放时机",
+  "未测：名称大小写差异在释放时的表现"
+ ],
+ "next": [
+  "补名称大小写在释放时的表现",
+  "补 max_prepared_stmt_count=0 的行为"
+ ],
+ "notes_for_integrator": "ps-basic.json 第 76 步 Prepared_stmt_count=1 来自未释放的 s6，可作为“未释放语句计入上限”的旁证；会话终止释放的证据在 ps-scope.json seq 23-25；F2 已补过程内 DEALLOCATE PREPARE（prepared-supp seq 86-88）",
+ "card": {
+  "form": "{DEALLOCATE | DROP} PREPARE 语句名",
+  "aliases": "DROP PREPARE",
+  "axes": "语法=DEALLOCATE PREPARE|DROP PREPARE；句柄状态=存在|已释放|从未准备|同名 PREPARE 失败后|另一会话；生命周期=显式释放|同名 PREPARE 隐式释放|会话终止自动释放|过程结束后仍存在；上限=默认 16382|上限 1 超限|释放后继续准备；观察方式=释放后 EXECUTE 的错误码|Prepared_stmt_count",
+  "variants": "把语法由 DEALLOCATE 改为 DROP，观察是否等价；把句柄改为已释放、从未准备与同名 PREPARE 失败后的名字，观察 1243；把生命周期由显式释放改为会话被 KILL，观察 Prepared_stmt_count 变化；把上限设为 1，观察未释放时再准备报 1461、释放后可继续准备",
+  "check": "释放是否成功、释放后 EXECUTE 是否报 1243、错误信息中的语句名与命令、Prepared_stmt_count 前后变化、超限错误码 1461",
+  "limits": "只能释放本会话的语句；不存在或已释放报 1243；会话结束自动释放；未释放语句数受 max_prepared_stmt_count 限制；同名 PREPARE 会隐式释放旧语句"
+ }
+}

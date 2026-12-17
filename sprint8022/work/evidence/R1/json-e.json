@@ -1,0 +1,742 @@
+{
+ "label": "R1 JSON 补测 4：多值索引排序规则写法（CAST 内 COLLATE）、MyISAM/临时表/ALGORITHM 限制、SHOW CREATE TABLE 展示、MEMBER OF 与 NULL",
+ "run_id": "probe-20261216T011203Z-67586c",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-eav8e5bq/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.81
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "mv12c-create",
+   "sql": "CREATE TABLE mv12c(id INT AUTO_INCREMENT PRIMARY KEY, j JSON, KEY k((CAST((j->'$.tags') COLLATE utf8mb4_0900_as_cs AS CHAR(20) ARRAY)))) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.31
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "mv12c-ins",
+   "sql": "INSERT INTO mv12c(j) VALUES ('{\"tags\":[\"a\",\"b\"]}'), ('{\"tags\":[\"A\"]}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 3.05
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "mv12c-explain",
+   "sql": "EXPLAIN SELECT id FROM mv12c WHERE 'a' MEMBER OF(j->'$.tags')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     "SIMPLE",
+     "mv12c",
+     null,
+     "ALL",
+     null,
+     null,
+     null,
+     null,
+     2,
+     100.0,
+     "Using where"
+    ]
+   ],
+   "columns": [
+    "id",
+    "select_type",
+    "table",
+    "partitions",
+    "type",
+    "possible_keys",
+    "key",
+    "key_len",
+    "ref",
+    "rows",
+    "filtered",
+    "Extra"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Note",
+     1003,
+     "/* select#1 */ select `d`.`mv12c`.`id` AS `id` from `d`.`mv12c` where <cache>('a') member of (json_extract(`d`.`mv12c`.`j`,'$.tags'))"
+    ]
+   ],
+   "row_count": -1,
+   "duration_ms": 0.59
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "mv12c-select",
+   "sql": "SELECT id FROM mv12c WHERE 'a' MEMBER OF(j->'$.tags')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "mv12c-select-upper",
+   "sql": "SELECT id FROM mv12c WHERE 'A' MEMBER OF(j->'$.tags')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "mv12c-stat",
+   "sql": "SELECT INDEX_NAME, INDEX_TYPE, EXPRESSION FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='mv12c' AND INDEX_NAME='k'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "k",
+     "BTREE",
+     "cast((json_extract(`j`,_utf8mb4\\'$.tags\\') collate utf8mb4_0900_as_cs) as char(20) array)"
+    ]
+   ],
+   "columns": [
+    "INDEX_NAME",
+    "INDEX_TYPE",
+    "EXPRESSION"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.68
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "mv12c-show",
+   "sql": "SHOW CREATE TABLE mv12c",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "mv12c",
+     "CREATE TABLE `mv12c` (\n  `id` int NOT NULL AUTO_INCREMENT,\n  `j` json DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  KEY `k` ((cast((json_extract(`j`,_utf8mb4'$.tags') collate utf8mb4_0900_as_cs) as char(20) array)))\n) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "mv-myisam",
+   "sql": "CREATE TABLE mvm(id INT AUTO_INCREMENT PRIMARY KEY, j JSON, KEY k((CAST(j->'$.z' AS UNSIGNED ARRAY)))) ENGINE=MyISAM",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1178,
+   "message": "The storage engine for the table doesn't support multi-valued indexes",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1178,
+     "The storage engine for the table doesn't support multi-valued indexes"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "mv-myisam-ins",
+   "sql": "INSERT INTO mvm(j) VALUES ('{\"z\":[1,2]}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.mvm' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.mvm' doesn't exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "mv-temp",
+   "sql": "CREATE TEMPORARY TABLE mvt(id INT, j JSON, KEY k((CAST(j->'$.z' AS UNSIGNED ARRAY))))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.47
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "mv-inplace",
+   "sql": "CREATE TABLE mvi(id INT AUTO_INCREMENT PRIMARY KEY, j JSON) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.68
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "mv-inplace-ins",
+   "sql": "INSERT INTO mvi(j) VALUES ('{\"z\":[1,2]}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.51
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "mv-inplace2",
+   "sql": "ALTER TABLE mvi ADD INDEX k((CAST(j->'$.z' AS UNSIGNED ARRAY))), ALGORITHM=INPLACE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.67
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "mv-copy",
+   "sql": "ALTER TABLE mvi ADD INDEX k2((CAST(j->'$.z' AS UNSIGNED ARRAY))), ALGORITHM=COPY",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 4.23
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "mv-addcol",
+   "sql": "ALTER TABLE mvi ADD COLUMN z2 INT, ADD INDEX k3((CAST(j->'$.z' AS UNSIGNED ARRAY)))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 4.69
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "mv-dropcol",
+   "sql": "ALTER TABLE mvi DROP COLUMN j",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3837,
+   "message": "Column 'j' has a functional index dependency and cannot be dropped or renamed.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3837,
+     "Column 'j' has a functional index dependency and cannot be dropped or renamed."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "mv-memberof-null",
+   "sql": "SELECT NULL MEMBER OF(CAST('[1,2]' AS JSON)), 1 MEMBER OF(NULL), NULL MEMBER OF(NULL)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null,
+     null,
+     null
+    ]
+   ],
+   "columns": [
+    "NULL MEMBER OF(CAST('[1,2]' AS JSON))",
+    "1 MEMBER OF(NULL)",
+    "NULL MEMBER OF(NULL)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "mv-contains-null",
+   "sql": "SELECT JSON_CONTAINS(NULL,'1'), JSON_CONTAINS('[1]',NULL), JSON_CONTAINS('[1]','1',NULL)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null,
+     null,
+     null
+    ]
+   ],
+   "columns": [
+    "JSON_CONTAINS(NULL,'1')",
+    "JSON_CONTAINS('[1]',NULL)",
+    "JSON_CONTAINS('[1]','1',NULL)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "mv-overlaps-null",
+   "sql": "SELECT JSON_OVERLAPS(NULL,'[1]'), JSON_OVERLAPS('[1]',NULL)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null,
+     null
+    ]
+   ],
+   "columns": [
+    "JSON_OVERLAPS(NULL,'[1]')",
+    "JSON_OVERLAPS('[1]',NULL)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "mv-drop-index",
+   "sql": "ALTER TABLE mv12c DROP INDEX k",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.05
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "mv-drop-index-read",
+   "sql": "SELECT id, j FROM mv12c ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     "{\"tags\": [\"a\", \"b\"]}"
+    ],
+    [
+     2,
+     "{\"tags\": [\"A\"]}"
+    ]
+   ],
+   "columns": [
+    "id",
+    "j"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "mv-text-array",
+   "sql": "CREATE TABLE mvt2(id INT AUTO_INCREMENT PRIMARY KEY, j JSON, KEY k((CAST(j->'$.t' AS TEXT ARRAY)))) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'TEXT ARRAY)))) ENGINE=InnoDB' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'TEXT ARRAY)))) ENGINE=InnoDB' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "mv-decimal-array",
+   "sql": "CREATE TABLE mvd(id INT AUTO_INCREMENT PRIMARY KEY, j JSON, KEY k((CAST(j->'$.d' AS DECIMAL(10,2) ARRAY)))) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.72
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "mv-decimal-ins",
+   "sql": "INSERT INTO mvd(j) VALUES ('{\"d\":[1.5,2.25]}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "mv-decimal-select",
+   "sql": "SELECT id FROM mvd WHERE 1.5 MEMBER OF(j->'$.d')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "mv-date-array",
+   "sql": "CREATE TABLE mvdt(id INT AUTO_INCREMENT PRIMARY KEY, j JSON, KEY k((CAST(j->'$.d' AS DATE ARRAY)))) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.02
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "mv-date-ins",
+   "sql": "INSERT INTO mvdt(j) VALUES ('{\"d\":[\"2020-01-02\"]}')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "mv-date-select",
+   "sql": "SELECT id FROM mvdt WHERE CAST('2020-01-02' AS DATE) MEMBER OF(j->'$.d')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "mv-json-array",
+   "sql": "CREATE TABLE mvj(id INT AUTO_INCREMENT PRIMARY KEY, j JSON, KEY k((CAST(j->'$.a' AS JSON ARRAY)))) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1235,
+   "message": "This version of MySQL doesn't yet support 'CAST-ing data to array of JSON'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1235,
+     "This version of MySQL doesn't yet support 'CAST-ing data to array of JSON'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "mv-year-array",
+   "sql": "CREATE TABLE mvy(id INT AUTO_INCREMENT PRIMARY KEY, j JSON, KEY k((CAST(j->'$.y' AS YEAR ARRAY)))) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1235,
+   "message": "This version of MySQL doesn't yet support 'CAST-ing data to array of YEAR'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1235,
+     "This version of MySQL doesn't yet support 'CAST-ing data to array of YEAR'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.12
+  }
+ ]
+}

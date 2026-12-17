@@ -1,0 +1,1057 @@
+{
+ "id": "15.4-CHANGE-MASTER-TO",
+ "name": "CHANGE MASTER TO",
+ "category": "复制",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.4.2.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/change-master-to.html",
+   "topic": "完整选项清单、每个选项的取值范围与线程状态前置条件、隐式提交、与通道的关系、8.0.23 起被 CHANGE REPLICATION SOURCE TO 取代"
+  },
+  {
+   "section": "19.2.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/replication-channels.html",
+   "topic": "FOR CHANNEL 语义、多通道下必须显式指定通道"
+  },
+  {
+   "section": "15.3.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/implicit-commit.html",
+   "topic": "CHANGE MASTER TO 隐式提交当前事务"
+  },
+  {
+   "section": "15.4.2.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/change-replication-source-to.html",
+   "topic": "8.0.23 新增的 CHANGE REPLICATION SOURCE TO / SOURCE_* 术语（8.0.22 不支持）"
+  },
+  {
+   "section": "19.2.4.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/replication-metadata-repositories.html",
+   "topic": "mysql.slave_master_info 与 performance_schema.replication_connection_configuration 的字段对应"
+  }
+ ],
+ "syntax": "CHANGE MASTER TO option [, option] ... [FOR CHANNEL channel]；option 取自：MASTER_BIND='if'、MASTER_HOST='h'、MASTER_USER='u'、MASTER_PASSWORD='p'、MASTER_PORT=n、PRIVILEGE_CHECKS_USER={'account'|NULL}、REQUIRE_ROW_FORMAT={0|1}、REQUIRE_TABLE_PRIMARY_KEY_CHECK={STREAM|ON|OFF}、MASTER_LOG_FILE='f'、MASTER_LOG_POS=n、MASTER_AUTO_POSITION={0|1}、RELAY_LOG_FILE='f'、RELAY_LOG_POS=n、MASTER_HEARTBEAT_PERIOD=t、MASTER_CONNECT_RETRY=t、MASTER_RETRY_COUNT=n、SOURCE_CONNECTION_AUTO_FAILOVER={0|1}、MASTER_DELAY=n、MASTER_COMPRESSION_ALGORITHMS='a[,a][,a]'、MASTER_ZSTD_COMPRESSION_LEVEL=n、MASTER_SSL={0|1}、MASTER_SSL_CA/CAPATH/CERT/CRL/CRLPATH/KEY/CIPHER='s'、MASTER_SSL_VERIFY_SERVER_CERT={0|1}、MASTER_TLS_VERSION='s'、MASTER_TLS_CIPHERSUITES='s'、MASTER_PUBLIC_KEY_PATH='s'、GET_MASTER_PUBLIC_KEY={0|1}、NETWORK_NAMESPACE='s'、IGNORE_SERVER_IDS=(id[,id]...)；option 的值只能是字符串/数字字面量（不能是函数或表达式）；需要 REPLICATION_SLAVE_ADMIN（或已弃用的 SUPER）；执行前隐式提交当前事务；未指定的选项保持原值",
+ "optional_items": [
+  {
+   "item": "MASTER_HOST / MASTER_PORT / MASTER_USER / MASTER_PASSWORD / MASTER_BIND",
+   "meaning": "源端连接参数；指定 HOST 或 PORT 即视为换了源，未同时给 MASTER_LOG_FILE/POS 时会隐式追加 MASTER_LOG_FILE='' 与 MASTER_LOG_POS=4",
+   "range": "HOST/BIND 手册上限 255 字符（8.0.22 实测超长被静默截断）；PASSWORD 上限 32 字符（超长报 3056）；USER 上限 96 字符；PORT 实测 0 与 65536 均被接受",
+   "version": "8.0.22",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "MASTER_LOG_FILE / MASTER_LOG_POS",
+   "meaning": "基于文件的位点",
+   "range": "只给 FILE 不给 POS 会产生警告 3023；与 MASTER_AUTO_POSITION=1 同用报 1776",
+   "version": "8.0.22",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "MASTER_AUTO_POSITION",
+   "meaning": "GTID 自动定位",
+   "range": "0/1；=1 要求两个线程都停止且 gtid_mode 非 OFF（否则 1777）；实测 =0 也要求两个线程都停止（3081）",
+   "version": "8.0.22",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "RELAY_LOG_FILE / RELAY_LOG_POS",
+   "meaning": "从指定中继日志位点继续应用",
+   "range": "目标文件不存在时报 1380；仅在应用线程停止时可用",
+   "version": "8.0.22",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "MASTER_HEARTBEAT_PERIOD",
+   "meaning": "心跳间隔（秒，毫秒精度）",
+   "range": "0..4294967，0 关闭心跳，最小非零 0.001；超上限报 1624；大于 slave_net_timeout 时给警告 1704",
+   "version": "8.0.22",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "MASTER_CONNECT_RETRY / MASTER_RETRY_COUNT",
+   "meaning": "重连间隔与重试次数",
+   "range": "默认 60 秒 / 86400 次；0 可接受；实测 4294967296 被接受并按 64 位保存",
+   "version": "8.0.22",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "MASTER_DELAY",
+   "meaning": "延迟复制秒数",
+   "range": "0..2147483647，超出报 1729；要求应用线程停止（否则 3085）",
+   "version": "8.0.22",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "MASTER_COMPRESSION_ALGORITHMS / MASTER_ZSTD_COMPRESSION_LEVEL",
+   "meaning": "连接压缩算法列表与 zstd 级别",
+   "range": "算法限 zlib/zstd/uncompressed，最多 3 个（超出 3924，非法值 3920）；zstd 级别手册为 1..22，实测 0 被接受、23 报 3921",
+   "version": "8.0.18 引入，8.0.22 可用",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "MASTER_SSL / MASTER_SSL_* / MASTER_TLS_VERSION / MASTER_TLS_CIPHERSUITES",
+   "meaning": "复制连接加密参数",
+   "range": "值上限 511 字符（TLS_CIPHERSUITES 为 4000）；CHANGE 时不做证书或协议合法性校验",
+   "version": "8.0.22",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "MASTER_PUBLIC_KEY_PATH / GET_MASTER_PUBLIC_KEY",
+   "meaning": "caching_sha2_password 的 RSA 公钥来源",
+   "range": "路径上限 511 字符（实测 512 被截断为 511）",
+   "version": "8.0.22",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "REQUIRE_ROW_FORMAT",
+   "meaning": "强制通道使用行格式",
+   "range": "仅 0/1，其它值报 3945",
+   "version": "8.0.19 引入，8.0.22 可用",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "REQUIRE_TABLE_PRIMARY_KEY_CHECK",
+   "meaning": "通道级主键检查策略",
+   "range": "STREAM（默认）/ON/OFF，其它取值在解析层报 1064",
+   "version": "8.0.20 引入，8.0.22 可用",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "PRIVILEGE_CHECKS_USER",
+   "meaning": "通道的权限检查账户",
+   "range": "必须写成账户字面量 'u'@'h'（实测写成单个字符串 'u@h' 会被当作用户名并补 @'%'，报 3926）；账户必须已存在；NULL 清除",
+   "version": "8.0.18 引入，8.0.22 可用",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "NETWORK_NAMESPACE",
+   "meaning": "复制连接使用的网络命名空间",
+   "range": "手册上限 64 字符；macOS 上不校验，连接时才可能失败",
+   "version": "8.0.22 引入",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "SOURCE_CONNECTION_AUTO_FAILOVER",
+   "meaning": "异步连接故障转移开关（8.0.22 起唯一的 SOURCE_* 拼写）",
+   "range": "0/1；=1 要求 gtid_mode=ON（否则 3990）且需 MASTER_AUTO_POSITION=1",
+   "version": "8.0.22 引入",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "IGNORE_SERVER_IDS",
+   "meaning": "忽略指定 server_id 的事件",
+   "range": "(id[,id]...) 或 () 清空；元素必须是数字（字符串报 1064）；GTID 模式下已弃用并给警告",
+   "version": "8.0.22",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "FOR CHANNEL channel",
+   "meaning": "指定/新建复制通道",
+   "range": "存在多个通道时省略该子句报 3079",
+   "version": "8.0.22",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "接收线程/应用线程状态与可用选项矩阵",
+   "meaning": "手册 15.4.2.1：应用线程停止时可用 RELAY_LOG_FILE/RELAY_LOG_POS/MASTER_DELAY（即使接收线程运行）；接收线程停止时可用除 RELAY_LOG_FILE/RELAY_LOG_POS/MASTER_DELAY/MASTER_AUTO_POSITION=1 之外的任意组合；MASTER_AUTO_POSITION=1、GTID_ONLY=1、ASSIGN_GTIDS_TO_ANONYMOUS_TRANSACTIONS 要求两线程都停止",
+   "range": "8.0.22 的实证在 repl-cmt-bounds/repl-limits-threads 中；GTID_ONLY 与 ASSIGN_GTIDS... 在 8.0.22 不存在（8.0.23+/8.0.27）",
+   "version": "8.0.22",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "错误日志与临时表副作用",
+   "meaning": "CHANGE MASTER TO 会把旧 MASTER_HOST/PORT/LOG_FILE/LOG_POS 等信息写进错误日志；语句延迟/中止事件组时可能遗留临时表（ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO 警告）",
+   "range": "手册 15.4.2.1；本探针未读错误日志、无语句格式复制拓扑，警告未复现",
+   "version": "8.0.22",
+   "source": "15.4.2.1"
+  },
+  {
+   "item": "group_replication_applier 通道",
+   "meaning": "Group Replication 的 applier 通道没有接收线程，只有应用线程，因此只能单独操作应用线程",
+   "range": "手册 15.4.2.1；本实例未安装组复制插件",
+   "version": "8.0.22",
+   "source": "15.4.2.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CHANGE MASTER TO MASTER_HOST='127.0.0.1'",
+   "subject": "默认通道的连接元数据（mysql.slave_master_info / performance_schema.replication_connection_configuration）",
+   "preconditions": [
+    "全新隔离实例，--skip-log-bin，无复制拓扑",
+    "root 具备 REPLICATION_SLAVE_ADMIN"
+   ],
+   "setup": [
+    "SELECT @@server_id, @@log_bin, @@gtid_mode"
+   ],
+   "action": "CHANGE MASTER TO MASTER_HOST='127.0.0.1'",
+   "variations": [
+    {
+     "axis": "连接参数",
+     "replace": "追加 MASTER_PORT=3306, MASTER_USER='repl', MASTER_PASSWORD='placeholder'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "连接参数",
+     "replace": "只给 MASTER_PORT=3307（不给 HOST）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "通道",
+     "replace": "追加 FOR CHANNEL 'ch1'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "选项重复",
+     "replace": "同一条语句里写两次 MASTER_HOST（后者生效）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "errno 与 SHOW WARNINGS（1759/1760 明文口令提示）",
+    "mysql.slave_master_info 的 Master_log_name/Master_log_pos 是否被重置为 ''/4",
+    "SHOW REPLICA STATUS 的 Source_Host/Source_Port/Channel_Name",
+    "多通道时省略 FOR CHANNEL 是否报 3079"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-cmt-options.json",
+     "seq": [
+      4,
+      5,
+      24,
+      25,
+      27
+     ],
+     "proves": "最小形式写入默认通道并可被 SHOW SLAVE STATUS 读到；FOR CHANNEL 'ch1' 新建通道；存在第二个通道后省略 FOR CHANNEL 报 3079"
+    },
+    {
+     "run": "work/evidence/R2/repl-limits-threads.json",
+     "seq": [
+      3,
+      4
+     ],
+     "proves": "只给 MASTER_HOST 时 Master_log_name='' 且 Master_log_pos=4，证实手册所述的隐式追加"
+    },
+    {
+     "run": "work/evidence/R2/repl-len-filterdup.json",
+     "seq": [
+      9,
+      10
+     ],
+     "proves": "只给 MASTER_PORT 也把位点重置为 ''/4"
+    },
+    {
+     "run": "work/evidence/R2/repl-cmt-bounds.json",
+     "seq": [
+      40
+     ],
+     "proves": "同一语句重复 MASTER_HOST 时后者（127.0.0.2）生效"
+    }
+   ],
+   "unknown": [
+    "连接是否真正建立未测（本实例 --skip-networking 且无源端）"
+   ],
+   "branch_id": "15.4-CHANGE-MASTER-TO#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "CHANGE MASTER TO MASTER_LOG_FILE='binlog.000001', MASTER_LOG_POS=4",
+   "subject": "位点类选项与自动定位的互斥",
+   "preconditions": [
+    "默认通道已配置",
+    "两个复制线程均未运行"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1'"
+   ],
+   "action": "CHANGE MASTER TO MASTER_LOG_FILE='binlog.000001', MASTER_LOG_POS=4",
+   "variations": [
+    {
+     "axis": "位点",
+     "replace": "MASTER_AUTO_POSITION=1（gtid_mode=OFF 时报 1777）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位点",
+     "replace": "MASTER_AUTO_POSITION=0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位点",
+     "replace": "RELAY_LOG_FILE='relay.000001', RELAY_LOG_POS=4（目标文件不存在报 1380）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组合",
+     "replace": "MASTER_AUTO_POSITION=1 与 MASTER_LOG_FILE/POS 同用（1776）",
+     "kind": "负例"
+    },
+    {
+     "axis": "缺项",
+     "replace": "只给 MASTER_LOG_FILE（警告 3023）或只给 MASTER_LOG_POS",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "errno（1777/1776/1380）",
+    "SHOW WARNINGS 的 3023",
+    "performance_schema.replication_connection_configuration 的 AUTO_POSITION"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-cmt-options.json",
+     "seq": [
+      9,
+      10,
+      19,
+      20
+     ],
+     "proves": "文件位点可写入；MASTER_AUTO_POSITION=1 在 gtid_mode=OFF 时报 1777；IGNORE_SERVER_IDS 列表与清空"
+    },
+    {
+     "run": "work/evidence/R2/repl-cmt-bounds.json",
+     "seq": [
+      15,
+      17,
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "空文件名、只给 POS、只给 FILE（警告 3023）、AUTO_POSITION=0、与位点同用报 1776、RELAY_LOG_FILE 指向不存在文件报 1380"
+    }
+   ],
+   "unknown": [
+    "gtid_mode=ON 时 MASTER_AUTO_POSITION=1 的行为未测（本实例 --skip-log-bin，SET GLOBAL gtid_mode=ON 报 1788）"
+   ],
+   "branch_id": "15.4-CHANGE-MASTER-TO#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "CHANGE MASTER TO MASTER_HEARTBEAT_PERIOD=10, MASTER_CONNECT_RETRY=20, MASTER_RETRY_COUNT=3, MASTER_DELAY=5",
+   "subject": "时序类选项的取值范围",
+   "preconditions": [
+    "默认通道已配置",
+    "记录 @@slave_net_timeout"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1'"
+   ],
+   "action": "CHANGE MASTER TO MASTER_HEARTBEAT_PERIOD=10, MASTER_CONNECT_RETRY=20, MASTER_RETRY_COUNT=3, MASTER_DELAY=5",
+   "variations": [
+    {
+     "axis": "取值",
+     "replace": "MASTER_HEARTBEAT_PERIOD=0 / 0.001 / 4294967 / 4294968",
+     "kind": "边界"
+    },
+    {
+     "axis": "取值",
+     "replace": "MASTER_HEARTBEAT_PERIOD=30 大于 MASTER_CONNECT_RETRY=10",
+     "kind": "单因素"
+    },
+    {
+     "axis": "取值",
+     "replace": "MASTER_DELAY=0 / 2147483647 / 2147483648 / 4294967295",
+     "kind": "边界"
+    },
+    {
+     "axis": "取值",
+     "replace": "MASTER_RETRY_COUNT=0 / 4294967295 / 4294967296",
+     "kind": "边界"
+    },
+    {
+     "axis": "取值",
+     "replace": "负数（-1）在解析层报 1064",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "errno（1624/1729/1064）",
+    "警告 1704（心跳大于 slave_net_timeout）",
+    "performance_schema.replication_connection_configuration 的 HEARTBEAT_INTERVAL/CONNECTION_RETRY_INTERVAL/CONNECTION_RETRY_COUNT",
+    "performance_schema.replication_applier_configuration 的 DESIRED_DELAY"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-cmt-options.json",
+     "seq": [
+      7,
+      8
+     ],
+     "proves": "心跳/重连/延迟组合可写入"
+    },
+    {
+     "run": "work/evidence/R2/repl-cmt-bounds.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "0 值可用、负数为 1064、延迟上限 2147483647 超出报 1729"
+    },
+    {
+     "run": "work/evidence/R2/repl-state-filters.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "心跳 0.001 与 4294967 可用（后者带警告 1704）、4294968 报 1624；延迟 2147483647 可用、2147483648 报 1729；MASTER_RETRY_COUNT 超 32 位仍被接受"
+    },
+    {
+     "run": "work/evidence/R2/repl-limits-threads.json",
+     "seq": [
+      15,
+      16
+     ],
+     "proves": "MASTER_RETRY_COUNT=4294967296 被原样保存在 CONNECTION_RETRY_COUNT（64 位）"
+    }
+   ],
+   "unknown": [
+    "心跳与重连在实际连接上的效果未测"
+   ],
+   "branch_id": "15.4-CHANGE-MASTER-TO#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "CHANGE MASTER TO MASTER_COMPRESSION_ALGORITHMS='zlib,zstd,uncompressed', MASTER_ZSTD_COMPRESSION_LEVEL=3",
+   "subject": "压缩与 TLS/SSL 选项的校验强度",
+   "preconditions": [
+    "默认通道已配置"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1'"
+   ],
+   "action": "CHANGE MASTER TO MASTER_COMPRESSION_ALGORITHMS='zlib,zstd,uncompressed', MASTER_ZSTD_COMPRESSION_LEVEL=3",
+   "variations": [
+    {
+     "axis": "取值",
+     "replace": "MASTER_COMPRESSION_ALGORITHMS='bogus'（3920）/''（3920）/四个算法（3924）",
+     "kind": "负例"
+    },
+    {
+     "axis": "取值",
+     "replace": "MASTER_ZSTD_COMPRESSION_LEVEL=0 / 22 / 23",
+     "kind": "边界"
+    },
+    {
+     "axis": "取值",
+     "replace": "MASTER_TLS_VERSION='TLSv1.9'、MASTER_TLS_CIPHERSUITES='NOSUCH'（不校验）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "取值",
+     "replace": "MASTER_SSL=1 配套不存在的 CA/CERT/KEY 路径（不校验）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "取值",
+     "replace": "MASTER_PUBLIC_KEY_PATH / GET_MASTER_PUBLIC_KEY",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno（3920/3924/3921）",
+    "performance_schema.replication_connection_configuration 的 COMPRESSION_ALGORITHM/ZSTD_COMPRESSION_LEVEL/TLS_VERSION/TLS_CIPHERSUITES"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-cmt-options.json",
+     "seq": [
+      6,
+      17,
+      30,
+      31
+     ],
+     "proves": "压缩算法列表、TLS 版本与密码套件、SSL 文件路径、公钥选项均可写入"
+    },
+    {
+     "run": "work/evidence/R2/repl-cmt-bounds.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      50
+     ],
+     "proves": "非法算法 3920、超过 3 个算法 3924、zstd 级别 0/22 接受而 23 报 3921；TLS 值不做校验；ps 视图可见最终取值"
+    }
+   ],
+   "unknown": [
+    "压缩与 TLS 在真实连接上的协商结果未测"
+   ],
+   "branch_id": "15.4-CHANGE-MASTER-TO#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "CHANGE MASTER TO REQUIRE_ROW_FORMAT=1, REQUIRE_TABLE_PRIMARY_KEY_CHECK=ON, PRIVILEGE_CHECKS_USER='u1'@'localhost', NETWORK_NAMESPACE='ns1', SOURCE_CONNECTION_AUTO_FAILOVER=1",
+   "subject": "8.0.18-8.0.22 新增的策略类选项",
+   "preconditions": [
+    "默认通道已配置",
+    "账户 u1@localhost 已存在（PRIVILEGE_CHECKS_USER 需要）"
+   ],
+   "setup": [
+    "CREATE USER u1@localhost IDENTIFIED BY 'placeholder'"
+   ],
+   "action": "CHANGE MASTER TO PRIVILEGE_CHECKS_USER='u1'@'localhost'",
+   "variations": [
+    {
+     "axis": "取值",
+     "replace": "PRIVILEGE_CHECKS_USER='u1'（被当作用户名并补 @'%'，报 3926）",
+     "kind": "负例"
+    },
+    {
+     "axis": "取值",
+     "replace": "PRIVILEGE_CHECKS_USER=NULL（清除）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "取值",
+     "replace": "REQUIRE_ROW_FORMAT=2（3945）、REQUIRE_TABLE_PRIMARY_KEY_CHECK=MAYBE（1064）、=STREAM",
+     "kind": "负例"
+    },
+    {
+     "axis": "取值",
+     "replace": "NETWORK_NAMESPACE='nosuchns'（macOS 上不校验）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "取值",
+     "replace": "SOURCE_CONNECTION_AUTO_FAILOVER=1（gtid_mode=OFF 时 3990）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "errno（3926/3945/1064/3990）",
+    "performance_schema.replication_applier_configuration 的 PRIVILEGE_CHECKS_USER/REQUIRE_ROW_FORMAT/REQUIRE_TABLE_PRIMARY_KEY_CHECK",
+    "replication_connection_configuration 的 NETWORK_NAMESPACE/SOURCE_CONNECTION_AUTO_FAILOVER"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-cmt-options.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "REQUIRE_ROW_FORMAT、REQUIRE_TABLE_PRIMARY_KEY_CHECK、PRIVILEGE_CHECKS_USER=NULL、NETWORK_NAMESPACE 可写入；SOURCE_CONNECTION_AUTO_FAILOVER=1 在 gtid_mode=OFF 时报 3990（说明该选项在 8.0.22 已被识别）"
+    },
+    {
+     "run": "work/evidence/R2/repl-cmt-bounds.json",
+     "seq": [
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+     ],
+     "proves": "STREAM 可用、MAYBE 为 1064、REQUIRE_ROW_FORMAT=2 报 3945、不存在的账户报 3926、不存在的命名空间不报错"
+    },
+    {
+     "run": "work/evidence/R2/repl-limits-threads.json",
+     "seq": [
+      30,
+      31,
+      32,
+      33,
+      34
+     ],
+     "proves": "账户字面量 'u1'@'localhost' 被接受并写入 applier_configuration；NULL 可清除"
+    }
+   ],
+   "unknown": [
+    "PRIVILEGE_CHECKS_USER 账户缺少 REPLICATION_APPLIER 权限时的报错未测（需要非 root 身份）"
+   ],
+   "branch_id": "15.4-CHANGE-MASTER-TO#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "线程运行中的 CHANGE MASTER TO（接收线程/应用线程分别运行）",
+   "subject": "语句可执行性与线程状态的交互",
+   "preconditions": [
+    "默认通道已配置",
+    "源端口指向本机未监听端口，避免向宿主机 3306 发起连接"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1', MASTER_PORT=33061",
+    "START REPLICA IO_THREAD"
+   ],
+   "action": "CHANGE MASTER TO MASTER_HOST='127.0.0.2'",
+   "variations": [
+    {
+     "axis": "线程状态",
+     "replace": "接收线程运行时改 MASTER_DELAY（允许）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "线程状态",
+     "replace": "接收线程运行时改 MASTER_AUTO_POSITION=0（3081）",
+     "kind": "负例"
+    },
+    {
+     "axis": "线程状态",
+     "replace": "应用线程运行时改 MASTER_HOST（允许）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "线程状态",
+     "replace": "应用线程运行时改 MASTER_DELAY（3085）",
+     "kind": "负例"
+    },
+    {
+     "axis": "线程状态",
+     "replace": "两线程运行时 RESET REPLICA（3081）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "errno（3021/3081/3085）",
+    "performance_schema.replication_connection_status 的 SERVICE_STATE",
+    "replication_applier_status 的 SERVICE_STATE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-limits-threads.json",
+     "seq": [
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29
+     ],
+     "proves": "接收线程运行（CONNECTING）时改 HOST 报 3021、改 MASTER_DELAY 成功、改 MASTER_AUTO_POSITION=0 报 3081；应用线程运行时改 HOST 成功、改 MASTER_DELAY 报 3085"
+    }
+   ],
+   "unknown": [
+    "接收线程真正连上源端后的行为未测"
+   ],
+   "branch_id": "15.4-CHANGE-MASTER-TO#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "取值非法与 8.0.22 不支持的选项",
+   "subject": "解析层与取值层错误",
+   "preconditions": [
+    "默认通道已配置"
+   ],
+   "setup": [
+    "CHANGE MASTER TO MASTER_HOST='127.0.0.1'"
+   ],
+   "action": "CHANGE MASTER TO MASTER_HOST=''",
+   "variations": [
+    {
+     "axis": "取值",
+     "replace": "MASTER_HOST=''（1210）",
+     "kind": "负例"
+    },
+    {
+     "axis": "取值",
+     "replace": "MASTER_HOST 含换行（1525）、MASTER_USER 含换行（1525）",
+     "kind": "负例"
+    },
+    {
+     "axis": "取值",
+     "replace": "MASTER_PASSWORD 33 字符（3056）",
+     "kind": "负例"
+    },
+    {
+     "axis": "取值",
+     "replace": "MASTER_PORT='abc' / -1（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "取值",
+     "replace": "IGNORE_SERVER_IDS=('a')（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "写法",
+     "replace": "CHANGE MASTER TO（无选项，1064）、未知选项 NOSUCH_OPTION（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "写法",
+     "replace": "选项值用 REPEAT() 等函数（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "版本",
+     "replace": "SOURCE_HOST=...（1064）、GTID_ONLY=1（1064）、ASSIGN_GTIDS_TO_ANONYMOUS_TRANSACTIONS=LOCAL（1064）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "errno 与错误文本",
+    "超长值是否被截断（mysql.slave_master_info 的 CHAR_LENGTH）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-state-filters.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      21,
+      22
+     ],
+     "proves": "MASTER_HOST='' 报 1210；选项值必须是字面量，REPEAT() 形式报 1064"
+    },
+    {
+     "run": "work/evidence/R2/repl-cmt-bounds.json",
+     "seq": [
+      32,
+      33,
+      38,
+      39,
+      43,
+      26
+     ],
+     "proves": "含换行报 1525；端口非数字或负数报 1064；IGNORE_SERVER_IDS 元素为字符串报 1064"
+    },
+    {
+     "run": "work/evidence/R2/repl-limits-threads.json",
+     "seq": [
+      6,
+      7,
+      8
+     ],
+     "proves": "MASTER_HOST 256 字符被接受，MASTER_PASSWORD 32 字符可用、33 字符报 3056"
+    },
+    {
+     "run": "work/evidence/R2/repl-len-filterdup.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+     ],
+     "proves": "超长值被静默截断：HOST 256→255、BIND 256→255、PUBLIC_KEY_PATH 512→511；performance_schema 的 NETWORK_INTERFACE 只显示 60 字符"
+    },
+    {
+     "run": "work/evidence/R2/repl-cmt-options.json",
+     "seq": [
+      15,
+      16,
+      21,
+      22,
+      23,
+      26
+     ],
+     "proves": "8.0.22 不接受 ASSIGN_GTIDS_TO_ANONYMOUS_TRANSACTIONS、GTID_ONLY、SOURCE_HOST、CHANGE REPLICATION SOURCE TO、未知选项与空语句"
+    }
+   ],
+   "unknown": [
+    "MASTER_USER 超过 96 字符的行为未测"
+   ],
+   "branch_id": "15.4-CHANGE-MASTER-TO#B7",
+   "citation": "observed"
+  },
+  {
+   "form": "事务中执行 CHANGE MASTER TO",
+   "subject": "隐式提交与临时表警告",
+   "preconditions": [
+    "存在 InnoDB 表 d.t",
+    "会话处于显式事务中"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY) ENGINE=InnoDB",
+    "START TRANSACTION",
+    "INSERT INTO t VALUES (1)"
+   ],
+   "action": "CHANGE MASTER TO MASTER_DELAY=1",
+   "variations": [
+    {
+     "axis": "事务",
+     "replace": "执行后 ROLLBACK，核对行是否仍在",
+     "kind": "单因素"
+    },
+    {
+     "axis": "临时表",
+     "replace": "先 CREATE TEMPORARY TABLE 再执行，观察是否出现 ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ROLLBACK 后 SELECT COUNT(*) 是否为 1",
+    "SHOW WARNINGS 是否含临时表警告"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R2/repl-state-filters.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "事务内 INSERT 后执行 CHANGE MASTER TO 再 ROLLBACK，行仍然存在，证实隐式提交"
+    },
+    {
+     "run": "work/evidence/R2/repl-state-filters.json",
+     "seq": [
+      33,
+      34,
+      35
+     ],
+     "proves": "存在打开的临时表时执行 CHANGE MASTER TO 未观察到任何警告（与手册 15.4.2.1 的描述不符，见 verification.notes）"
+    }
+   ],
+   "unknown": [
+    "临时表警告可能要求已建立复制且使用语句格式复制，本实例无拓扑，无法验证"
+   ],
+   "branch_id": "15.4-CHANGE-MASTER-TO#B8",
+   "citation": "observed"
+  },
+  {
+   "form": "CHANGE MASTER TO 的文档副作用：错误日志与临时表警告",
+   "subject": "CHANGE MASTER TO 执行前后的错误日志与临时表状态",
+   "preconditions": [
+    "语句格式复制且副本上有临时表（手册条件）",
+    "本地无源端/无复制拓扑，probe 不支持读取错误日志"
+   ],
+   "setup": [
+    "先建立复制并创建临时表（需要真实复制拓扑）",
+    "执行 CHANGE MASTER TO MASTER_HOST='127.0.0.1'"
+   ],
+   "action": "CHANGE MASTER TO MASTER_HOST='127.0.0.1'",
+   "variations": [
+    {
+     "axis": "副作用",
+     "replace": "检查错误日志中是否记录旧 MASTER_HOST/PORT/LOG_FILE/LOG_POS 与变更前状态",
+     "kind": "单因素"
+    },
+    {
+     "axis": "临时表",
+     "replace": "在语句格式复制且存在未关闭临时表时执行（预期 Warning ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO）",
+     "kind": "边界"
+    },
+    {
+     "axis": "多线程",
+     "replace": "多线程副本上执行（手册有额外限制）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "错误日志中的旧值记录",
+    "SHOW WARNINGS 是否含临时表警告",
+    "多线程副本上的错误码"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "本实例不支持读取错误日志且无复制拓扑，错误日志副作用与临时表警告均未实测"
+   ],
+   "branch_id": "15.4-CHANGE-MASTER-TO#B9",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "选项类别",
+   "normal": [
+    "连接参数",
+    "位点参数",
+    "时序参数",
+    "压缩与加密",
+    "策略类（8.0.18+）"
+   ],
+   "boundary": [
+    "同一语句重复同一选项",
+    "只给成对选项的一半"
+   ],
+   "abnormal": [
+    "未知选项",
+    "8.0.23+ 才有的选项名"
+   ],
+   "note": "8.0.22 只有 MASTER_* 术语，唯一例外是 SOURCE_CONNECTION_AUTO_FAILOVER"
+  },
+  {
+   "axis": "取值",
+   "normal": [
+    "常规字面量",
+    "0/1 开关",
+    "默认省略"
+   ],
+   "boundary": [
+    "空串",
+    "0",
+    "上限值",
+    "超长字符串"
+   ],
+   "abnormal": [
+    "负数",
+    "非数字",
+    "含换行",
+    "函数表达式"
+   ],
+   "note": "超长字符串多为静默截断而非报错；负数在解析层即 1064"
+  },
+  {
+   "axis": "线程状态",
+   "normal": [
+    "两线程停止"
+   ],
+   "boundary": [
+    "仅接收线程运行",
+    "仅应用线程运行"
+   ],
+   "abnormal": [
+    "两线程运行"
+   ],
+   "note": "不同选项对线程状态的要求不同（3021/3085/3081）"
+  },
+  {
+   "axis": "通道",
+   "normal": [
+    "默认通道",
+    "FOR CHANNEL 命名通道"
+   ],
+   "boundary": [
+    "多通道并存"
+   ],
+   "abnormal": [
+    "多通道下省略 FOR CHANNEL（3079）"
+   ],
+   "note": "通道名区分大小写与否未测"
+  },
+  {
+   "axis": "副作用（文档）",
+   "normal": [
+    "隐式提交当前事务",
+    "旧连接参数写入错误日志"
+   ],
+   "boundary": [
+    "语句格式复制下遗留临时表（警告 ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO）"
+   ],
+   "abnormal": [
+    "多线程副本下的额外限制（未测）"
+   ],
+   "note": "手册 15.4.2.1；错误日志与临时表警告本轮未读回"
+  }
+ ],
+ "combinable": [
+  "可与 STOP REPLICA / START REPLICA / RESET REPLICA 组成通道生命周期",
+  "可与 CHANGE REPLICATION FILTER 组合（过滤器独立于连接参数）",
+  "可与 SET GLOBAL gtid_mode 组合（本实例因 --skip-log-bin 无法打开 GTID）",
+  "与 STOP SLAVE/START SLAVE（8.0.22 兼容旧写法）组合验证线程状态前置",
+  "与 SHOW REPLICA STATUS/SHOW SLAVE STATUS 对照 Source_Host/Source_Port 与 Channel_Name"
+ ],
+ "exclusive": [
+  "MASTER_AUTO_POSITION=1 与 MASTER_LOG_FILE/MASTER_LOG_POS/RELAY_LOG_FILE/RELAY_LOG_POS 互斥（1776）",
+  "8.0.22 中 SOURCE_* 术语、GTID_ONLY、ASSIGN_GTIDS_TO_ANONYMOUS_TRANSACTIONS 不可用",
+  "RELAY_LOG_FILE/RELAY_LOG_POS/MASTER_DELAY/MASTER_AUTO_POSITION=1 在接收线程运行时不可用"
+ ],
+ "version_limits": [
+  "8.0.22 只能使用 CHANGE MASTER TO 与 MASTER_* 选项；CHANGE REPLICATION SOURCE TO 与 SOURCE_*（除 SOURCE_CONNECTION_AUTO_FAILOVER 外）自 8.0.23 起才有",
+  "MASTER_COMPRESSION_ALGORITHMS、MASTER_ZSTD_COMPRESSION_LEVEL、PRIVILEGE_CHECKS_USER 自 8.0.18 起；REQUIRE_ROW_FORMAT 自 8.0.19；REQUIRE_TABLE_PRIMARY_KEY_CHECK 自 8.0.20；NETWORK_NAMESPACE 与 SOURCE_CONNECTION_AUTO_FAILOVER 自 8.0.22",
+  "MASTER_HOST/BIND 字符串上限 255 字符（8.0.17 之前为 60），MASTER_PASSWORD 上限 32 字符，MASTER_USER 上限 96 字符，MASTER_SSL_*/MASTER_TLS_* 上限 511 字符（TLS_CIPHERSUITES 为 4000）",
+  "MASTER_DELAY 取值 0..2147483647；MASTER_HEARTBEAT_PERIOD 取值 0..4294967 秒（毫秒精度）",
+  "手册 15.4.2.1 明确：8.0.23 起以 CHANGE REPLICATION SOURCE TO 取代 CHANGE MASTER TO 并弃用后者；8.0.23 之前只能用 CHANGE MASTER TO（8.0.22 不产生该弃用）",
+  "CHANGE REPLICATION SOURCE TO 的新增选项 SOURCE_*（除早期已有的 SOURCE_CONNECTION_AUTO_FAILOVER 外）、ASSIGN_GTIDS_TO_ANONYMOUS_TRANSACTIONS（8.0.23）、GTID_ONLY（8.0.27）均不在 8.0.22"
+ ],
+ "exclusions": [
+  {
+   "feature": "CHANGE REPLICATION SOURCE TO 语句与 SOURCE_HOST/SOURCE_PORT/SOURCE_USER/SOURCE_LOG_FILE 等 SOURCE_* 选项",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/change-replication-source-to.html",
+   "note": "8.0.22 实测 1064（repl-cmt-options.json seq 21/22）"
+  },
+  {
+   "feature": "GTID_ONLY 选项",
+   "introduced": "8.0.27",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/change-master-to.html",
+   "note": "8.0.22 实测 1064（repl-cmt-options.json seq 16）"
+  },
+  {
+   "feature": "ASSIGN_GTIDS_TO_ANONYMOUS_TRANSACTIONS 选项",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/change-master-to.html",
+   "note": "滚动手册该页未标注引入版本；8.0.22 实测 1064（repl-cmt-options.json seq 15），据此判定 8.0.22 不支持"
+  },
+  {
+   "feature": "skip_slave_start 系统变量（替代 --skip-slave-start）",
+   "introduced": "8.0.24",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/start-replica.html",
+   "note": "8.0.22 实测 1193 Unknown system variable（repl-cmt-options.json seq 2）"
+  },
+  {
+   "feature": "replica_net_timeout / rpl_stop_replica_timeout 等 replica_* 变量名",
+   "introduced": "8.0.26",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/change-master-to.html",
+   "note": "8.0.22 只能看到 slave_net_timeout（repl-state-filters.json seq 3）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R2/repl-cmt-options.json",
+   "work/evidence/R2/repl-start-stop-reset.json",
+   "work/evidence/R2/repl-cmt-bounds.json",
+   "work/evidence/R2/repl-state-filters.json",
+   "work/evidence/R2/repl-limits-threads.json",
+   "work/evidence/R2/repl-len-filterdup.json"
+  ],
+  "notes": "全部在 tools/probe.py 的隔离实例上执行（--skip-log-bin、--skip-networking、无复制拓扑），只验证语法、选项解析、取值校验、元数据落库与错误码，未验证任何真实复制行为。手册与实测分歧：①手册称指定 MASTER_PASSWORD 时必须同时给 MASTER_USER，8.0.22 实测单独 MASTER_PASSWORD 被接受（repl-cmt-bounds.json seq 35）；②手册称 MASTER_HOST 最大 255 字符，8.0.22 实测 256 字符被接受并静默截断为 255，MASTER_BIND 与 MASTER_PUBLIC_KEY_PATH 同理（repl-len-filterdup.json seq 3-8）；③手册称接收线程运行时只能使用 RELAY_LOG_FILE/RELAY_LOG_POS/MASTER_DELAY，实测 MASTER_AUTO_POSITION=0 也要求两线程停止（3081，repl-limits-threads.json seq 22）；④手册称存在打开临时表时 CHANGE MASTER TO 会给 ER_WARN_OPEN_TEMP_TABLES_MUST_BE_ZERO 警告，实测未出现（repl-state-filters.json seq 33-34）；⑤手册对 MASTER_PORT 未给范围，实测 0 与 65536 均被接受（repl-cmt-bounds.json seq 36/37）；⑥手册示例用账户字面量写 PRIVILEGE_CHECKS_USER，实测写成单个带 @ 的字符串会被当作用户名并补 @'%'（3926，repl-limits-threads.json seq 24 与 repl-state-filters.json seq 24/25）。"
+ },
+ "omissions": [
+  "未测：真实源端连接、GTID 自动定位、SSL/TLS 握手、压缩协商、延迟复制实际效果",
+  "未测：非 root（无 REPLICATION_SLAVE_ADMIN）身份下的 1227 权限错误",
+  "未测：MASTER_USER 超 96 字符、MASTER_TLS_CIPHERSUITES 超 4000 字符",
+  "未测：RESET REPLICA ALL 之后旧通道的连接参数是否残留（见 15.4-RESET-REPLICA）"
+ ],
+ "next": [
+  "在带 --log-bin 且 gtid_mode=ON 的实例上复测 MASTER_AUTO_POSITION=1 与 SOURCE_CONNECTION_AUTO_FAILOVER=1",
+  "用真实主从拓扑验证 MASTER_DELAY、心跳与重连计数的行为",
+  "补测权限不足（1044/1227）分支，需要 probe 支持切换账号"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：15.4.2.3 change-replication-source-to.html（用于标注 8.0.23 排除项）、19.2.4.2 replication-metadata-repositories.html、19.2.2 replication-channels.html。卡片 limits 里请保留“8.0.22 无 SOURCE_* 术语（SOURCE_CONNECTION_AUTO_FAILOVER 除外）”这一条。 G2 补充：手册的线程状态-选项矩阵、错误日志/临时表副作用、group_replication_applier 无接收线程已补入；未执行新的复制测试，既有 verified 证据保留。",
+ "card": {
+  "form": "CHANGE MASTER TO 选项[, 选项]... [FOR CHANNEL 通道]",
+  "aliases": "-",
+  "axes": "选项=连接(HOST/USER/PASSWORD/PORT/BIND)|位点(LOG_FILE/POS|AUTO_POSITION|RELAY_LOG_FILE/POS)|时序(HEARTBEAT_PERIOD|CONNECT_RETRY|RETRY_COUNT|DELAY)|安全(SSL_*/TLS_*/PUBLIC_KEY_PATH/GET_MASTER_PUBLIC_KEY)|策略(REQUIRE_ROW_FORMAT|REQUIRE_TABLE_PRIMARY_KEY_CHECK|PRIVILEGE_CHECKS_USER|NETWORK_NAMESPACE|SOURCE_CONNECTION_AUTO_FAILOVER|IGNORE_SERVER_IDS)；取值=常规|0|上限|空串|超长|负数|含换行|非数字；线程状态=全部停止|仅接收线程运行|仅应用线程运行|两线程运行；通道=默认|命名|多通道省略",
+  "variants": "只给 MASTER_HOST 或 MASTER_PORT 观察位点是否被重置为 ''/4；把 MASTER_AUTO_POSITION 与 MASTER_LOG_FILE/POS 组合观察 1776；分别在接收线程或应用线程运行时改 MASTER_DELAY 与 MASTER_HOST 观察 3021/3085；把超长字符串与 33 字符口令与含换行的值分别写入观察截断、3056 与 1525",
+  "check": "记录 errno 与 SHOW WARNINGS；读 mysql.slave_master_info、performance_schema.replication_connection_configuration 与 replication_applier_configuration 核对落库值与截断；用 SHOW REPLICA STATUS 核对通道与位点",
+  "limits": "MASTER_PASSWORD≤32 字符(3056)；HOST/BIND 超 255、PUBLIC_KEY_PATH 超 511 被静默截断；HEARTBEAT_PERIOD 0..4294967 秒(1624)；MASTER_DELAY 0..2147483647(1729)；压缩算法最多 3 个(3924)；选项值只能是字面量；8.0.22 无 SOURCE_* 术语（SOURCE_CONNECTION_AUTO_FAILOVER 除外）、无 GTID_ONLY 与 ASSIGN_GTIDS_TO_ANONYMOUS_TRANSACTIONS"
+ }
+}

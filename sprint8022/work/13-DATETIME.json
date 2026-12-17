@@ -1,0 +1,1213 @@
+{
+ "id": "13-DATETIME",
+ "name": "DATETIME",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "13.2.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/date-and-time-type-syntax.html",
+   "topic": "DATE/DATETIME/TIMESTAMP/TIME/YEAR 的语法、fsp 0..6（省略为 0）、各类型范围、TIMESTAMP 依赖 explicit_defaults_for_timestamp、YEAR(4) 自 8.0.19 起弃用"
+  },
+  {
+   "section": "13.2.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/datetime.html",
+   "topic": "DATE/DATETIME/TIMESTAMP 的范围与显示格式、松散分隔符、非法日期与零值、两位年份规则、8.0.19 起可带时区偏移、8.0.22 起 CAST(... AT TIME ZONE ...)"
+  },
+  {
+   "section": "13.2.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/timestamp-initialization.html",
+   "topic": "DEFAULT CURRENT_TIMESTAMP / ON UPDATE CURRENT_TIMESTAMP、explicit_defaults_for_timestamp、NULL 属性、fsp 必须一致"
+  },
+  {
+   "section": "13.2.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/fractional-seconds.html",
+   "topic": "小数秒精度、写入时四舍五入、TIME_TRUNCATE_FRACTIONAL 改为截断"
+  },
+  {
+   "section": "13.2.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/date-and-time-type-conversion.html",
+   "topic": "类型间转换：DATE→DATETIME 补 00:00:00、DATETIME→DATE 考虑小数秒并舍入、TIME→日期类型按经过时间加到当前日期"
+  },
+  {
+   "section": "13.2.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/two-digit-years.html",
+   "topic": "两位年份 00-69→2000-2069、70-99→1970-1999；YEAR 的数值 0 特殊"
+  },
+  {
+   "section": "13.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/data-type-defaults.html",
+   "topic": "DEFAULT 字面量与表达式默认值；TIMESTAMP/DATETIME 的 CURRENT_TIMESTAMP 可不加括号"
+  },
+  {
+   "section": "7.1.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/sql-mode.html",
+   "topic": "STRICT_TRANS_TABLES、NO_ZERO_DATE、NO_ZERO_IN_DATE、ALLOW_INVALID_DATES、TIME_TRUNCATE_FRACTIONAL"
+  },
+  {
+   "section": "7.1.15",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/time-zone-support.html",
+   "topic": "TIMESTAMP 按会话时区与 UTC 互换；time_zone 系统变量"
+  },
+  {
+   "section": "8.0.22 Release Notes",
+   "url": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-22.html",
+   "topic": "CAST(timestamp AT TIME ZONE specifier AS DATETIME[(p)]) 为 8.0.22 新增；specifier 为 [INTERVAL] '+00:00' 或 'UTC'，只接受 TIMESTAMP 值，不能用于 CONVERT 或其他上下文"
+  }
+ ],
+ "syntax": "DATETIME[(fsp)] [DEFAULT {literal | (expr) | CURRENT_TIMESTAMP[(fsp)]}] [ON UPDATE CURRENT_TIMESTAMP[(fsp)]]；fsp 取 0..6，省略为 0。显示格式 'YYYY-MM-DD hh:mm:ss[.fraction]'；支持范围 '1000-01-01 00:00:00' 到 '9999-12-31 23:59:59'（含小数时上界为 23:59:59.499999）。DATETIME 不做时区换算；8.0.22 起 CAST(timestamp AT TIME ZONE [INTERVAL] '+00:00'|'UTC' AS DATETIME[(p)]) 可把 TIMESTAMP 转成 UTC DATETIME（只接受 TIMESTAMP 值，DATETIME/字符串报 3998）。",
+ "optional_items": [
+  {
+   "item": "(fsp)",
+   "meaning": "小数秒精度",
+   "range": "0..6；省略=0；7 报 1426",
+   "version": "8.0.22",
+   "source": "13.2.1 / 13.2.6"
+  },
+  {
+   "item": "DEFAULT CURRENT_TIMESTAMP[(fsp)]",
+   "meaning": "插入未指定值时取当前时间",
+   "range": "fsp 必须与列的 fsp 一致，否则 1067",
+   "version": "8.0.22",
+   "source": "13.2.5"
+  },
+  {
+   "item": "ON UPDATE CURRENT_TIMESTAMP[(fsp)]",
+   "meaning": "行内其它列值变化时自动更新",
+   "range": "其它列设为原值时不触发；显式赋原值也不触发",
+   "version": "8.0.22",
+   "source": "13.2.5"
+  },
+  {
+   "item": "DEFAULT literal / (expr)",
+   "meaning": "常量或表达式默认值",
+   "range": "表达式需加括号",
+   "version": "8.0.22（表达式默认值自 8.0.13 起）",
+   "source": "13.6"
+  },
+  {
+   "item": "时区偏移字面量",
+   "meaning": "插入时可带 +hh:mm 偏移",
+   "range": "8.0.19 起支持",
+   "version": "8.0.22",
+   "source": "13.2.2 / 11.1.3"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DATETIME",
+   "subject": "表 t 的列 a",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "读回用 CAST(a AS CHAR)"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(a DATETIME) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t VALUES ('1000-01-01 00:00:00'),('9999-12-31 23:59:59'),(NULL)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES ('0999-12-31 23:59:59')",
+     "kind": "边界"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES ('10000-01-01 00:00:00')",
+     "kind": "越界负例"
+    },
+    {
+     "axis": "读回",
+     "replace": "YEAR/MONTH/DAY/HOUR/MINUTE/SECOND 分量读回",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "COLUMN_TYPE 与 DATETIME_PRECISION",
+    "读回文本与各时间分量",
+    "低于支持范围是否可写",
+    "高于范围的错误码",
+    "COUNT(*) 与 COUNT(a)"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/datetime.json",
+     "seq": [
+      3,
+      4,
+      5,
+      11,
+      12,
+      13,
+      22,
+      23
+     ],
+     "proves": "DATETIME 列接受 1000-01-01 00:00:00、9999-12-31 23:59:59 与 NULL，DATETIME_PRECISION=0；分量读回正确；'0999-12-31 23:59:59' 可写（低于支持范围）；'10000-01-01 00:00:00' 报 1292；COUNT(*)=3、COUNT(a)=2"
+    },
+    {
+     "run": "work/evidence/R1/E-types/temporal-date.json",
+     "seq": [
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69
+     ],
+     "proves": "R1 temporal-date 第62-69步：DATETIME 列元数据与范围端点读回、COUNT 区分 NULL；'0999-12-31 23:59:59' 可写；'10000-01-01 00:00:00' 报 1292"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-DATETIME#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "DATETIME 元数据 datetime/精度 0/可空；接受 1000-01-01 00:00:00、9999-12-31 23:59:59、NULL 并读回分量，COUNT(*)=3/COUNT(a)=2",
+     "'0999-12-31 23:59:59' 可写；'10000-01-01 00:00:00' 报 1292"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/datetime.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 64
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 63
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 64
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 65
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 66
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 67
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 68
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 69
+     }
+    ],
+    "basis": "R1 temporal-date 第63步 expect_rows 证明元数据；第64步 expect_errno=0 写入；第65-66步 expect_rows 证明读回与计数；第67-68步证明低值可写；第69步 expect_errno=1292。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DATETIME(fsp) 小数秒与舍入/截断",
+   "subject": "表 t2、t3、t6 的列 a，以及非法声明 t7",
+   "preconditions": [
+    "先默认模式，再开启 TIME_TRUNCATE_FRACTIONAL"
+   ],
+   "setup": [
+    "CREATE TABLE t2(a DATETIME(2)) ENGINE=InnoDB",
+    "CREATE TABLE t3(a DATETIME(3)) ENGINE=InnoDB",
+    "CREATE TABLE t6(a DATETIME(6)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t2 VALUES ('2018-09-08 17:51:04.777')",
+   "variations": [
+    {
+     "axis": "语境",
+     "replace": "开启 TIME_TRUNCATE_FRACTIONAL 后写入 .778",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "向 DATETIME(6) 写入 7 位小数 .1234567",
+     "kind": "边界"
+    },
+    {
+     "axis": "声明",
+     "replace": "DATETIME(7)",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "COLUMN_TYPE 与 DATETIME_PRECISION",
+    "默认模式下的舍入结果",
+    "TIME_TRUNCATE_FRACTIONAL 下的截断结果",
+    "超过 6 位小数是否被舍入",
+    "fsp=7 的错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/datetime.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      14,
+      15,
+      16,
+      17,
+      18,
+      20,
+      21
+     ],
+     "proves": "DATETIME(2) 写入 .777 默认四舍五入为 .78，开启 TIME_TRUNCATE_FRACTIONAL 后 .778 截断为 .77；DATETIME(6) 写入 .123456 与 .1234567（7 位）分别读回 .123456 与 .123457；DATETIME(7) 报 1426；各列 DATETIME_PRECISION 与声明一致"
+    },
+    {
+     "run": "work/evidence/R1/E-types/temporal-date.json",
+     "seq": [
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82
+     ],
+     "proves": "R1 temporal-date 第70-82步：DATETIME(2)/(3)/(6) 元数据与 DATETIME(7) 报 1426；.777 默认舍入为 .78，TIME_TRUNCATE_FRACTIONAL 下截断为 .77；6 位小数舍入与 MICROSECOND 读回"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-DATETIME#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "DATETIME(2)/(3)/(6) 精度元数据与 DATETIME(7) 报 1426",
+     "DATETIME(2) 写 .777 默认舍入为 .78，TIME_TRUNCATE_FRACTIONAL 下 .778 截断为 .77；DATETIME(6) 写 .1234567 舍入为 .123457"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/datetime.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 75
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 73
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 74
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 75
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 76
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 77
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 78
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 79
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 81
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 82
+     }
+    ],
+    "basis": "R1 temporal-date 第73步 expect_errno=1426；第74步 expect_rows 证明精度元数据；第75-76步证明默认舍入；第77-79步证明截断模式；第81-82步证明 6 位舍入与 MICROSECOND。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DATETIME 非法值与零值（严格 / 非严格）",
+   "subject": "表 t 的列 a",
+   "preconditions": [
+    "分别记录默认严格、仅 STRICT_TRANS_TABLES、sql_mode='' 三种模式"
+   ],
+   "setup": [
+    "CREATE TABLE t(a DATETIME) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t VALUES ('2024-02-30 10:00:00')",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES ('0000-00-00 00:00:00')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "SET SESSION sql_mode='' 后重放",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE 下写零值",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "严格模式下非法日期的错误码",
+    "仅 STRICT_TRANS_TABLES 时零值是否可写",
+    "非严格模式的警告码与落库值",
+    "NO_ZERO_DATE 开启后零值的错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/datetime.json",
+     "seq": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      50,
+      51
+     ],
+     "proves": "仅 STRICT_TRANS_TABLES 时零值 '0000-00-00 00:00:00' 可写入；非法日期 '2024-02-30 10:00:00' 报 1292；sql_mode='' 下零值可写、非法日期给 1264 警告并落 0000-00-00 00:00:00；加上 NO_ZERO_DATE,NO_ZERO_IN_DATE 后零值报 1292"
+    },
+    {
+     "run": "work/evidence/R1/E-types/temporal-date.json",
+     "seq": [
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95
+     ],
+     "proves": "R1 temporal-date 第83-95步：默认严格模式非法日期与零日期均 1292；仅 STRICT_TRANS_TABLES 时零日期可写；非严格模式非法日期转零并成功；NO_ZERO_DATE 下零日期 1292"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-DATETIME#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "严格模式非法日期与零日期报 1292；仅 STRICT_TRANS_TABLES 时零日期可写；sql_mode='' 下非法日期转零日期并成功",
+     "NO_ZERO_DATE 下零日期报 1292"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/datetime.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/A/datetime.json",
+      "seq": 28
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 84
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 91
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 84
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 85
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 87
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 88
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 91
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 92
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 94
+     }
+    ],
+    "basis": "R1 temporal-date 第84-85步 expect_errno=1292；第87-88步证明仅 STRICT 时零日期写入与计数；第91-92步证明非严格转换；第94步证明 NO_ZERO_DATE 报 1292。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DATETIME 自动初始化与更新",
+   "subject": "表 au 的列 ts（DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP）",
+   "preconditions": [
+    "更新前先 SLEEP(1.2) 保证秒级差异",
+    "记录每次 UPDATE 后的读回"
+   ],
+   "setup": [
+    "CREATE TABLE au(id INT PRIMARY KEY, v INT, ts DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO au(id,v) VALUES (1,1)",
+   "variations": [
+    {
+     "axis": "操作",
+     "replace": "UPDATE au SET v = 2（其它列变化）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "操作",
+     "replace": "UPDATE au SET v = 2（值未变）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "操作",
+     "replace": "UPDATE au SET v = 3, ts = ts（显式赋原值）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "DATETIME(6) DEFAULT CURRENT_TIMESTAMP(3)（fsp 不一致）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "插入后 ts 是否为当前时间",
+    "其它列变化时 ts 是否更新",
+    "其它列值未变时 ts 是否保持不变",
+    "显式赋原值时是否保持不变",
+    "fsp 不一致的错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/datetime.json",
+     "seq": [
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43
+     ],
+     "proves": "插入后 ts 取当前时间 10:12:07；SLEEP 后 UPDATE v=2 使 ts 变为 10:12:08；再次 UPDATE v=2（值未变）与 UPDATE v=3, ts=ts（显式原值）都没有改变 ts；DATETIME(6) DEFAULT CURRENT_TIMESTAMP(3) 报 1067"
+    },
+    {
+     "run": "work/evidence/R1/E-types/temporal-date.json",
+     "seq": [
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109
+     ],
+     "proves": "R1 temporal-date 第96-109步：DATETIME(6) DEFAULT/ON UPDATE CURRENT_TIMESTAMP(6) 初始非 NULL、UPDATE 后 ts 增大、同值 UPDATE 与显式 ts=ts 不变；fsp 不一致的 DEFAULT 报 1067"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-DATETIME#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "DATETIME(6) DEFAULT/ON UPDATE CURRENT_TIMESTAMP(6) 插入后非 NULL、UPDATE 后增大、同值 UPDATE 与显式 ts=ts 不变",
+     "fsp 不一致的 DEFAULT 报 1067"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/datetime.json",
+      "seq": 34
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 97
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 97
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 98
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 101
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 102
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 104
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 105
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 107
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 108
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 109
+     }
+    ],
+    "basis": "R1 temporal-date 第97-98步证明插入默认；第101-102步证明 UPDATE 后增大；第104-105步证明同值不变；第107-108步证明 ts=ts 不变；第109步 expect_errno=1067。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DATETIME 带时区偏移字面量与类型转换",
+   "subject": "表 t 的列 a 与 SELECT 表达式",
+   "preconditions": [
+    "会话 time_zone='+00:00'",
+    "记录 8.0.19 起的偏移字面量行为"
+   ],
+   "setup": [
+    "CREATE TABLE t(a DATETIME) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t VALUES ('2020-01-01 10:10:10+05:00')",
+   "variations": [
+    {
+     "axis": "读回",
+     "replace": "CAST(a AS DATE) 与 DATE(a) 对 .499/.500 的结果",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "把 DATETIME(3) 值写入 DATE 列（列赋值转换）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "DATE 与 DATETIME 的等值比较",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "带偏移字面量落库时是否按会话时区换算",
+    "CAST AS DATE 是否舍入",
+    "写入 DATE 列时是否舍入",
+    "DATE 与 DATETIME 比较是否补 00:00:00"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/datetime.json",
+     "seq": [
+      31,
+      32,
+      44,
+      45,
+      49
+     ],
+     "proves": "带 +05:00 偏移的字面量在 time_zone='+00:00' 下落库为 2020-01-01 05:10:10；CAST('1999-12-31 23:59:59.500' AS DATE) 与 CAST(CAST(... AS DATETIME(3)) AS DATE) 都得 1999-12-31；DATE 与 DATETIME 比较时 DATE 补 00:00:00"
+    },
+    {
+     "run": "work/evidence/A/datetime-extra.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+     ],
+     "proves": "把 DATETIME(3) 值写入 DATE 列时按小数秒舍入：.500→2000-01-01、.499→1999-12-31（后者带 1292 Note）；而对 DATETIME(3) 列使用 CAST(a AS DATE) 与 DATE(a) 两个 .499/.500 值都返回 1999-12-31（截断）"
+    },
+    {
+     "run": "work/evidence/R1/E-types/temporal-date.json",
+     "seq": [
+      110,
+      111,
+      112,
+      113,
+      114,
+      115,
+      116,
+      117
+     ],
+     "proves": "R1 temporal-date 第110-117步：带 +05:00 偏移字面量按会话时区转为 '2020-01-01 05:10:10'；DATE 列赋值对 .500 秒舍入为 2000-01-01，CAST AS DATE/DATE() 截断；DATE 与 DATETIME 比较结果显式 expect"
+    }
+   ],
+   "unknown": [
+    "13.2.8 只描述“转换到 DATE 会考虑小数秒并舍入”，实测列赋值确实舍入，但显式 CAST(... AS DATE) 与 DATE() 是截断；手册未区分这两条路径，需主模型复核"
+   ],
+   "branch_id": "13-DATETIME#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "带 +05:00 偏移字面量在 time_zone='+00:00' 下落库为 2020-01-01 05:10:10；DATE 列对 .500 秒舍入为 2000-01-01，CAST AS DATE 与 DATE() 截断",
+     "DATE 与 DATETIME 比较时 DATE 补 00:00:00"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/datetime.json",
+      "seq": 31
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 111
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 111
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 112
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 114
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 115
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 116
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 117
+     }
+    ],
+    "basis": "R1 temporal-date 第111-112步 expect_errno/rows 证明偏移落库；第114-115步证明 DATE 列舍入；第116步证明 CAST AS DATE 截断；第117步证明比较补零。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "AT TIME ZONE 只接受 TIMESTAMP；DATETIME(6) 精度与 '+00:00' 说明符",
+   "subject": "表 tz(a TIMESTAMP(6), b DATETIME(6))、tzf、tzs，会话 time_zone='+05:00'",
+   "preconditions": [
+    "8.0.22 新增 CAST(timestamp AT TIME ZONE specifier AS DATETIME[(p)])",
+    "会话 time_zone='+05:00'；隔离实例未加载 mysql.time_zone_name"
+   ],
+   "setup": [
+    "SET SESSION time_zone='+05:00'",
+    "CREATE TABLE tz(a TIMESTAMP(6), b DATETIME(6))",
+    "INSERT INTO tz VALUES ('2020-01-01 10:10:10.123456','2020-01-01 10:10:10.123456')"
+   ],
+   "action": "SELECT CAST(a AT TIME ZONE INTERVAL '+00:00' AS DATETIME(6)), CAST(a AS DATETIME(6)) FROM tz",
+   "variations": [
+    {
+     "axis": "类型",
+     "replace": "SELECT CAST(b AT TIME ZONE INTERVAL '+00:00' AS DATETIME)（b 为 DATETIME）",
+     "kind": "负例"
+    },
+    {
+     "axis": "类型",
+     "replace": "SELECT CAST('2020-01-01 10:10:10.123456' AT TIME ZONE INTERVAL '+00:00' AS DATETIME(6))（字符串）",
+     "kind": "负例"
+    },
+    {
+     "axis": "说明符",
+     "replace": "去掉 INTERVAL：AT TIME ZONE '+00:00'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "说明符",
+     "replace": "AT TIME ZONE 'UTC' 与 INTERVAL '+05:00'、'+05:30'",
+     "kind": "边界"
+    },
+    {
+     "axis": "精度",
+     "replace": "目标类型改 DATETIME(3) 与 DATETIME",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "TIMESTAMP(6) 经 AT TIME ZONE 转成 UTC 后读回 '2020-01-01 05:10:10'，小数秒 .123456 丢失（目标写 DATETIME(6)/(3)/DATETIME 均如此）",
+    "对 DATETIME 列或字符串字面量使用 AT TIME ZONE 报 3998 Cannot cast value to TIMESTAMP WITH TIME ZONE",
+    "说明符仅接受 [INTERVAL] '+00:00' 或 'UTC'；非零偏移 '+05:00'/'+05:30' 报 1298，'UTC' 在未加载 mysql.time_zone_name 的实例上也报 1298"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/datetime-deep2.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "seq 4-6 设 time_zone='+05:00' 并建表写入 TIMESTAMP(6)/DATETIME(6)；seq 7 同一 TIMESTAMP(6) 的 CAST AS DATETIME(6) 保留 .123456，而 AT TIME ZONE 结果不带小数；seq 8-9 目标 DATETIME(3)/DATETIME 同样无小数；seq 10-13 对 DATETIME 列或字符串使用 AT TIME ZONE 报 3998；seq 14 非零偏移报 1298"
+    },
+    {
+     "run": "work/evidence/A/datetime-deep.json",
+     "seq": [
+      43,
+      44,
+      45,
+      48
+     ],
+     "proves": "datetime-deep seq 43：AT TIME ZONE 'UTC' 在未加载时区表时报 1298；seq 44-45 INTERVAL '+00:00' 与裸 '+00:00' 可用；seq 48 目标写 DATETIME(3)/(6) 时 AT TIME ZONE 不保留小数秒"
+    },
+    {
+     "run": "work/evidence/A/misc-deep.json",
+     "seq": [
+      38,
+      39,
+      40
+     ],
+     "proves": "misc-deep seq 38-40：在 time_zone='+05:00' 的会话里，AT TIME ZONE INTERVAL '+05:00'、INTERVAL '+05:30' 与 'UTC' 都报 1298（该语法只接受 '+00:00' 或 'UTC'；UTC 还需时区表已加载）"
+    },
+    {
+     "run": "work/evidence/R1/E-types/temporal-date.json",
+     "seq": [
+      118,
+      119,
+      120,
+      121,
+      122,
+      123,
+      124,
+      125,
+      126,
+      127
+     ],
+     "proves": "R1 temporal-date 第118-127步：TIMESTAMP(6) 经 AT TIME ZONE INTERVAL '+00:00' 转 DATETIME(6)/(3) 丢失小数秒；DATETIME 列、字符串字面量使用 AT TIME ZONE 报 3998；'+05:30' 与 'UTC' 报 1298"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-DATETIME#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "TIMESTAMP(6) 经 AT TIME ZONE INTERVAL '+00:00' 转 DATETIME(6)/(3) 不保留小数秒",
+     "对 DATETIME 列或字符串字面量使用 AT TIME ZONE 报 3998；'+05:30' 与 'UTC' 报 1298"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/datetime-deep2.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 121
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 121
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 122
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 123
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 124
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 125
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 126
+     }
+    ],
+    "basis": "R1 temporal-date 第121-122步 expect_rows 证明 AT TIME ZONE 转 DATETIME(6)/(3)（不保留 .123456）；第123-124步 expect_errno=3998；第125-126步 expect_errno=1298。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DATETIME UNSIGNED/负 fsp 与 DEFAULT 0 的 sql_mode 依赖",
+   "subject": "表 dtu、dtneg、dtd0、dtd0n",
+   "preconditions": [
+    "先默认严格模式，再切 sql_mode=''"
+   ],
+   "setup": [
+    "CREATE TABLE dtd0(a DATETIME DEFAULT 0)",
+    "CREATE TABLE dtd0n(a DATETIME DEFAULT 0)"
+   ],
+   "action": "CREATE TABLE dtu(a DATETIME UNSIGNED)",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "CREATE TABLE dtneg(a DATETIME(-1))",
+     "kind": "负例"
+    },
+    {
+     "axis": "语境",
+     "replace": "默认严格模式下 CREATE TABLE dtd0(a DATETIME DEFAULT 0)",
+     "kind": "负例"
+    },
+    {
+     "axis": "语境",
+     "replace": "sql_mode='' 下 CREATE TABLE dtd0n(a DATETIME DEFAULT 0)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "DATETIME UNSIGNED 与 DATETIME(-1) 都报 1064",
+    "严格模式（含 NO_ZERO_DATE）DEFAULT 0 报 1067 并给 1292",
+    "sql_mode='' 时 DEFAULT 0 可建，SHOW CREATE 显示 DEFAULT '0000-00-00 00:00:00'"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/datetime-deep.json",
+     "seq": [
+      50,
+      51,
+      53,
+      54,
+      57,
+      58
+     ],
+     "proves": "seq 50 DATETIME UNSIGNED 报 1064；seq 51 DATETIME(-1) 报 1064；seq 53 严格模式 DEFAULT 0 报 1067 并给 1292；seq 54 置 sql_mode=''，seq 57-58 DEFAULT 0 可建且 SHOW CREATE 为 datetime DEFAULT '0000-00-00 00:00:00'"
+    },
+    {
+     "run": "work/evidence/R1/E-types/temporal-date.json",
+     "seq": [
+      128,
+      129,
+      130,
+      131,
+      132,
+      133,
+      134
+     ],
+     "proves": "R1 temporal-date 第128-134步：DATETIME UNSIGNED 与 DATETIME(-1) 报 1064；严格模式 DEFAULT 0 报 1067，sql_mode='' 可建且 SHOW CREATE 为 DEFAULT '0000-00-00 00:00:00'"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-DATETIME#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "DATETIME UNSIGNED 与 DATETIME(-1) 报 1064；严格模式 DEFAULT 0 报 1067",
+     "sql_mode='' 下 DEFAULT 0 可建且 SHOW CREATE 显示 DEFAULT '0000-00-00 00:00:00'"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/datetime-deep.json",
+      "seq": 50
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 128
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 128
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 129
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 130
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 132
+     },
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 133
+     }
+    ],
+    "basis": "R1 temporal-date 第128-129步 expect_errno=1064；第130步 expect_errno=1067；第132步 expect_errno=0 建表；第133步 SHOW CREATE expect_rows。",
+    "reviewed": "r2-highfreq-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DATETIME 字面量与表达式 DEFAULT",
+   "subject": "表 dtt_de1/dtt_de2 的列 a DATETIME",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE dtt_de1(a DATETIME DEFAULT '2020-01-01 00:00:00') ENGINE=InnoDB",
+    "CREATE TABLE dtt_de2(a DATETIME DEFAULT (CAST('2020-01-01 00:00:00' AS DATETIME) + INTERVAL 1 DAY)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO dtt_de2 () VALUES ()",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "字面量 DEFAULT '2020-01-01 00:00:00'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "表达式 DEFAULT (CAST(...) + INTERVAL 1 DAY)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "字面量默认插入后读回 '2020-01-01 00:00:00'",
+    "表达式默认在插入时求值，读回 '2020-01-02 00:00:00'"
+   ],
+   "status": "verified",
+   "citation": "behavior",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-types/temporal-date.json",
+     "seq": [
+      135,
+      136,
+      137,
+      138,
+      139,
+      140
+     ],
+     "proves": "R1 temporal-date 第135-140步：DATETIME 字面量与表达式 DEFAULT 的插入读回，显式 expect_rows"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-DATETIME#B8",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 139
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/temporal-date.json",
+      "seq": 139
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "DATETIME 字面量与表达式 DEFAULT；动作：INSERT INTO dtt_de2 () VALUES ()"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "DATETIME",
+    "DATETIME(2)",
+    "DATETIME(3)",
+    "DATETIME(6)",
+    "DEFAULT CURRENT_TIMESTAMP",
+    "ON UPDATE CURRENT_TIMESTAMP"
+   ],
+   "boundary": [
+    "fsp=0",
+    "fsp=6"
+   ],
+   "abnormal": [
+    "DATETIME(7)",
+    "DEFAULT CURRENT_TIMESTAMP(3) 与 DATETIME(6) 不一致"
+   ],
+   "note": "fsp 0..6；列定义内 fsp 必须一致"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "'1000-01-01 00:00:00'",
+    "'9999-12-31 23:59:59'",
+    "NULL",
+    "带小数秒字符串",
+    "带时区偏移字面量"
+   ],
+   "boundary": [
+    "'0999-12-31 23:59:59'",
+    "7 位小数",
+    ".499/.500 边界"
+   ],
+   "abnormal": [
+    "'10000-01-01 00:00:00'",
+    "'2024-02-30 10:00:00'",
+    "'0000-00-00 00:00:00'"
+   ],
+   "note": "小数秒默认舍入，TIME_TRUNCATE_FRACTIONAL 改为截断"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "CAST(a AS CHAR)",
+    "YEAR/MONTH/DAY/HOUR/MINUTE/SECOND",
+    "MICROSECOND",
+    "a IS NULL",
+    "COUNT(a)",
+    "ORDER BY"
+   ],
+   "boundary": [
+    "CAST(a AS DATE)",
+    "DATE(a)",
+    "与 DATE 比较"
+   ],
+   "abnormal": [
+    "零值行的分量函数返回 0 或 NULL"
+   ],
+   "note": "显式 CAST AS DATE 与列赋值转换的舍入行为不同"
+  },
+  {
+   "axis": "语境",
+   "normal": [
+    "默认严格模式",
+    "sql_mode=''"
+   ],
+   "boundary": [
+    "TIME_TRUNCATE_FRACTIONAL",
+    "NO_ZERO_DATE / NO_ZERO_IN_DATE",
+    "time_zone"
+   ],
+   "abnormal": [
+    "仅 STRICT_TRANS_TABLES 时零值可写"
+   ],
+   "note": "自动更新需要秒级时间差才能观测"
+  }
+ ],
+ "combinable": [
+  "可与 PRIMARY KEY / UNIQUE / 索引、DEFAULT、ON UPDATE、CHECK、生成列、分区键组合",
+  "可与 DATE/TIMESTAMP 相互转换（13.2.8）",
+  "可参与日期函数、INTERVAL 运算与时区偏移字面量"
+ ],
+ "exclusive": [
+  "DATETIME 不做时区换算，与 TIMESTAMP 语义不同",
+  "fsp 必须在列定义各处保持一致",
+  "零值与 NULL 是不同状态"
+ ],
+ "version_limits": [
+  "8.0.22：fsp 0..6，省略为 0，7 报 1426",
+  "8.0.19 起支持带时区偏移的 DATETIME/TIMESTAMP 字面量（8.0.22 可用）",
+  "8.0.22 起支持 CAST(ts AT TIME ZONE INTERVAL ... AS DATETIME)（本条未测，见 13-TIMESTAMP）",
+  "小数秒写入默认舍入，TIME_TRUNCATE_FRACTIONAL 改为截断",
+  "8.0.22 新增 CAST(timestamp AT TIME ZONE ... AS DATETIME[(p)])；实测只接受 TIMESTAMP 值，DATETIME/字符串报 3998，AT TIME ZONE 不能用于 CONVERT 或其他上下文",
+  "8.0.22 实测 AT TIME ZONE 结果不保留小数秒（即使目标写 DATETIME(6)），与 8.0.22 release notes 的 precision 描述不一致，可作后续复核项",
+  "AT TIME ZONE 'UTC' 需 mysql.time_zone_name 已加载；未加载的隔离实例报 1298；'+05:00' 等非零偏移在该语法下也报 1298"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/A/datetime.json",
+   "work/evidence/A/datetime-extra.json",
+   "work/evidence/A/datetime-deep2.json",
+   "work/evidence/A/datetime-deep.json",
+   "work/evidence/R1/E-types/temporal-date.json"
+  ],
+  "notes": "覆盖范围端点、fsp 0/2/3/6 与 7 负例、舍入与截断、非法与零值在三种模式、自动初始化与更新（含未变化与显式原值两种不触发情形）、带时区偏移字面量、类型转换。手册与实测差异：13.2.8 说 DATETIME→DATE 考虑小数秒并舍入，实测只有列赋值舍入，CAST(... AS DATE) 与 DATE() 截断（datetime-extra seq 7、10）。 深化：新增 datetime-deep 与 datetime-deep2：AT TIME ZONE 的类型/说明符/精度限制，DATETIME UNSIGNED、负 fsp、DEFAULT 0 的 sql_mode 依赖。 R1 E-types 补强：B1-B7 全部追加带显式 expect 的 R1 复测并升级为 behavior，新增 B8（DATETIME 字面量/表达式默认）；已补原 omissions 的 DEFAULT 表达式项。"
+ },
+ "omissions": [
+  "未测：DATETIME 列作为分区键、LOAD DATA、ON UPDATE 与 fsp 组合的更多写法"
+ ],
+ "next": [
+  "复核 CAST AS DATE 截断与列赋值舍入的差异并回写手册依据",
+  "补测 DATETIME 的 LOAD DATA 与分区键"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：11.1.3、7.1.15、13.2.7。13.2.8 的转换舍入表述建议由主模型补充“显式 CAST 与列赋值不同”的说明。 深化：新增 AT TIME ZONE 与 DEFAULT 0/声明边界 2 条分支及 2 个新 run；记录了 8.0.22 AT TIME ZONE 丢小数秒的差异。",
+ "card": {
+  "form": "DATETIME[(fsp)] [DEFAULT {常量|(expr)|CURRENT_TIMESTAMP[(fsp)]}] [ON UPDATE CURRENT_TIMESTAMP[(fsp)]]",
+  "aliases": "-",
+  "axes": "精度=省略|0|2|3|6|7；输入=范围端点|带小数秒|7位小数|带时区偏移|非法日期|零值|NULL；读回=CAST AS CHAR|时间分量|MICROSECOND|IS NULL|COUNT|CAST AS DATE；语境=严格|非严格|NO_ZERO_DATE|TIME_TRUNCATE_FRACTIONAL|自动初始化与更新|AT TIME ZONE",
+  "variants": "把 fsp 从 0 改到 2/3/6 并写入 .777 观察舍入，再开启 TIME_TRUNCATE_FRACTIONAL 观察截断；同一零值与非法日期在严格、仅 STRICT、非严格三种模式对照；把 DEFAULT/ON UPDATE CURRENT_TIMESTAMP 加上后分别做值变化、值未变、显式原值三种 UPDATE；把带时区偏移字面量与不带偏移对照，并把 DATETIME(3) 值分别用列赋值与 CAST AS DATE 转换；对 TIMESTAMP(6) 与 DATETIME(6) 分别套 AT TIME ZONE 并比较 CAST 的小数位；在 time_zone='+05:00' 下用 '+00:00'、'UTC' 与 INTERVAL 变体；切换 sql_mode 建 DEFAULT 0 的 DATETIME 列",
+  "check": "记录完整 sql_mode、读回文本与各时间分量、小数位数、是否触发自动更新、警告与错误码（1292/1264/1426/1067），并区分零值与未插入",
+  "limits": "范围 1000-01-01 00:00:00..9999-12-31 23:59:59；fsp 有效范围 0 至 6 且列定义内必须一致；DATETIME 不做时区换算；小数秒默认舍入；显式 CAST AS DATE 与列赋值转换的舍入行为不同；AT TIME ZONE 仅适用于 TIMESTAMP 值（DATETIME/字符串报 3998）；说明符为 [INTERVAL] '+00:00' 或 'UTC'，UTC 需加载时区表；8.0.22 实测 AT TIME ZONE 转换丢失小数秒；DATETIME UNSIGNED 与负 fsp 均 1064；DEFAULT 0 依赖 sql_mode"
+ }
+}

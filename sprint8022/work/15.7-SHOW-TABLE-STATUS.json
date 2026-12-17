@@ -1,0 +1,632 @@
+{
+ "id": "15.7-SHOW-TABLE-STATUS",
+ "name": "SHOW TABLE STATUS",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.7.7.38",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-table-status.html",
+   "topic": "SHOW TABLE STATUS [{FROM|IN} db_name] [LIKE 'pattern' | WHERE expr]；类似 SHOW TABLES 但给出每个非临时表的更多信息，也列出视图；18 个输出列的含义（Name/Engine/Version/Row_format/Rows/Avg_row_length/Data_length/Max_data_length/Index_length/Data_free/Auto_increment/Create_time/Update_time/Check_time/Collation/Checksum/Create_options/Comment）；Version 列在 8.0 移除 .frm 后恒为 10；Rows 对 InnoDB 是估算（可能偏差 40%~50%），MyISAM 精确，INFORMATION_SCHEMA 表为 NULL；分区表 Engine 显示所有分区使用的引擎"
+  },
+  {
+   "section": "28.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/extended-show.html",
+   "topic": "WHERE 扩展引用 SHOW 输出列名，保留字列名需反引号"
+  }
+ ],
+ "syntax": "SHOW TABLE STATUS [{FROM | IN} db_name] [LIKE 'pattern' | WHERE expr]。列出非临时表（也包括视图）的状态信息。FROM/IN 限定库；LIKE 按表名匹配；WHERE 引用输出列名；LIKE 与 WHERE 互斥；不接受 ORDER BY / LIMIT，也不接受 db_name.tbl_name 形式。输出 18 列：Name、Engine、Version、Row_format、Rows、Avg_row_length、Data_length、Max_data_length、Index_length、Data_free、Auto_increment、Create_time、Update_time、Check_time、Collation、Checksum、Create_options、Comment。",
+ "optional_items": [
+  {
+   "item": "{FROM|IN} db_name",
+   "meaning": "只列出该库的表",
+   "range": "库不存在报 1049（与 SHOW OPEN TABLES 的空结果集不同）；db.tbl 形式报 1064",
+   "version": "8.0.22",
+   "source": "15.7.7.38"
+  },
+  {
+   "item": "LIKE 'pattern'",
+   "meaning": "按 Name 列匹配表名",
+   "range": "'t_%'、't\\_innodb'（转义）、大写模式（实测大小写不敏感）",
+   "version": "8.0.22",
+   "source": "15.7.7.38"
+  },
+  {
+   "item": "WHERE expr",
+   "meaning": "按输出列名过滤",
+   "range": "Name、Engine、Comment、Create_options、Auto_increment、Collation、Version、Data_free、Checksum、Check_time、Rows 等；其中 Rows 是保留字必须加反引号（否则 1064），Name/Engine/Comment 等可直接写；未知列报 1054",
+   "version": "8.0.22",
+   "source": "28.8"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW TABLE STATUS FROM d（多引擎表集合）",
+   "subject": "d 库中 InnoDB / MyISAM / MEMORY / CSV / ARCHIVE / 分区表 / 压缩行格式表 / 视图",
+   "preconditions": [
+    "隔离实例",
+    "各引擎表与视图已创建并写入数据"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t_innodb (...) ENGINE=InnoDB COMMENT='innodb table'",
+    "CREATE TABLE t_myisam (...) ENGINE=MyISAM",
+    "CREATE TABLE t_memory (...) ENGINE=MEMORY",
+    "CREATE TABLE t_csv (...) ENGINE=CSV",
+    "CREATE TABLE t_archive (...) ENGINE=ARCHIVE",
+    "CREATE TABLE t_part (...) ENGINE=InnoDB PARTITION BY HASH(id) PARTITIONS 3",
+    "CREATE TABLE t_innodb_comp (...) ENGINE=InnoDB ROW_FORMAT=COMPRESSED",
+    "CREATE VIEW v1 AS SELECT id, v FROM t_innodb",
+    "INSERT ..."
+   ],
+   "action": "SHOW TABLE STATUS FROM d",
+   "variations": [
+    {
+     "axis": "库限定",
+     "replace": "省略 FROM / IN d / FROM e（空库） / FROM nosuchdb（不存在的库） / FROM d.t_innodb",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "InnoDB / MyISAM / MEMORY / CSV / ARCHIVE / ROW_FORMAT=COMPRESSED",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "视图 v1 / 临时表 / 分区表 / information_schema.TABLES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "information_schema.TABLES 的同名列",
+     "kind": "单因素"
+    },
+    {
+     "axis": "时间列",
+     "replace": "MyISAM 表 CHECK TABLE 之后 SHOW TABLE STATUS 看 Update_time / Check_time",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "InnoDB 表 SHOW TABLE STATUS 的 Check_time",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "8.0.22 的 18 个输出列与顺序",
+    "各引擎的 Rows 语义（InnoDB 估算 3、MyISAM 精确 2、CSV 2、ARCHIVE 0、MEMORY 1）",
+    "Version 列是否恒为 10（实测全部为 10）",
+    "Row_format 取值（InnoDB Dynamic/Compressed、MyISAM Dynamic/Fixed、MEMORY Fixed、CSV Dynamic、ARCHIVE Compressed）",
+    "Max_data_length（MyISAM 281474976710655 / Fixed 行格式 2251799813685247，InnoDB 与 CSV 为 0）",
+    "视图行是否除 Name/Create_time/Comment 外全为 NULL 且 Comment='VIEW'",
+    "临时表是否不出现在输出中",
+    "分区表是否只出现一行、Create_options 是否为空（实测为空，而 information_schema.TABLES.CREATE_OPTIONS 为 'partitioned'）",
+    "不存在的库是否报 1049，db.tbl 是否报 1064",
+    "information_schema.TABLES 的行（Rows 实测为 0，而手册说为 NULL）",
+    "MyISAM 表 t_my 执行 CHECK TABLE 后：Update_time 与 Check_time 均为非 NULL 时间戳（2026-12-16 03:05:13）",
+    "InnoDB 表 t_a：Update_time 非 NULL，Check_time 为 NULL",
+    "与手册“MyISAM 用数据文件时间戳；部分引擎可能为 NULL”的描述一致"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-table-status.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      36,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54
+     ],
+     "proves": "18 列输出；各引擎取值如上（InnoDB Rows=3、MyISAM Rows=2、CSV 2、ARCHIVE 0、MEMORY 1、Version 恒为 10）；视图 v1 行除 Name/Create_time/Comment='VIEW' 外全为 NULL；FROM e（空库）返回空结果集、FROM nosuchdb 报 1049、FROM d.t_innodb 报 1064；创建临时表后输出不变；分区表 t_part 只一行且 Create_options 为空，而 information_schema.TABLES 的 CREATE_OPTIONS 为 'partitioned'；SHOW TABLE STATUS FROM information_schema LIKE 'TABLES' 返回 Engine/Row_format/Collation 为 NULL、Rows 为 0（手册称 INFORMATION_SCHEMA 表的 Rows 为 NULL）；DROP VIEW 后该行消失"
+    },
+    {
+     "run": "work/evidence/R5/env-baseline.json",
+     "seq": [
+      21
+     ],
+     "proves": "独立基线运行中 SHOW TABLE STATUS FROM mysql LIKE 'user' 返回 18 列，Create_options 为 'row_format=DYNAMIC stats_persistent=0'、Collation 为 utf8_bin"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch6.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "MyISAM 表 CHECK TABLE 后 Update_time/Check_time 非 NULL；InnoDB 的 Check_time 为 NULL"
+    }
+   ],
+   "unknown": [
+    "手册说 INFORMATION_SCHEMA 表的 Rows 为 NULL，8.0.22 实测 SHOW TABLE STATUS 给 0，未进一步确认是否为实现差异或数据源差异"
+   ],
+   "branch_id": "15.7-SHOW-TABLE-STATUS#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW TABLE STATUS LIKE 't_%' / WHERE 条件",
+   "subject": "过滤子句与保留字列名",
+   "preconditions": [
+    "d 库含多张表"
+   ],
+   "setup": [
+    "同上一分支"
+   ],
+   "action": "SHOW TABLE STATUS LIKE 't_%'",
+   "variations": [
+    {
+     "axis": "模式",
+     "replace": "LIKE 't_innodb' / 't\\_innodb' / 'T_INNODB' / 'v%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "WHERE `Name`='t_innodb' / WHERE Name='t_innodb'（不加反引号）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "WHERE Engine='MyISAM' / WHERE Comment LIKE '%innodb%' / WHERE Collation=... / WHERE Version=10 / WHERE Auto_increment>1 / WHERE Data_free>0 / WHERE Checksum IS NULL / WHERE Check_time IS NULL / WHERE Create_options LIKE '%COMPRESSED%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "保留字",
+     "replace": "WHERE Rows>0（不加反引号）与 WHERE `Rows`>0",
+     "kind": "边界"
+    },
+    {
+     "axis": "空集",
+     "replace": "WHERE 1=0 / WHERE Comment='VIEW'",
+     "kind": "边界"
+    },
+    {
+     "axis": "未知列",
+     "replace": "WHERE no_such_col=1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "组合",
+     "replace": "LIKE 't_%' WHERE Engine='InnoDB'（同现）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "不支持子句",
+     "replace": "LIMIT 1 / ORDER BY `Name`",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "LIKE 的命中集合、转义与大小写行为",
+    "哪些列在 WHERE 中必须加反引号（实测 Rows 需要；Name、Engine、Comment、Create_options、Auto_increment、Collation、Version、Data_free、Checksum、Check_time 可直接写）",
+    "未知列 1054、空条件空结果集",
+    "LIKE+WHERE、LIMIT、ORDER BY 是否 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-table-status.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35
+     ],
+     "proves": "LIKE 't_innodb'、't\\_innodb'、'T_INNODB' 都命中 t_innodb；LIKE 't_%' 命中全部 t_ 前缀表；WHERE `Name`='t_innodb' 与 WHERE Engine='MyISAM'（命中两张 MyISAM 表）、WHERE Comment LIKE '%innodb%'、WHERE 1=0、WHERE no_such_col=1（1054）都按预期工作；WHERE Rows>1 不加反引号报 1064；LIKE+WHERE、LIMIT 1、ORDER BY `Name` 都报 1064"
+    },
+    {
+     "run": "work/evidence/R5/show-table-status-extra.json",
+     "seq": [
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "WHERE Name='t' 不加反引号也能用；WHERE Rows>0 报 1064、WHERE `Rows`>0 正常；Engine/Comment/Create_options LIKE/Auto_increment/Collation/Version/Data_free/Checksum IS NULL/Check_time IS NULL 都可直接写在 WHERE 中"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-TABLE-STATUS#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "统计信息缓存：information_schema_stats_expiry 对 Rows / Auto_increment / Avg_row_length 的影响",
+   "subject": "InnoDB 表 t 在 TRUNCATE 前后的 SHOW TABLE STATUS 取值",
+   "preconditions": [
+    "默认 information_schema_stats_expiry=86400"
+   ],
+   "setup": [
+    "CREATE TABLE t (id INT PRIMARY KEY AUTO_INCREMENT, v VARCHAR(50)) ENGINE=InnoDB",
+    "INSERT INTO t(v) VALUES ('a'),('b'),('c')"
+   ],
+   "action": "SHOW TABLE STATUS LIKE 't'",
+   "variations": [
+    {
+     "axis": "数据",
+     "replace": "TRUNCATE TABLE t 后再插入 1 行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "缓存",
+     "replace": "SET SESSION information_schema_stats_expiry = 0 之后重查",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT COUNT(*), MAX(id) FROM t（真实行数与自增）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "information_schema.TABLES 的 TABLE_ROWS / AUTO_INCREMENT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "统计",
+     "replace": "ANALYZE TABLE t 之后重查",
+     "kind": "单因素"
+    },
+    {
+     "axis": "ANALYZE",
+     "replace": "information_schema_stats_expiry=86400 下插入新行、ANALYZE TABLE 后再读 SHOW TABLE STATUS",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "TRUNCATE + 插入 1 行后，SHOW TABLE STATUS 是否仍显示旧值（实测仍显示 Rows=3、Auto_increment=4、Avg_row_length=5461）",
+    "真实行数与自增（COUNT(*)=1、MAX(id)=1）",
+    "把 information_schema_stats_expiry 设为 0 后是否立即反映新值（实测 Rows=1、Auto_increment=2、Avg_row_length=16384）",
+    "ANALYZE TABLE 是否足以刷新 SHOW TABLE STATUS（本轮在默认缓存下未刷新）",
+    "expiry=86400 时首次 SHOW TABLE STATUS 显示 Rows=100；再插入 100 行并 ANALYZE TABLE t_cache 后，同一会话的 SHOW TABLE STATUS 立即显示 Rows=200、Avg_row_length=81",
+    "说明 ANALYZE TABLE 会刷新当前会话可见的 SHOW TABLE STATUS 统计缓存（expiry 仍为 86400）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-table-status-extra.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "@@information_schema_stats_expiry 默认 86400；初始 Rows=3/Auto_increment=4；TRUNCATE 后插入 1 行（COUNT(*)=1、MAX(id)=1），SHOW TABLE STATUS 仍显示 Rows=3、Auto_increment=4、Avg_row_length=5461；SET SESSION information_schema_stats_expiry=0 后立即显示 Rows=1、Auto_increment=2、Avg_row_length=16384，且 information_schema.TABLES 同步为 TABLE_ROWS=1、AUTO_INCREMENT=2"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch6.json",
+     "seq": [
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78
+     ],
+     "proves": "expiry=86400 下 ANALYZE TABLE t_cache 后 Rows 由 100 变为 200，缓存被刷新；expiry 改 0 后值不变"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-TABLE-STATUS#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "DDL / DML 之后的状态列变化（Rows、Data_free、Auto_increment、Create_options、Checksum）",
+   "subject": "InnoDB 与 MyISAM 表在写入、删除、截断、建索引之后",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "CREATE TABLE t_innodb ... AUTO_INCREMENT",
+    "CREATE TABLE t_myisam ...",
+    "CREATE TABLE t_myisam_ck (id INT) ENGINE=MyISAM CHECKSUM=1"
+   ],
+   "action": "SHOW TABLE STATUS LIKE 't_innodb'",
+   "variations": [
+    {
+     "axis": "DML",
+     "replace": "INSERT / DELETE / TRUNCATE 之后重查",
+     "kind": "单因素"
+    },
+    {
+     "axis": "统计",
+     "replace": "ANALYZE TABLE 之后重查",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "MyISAM 表（含 CHECKSUM=1 的表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "CHECKSUM TABLE t_myisam_ck 与 SHOW TABLE STATUS 的 Checksum 列",
+     "kind": "单因素"
+    },
+    {
+     "axis": "Data_free",
+     "replace": "InnoDB 与 MyISAM 各插入 5000 行后 DELETE 全部，再看 Data_free 与 ANALYZE 后变化",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "InnoDB 的 Rows 是否随 DELETE / TRUNCATE 立即变化（实测在默认缓存下不变）",
+    "MyISAM 的 Rows 是否精确（实测 2，与 COUNT(*) 一致）",
+    "CHECKSUM=1 的表在 SHOW TABLE STATUS 中 Checksum 列是否为 NULL（实测为 NULL）、Create_options 是否为 'checksum=1'",
+    "CHECKSUM TABLE 的返回值与 SHOW 的 Checksum 列的关系",
+    "删除 5000 行后（stats_expiry=0）：InnoDB t_del 与 MyISAM m_del 的 Data_free 均为 0，未观察到空洞字节",
+    "ANALYZE TABLE t_del 后 InnoDB 的 Data_length 由 16384 变为 180224，Data_free 仍为 0"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-table-status.json",
+     "seq": [
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      56,
+      57,
+      58,
+      59
+     ],
+     "proves": "InnoDB 表 COUNT(*)=3 时 Rows=3；ANALYZE、DELETE 一行、TRUNCATE、再插入一行之后 SHOW TABLE STATUS 的 Rows 仍为 3、Auto_increment 仍为 4（默认缓存下的陈旧值）；MyISAM 表 Rows=2 与 COUNT(*)=2 一致；t_myisam_ck 的 Create_options='checksum=1'、Checksum 列为 NULL、Row_format='Fixed'，而 CHECKSUM TABLE 返回 0"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch6.json",
+     "seq": [
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69
+     ],
+     "proves": "大量 DELETE 后 InnoDB 与 MyISAM 的 Data_free 均为 0；ANALYZE 使 InnoDB Data_length 16384→180224，Data_free 仍 0"
+    }
+   ],
+   "unknown": [
+    "已实测（G6）：大量 DELETE 后 InnoDB/MyISAM 的 Data_free 仍为 0，未观察到增长"
+   ],
+   "branch_id": "15.7-SHOW-TABLE-STATUS#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "权限分支：无权限的表是否出现在输出中",
+   "subject": "非 root 账户",
+   "preconditions": [
+    "需要可切换账号的探针"
+   ],
+   "setup": [
+    "（本轮未执行）"
+   ],
+   "action": "SHOW TABLE STATUS FROM d",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "对 d 库无任何权限的账户",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "仅对部分表有 SELECT 权限的账户",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "只对 d.t_a 有 SELECT 的 DEFINER 过程执行 SHOW TABLE STATUS FROM d",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "无任何表权限的 DEFINER 过程执行",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "是否只列出有权限的表（SHOW TABLES 的行为）还是报错",
+    "只对 d.t_a 有 SELECT：输出只包含 t_a 一行，t_b 等无权限表被过滤",
+    "无任何表权限：返回空结果集（0 行），errno=0，不报权限错误"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch6.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "SELECT ON d.t_a 的账号只看到 t_a；无任何表权限的账号得到空结果集（不报错）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-TABLE-STATUS#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "库限定",
+   "normal": [
+    "省略",
+    "FROM db",
+    "IN db"
+   ],
+   "boundary": [
+    "空库",
+    "information_schema 库"
+   ],
+   "abnormal": [
+    "不存在的库（1049）",
+    "db.tbl 形式（1064）"
+   ],
+   "note": "与 SHOW OPEN TABLES 的空结果集行为不同"
+  },
+  {
+   "axis": "过滤",
+   "normal": [
+    "LIKE 前缀",
+    "LIKE 精确",
+    "WHERE 各列"
+   ],
+   "boundary": [
+    "转义下划线",
+    "大写模式",
+    "WHERE 1=0"
+   ],
+   "abnormal": [
+    "Rows 列不加反引号（1064）",
+    "未知列（1054）",
+    "LIKE+WHERE（1064）",
+    "LIMIT / ORDER BY（1064）"
+   ],
+   "note": "Rows 是保留字"
+  },
+  {
+   "axis": "引擎与对象",
+   "normal": [
+    "InnoDB",
+    "MyISAM",
+    "MEMORY",
+    "CSV",
+    "ARCHIVE"
+   ],
+   "boundary": [
+    "ROW_FORMAT=COMPRESSED",
+    "CHECKSUM=1",
+    "分区表",
+    "视图",
+    "临时表",
+    "information_schema 表"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "视图行除 Name/Create_time/Comment 外为 NULL"
+  },
+  {
+   "axis": "统计信息",
+   "normal": [
+    "刚写入",
+    "ANALYZE 之后"
+   ],
+   "boundary": [
+    "information_schema_stats_expiry=0",
+    "TRUNCATE 之后"
+   ],
+   "abnormal": [
+    "默认 86400 秒缓存下的陈旧值"
+   ],
+   "note": "Rows/Auto_increment/Avg_row_length 可能来自缓存"
+  }
+ ],
+ "combinable": [
+  "可与 information_schema.TABLES 对照（同名列）",
+  "可与 SHOW TABLES / SHOW OPEN TABLES 对照（同一批表的三种视图）",
+  "可与 ANALYZE TABLE、information_schema_stats_expiry 组合观察统计刷新"
+ ],
+ "exclusive": [
+  "只列非临时表（临时表不出现）",
+  "LIKE 与 WHERE 互斥",
+  "不接受 ORDER BY / LIMIT / db.tbl"
+ ],
+ "version_limits": [
+  "8.0.22 实测输出 18 列，与滚动手册 15.7.7.38 的列说明一致，未见 8.0.23+ 新增列",
+  "8.0.22 的 Version 列恒为 10（.frm 移除后的硬编码值）",
+  "8.0.22 实测 SHOW TABLE STATUS FROM information_schema 的 Rows 为 0（手册称 INFORMATION_SCHEMA 表的 Rows 为 NULL）",
+  "8.0.22 实测：MyISAM 表 CHECK TABLE 后 Check_time 为非 NULL；InnoDB 的 Check_time 为 NULL",
+  "8.0.22 实测：information_schema_stats_expiry=86400 下 ANALYZE TABLE 会刷新当前会话的 SHOW TABLE STATUS 统计；大量 DELETE 后 InnoDB/MyISAM 的 Data_free 仍为 0",
+  "8.0.22 实测：SHOW TABLE STATUS 按调用者的表权限过滤行，无权限表不显示；全部无权返回空结果集"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R5/show-table-status.json",
+   "work/evidence/R5/show-table-status-extra.json",
+   "work/evidence/R5/env-baseline.json",
+   "work/evidence/G2/g2-batch6.json"
+  ],
+  "notes": "已实测：18 列列集合与各引擎取值、视图行、临时表不出现、分区表一行且 Create_options 为空（I_S 为 'partitioned'）、LIKE/WHERE 全部行为与 1054/1064、Rows 列需反引号、FROM 不存在的库报 1049、统计信息缓存导致 TRUNCATE 后仍显示旧值（expiry=0 后刷新）、MyISAM Rows 精确、CHECKSUM=1 的表 Checksum 列为 NULL。未实测：权限分支、Data_free 变化、ANALYZE 在默认缓存下是否刷新。手册与实测的分歧：INFORMATION_SCHEMA 表的 Rows 手册说 NULL、实测为 0，已同时写入 version_limits 与 unknown。 G6 新增：权限过滤、Data_free 删除后仍为 0、ANALYZE 刷新默认缓存、MyISAM Check_time/Update_time。"
+ },
+ "omissions": [
+  "已实测（G6）：按表权限过滤行，无权限表不显示；全部无权空结果集",
+  "已实测（G6）：大量 DELETE 后 Data_free 仍为 0",
+  "已实测（G6）：expiry=86400 下 ANALYZE 后 Rows 从 100 刷新到 200",
+  "NDB / FEDERATED 等引擎的列取值",
+  "已实测（G6）：MyISAM CHECK TABLE 后 Update_time/Check_time 非 NULL，InnoDB Check_time 为 NULL"
+ ],
+ "next": [
+  "补一次大量删除后 Data_free 的变化",
+  "用 CHECK TABLE 观察 Check_time 是否被填充",
+  "确认 information_schema 表 Rows 为 0 与手册 NULL 的差异来源"
+ ],
+ "notes_for_integrator": "需要复核两点：① 手册 15.7.7.38 写 INFORMATION_SCHEMA 表的 Rows 为 NULL，8.0.22 实测 SHOW TABLE STATUS 给 0；② 手册未提 information_schema_stats_expiry 对 SHOW TABLE STATUS 的影响，实测默认 86400 秒缓存会让 TRUNCATE 后的 Rows/Auto_increment 保持旧值，这是黑盒测试里最容易误判的点，建议写进知识库。 G6 补充：权限过滤（按表）、Data_free 大量删除后仍 0、ANALYZE 刷新统计缓存、Check_time/Update_time 行为已实测。",
+ "card": {
+  "form": "SHOW TABLE STATUS [FROM 库] [LIKE 模式 或 WHERE 条件]",
+  "aliases": "-",
+  "axes": "库限定=省略|FROM库|IN库|空库|不存在的库；过滤=省略|LIKE|WHERE各列|Rows列反引号；引擎对象=InnoDB|MyISAM|MEMORY|CSV|ARCHIVE|分区表|视图|临时表；统计=默认缓存|stats_expiry为0|ANALYZE后",
+  "variants": "在不同引擎的表上比较 Rows/Row_format/Max_data_length；用 LIKE 与 WHERE 逐列过滤并比较保留字列的写法；在 TRUNCATE 前后与 stats_expiry=0 下比较 Rows 与 Auto_increment；对视图与分区表观察空列",
+  "check": "记录 18 个输出列名与顺序、各引擎取值、视图行、错误码（1049/1054/1064）与统计值是否陈旧",
+  "limits": "只列非临时表；LIKE 与 WHERE 互斥；Rows 列在 WHERE 中需反引号；不接受 ORDER BY/LIMIT/db.tbl；InnoDB 的 Rows 是估算且受 information_schema_stats_expiry 缓存影响；不存在的库报 1049"
+ }
+}

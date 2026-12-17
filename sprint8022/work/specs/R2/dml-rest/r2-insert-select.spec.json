@@ -1,0 +1,20 @@
+{
+ "label": "R2 DML rest: 15.2-INSERT-SELECT#B1 basic INSERT SELECT, #B7 target partition SELECT",
+ "session": ["CREATE DATABASE d", "USE d"],
+ "steps": [
+  {"label": "create-src", "sql": "CREATE TABLE src(id INT PRIMARY KEY, v INT) ENGINE=InnoDB"},
+  {"label": "seed-src", "sql": "INSERT INTO src VALUES (1,10),(2,20),(3,30)"},
+  {"label": "create-src2", "sql": "CREATE TABLE src2(id INT PRIMARY KEY, v INT) ENGINE=InnoDB"},
+  {"label": "seed-src2", "sql": "INSERT INTO src2 VALUES (4,40),(5,50)"},
+  {"label": "create-dst", "sql": "CREATE TABLE dst(id INT PRIMARY KEY, v INT) ENGINE=InnoDB"},
+  {"label": "b1-target-insert-select", "sql": "INSERT INTO dst SELECT id, v FROM src WHERE id < 3", "expect_errno": 0},
+  {"label": "b1-readback-dst", "sql": "SELECT id, v FROM dst ORDER BY id", "expect_rows": [[1, 10], [2, 20]]},
+  {"label": "b1-insert-column-list", "sql": "INSERT INTO dst(id,v) SELECT id, v FROM src WHERE id = 3", "expect_errno": 0},
+  {"label": "b1-readback-dst-all", "sql": "SELECT id, v FROM dst ORDER BY id", "expect_rows": [[1, 10], [2, 20], [3, 30]]},
+  {"label": "b7-create-dstp", "sql": "CREATE TABLE dstp(id INT, v INT) ENGINE=InnoDB PARTITION BY RANGE(id) (PARTITION p0 VALUES LESS THAN (3), PARTITION p1 VALUES LESS THAN (6))"},
+  {"label": "b7-target-partition-insert", "sql": "INSERT INTO dstp PARTITION (p1) SELECT id, v FROM src2 WHERE id=5", "expect_errno": 0},
+  {"label": "b7-readback-dstp", "sql": "SELECT id, v FROM dstp ORDER BY id", "expect_rows": [[5, 50]]},
+  {"label": "b7-partition-mismatch", "sql": "INSERT INTO dstp PARTITION (p0) SELECT id, v FROM src2 WHERE id=5", "expect_errno": 1748},
+  {"label": "b7-readback-after-mismatch", "sql": "SELECT id, v FROM dstp ORDER BY id", "expect_rows": [[5, 50]]}
+ ]
+}

@@ -1,0 +1,255 @@
+{
+  "task_id": "E-B11",
+  "wave": "B",
+  "status": "done",
+  "target": "8.0.22",
+  "dependencies": [
+    "T-BINARY"
+  ],
+  "sources": [
+    "phase2-work/b01r1/logs/preserved.json",
+    "phase2-work/b01r1/logs/command-results.json",
+    "phase2-work/b01r1/logs/inspect-b01r1.json",
+    "phase2-work/b01r1/logs/clean-artifacts/output__p2__b01-checks.json",
+    "phase2-work/b01r1/logs/clean-artifacts/output__p2__b01-negative.json",
+    "phase2-work/b01r1/logs/clean-artifacts/output__p2__reverse-validation.json",
+    "phase2-work/b01r1/logs/clean-artifacts/output__p2__audit.json",
+    "phase2-work/b01r1/logs/clean-artifacts/output__p2__binding-checks.json",
+    "phase2-work/candidate-b01r1/sprint8022/phase2/records.jsonl",
+    "phase2-work/candidate-b01r1/sprint8022/phase2/fact-bindings.json",
+    "phase2-work/candidate-b01r1/sprint8022/phase2/e-reviews.json",
+    "phase2-work/candidate-b01r1/sprint8022/output/r4/binary-varbinary-factors.tsv",
+    "phase2-work/candidate-b01r1/sprint8022/work/evidence/A/binary.json",
+    "phase2-work/candidate-b01r1/sprint8022/work/evidence/A/binary.json",
+    "phase2-work/candidate-b01r1/sprint8022/work/evidence/A/binary.json",
+    "phase2-work/candidate-b01r1/sprint8022/work/evidence/A/binary.json",
+    "claims/8022/T-type-binary.json"
+  ],
+  "changes": [
+    "B01R1 E 复核：按 observation_refs 与两侧条件（模式/DDL/输入/前置行/操作/读回）逐项判定；B02/V03/B06/V06 降级为相关/观察，B11 保留 X02 字节重复键对照及主键/序列/字面量差异；旧等级 observed 保留，记录本身 citable=false。"
+  ],
+  "evidence": {
+    "record_id": "P2-E-B11",
+    "factor_id": "B11",
+    "old_level": "observed",
+    "verdict": "citable",
+    "citable": false,
+    "r6_factor": {
+      "factor_id": "B11",
+      "type": "BINARY",
+      "fact_citation": "observed",
+      "factor": "唯一索引：BINARY(3) 的 'a' 与 'a\\0'",
+      "fact": "BINARY(3) 唯一索引先写 'a'（存 610000）再写 'a\\0' 报 1062 Duplicate entry 'a'；表内仅 610000 一行",
+      "conditions": "默认严格模式；唯一索引",
+      "candidate_sql": "CREATE TABLE bu(a BINARY(3), UNIQUE KEY(a)) ENGINE=InnoDB; INSERT INTO bu VALUES ('a'); INSERT INTO bu VALUES ('a\\0'); SELECT HEX(a),OCTET_LENGTH(a) FROM bu;",
+      "observed_result": "A/binary.json：首条 'a' 存 610000；第二条 'a\\0' errno 1062 Duplicate entry 'a' for key 'bu.a'；SELECT 仅 610000/3 一行",
+      "measured": "实测",
+      "gap": "无显式判据；BINARY 唯一前缀索引未测（本轮只补了非唯一前缀索引 B15）。",
+      "basis": "仅 A/binary.json 观察；分支 B4 citation 为 observed。",
+      "branch_ids": "13-BINARY#B4",
+      "observation_refs": "work/evidence/A/binary.json#24;work/evidence/A/binary.json#25;work/evidence/A/binary.json#26;work/evidence/A/binary.json#27",
+      "criteria_refs": "无"
+    },
+    "findings": [
+      {
+        "item": "BINARY(3) unique a vs a\\0 -> 1062",
+        "scope": "r6_condition",
+        "observation_refs": [
+          "work/evidence/A/binary.json#24",
+          "work/evidence/A/binary.json#25",
+          "work/evidence/A/binary.json#26",
+          "work/evidence/A/binary.json#27"
+        ],
+        "verdict": "citable",
+        "match_type": "same_condition_p2_fact",
+        "claim_ids": [],
+        "fact_ids": [
+          "P2-X02.binary-unique"
+        ],
+        "r6_condition": "BINARY(3) UNIQUE KEY(a)，无独立主键；先写 'a'（610000），再写 'a\\0'（6100 补齐后同值）报 1062；表内 1 行 610000。",
+        "deep_condition": "A03 X02 BINARY(3) UNIQUE，带 id INT PRIMARY KEY；X'61' 成功、X'6100' 报 1062；随后 X'6120' 成功、重复 X'61' 报 1062；最终行 id=1,3。",
+        "note": "重复键的字节对照成立（61 补齐 610000、6100 冲突）；但 X02 额外有 id 主键、四步写入序列、字面量 X'61'/X'6100' 与 R6 'a'/'a\\0' 不同。仅按字节重复键对照引用，保留差异说明；R6 原 observed 等级保留。",
+        "caveats": [
+          "X02 额外 id INT PRIMARY KEY",
+          "X02 四步序列含 X'6120' 与重复 X'61'",
+          "字面量形式 X'61'/X'6100' vs 'a'/'a\\0'"
+        ]
+      },
+      {
+        "item": "deep BINARY(4) unique padding related",
+        "scope": "deep_related",
+        "observation_refs": [
+          "work/evidence/A/binary.json#24",
+          "work/evidence/A/binary.json#25",
+          "work/evidence/A/binary.json#26",
+          "work/evidence/A/binary.json#27"
+        ],
+        "verdict": "observed",
+        "match_type": "related",
+        "claim_ids": [
+          "clm.T-type-binary.deep-unique-padding-collision"
+        ],
+        "fact_ids": [],
+        "r6_condition": "R6 B11 是 BINARY(3) 唯一索引。",
+        "deep_condition": "深库 claim 是 BINARY(4) 唯一索引，先 A 后 X'4100' 冲突。",
+        "note": "宽度、输入、表结构不同，仅作相近条件，不影响 X02 字节对照。"
+      }
+    ],
+    "retained_observed": [
+      "deep BINARY(4) unique padding related"
+    ],
+    "citable_claim_ids": [],
+    "citable_fact_ids": [
+      "P2-X02.binary-unique"
+    ],
+    "related_claim_ids": [
+      "clm.T-type-binary.deep-unique-padding-collision"
+    ],
+    "citable_claims": [],
+    "related_claims": [
+      {
+        "claim_id": "clm.T-type-binary.deep-unique-padding-collision",
+        "status": "verified",
+        "statement": "BINARY(4) 唯一索引下，已存入 'A'（补齐为 HEX 41000000）后再写入仅尾随填充字节不同的 X'4100' 被拒绝（重复键错误），表内仍只有 1 行。"
+      }
+    ],
+    "citable_facts": [
+      {
+        "fact_id": "P2-X02.binary-unique",
+        "record": "P2-X02",
+        "statement": "BINARY(3) UNIQUE：id=1 写 X'61' 成功并读回 610000；id=2 写 X'6100' 报 1062，行集仍为 id=1；id=3 写 X'6120' 成功读回 612000；id=4 重复 X'61' 报 1062，行集保持 id=1,3。",
+        "citation": "behavior"
+      }
+    ],
+    "e_review_binding": {
+      "record_id": "P2-E-B11",
+      "factor_id": "B11",
+      "old_level": "observed",
+      "overall_verdict": "citable",
+      "observation_refs": [
+        "work/evidence/A/binary.json#24",
+        "work/evidence/A/binary.json#25",
+        "work/evidence/A/binary.json#26",
+        "work/evidence/A/binary.json#27"
+      ],
+      "items": [
+        {
+          "item": "BINARY(3) unique a vs a\\0 -> 1062",
+          "scope": "r6_condition",
+          "observation_refs": [
+            "work/evidence/A/binary.json#24",
+            "work/evidence/A/binary.json#25",
+            "work/evidence/A/binary.json#26",
+            "work/evidence/A/binary.json#27"
+          ],
+          "verdict": "citable",
+          "match_type": "same_condition_p2_fact",
+          "claim_ids": [],
+          "fact_ids": [
+            "P2-X02.binary-unique"
+          ],
+          "r6_condition": "BINARY(3) UNIQUE KEY(a)，无独立主键；先写 'a'（610000），再写 'a\\0'（6100 补齐后同值）报 1062；表内 1 行 610000。",
+          "deep_condition": "A03 X02 BINARY(3) UNIQUE，带 id INT PRIMARY KEY；X'61' 成功、X'6100' 报 1062；随后 X'6120' 成功、重复 X'61' 报 1062；最终行 id=1,3。",
+          "note": "重复键的字节对照成立（61 补齐 610000、6100 冲突）；但 X02 额外有 id 主键、四步写入序列、字面量 X'61'/X'6100' 与 R6 'a'/'a\\0' 不同。仅按字节重复键对照引用，保留差异说明；R6 原 observed 等级保留。",
+          "caveats": [
+            "X02 额外 id INT PRIMARY KEY",
+            "X02 四步序列含 X'6120' 与重复 X'61'",
+            "字面量形式 X'61'/X'6100' vs 'a'/'a\\0'"
+          ]
+        },
+        {
+          "item": "deep BINARY(4) unique padding related",
+          "scope": "deep_related",
+          "observation_refs": [
+            "work/evidence/A/binary.json#24",
+            "work/evidence/A/binary.json#25",
+            "work/evidence/A/binary.json#26",
+            "work/evidence/A/binary.json#27"
+          ],
+          "verdict": "observed",
+          "match_type": "related",
+          "claim_ids": [
+            "clm.T-type-binary.deep-unique-padding-collision"
+          ],
+          "fact_ids": [],
+          "r6_condition": "R6 B11 是 BINARY(3) 唯一索引。",
+          "deep_condition": "深库 claim 是 BINARY(4) 唯一索引，先 A 后 X'4100' 冲突。",
+          "note": "宽度、输入、表结构不同，仅作相近条件，不影响 X02 字节对照。"
+        }
+      ],
+      "retained_observed": [
+        "deep BINARY(4) unique padding related"
+      ],
+      "citable_claim_ids": [],
+      "citable_fact_ids": [
+        "P2-X02.binary-unique"
+      ],
+      "related_claim_ids": [
+        "clm.T-type-binary.deep-unique-padding-collision"
+      ]
+    },
+    "b01_check": {
+      "record": "P2-E-B11",
+      "old_level": "observed",
+      "verdict": "citable",
+      "citable_claims": 0,
+      "citable_facts": 1,
+      "related_claims": 1,
+      "observed_items": 1
+    },
+    "gaps": [
+      "旧 R6 等级 observed 保留；未匹配同条件判据的项不升级。",
+      "deep BINARY(4) unique padding related: 宽度、输入、表结构不同，仅作相近条件，不影响 X02 字节对照。"
+    ]
+  },
+  "acceptance": {
+    "findings": 2,
+    "citable_items": 1,
+    "observed_items": 1,
+    "old_level_observed": true,
+    "same_condition_claims": 0,
+    "same_condition_p2_facts": 1,
+    "related_claims": 1
+  },
+  "verification": [
+    {
+      "id": "clean.lookup.E-B11",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B lookup.py E-B11 --proof",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"mysql\": \"8.0.22\", \"rule\": \"候选值与变化方向未逐项验证。基础样例 sample_steps 与深化证据 evidence 分开；evidence 只支持对应 SQL 在记录条件下的结果；未命中不代表不支持。字符集/排序规则按名查询来自实际 8.0.22 构建库存与 R5 逐字符集实测。\", \"count\": 1, \"offset\": 0, \"next\": null, \"excluded\": [], \"items\": [{\"id\": \"P2-E-B11\", \"name\": \"E-B11\", \"category\": \"观察复核\", \"aliases\": [\"E-B11"
+    },
+    {
+      "id": "clean.p2_b01_checks",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_b01_checks.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"status\": \"PASS\", \"types\": 9, \"e_reviews\": 17, \"x06_runs\": {\"a\": \"probe-20261216T134759Z-d10878\", \"b\": \"probe-20261216T134807Z-c7f464\"}, \"q09\": \"P2-Q09\", \"new_cards\": 27, \"claims\": 87, \"facts\": 121, \"records\": 40}"
+    },
+    {
+      "id": "clean.p2_b01_negative",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_b01_negative.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "PASS: 13/13 B01R1 injections rejected"
+    },
+    {
+      "id": "clean.p2_reverse_validation",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_reverse_validation.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"checked_steps\": 27443, \"branch_ref_mismatch_steps\": 0, \"factor_ref_mismatch_steps\": 0, \"binding_manifest_mismatches\": 0, \"missing_branch_steps\": 0, \"p2_records_checked\": 40, \"p2_record_errors\": 0, \"p2_claims_checked\": 87, \"p2_claim_errors\": 0, \"p2_binding_coverage_errors\": 0, \"p2_evidence_pairs\": "
+    },
+    {
+      "id": "clean.r6_audit",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/r6_audit.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"branches\": 1646, \"citation\": {\"observed\": 777, \"behavior\": 669, \"candidate\": 119, \"restricted\": 12, \"pending\": 69}, \"status\": {\"verified\": 1476, \"observed\": 51, \"candidate\": 119}, \"runs\": 636, \"steps\": 27443, \"registries\": {\"r1\": 108, \"r2\": 50, \"r3\": 26, \"r4\": 31, \"r5\": 2}, \"baseline_files\": 419, "
+    }
+  ],
+  "untested_reasons": [
+    "旧 R6 等级 observed 保留；未匹配同条件判据的项不升级。",
+    "deep BINARY(4) unique padding related: 宽度、输入、表结构不同，仅作相近条件，不影响 X02 字节对照。"
+  ]
+}

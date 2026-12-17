@@ -1,0 +1,771 @@
+{
+ "id": "15.2-INSERT-DELAYED",
+ "name": "INSERT DELAYED",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.2.7.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/insert-delayed.html",
+   "topic": "DELAYED 是 MySQL 扩展；5.6 起弃用；8.0 不支持，服务器识别但忽略该关键字，按普通 INSERT 处理并给 ER_WARN_LEGACY_SYNTAX_CONVERTED 警告；关键字计划移除"
+  },
+  {
+   "section": "15.2.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/insert.html",
+   "topic": "INSERT 语法骨架里 DELAYED 与 LOW_PRIORITY/HIGH_PRIORITY 三选一；DELAYED 形式可带 ON DUPLICATE KEY UPDATE"
+  }
+ ],
+ "syntax": "INSERT DELAYED [IGNORE] [INTO] tbl_name [PARTITION (...)] [(cols)] {VALUES|VALUE} (...) | SET ... [ON DUPLICATE KEY UPDATE ...] ；8.0 中 DELAYED 只是被接受并忽略的兼容关键字，语句按普通 INSERT 同步执行。",
+ "optional_items": [
+  {
+   "item": "DELAYED",
+   "meaning": "已弃用的兼容关键字",
+   "range": "8.0 被接受但忽略；不能与 LOW_PRIORITY 或 HIGH_PRIORITY 同现",
+   "version": "8.0.22（5.6 起弃用）",
+   "source": "15.2.7.3"
+  },
+  {
+   "item": "其余子句",
+   "meaning": "与普通 INSERT 相同",
+   "range": "列清单、PARTITION、IGNORE、SET、ON DUPLICATE KEY UPDATE、VALUES ROW()、SELECT、TABLE",
+   "version": "8.0.22",
+   "source": "15.2.7"
+  }
+ ],
+ "branches": [
+  {
+   "form": "INSERT DELAYED INTO mi VALUES (1,10)",
+   "subject": "MyISAM 表 mi 与 InnoDB 表 t 的行",
+   "preconditions": [
+    "8.0 不再有延迟队列",
+    "另一连接 c2 用于观察写入时机"
+   ],
+   "setup": [
+    "CREATE TABLE mi(id INT PRIMARY KEY, v INT) ENGINE=MyISAM",
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT) ENGINE=InnoDB"
+   ],
+   "action": "INSERT DELAYED INTO mi VALUES (1,10)",
+   "variations": [
+    {
+     "axis": "引擎",
+     "replace": "INSERT DELAYED INTO t VALUES (1,10)（InnoDB）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行数",
+     "replace": "INSERT DELAYED INTO mi VALUES (4,40),(5,50)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "来源",
+     "replace": "INSERT DELAYED INTO mi SET id=3, v=30 / VALUES ROW(6,60) / SELECT ... / TABLE ...",
+     "kind": "单因素"
+    },
+    {
+     "axis": "修饰",
+     "replace": "INSERT DELAYED IGNORE INTO mi VALUES (1,1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "冲突处理",
+     "replace": "INSERT DELAYED INTO mi VALUES (1,99) ON DUPLICATE KEY UPDATE v=99",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "警告码与文本（3005）",
+    "affected 与实际写入行",
+    "另一连接是否立即可见（无排队）",
+    "与普通 INSERT 的结果是否一致"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-delayed.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "InnoDB 与 MyISAM 上都成功写入并各带一条 3005 警告；c2 在语句返回后立即读到新行，说明没有延迟队列"
+    },
+    {
+     "run": "work/evidence/E/insert-delayed.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22
+     ],
+     "proves": "SET、ON DUPLICATE KEY UPDATE（affected=2）、IGNORE（冲突行 affected=0 并多一条 1062 警告）、多行、VALUES ROW() 都按普通 INSERT 执行并带 3005 警告"
+    },
+    {
+     "run": "work/evidence/E/insert-delayed.json",
+     "seq": [
+      25,
+      26
+     ],
+     "proves": "DELAYED 与 SELECT、TABLE 同现也被接受（各带 3005 警告并写入 1 行）"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "R1 显式断言：InnoDB 与 MyISAM 上 INSERT DELAYED 均写入一行并立即可读"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-DELAYED#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-delayed.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+      "seq": 12
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+      "seq": 12
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT DELAYED INTO mi VALUES (1,10)"
+    ]
+   }
+  },
+  {
+   "form": "INSERT LOW_PRIORITY DELAYED INTO mi VALUES (8,80)",
+   "subject": "优先级修饰符与 DELAYED 的组合",
+   "preconditions": [
+    "语法上 LOW_PRIORITY / DELAYED / HIGH_PRIORITY 三选一"
+   ],
+   "setup": [
+    "CREATE TABLE mi(id INT PRIMARY KEY, v INT) ENGINE=MyISAM"
+   ],
+   "action": "INSERT LOW_PRIORITY DELAYED INTO mi VALUES (8,80)",
+   "variations": [
+    {
+     "axis": "优先级",
+     "replace": "INSERT HIGH_PRIORITY DELAYED INTO mi VALUES (8,80)",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "顺序",
+     "replace": "INSERT DELAYED LOW_PRIORITY INTO mi VALUES (8,80)",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "errno 是否为 1064",
+    "错误位置提示指向哪个关键字"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-delayed.json",
+     "seq": [
+      23,
+      24
+     ],
+     "proves": "LOW_PRIORITY DELAYED 与 HIGH_PRIORITY DELAYED 都报 1064 语法错误"
+    },
+    {
+     "run": "work/evidence/E2/insert-delayed-extra.json",
+     "seq": [
+      10,
+      11,
+      12
+     ],
+     "proves": "DELAYED 与 LOW_PRIORITY/HIGH_PRIORITY 任意顺序同现均报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-DELAYED#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-delayed.json",
+      "seq": 23
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/E/insert-delayed.json",
+      "seq": 23
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT LOW_PRIORITY DELAYED INTO mi VALUES (8,80)"
+    ]
+   }
+  },
+  {
+   "form": "INSERT DELAYED INTO nosuch VALUES (1,1)",
+   "subject": "DELAYED 下的真实错误",
+   "preconditions": [
+    "DELAYED 被忽略后，错误照常报告"
+   ],
+   "setup": [
+    "CREATE TABLE mi(id INT PRIMARY KEY, v INT) ENGINE=MyISAM"
+   ],
+   "action": "INSERT DELAYED INTO nosuch VALUES (1,1)",
+   "variations": [
+    {
+     "axis": "错误类型",
+     "replace": "INSERT DELAYED INTO mi(nosuch) VALUES (1)",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "错误类型",
+     "replace": "INSERT DELAYED INTO mi VALUES (1,1)（主键冲突）",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "errno（1146/1054/1062）",
+    "是否同时带 3005 警告",
+    "表状态是否不变"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-delayed.json",
+     "seq": [
+      27,
+      28,
+      29
+     ],
+     "proves": "未知表 1146、未知列 1054、主键冲突 1062 都照常报错，且各自还带一条 3005 警告"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-DELAYED#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-delayed.json",
+      "seq": 27
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/E/insert-delayed.json",
+      "seq": 27
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT DELAYED INTO nosuch VALUES (1,1)"
+    ]
+   }
+  },
+  {
+   "form": "INSERT DELAYED INTO tmp VALUES (1,1) / REPLACE DELAYED INTO mi VALUES (1,999)",
+   "subject": "TEMPORARY 表与 REPLACE DELAYED",
+   "preconditions": [
+    "tmp 为 TEMPORARY MyISAM 表",
+    "REPLACE 的 DELAYED 同样被忽略"
+   ],
+   "setup": [
+    "CREATE TEMPORARY TABLE tmp(id INT PRIMARY KEY, v INT) ENGINE=MyISAM",
+    "CREATE TABLE mi(id INT PRIMARY KEY, v INT) ENGINE=MyISAM"
+   ],
+   "action": "INSERT DELAYED INTO tmp VALUES (1,1)",
+   "variations": [
+    {
+     "axis": "语句",
+     "replace": "REPLACE DELAYED INTO mi VALUES (1,999)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "是否写入成功与 3005 警告文本",
+    "REPLACE DELAYED 的警告文本是否不同",
+    "REPLACE 的 affected（删除+插入=2）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-delayed.json",
+     "seq": [
+      30,
+      31,
+      32,
+      33
+     ],
+     "proves": "TEMPORARY 表上 DELAYED 被接受并写入；REPLACE DELAYED 带 3005 警告（文本为 REPLACE DELAYED is no longer supported. The statement was converted to REPLACE.），affected=2 且行被替换为 (1,999)"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17
+     ],
+     "proves": "R1 显式断言：DELAYED 写 TEMPORARY 表成功；REPLACE DELAYED 将旧行替换为 (1,999)"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-DELAYED#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-delayed.json",
+      "seq": 30
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+      "seq": 14
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+      "seq": 14
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT DELAYED INTO tmp VALUES (1,1) / REPLACE DELAYED INTO mi VALUES (1,999)"
+    ]
+   }
+  },
+  {
+   "form": "INSERT DELAYED INTO dv VALUES (1,10)",
+   "subject": "DELAYED 写视图与分区表",
+   "preconditions": [
+    "dv 为 base 的可更新视图；pt 按 RANGE(id) 分区"
+   ],
+   "setup": [
+    "CREATE VIEW dv AS SELECT * FROM base",
+    "CREATE TABLE pt(id INT PRIMARY KEY, v INT) ENGINE=InnoDB PARTITION BY RANGE(id) (PARTITION p0 VALUES LESS THAN (2), PARTITION p1 VALUES LESS THAN (10))"
+   ],
+   "action": "INSERT DELAYED INTO dv VALUES (1,10)",
+   "variations": [
+    {
+     "axis": "对象",
+     "replace": "INSERT DELAYED INTO pt VALUES (1,1)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "3005 警告与文本",
+    "affected 与基表/分区行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/insert-delayed-extra.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "proves": "视图与分区表上 INSERT DELAYED 被接受并转为普通 INSERT，均给 3005 警告且各写入 1 行"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+     "seq": [
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "R1 显式断言：DELAYED 通过可更新视图与分区表写入成功"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-DELAYED#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/insert-delayed-extra.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+      "seq": 18
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+      "seq": 18
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT DELAYED INTO dv VALUES (1,10)"
+    ]
+   }
+  },
+  {
+   "form": "INSERT DELAYED LOW_PRIORITY INTO base VALUES (2,2)",
+   "subject": "DELAYED 与 LOW_PRIORITY/HIGH_PRIORITY 同现的语法负例",
+   "preconditions": [
+    "base 普通 InnoDB 表"
+   ],
+   "setup": [
+    "CREATE TABLE base(id INT PRIMARY KEY, v INT) ENGINE=InnoDB"
+   ],
+   "action": "INSERT DELAYED LOW_PRIORITY INTO base VALUES (2,2)",
+   "variations": [
+    {
+     "axis": "顺序",
+     "replace": "INSERT DELAYED HIGH_PRIORITY INTO base VALUES (3,3)",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "顺序",
+     "replace": "INSERT LOW_PRIORITY DELAYED INTO base VALUES (4,4)",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "errno 1064 与是否写入",
+    "SHOW WARNINGS 中是否同时出现 3005 与 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/insert-delayed-extra.json",
+     "seq": [
+      10,
+      11,
+      12
+     ],
+     "proves": "DELAYED 与 LOW_PRIORITY/HIGH_PRIORITY 同现无论顺序都报 1064，不写入；部分形式先产生 3005 警告再报 1064"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+     "seq": [
+      22,
+      23,
+      24
+     ],
+     "proves": "R1 显式断言：DELAYED 与 LOW_PRIORITY/HIGH_PRIORITY 同现报 1064 且 base 不变"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-DELAYED#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/insert-delayed-extra.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+      "seq": 22
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+      "seq": 22
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT DELAYED LOW_PRIORITY INTO base VALUES (2,2)"
+    ]
+   }
+  },
+  {
+   "form": "INSERT DELAYED INTO base VALUES (1,99) ON DUPLICATE KEY UPDATE v=v+1",
+   "subject": "DELAYED 与 ODKU/IGNORE 组合",
+   "preconditions": [
+    "base 已有 id=1"
+   ],
+   "setup": [
+    "INSERT INTO base VALUES (1,10)"
+   ],
+   "action": "INSERT DELAYED INTO base VALUES (1,99) ON DUPLICATE KEY UPDATE v=v+1",
+   "variations": [
+    {
+     "axis": "修饰",
+     "replace": "INSERT DELAYED IGNORE INTO base VALUES (1,100),(5,50)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "3005 警告与 affected",
+    "ODKU 是否更新 v",
+    "IGNORE 是否跳过重复行并插入新行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/insert-delayed-extra.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "DELAYED+ODKU 与普通 INSERT+ODKU 同效（v 11→12）；DELAYED+IGNORE 给 3005 与 1062 警告并只插入 (5,50)"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28
+     ],
+     "proves": "R1 显式断言：DELAYED+ODKU 更新为 11；DELAYED+IGNORE 新增 (5,50)"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-DELAYED#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/insert-delayed-extra.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+      "seq": 25
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+      "seq": 25
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT DELAYED INTO base VALUES (1,99) ON DUPLICATE KEY UPDATE v=v+1"
+    ]
+   }
+  },
+  {
+   "form": "INSERT DELAYED INTO mi2 VALUES (2,20),(3,30)",
+   "subject": "DELAYED 多行写入（MyISAM）",
+   "preconditions": [
+    "mi2(id INT PRIMARY KEY, v INT) ENGINE=MyISAM"
+   ],
+   "setup": [
+    "CREATE TABLE mi2(id INT PRIMARY KEY, v INT) ENGINE=MyISAM"
+   ],
+   "action": "INSERT DELAYED INTO mi2 VALUES (2,20),(3,30)",
+   "variations": [
+    {
+     "axis": "单行",
+     "replace": "INSERT DELAYED INTO mi2 VALUES (1,10)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "InnoDB 同形式",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected",
+    "3005 警告",
+    "SELECT id,v FROM mi2 ORDER BY id"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+     "seq": [
+      29,
+      30
+     ],
+     "proves": "R1 显式断言：DELAYED 多行写入 MyISAM 表成功并两行可读"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-DELAYED#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+      "seq": 29
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-delayed.json",
+      "seq": 29
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT DELAYED INTO mi2 VALUES (2,20),(3,30)"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "写入",
+   "normal": [
+    "单行",
+    "多行"
+   ],
+   "boundary": [
+    "VALUES ROW()",
+    "SELECT/TABLE 来源"
+   ],
+   "abnormal": [
+    "空值列表"
+   ],
+   "note": "全部按普通 INSERT 同步执行"
+  },
+  {
+   "axis": "对象",
+   "normal": [
+    "MyISAM",
+    "InnoDB"
+   ],
+   "boundary": [
+    "TEMPORARY MyISAM"
+   ],
+   "abnormal": [
+    "视图（未测）",
+    "分区表（未测）"
+   ],
+   "note": "8.0 不再区分引擎"
+  },
+  {
+   "axis": "组合",
+   "normal": [
+    "SET",
+    "IGNORE",
+    "ON DUPLICATE KEY UPDATE"
+   ],
+   "boundary": [
+    "REPLACE DELAYED"
+   ],
+   "abnormal": [
+    "与 LOW_PRIORITY 或 HIGH_PRIORITY 同现"
+   ],
+   "note": "优先级同现报 1064"
+  },
+  {
+   "axis": "诊断",
+   "normal": [
+    "3005 警告"
+   ],
+   "boundary": [
+    "错误 + 3005 警告并存"
+   ],
+   "abnormal": [
+    "把 DELAYED 当成异步写入"
+   ],
+   "note": "3005 为 ER_WARN_LEGACY_SYNTAX_CONVERTED"
+  },
+  {
+   "axis": "时机",
+   "normal": [
+    "语句返回即写入",
+    "另一连接立即可见"
+   ],
+   "boundary": [
+    "多行"
+   ],
+   "abnormal": [
+    "期待排队或延迟插入"
+   ],
+   "note": "无延迟队列"
+  }
+ ],
+ "combinable": [
+  "可与 IGNORE、SET、ON DUPLICATE KEY UPDATE、VALUES ROW()、SELECT、TABLE、TEMPORARY 表组合"
+ ],
+ "exclusive": [
+  "不能与 LOW_PRIORITY 或 HIGH_PRIORITY 同现"
+ ],
+ "version_limits": [
+  "DELAYED 插入与替换自 MySQL 5.6 起弃用；MySQL 8.0 不支持，服务器识别但忽略该关键字并给 ER_WARN_LEGACY_SYNTAX_CONVERTED（实测 3005）警告",
+  "DELAYED 关键字计划在未来版本移除",
+  "8.0.22 上 DELAYED 对 InnoDB 与 MyISAM 表现相同，不再有引擎差异",
+  "视图与分区表上的 INSERT DELAYED 在 8.0.22 被转为普通 INSERT 并给 3005 警告（E2 insert-delayed-extra seq 4-9）",
+  "DELAYED 与 LOW_PRIORITY/HIGH_PRIORITY 任意顺序同现报 1064（E2 insert-delayed-extra seq 10-12）",
+  "DELAYED 与 ON DUPLICATE KEY UPDATE/IGNORE 组合语义与普通 INSERT 一致（E2 insert-delayed-extra seq 13-16）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/E/insert-delayed.json",
+   "work/evidence/E2/insert-delayed-extra.json",
+   "work/evidence/R1/E-dml/r1-insert-delayed.json"
+  ],
+  "notes": "覆盖 InnoDB/MyISAM/TEMPORARY、立即可见性、SET/ODKU/IGNORE/多行/ROW()/SELECT/TABLE 组合、优先级同现负例、真实错误照常报告、REPLACE DELAYED；视图与分区表未测；E2 新增覆盖视图/分区表、优先级同现不同顺序负例、ODKU/IGNORE 组合（insert-delayed-extra seq 4-16）"
+ },
+ "omissions": [
+  "未测：未来的 MySQL 版本真正移除 DELAYED 后的错误码（超出 8.0.22 范围）",
+  "未测：MyISAM 并发插入下 DELAYED 被忽略的历史差异（8.0 已无引擎差异）"
+ ],
+ "next": [
+  "在 8.0.22 范围外无需补测；如需历史对照可在 5.7 文档/实例另行核对"
+ ],
+ "notes_for_integrator": "实测警告码是 3005（ER_WARN_LEGACY_SYNTAX_CONVERTED），文本为 INSERT DELAYED is no longer supported. The statement was converted to INSERT.；REPLACE DELAYED 的文本对应 REPLACE。手册语法骨架未列 SELECT/TABLE 形式的 DELAYED，但 8.0.22 实测接受。 E2 补充：DELAYED 亦可写视图与分区表；与 LOW_PRIORITY/HIGH_PRIORITY 同现任意顺序 1064；ODKU/IGNORE 语义与普通 INSERT 一致（E2 insert-delayed-extra seq 4-16）。",
+ "card": {
+  "form": "INSERT DELAYED [IGNORE] [INTO] t [PARTITION (p)] [(cols)] {VALUES (...)|VALUES ROW(...)|SET ...|SELECT ...|TABLE ...} [ON DUPLICATE KEY UPDATE ...]",
+  "aliases": "-",
+  "axes": "写入=单行|多行|VALUES ROW|SELECT来源|TABLE来源；对象=InnoDB|MyISAM|TEMPORARY；组合=SET|IGNORE|ON DUPLICATE KEY UPDATE|REPLACE DELAYED|与LOW_PRIORITY同现|与HIGH_PRIORITY同现；诊断=3005警告|错误加3005警告；时机=同步写入|另一连接立即可见；对象=视图|分区表；顺序=DELAYED 在前|LOW_PRIORITY 在前",
+  "variants": "与普通 INSERT 对照同一组数据；加 IGNORE 与 ON DUPLICATE KEY UPDATE 观察 affected；把 DELAYED 与 LOW_PRIORITY 或 HIGH_PRIORITY 同现作负例；用另一连接在语句返回后立刻读表；在 TEMPORARY 表与 REPLACE DELAYED 上重复；在视图与分区表上重复；把 DELAYED 与 LOW_PRIORITY 交换顺序作负例；加 ON DUPLICATE KEY UPDATE 或 IGNORE",
+  "check": "核对 3005 警告与文本、affected、实际写入行、另一连接是否立即可见，以及真实错误（1146/1054/1062）是否照常报告；核对视图/分区写入与 1064 同现负例",
+  "limits": "8.0 不支持延迟插入，关键字被接受并忽略，不能据此推定异步执行；不能与 LOW_PRIORITY/HIGH_PRIORITY 同现（1064）；关键字计划移除；视图与分区表上照常插入并给 3005；与 LOW_PRIORITY/HIGH_PRIORITY 同现 1064"
+ }
+}

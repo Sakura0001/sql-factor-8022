@@ -1,0 +1,680 @@
+{
+ "id": "15.3-RELEASE-SAVEPOINT",
+ "name": "RELEASE SAVEPOINT",
+ "category": "事务与锁",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.3.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/savepoint.html",
+   "topic": "RELEASE SAVEPOINT identifier 语法、从当前事务保存点集合中移除、不提交也不回滚、保存点不存在时报错、COMMIT/ROLLBACK 删除全部保存点、函数与触发器产生新层级"
+  },
+  {
+   "section": "15.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/commit.html",
+   "topic": "COMMIT 与完整 ROLLBACK 会删除当前事务的全部保存点"
+  },
+  {
+   "section": "15.3.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/implicit-commit.html",
+   "topic": "DDL 等隐式提交同样结束事务并清除保存点"
+  }
+ ],
+ "syntax": "RELEASE SAVEPOINT identifier；把指定保存点从当前事务的保存点集合中移除；不产生提交或回滚；保存点不存在时出错（实测 1305 SAVEPOINT identifier does not exist）；COMMIT、完整 ROLLBACK 或隐式提交都会删除当前事务全部保存点；8.0.22 实测释放较早的保存点会连带使比它更晚的保存点失效",
+ "optional_items": [
+  {
+   "item": "identifier",
+   "meaning": "要移除的保存点名称，需与 SAVEPOINT 时一致",
+   "range": "不存在、已释放、事务已结束或已被更早 RELEASE 连带移除的名称报错",
+   "version": "8.0.22",
+   "source": "15.3.4"
+  }
+ ],
+ "branches": [
+  {
+   "form": "RELEASE SAVEPOINT s1",
+   "subject": "c1 事务中的保存点 s1 与其前后的写入",
+   "preconditions": [
+    "c1 处于显式事务中",
+    "d.t 为 InnoDB"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "INSERT INTO t VALUES (1)",
+    "SAVEPOINT s1",
+    "INSERT INTO t VALUES (2)"
+   ],
+   "action": "RELEASE SAVEPOINT s1",
+   "variations": [
+    {
+     "axis": "目标",
+     "replace": "RELEASE SAVEPOINT nope（从未创建）",
+     "kind": "负例"
+    },
+    {
+     "axis": "次数",
+     "replace": "对同一名称再次 RELEASE",
+     "kind": "边界"
+    },
+    {
+     "axis": "后续",
+     "replace": "RELEASE 后继续写入并 COMMIT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "XA 事务内 RELEASE SAVEPOINT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "RELEASE 是否报错",
+    "已写入的行是否保留（不提交也不回滚）",
+    "RELEASE 后 ROLLBACK TO SAVEPOINT 同名是否报 1305",
+    "重复 RELEASE 是否报 1305"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "RELEASE SAVEPOINT s1 被接受，之后 ROLLBACK TO SAVEPOINT s1 报 1305；此前写入的 20/21 仍在；不存在的名字同样报 1305"
+    },
+    {
+     "run": "work/evidence/F1/savepoint-release.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "RELEASE 之后已写入的 1/2 仍在（不提交也不回滚），继续写入 3 并 COMMIT 后三行都在；重复 RELEASE 同一名称报 1305"
+    },
+    {
+     "run": "work/evidence/F1/savepoint-release.json",
+     "seq": [
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51
+     ],
+     "proves": "XA 事务内 SAVEPOINT 与 RELEASE SAVEPOINT 均可用，随后 XA ROLLBACK 撤销写入"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-RELEASE-SAVEPOINT#B1",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/savepoint.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/F1/savepoint-release.json",
+      "seq": 9
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "RELEASE SAVEPOINT s1"
+    ]
+   }
+  },
+  {
+   "form": "RELEASE SAVEPOINT 与事务结束的关系",
+   "subject": "COMMIT、完整 ROLLBACK、DDL 隐式提交与无事务状态下的保存点",
+   "preconditions": [
+    "c1 处于或已离开事务"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "SAVEPOINT s1",
+    "INSERT INTO t VALUES (2)",
+    "COMMIT"
+   ],
+   "action": "RELEASE SAVEPOINT s1",
+   "variations": [
+    {
+     "axis": "事务状态",
+     "replace": "完整 ROLLBACK 之后 RELEASE SAVEPOINT sp",
+     "kind": "单因素"
+    },
+    {
+     "axis": "事务状态",
+     "replace": "事务内 DDL 隐式提交之后 RELEASE SAVEPOINT s3",
+     "kind": "单因素"
+    },
+    {
+     "axis": "事务状态",
+     "replace": "无活动事务时 RELEASE SAVEPOINT zz",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "是否报 1305",
+    "是否对数据产生任何影响"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/savepoint-release.json",
+     "seq": [
+      12,
+      13,
+      14,
+      20,
+      21,
+      22,
+      23,
+      41,
+      42,
+      43,
+      44,
+      24
+     ],
+     "proves": "COMMIT、完整 ROLLBACK、DDL 隐式提交之后以及无活动事务时 RELEASE SAVEPOINT 均报 1305"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-RELEASE-SAVEPOINT#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/savepoint-release.json",
+      "seq": 14
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/F1/savepoint-release.json",
+      "seq": 14
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "RELEASE SAVEPOINT 与事务结束的关系；动作：RELEASE SAVEPOINT s1"
+    ]
+   }
+  },
+  {
+   "form": "RELEASE SAVEPOINT 与存储函数/触发器层级",
+   "subject": "函数 f1 内保存点 inner_sp 与外层 outer_sp",
+   "preconditions": [
+    "c1 处于显式事务中"
+   ],
+   "setup": [
+    "CREATE FUNCTION f1() RETURNS INT DETERMINISTIC BEGIN SAVEPOINT inner_sp; RETURN 1; END",
+    "START TRANSACTION",
+    "SAVEPOINT outer_sp",
+    "SELECT f1()"
+   ],
+   "action": "RELEASE SAVEPOINT inner_sp",
+   "variations": [
+    {
+     "axis": "层级",
+     "replace": "RELEASE SAVEPOINT outer_sp（外层仍存在）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "程序类型",
+     "replace": "触发器内保存点 tsp 在触发器结束后 RELEASE",
+     "kind": "候选"
+    }
+   ],
+   "observe": [
+    "函数结束后内层保存点是否已不可 RELEASE（1305）",
+    "外层保存点是否仍可 RELEASE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/savepoint-release.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "函数结束后 RELEASE SAVEPOINT inner_sp 报 1305，RELEASE SAVEPOINT outer_sp 成功并可继续 COMMIT"
+    },
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      65,
+      66,
+      67
+     ],
+     "proves": "对照：触发器内保存点 tsp 在触发器结束后同样不存在（ROLLBACK TO SAVEPOINT tsp 报 1305）"
+    },
+    {
+     "run": "work/evidence/F2/tx-locks-supp.json",
+     "seq": [
+      34,
+      41,
+      42,
+      47,
+      55,
+      56
+     ],
+     "proves": "F2 证明函数/触发器内保存点层级的独立性；但 RELEASE SAVEPOINT 在该层级内的行为本轮仍未直接执行"
+    }
+   ],
+   "unknown": [
+    "触发器内保存点的 RELEASE 未直接执行；由 ROLLBACK TO 的 1305 推断其同样已不存在"
+   ],
+   "branch_id": "15.3-RELEASE-SAVEPOINT#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/savepoint-release.json",
+      "seq": 28
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/F1/savepoint-release.json",
+      "seq": 28
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "RELEASE SAVEPOINT 与存储函数/触发器层级；动作：RELEASE SAVEPOINT inner_sp"
+    ]
+   }
+  },
+  {
+   "form": "RELEASE SAVEPOINT 的保存点栈语义",
+   "subject": "释放较早、中间与较晚保存点对其他保存点的影响",
+   "preconditions": [
+    "同一事务内按顺序设置多个保存点"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "INSERT INTO t VALUES (10)",
+    "SAVEPOINT b1",
+    "INSERT INTO t VALUES (11)",
+    "SAVEPOINT b2",
+    "INSERT INTO t VALUES (12)",
+    "SAVEPOINT b3"
+   ],
+   "action": "RELEASE SAVEPOINT b2",
+   "variations": [
+    {
+     "axis": "位置",
+     "replace": "RELEASE 最晚的保存点 a3（更早的 a1/a2 仍可用）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "RELEASE 最早的保存点 c1（c2 连带失效）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "ROLLBACK TO 更早保存点会删除其后的保存点",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "被释放保存点之后设置的保存点是否仍可回滚",
+    "更早的保存点是否仍可用",
+    "数据是否保持不变"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/savepoint-release-order.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "释放中间的 b2 之后，b3（更晚）与 b2 都不存在（1305），b1（更早）仍可回滚且只保留 10"
+    },
+    {
+     "run": "work/evidence/F1/savepoint-release-order.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "释放最晚的 a3 之后，a2 与 a1 仍可回滚"
+    },
+    {
+     "run": "work/evidence/F1/savepoint-release-order.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37
+     ],
+     "proves": "释放最早的 c1 之后，c2 也连带失效（1305），数据 20/21 保持不变"
+    }
+   ],
+   "unknown": [
+    "手册只说 RELEASE 移除指定保存点，未说明更晚的保存点也会失效；该行为需主模型复核"
+   ],
+   "branch_id": "15.3-RELEASE-SAVEPOINT#B4",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/savepoint-release-order.json",
+      "seq": 23
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "RELEASE SAVEPOINT 的保存点栈语义；动作：RELEASE SAVEPOINT b2"
+    ]
+   }
+  },
+  {
+   "form": "RELEASE SAVEPOINT 的错误码与不产生提交/回滚",
+   "subject": "c1 事务的数据状态与错误码",
+   "preconditions": [
+    "c1 处于显式事务中且已有多次写入"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "INSERT INTO t VALUES (1)",
+    "SAVEPOINT s1",
+    "INSERT INTO t VALUES (2)"
+   ],
+   "action": "RELEASE SAVEPOINT s1",
+   "variations": [
+    {
+     "axis": "后续",
+     "replace": "RELEASE 后继续写入并 COMMIT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "后续",
+     "replace": "RELEASE 后 ROLLBACK（整事务回滚）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "RELEASE 本身是否改变已写入的行",
+    "RELEASE 后继续写入是否仍属同一事务"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/savepoint-release.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "RELEASE 后已写入的 1/2 保持不变，继续写入 3 并 COMMIT 后三行都在"
+    },
+    {
+     "run": "work/evidence/F1/savepoint.json",
+     "seq": [
+      23,
+      24
+     ],
+     "proves": "RELEASE 之后事务内的写入仍在（不提交也不回滚）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-RELEASE-SAVEPOINT#B5",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/savepoint-release.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/F1/savepoint.json",
+      "seq": 24
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "RELEASE SAVEPOINT 的错误码与不产生提交/回滚；动作：RELEASE SAVEPOINT s1"
+    ]
+   }
+  },
+  {
+   "form": "存储函数/触发器保存点层级内的 RELEASE SAVEPOINT（候选）",
+   "subject": "函数或触发器内创建保存点并 RELEASE，函数/触发器结束后外层是否受影响",
+   "preconditions": [
+    "保存点层级由函数/触发器激活时创建",
+    "需要在外层事务中使用保存点"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "SAVEPOINT s1",
+    "在函数/触发器体内 SAVEPOINT inner; RELEASE SAVEPOINT inner;"
+   ],
+   "action": "CREATE FUNCTION f_rel() RETURNS INT DETERMINISTIC BEGIN SAVEPOINT inner; INSERT INTO t VALUES (210); RELEASE SAVEPOINT inner; RETURN 1; END",
+   "variations": [
+    {
+     "axis": "层级",
+     "replace": "RELEASE SAVEPOINT inner 在函数内执行后函数结束，外层 RELEASE/ROLLBACK TO s1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "层级",
+     "replace": "函数内 RELEASE SAVEPOINT s1（引用外层保存点）",
+     "kind": "边界"
+    },
+    {
+     "axis": "宿主",
+     "replace": "触发器内 RELEASE SAVEPOINT tsp",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "函数内 RELEASE 自身层级保存点是否成功",
+    "函数结束后外层保存点是否仍存在",
+    "函数内引用外层保存点名称的 RELEASE 是否 1305"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未直接执行：函数/触发器内的 RELEASE SAVEPOINT 行为；现有 F2 只证明保存点层级存在与 ROLLBACK TO 的行为"
+   ],
+   "branch_id": "15.3-RELEASE-SAVEPOINT#B6",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "目标保存点",
+   "normal": [
+    "存在且为最新",
+    "存在但更早"
+   ],
+   "boundary": [
+    "同名保存点被覆盖后释放较新的一个",
+    "函数/触发器层级内的保存点"
+   ],
+   "abnormal": [
+    "从未创建（1305）",
+    "已 RELEASE 后再次 RELEASE（1305）",
+    "事务结束后 RELEASE（1305）"
+   ],
+   "note": "错误码与 ROLLBACK TO SAVEPOINT 相同"
+  },
+  {
+   "axis": "保存点位置",
+   "normal": [
+    "释放最晚保存点",
+    "释放中间保存点"
+   ],
+   "boundary": [
+    "释放最早保存点（更晚保存点连带失效）"
+   ],
+   "abnormal": [
+    "释放不存在的保存点"
+   ],
+   "note": "8.0.22 实测释放较早保存点会连带使更晚保存点失效"
+  },
+  {
+   "axis": "事务状态",
+   "normal": [
+    "显式事务内",
+    "autocommit=0 的隐式事务",
+    "XA 事务内"
+   ],
+   "boundary": [
+    "无活动事务"
+   ],
+   "abnormal": [
+    "COMMIT/完整 ROLLBACK/隐式提交之后"
+   ],
+   "note": "RELEASE 不提交也不回滚"
+  },
+  {
+   "axis": "后续动作",
+   "normal": [
+    "继续写入",
+    "ROLLBACK TO 其他保存点",
+    "COMMIT"
+   ],
+   "boundary": [
+    "RELEASE 后再回滚到同名保存点"
+   ],
+   "abnormal": [
+    "把 RELEASE 当作提交或回滚使用"
+   ],
+   "note": "RELEASE 只移除保存点，不影响已做的修改"
+  },
+  {
+   "axis": "保存点层级",
+   "normal": [
+    "事务顶层"
+   ],
+   "boundary": [
+    "函数内层",
+    "触发器内层"
+   ],
+   "abnormal": [
+    "函数结束后 RELEASE 内层保存点"
+   ],
+   "note": "内层保存点随函数/触发器结束而释放"
+  }
+ ],
+ "combinable": [
+  "可与 SAVEPOINT / ROLLBACK TO SAVEPOINT 组合",
+  "可与存储函数、触发器的保存点层级组合",
+  "可与 autocommit=0 的隐式事务组合",
+  "可与 XA 事务组合",
+  "与存储函数/触发器保存点层级组合：保存点层级独立（见 SAVEPOINT 条目 tx-locks-supp seq 34-56）"
+ ],
+ "exclusive": [
+  "RELEASE SAVEPOINT 不提交也不回滚，不能代替 COMMIT/ROLLBACK",
+  "只能释放当前会话当前事务中的保存点",
+  "非事务表与 DDL 的影响不受保存点释放影响"
+ ],
+ "version_limits": [
+  "15.3.4 手册未标注 RELEASE SAVEPOINT 在 8.0.23 及之后有新增语法项；本条目按 8.0.22 实测",
+  "保存点不存在时的错误在 8.0.22 为 ERROR 1305 (42000) SAVEPOINT identifier does not exist",
+  "8.0.22 实测：释放较早或中间的保存点会连带使比它更晚的保存点失效（手册未说明）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F1/savepoint.json",
+   "work/evidence/F1/savepoint-release.json",
+   "work/evidence/F1/savepoint-release-order.json"
+  ],
+  "notes": "覆盖存在/不存在目标、重复释放、不提交不回滚、事务结束后的 1305、函数层级、保存点栈语义与 XA 事务内使用；触发器内保存点的 RELEASE 未直接执行"
+ },
+ "omissions": [
+  "未测：触发器内保存点的 RELEASE",
+  "未测：在存储过程内部执行 RELEASE SAVEPOINT",
+  "未测：非 InnoDB 引擎下的保存点释放",
+  "未测：存储函数/触发器保存点层级内的 RELEASE SAVEPOINT（仅以函数/触发器的保存点层级与 ROLLBACK TO 证据旁证）"
+ ],
+ "next": [
+  "补触发器内保存点的 RELEASE 实测",
+  "请主模型复核释放较早保存点连带失效的行为与手册表述的差异",
+  "补 RELEASE 与 ROLLBACK TO 交叉组合的更多样例",
+  "补测函数/触发器保存点层级内的 RELEASE SAVEPOINT"
+ ],
+ "notes_for_integrator": "需要复核：手册 15.3.4 只说 RELEASE SAVEPOINT 移除指定保存点，8.0.22 实测释放较早/中间保存点后，比它更晚的保存点也不可用（run savepoint-release-order.json seq 23-26、34-37）；本条目已从原先的 3 个候选分支补测为实测",
+ "card": {
+  "form": "RELEASE SAVEPOINT 标识符",
+  "aliases": "-",
+  "axes": "目标=存在且最新|存在但更早|从未创建|已释放；保存点位置=最晚|中间|最早；事务状态=显式事务内|XA 事务内|无活动事务|事务结束后；后续动作=继续写入|回滚到其他保存点|提交；层级=事务顶层|函数内层|触发器内层",
+  "variants": "把 RELEASE 的目标由存在的保存点改为不存在的名称与重复释放，观察 1305；把释放位置由最晚改为中间与最早，观察更晚保存点是否连带失效；把 RELEASE 放在 COMMIT、完整 ROLLBACK 与 DDL 隐式提交之后，观察是否报 1305",
+  "check": "RELEASE 是否报错、已写入的行是否保留、后续 ROLLBACK TO 同名或其他保存点的错误码、更早保存点是否仍可用",
+  "limits": "只移除保存点，不提交也不回滚；保存点不存在报 1305；COMMIT 或完整 ROLLBACK 会删除全部保存点；函数与触发器结束时会释放其创建的保存点；8.0.22 实测释放较早保存点会连带使更晚保存点失效"
+ }
+}

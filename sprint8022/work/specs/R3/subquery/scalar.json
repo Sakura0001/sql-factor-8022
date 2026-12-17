@@ -1,0 +1,201 @@
+{
+ "label": "R3 subquery scalar: 单行单列基础形态、空集/单行NULL/NOT NULL源列空结果、标量比较，以及多行1242/多列1241与LIMIT/聚合边界",
+ "connect": {
+  "autocommit": true
+ },
+ "steps": [
+  {
+   "label": "setup.db",
+   "sql": "CREATE DATABASE r3sub_scalar",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.use",
+   "sql": "USE r3sub_scalar",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t1",
+   "sql": "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t1i",
+   "sql": "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t2",
+   "sql": "CREATE TABLE t2(k INT PRIMARY KEY, w INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t2i",
+   "sql": "INSERT INTO t2 VALUES (1,100),(2,200),(3,300)",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.tn",
+   "sql": "CREATE TABLE tn(x INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.tni",
+   "sql": "INSERT INTO tn VALUES (NULL)",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.tc",
+   "sql": "CREATE TABLE tc(c CHAR(5) NOT NULL) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.tci",
+   "sql": "INSERT INTO tc VALUES ('abcde')",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.te",
+   "sql": "CREATE TABLE te(x INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.basic_scalar",
+   "sql": "SELECT (SELECT s FROM t1 WHERE id=1)",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     "a"
+    ]
+   ]
+  },
+  {
+   "label": "assert.empty_is_null",
+   "sql": "SELECT (SELECT v FROM t1 WHERE id=999) IS NULL AS is_null",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "label": "assert.null_row_is_null",
+   "sql": "SELECT (SELECT x FROM tn) IS NULL AS is_null",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "label": "assert.notnull_source_empty",
+   "sql": "SELECT (SELECT c FROM tc WHERE c='zzzzz') IS NULL AS is_null",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "label": "assert.scalar_compare_and_expr",
+   "sql": "SELECT (SELECT v FROM t1 WHERE id=1) = 10 AS eq, (SELECT v FROM t1 WHERE id=1)+5 AS plus, UPPER((SELECT s FROM t1 WHERE id=1)) AS up",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1,
+     15,
+     "A"
+    ]
+   ]
+  },
+  {
+   "label": "assert.scalar_where",
+   "sql": "SELECT id FROM t1 WHERE v=(SELECT MAX(v) FROM t1) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     2
+    ]
+   ]
+  },
+  {
+   "label": "assert.scalar_correlated",
+   "sql": "SELECT id, (SELECT COUNT(*) FROM t2 WHERE t2.k=t1.id) AS c FROM t1 ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1,
+     1
+    ],
+    [
+     2,
+     1
+    ],
+    [
+     3,
+     1
+    ],
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "label": "assert.neg_two_rows",
+   "sql": "SELECT (SELECT v FROM t1 WHERE v=10) AS c",
+   "expect_errno": 1242
+  },
+  {
+   "label": "assert.neg_two_cols",
+   "sql": "SELECT (SELECT id, v FROM t1 WHERE id=1) AS c",
+   "expect_errno": 1241
+  },
+  {
+   "label": "assert.limit1",
+   "sql": "SELECT (SELECT v FROM t1 WHERE v=10 LIMIT 1) AS c",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     10
+    ]
+   ]
+  },
+  {
+   "label": "assert.aggregate_empty",
+   "sql": "SELECT (SELECT COUNT(*) FROM te) AS c",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     0
+    ]
+   ]
+  },
+  {
+   "label": "assert.projection_per_row",
+   "sql": "SELECT id, (SELECT MAX(w) FROM t2) AS mx FROM t1 ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1,
+     300
+    ],
+    [
+     2,
+     300
+    ],
+    [
+     3,
+     300
+    ],
+    [
+     4,
+     300
+    ]
+   ]
+  }
+ ]
+}

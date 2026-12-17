@@ -1,0 +1,613 @@
+{
+ "id": "15.3-LOCK-INSTANCE-FOR-BACKUP",
+ "name": "LOCK INSTANCE FOR BACKUP",
+ "category": "事务与锁",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.3.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/lock-instance-for-backup.html",
+   "topic": "LOCK INSTANCE FOR BACKUP 语法、BACKUP_ADMIN 权限、阻止的文件类操作、允许的 DML 与临时表 DDL、多会话同时持有、与事务锁和 FLUSH TABLES WITH READ LOCK 独立、lock_wait_timeout"
+  },
+  {
+   "section": "15.3.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/implicit-commit.html",
+   "topic": "隐式提交清单中没有 LOCK INSTANCE FOR BACKUP，备份锁不结束事务"
+  }
+ ],
+ "syntax": "LOCK INSTANCE FOR BACKUP；取得实例级备份锁，允许 DML 但阻止会破坏一致性快照的操作（创建/重命名/删除文件，REPAIR/TRUNCATE/OPTIMIZE TABLE 与账户管理语句）；需要 BACKUP_ADMIN 权限；多个会话可同时持有；与事务锁、FLUSH TABLES ... WITH READ LOCK 相互独立；等待时长由 lock_wait_timeout 决定",
+ "optional_items": [
+  {
+   "item": "FOR BACKUP",
+   "meaning": "固定子句，无其他可选项；语句本身没有表名、模式或 NOWAIT 参数",
+   "range": "无",
+   "version": "8.0.22",
+   "source": "15.3.5"
+  },
+  {
+   "item": "BACKUP_ADMIN 权限",
+   "meaning": "执行该语句所需权限；从 5.7 就地升级到 8.0 时会自动授予持有 RELOAD 的用户",
+   "range": "非特权用户报权限错误（本轮未测）",
+   "version": "8.0.22",
+   "source": "15.3.5"
+  },
+  {
+   "item": "lock_wait_timeout",
+   "meaning": "语句等待获取锁的时长上限",
+   "range": "会话变量，默认 31536000 秒",
+   "version": "8.0.22",
+   "source": "15.3.5"
+  },
+  {
+   "item": "多会话并持",
+   "meaning": "多个会话可同时持有实例级备份锁",
+   "range": "每个会话独立持锁与释放；一个会话 UNLOCK INSTANCE 不影响其他会话的锁",
+   "version": "8.0.22",
+   "source": "15.3.5"
+  }
+ ],
+ "branches": [
+  {
+   "form": "LOCK INSTANCE FOR BACKUP",
+   "subject": "实例级备份锁，以及 c2 在锁期间的 DML 与读",
+   "preconditions": [
+    "c1 为 root@localhost 并已 GRANT BACKUP_ADMIN",
+    "c2 已 USE d 且 lock_wait_timeout=2",
+    "d.t 为 InnoDB 且有 1 行"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(a INT) ENGINE=InnoDB",
+    "INSERT INTO t VALUES (1)"
+   ],
+   "action": "LOCK INSTANCE FOR BACKUP",
+   "variations": [
+    {
+     "axis": "并发动作",
+     "replace": "c2 执行 INSERT INTO t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "并发动作",
+     "replace": "c2 执行 SELECT COUNT(*) FROM t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "会话",
+     "replace": "c2 自己也执行 LOCK INSTANCE FOR BACKUP",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "DML 与读是否被允许",
+    "c2 是否也能同时持有备份锁",
+    "锁是否立即生效"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/lock-instance.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "c1 取得备份锁后 c2 的 INSERT 与 SELECT 均成功（行数变为 2）"
+    },
+    {
+     "run": "work/evidence/F1/lock-instance.json",
+     "seq": [
+      21,
+      22,
+      23
+     ],
+     "proves": "c2 也能同时持有备份锁；c2 释放自己的锁后仍受 c1 的锁限制（建表仍 1205）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-LOCK-INSTANCE-FOR-BACKUP#B1",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/lock-instance.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/F1/lock-instance.json",
+      "seq": 21
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "LOCK INSTANCE FOR BACKUP"
+    ]
+   }
+  },
+  {
+   "form": "锁期间被阻止的文件类操作",
+   "subject": "c2 在 c1 持有备份锁时执行的 DDL 与维护语句",
+   "preconditions": [
+    "c1 持有备份锁",
+    "c2 lock_wait_timeout=2"
+   ],
+   "setup": [
+    "LOCK INSTANCE FOR BACKUP"
+   ],
+   "action": "CREATE TABLE t2(a INT)",
+   "variations": [
+    {
+     "axis": "并发动作",
+     "replace": "DROP TABLE t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "并发动作",
+     "replace": "RENAME TABLE t TO t9",
+     "kind": "单因素"
+    },
+    {
+     "axis": "并发动作",
+     "replace": "TRUNCATE TABLE t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "并发动作",
+     "replace": "REPAIR TABLE t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "并发动作",
+     "replace": "OPTIMIZE TABLE t",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "是报 1205 还是返回带 Error 行的结果集",
+    "错误信息是否为 Lock wait timeout exceeded",
+    "解锁后同一语句是否成功"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/lock-instance.json",
+     "seq": [
+      13,
+      16,
+      19,
+      20
+     ],
+     "proves": "CREATE TABLE、TRUNCATE、DROP TABLE、RENAME TABLE 在备份锁期间均报 1205"
+    },
+    {
+     "run": "work/evidence/F1/lock-instance.json",
+     "seq": [
+      17,
+      18
+     ],
+     "proves": "REPAIR TABLE 与 OPTIMIZE TABLE 返回 errno 0 但结果集里带 Error 行（Lock wait timeout exceeded / Operation failed）"
+    },
+    {
+     "run": "work/evidence/F1/lock-instance.json",
+     "seq": [
+      29,
+      30,
+      37,
+      38
+     ],
+     "proves": "c1 UNLOCK INSTANCE 之后 c2 的 CREATE TABLE 成功"
+    },
+    {
+     "run": "work/evidence/R1/B-admin/lock-instance-br2.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "独立复测显式断言：c1 取得备份锁后，c2 的 CREATE TABLE、TRUNCATE、DROP、RENAME 均报 1205；REPAIR/OPTIMIZE 则 errno=0 且结果集含 Error + status/Operation failed 两行；UNLOCK 后 c2 建表成功。（原 REPAIR/OPTIMIZE 的 expected_errno=1205 已更正为 0+结果行）"
+    }
+   ],
+   "unknown": [
+    "账户管理语句（CREATE USER/GRANT 等）被阻止的行为未测",
+    "修改未记录到 redo 的 InnoDB 文件的操作未测"
+   ],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/F1/lock-instance.json",
+      "seq": 17,
+      "role": "target",
+      "expected": "expect_errno=1205",
+      "actual": "errno=0，rows=[['d.t','repair','Error','Lock wait timeout exceeded; try restarting transaction'],['d.t','repair','status','Operation failed']]",
+      "disposition": "expected_errno_corrected",
+      "basis": "官方 15.3.5 备份锁阻止文件类操作；原 run 第 17 步 REPAIR TABLE t 以结果集 Error 行报告等待超时且语句 errno=0。本轮 lock-instance-br2.json 第 9 步显式 expect_errno=0 + expect_rows 两行匹配；同 run 第 8/11/12/13 步 CREATE/TRUNCATE/DROP/RENAME 仍为语句级 1205，第 14/15 步解锁后建表成功。旧 expected_errno=1205 错误；分支文字已描述 errno 0+结果集 Error，无需改。",
+      "recheck": {
+       "run": "work/evidence/R1/B-admin/lock-instance-br2.json",
+       "seq": [
+        9
+       ]
+      }
+     },
+     {
+      "run": "work/evidence/F1/lock-instance.json",
+      "seq": 18,
+      "role": "target",
+      "expected": "expect_errno=1205",
+      "actual": "errno=0，rows=[['d.t','optimize','Error','Lock wait timeout exceeded; try restarting transaction'],['d.t','optimize','status','Operation failed']]",
+      "disposition": "expected_errno_corrected",
+      "basis": "同 SEQ 17：原 run 第 18 步 OPTIMIZE TABLE t 返回结果集 Error + status/Operation failed 且 errno=0；本轮 lock-instance-br2.json 第 10 步显式 expect_errno=0 + expect_rows 两行匹配。旧 expected_errno=1205 错误；分支文字已描述，无需改。",
+      "recheck": {
+       "run": "work/evidence/R1/B-admin/lock-instance-br2.json",
+       "seq": [
+        10
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.3-LOCK-INSTANCE-FOR-BACKUP#B2",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/lock-instance.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/F1/lock-instance.json",
+      "seq": 18
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-admin/lock-instance-br2.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R1/B-admin/lock-instance-br2.json",
+      "seq": 10
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "锁期间被阻止的文件类操作；动作：CREATE TABLE t2(a INT)"
+    ]
+   }
+  },
+  {
+   "form": "锁期间允许的临时表 DDL",
+   "subject": "c2 的用户临时表 tt",
+   "preconditions": [
+    "c1 持有备份锁"
+   ],
+   "setup": [
+    "LOCK INSTANCE FOR BACKUP"
+   ],
+   "action": "CREATE TEMPORARY TABLE tt(a INT)",
+   "variations": [
+    {
+     "axis": "并发动作",
+     "replace": "INSERT INTO tt VALUES (1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "并发动作",
+     "replace": "DROP TEMPORARY TABLE tt",
+     "kind": "单因素"
+    },
+    {
+     "axis": "并发动作",
+     "replace": "对普通表 CREATE TABLE（对照）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "临时表 DDL 与 DML 是否成功",
+    "普通表 DDL 是否仍被阻止"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/lock-instance.json",
+     "seq": [
+      14,
+      15
+     ],
+     "proves": "备份锁期间 c2 的 CREATE TEMPORARY TABLE 与临时表 INSERT 均成功"
+    },
+    {
+     "run": "work/evidence/F1/lock-instance.json",
+     "seq": [
+      13
+     ],
+     "proves": "同一时刻普通表 CREATE TABLE 被阻止（1205）"
+    }
+   ],
+   "unknown": [
+    "临时表的 DROP/ALTER 在备份锁下的行为未单独执行",
+    "二进制日志文件的创建是否被允许未测（实例未开 binlog）"
+   ],
+   "branch_id": "15.3-LOCK-INSTANCE-FOR-BACKUP#B3",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/lock-instance.json",
+      "seq": 14
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "锁期间允许的临时表 DDL；动作：CREATE TEMPORARY TABLE tt(a INT)"
+    ]
+   }
+  },
+  {
+   "form": "与事务、其他锁的独立性",
+   "subject": "c1 的事务、UNLOCK TABLES 与备份锁的关系",
+   "preconditions": [
+    "c1 可重复获取备份锁",
+    "c2 lock_wait_timeout=2"
+   ],
+   "setup": [
+    "START TRANSACTION",
+    "INSERT INTO t VALUES (5)"
+   ],
+   "action": "LOCK INSTANCE FOR BACKUP",
+   "variations": [
+    {
+     "axis": "事务",
+     "replace": "事务内获取备份锁后 ROLLBACK，观察写入是否被撤销",
+     "kind": "单因素"
+    },
+    {
+     "axis": "重复",
+     "replace": "同一会话再次 LOCK INSTANCE FOR BACKUP",
+     "kind": "单因素"
+    },
+    {
+     "axis": "其他锁",
+     "replace": "持有备份锁时执行 UNLOCK TABLES",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "备份锁是否触发隐式提交（写入是否被 ROLLBACK 撤销）",
+    "重复获取是否报错",
+    "UNLOCK TABLES 是否释放备份锁"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/lock-instance.json",
+     "seq": [
+      24,
+      25,
+      26,
+      27,
+      28
+     ],
+     "proves": "事务内取得备份锁不触发隐式提交，ROLLBACK 后行 5 不存在；同会话重复获取不报错"
+    },
+    {
+     "run": "work/evidence/F1/lock-instance.json",
+     "seq": [
+      34,
+      35,
+      36
+     ],
+     "proves": "UNLOCK TABLES 不会释放备份锁（c2 建表仍 1205）"
+    }
+   ],
+   "unknown": [
+    "与 FLUSH TABLES ... WITH READ LOCK 的组合序列未测（手册列出四种允许序列）"
+   ],
+   "branch_id": "15.3-LOCK-INSTANCE-FOR-BACKUP#B4",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/lock-instance.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/F1/lock-instance.json",
+      "seq": 34
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "与事务、其他锁的独立性；动作：LOCK INSTANCE FOR BACKUP"
+    ]
+   }
+  },
+  {
+   "form": "权限与释放边界（候选）",
+   "subject": "非特权用户执行 LOCK INSTANCE FOR BACKUP",
+   "preconditions": [
+    "需要能以非 root 用户连接；probe.py 的 connections 只能复用同一账号"
+   ],
+   "setup": [
+    "CREATE USER u1@localhost",
+    "GRANT SELECT ON d.* TO u1@localhost"
+   ],
+   "action": "LOCK INSTANCE FOR BACKUP",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "授予 BACKUP_ADMIN 后重试",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "未持有锁时执行 UNLOCK INSTANCE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "权限不足时的错误码",
+    "未持有锁时 UNLOCK INSTANCE 是否报错"
+   ],
+   "status": "candidate",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/lock-instance.json",
+     "seq": [
+      32,
+      33
+     ],
+     "proves": "未持有备份锁时连续两次 UNLOCK INSTANCE 均返回 errno 0，不报错"
+    }
+   ],
+   "unknown": [
+    "非 root 用户的权限分支未测：probe.py 无法以另一账号建立连接（connections 只接受 autocommit/local_infile/session）"
+   ],
+   "branch_id": "15.3-LOCK-INSTANCE-FOR-BACKUP#B5",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "并发动作",
+   "normal": [
+    "DML（INSERT/UPDATE/DELETE）",
+    "SELECT",
+    "临时表 DDL/DML"
+   ],
+   "boundary": [
+    "REPAIR/OPTIMIZE TABLE（返回结果集错误行）",
+    "TRUNCATE TABLE"
+   ],
+   "abnormal": [
+    "CREATE TABLE",
+    "DROP TABLE",
+    "RENAME TABLE",
+    "账户管理语句"
+   ],
+   "note": "被阻止的操作在 lock_wait_timeout 到期后报 1205，维护类语句以结果集 Error 行呈现"
+  },
+  {
+   "axis": "持锁会话",
+   "normal": [
+    "单会话持锁",
+    "多会话同时持锁"
+   ],
+   "boundary": [
+    "同会话重复获取",
+    "其他会话释放自己的锁后仍受限"
+   ],
+   "abnormal": [
+    "会话终止后锁自动释放（本轮无法在 probe 内断连）"
+   ],
+   "note": "锁只能由持有它的会话释放"
+  },
+  {
+   "axis": "事务与锁的组合",
+   "normal": [
+    "事务外获取",
+    "事务内获取（不隐式提交）"
+   ],
+   "boundary": [
+    "与 UNLOCK TABLES 并存",
+    "与 FLUSH TABLES WITH READ LOCK 并存（未测）"
+   ],
+   "abnormal": [
+    "把备份锁当作表锁或事务锁使用"
+   ],
+   "note": "备份锁独立于事务锁与全局读锁"
+  },
+  {
+   "axis": "等待与权限",
+   "normal": [
+    "lock_wait_timeout=2 快速失败",
+    "root@localhost 已具备 BACKUP_ADMIN"
+   ],
+   "boundary": [
+    "默认 lock_wait_timeout=31536000 的长等待"
+   ],
+   "abnormal": [
+    "无 BACKUP_ADMIN 的用户执行（未测）"
+   ],
+   "note": "等待时长由会话变量 lock_wait_timeout 决定"
+  }
+ ],
+ "combinable": [
+  "可与 DML、临时表 DDL 并存",
+  "可与 FLUSH TABLES tbl_name WITH READ LOCK / UNLOCK TABLES 组合（手册给出四种允许序列）",
+  "可与普通事务并存且不隐式提交",
+  "可多会话同时持有",
+  "与 FLUSH TABLES ... WITH READ LOCK 可并存；手册列出两种允许的执行顺序（备份锁与全局读锁释放互不影响）"
+ ],
+ "exclusive": [
+  "与 LOCK TABLES 的表锁不同：备份锁不阻止 DML，也不由 UNLOCK TABLES 释放",
+  "不能阻止二进制日志文件创建（PURGE BINARY LOGS 的限制见 exclusions）",
+  "不能替代全局读锁 FLUSH TABLES WITH READ LOCK"
+ ],
+ "version_limits": [
+  "15.3.5 手册未标注该语句在 8.0.23 及之后有新增语法项；8.0.22 实例实测可执行",
+  "执行需要 BACKUP_ADMIN 权限；从 5.7 就地升级到 8.0 时会自动授予持有 RELOAD 的用户",
+  "lock_wait_timeout 决定等待时长，默认 31536000 秒"
+ ],
+ "exclusions": [
+  {
+   "feature": "持有 LOCK INSTANCE FOR BACKUP 时禁止 PURGE BINARY LOGS",
+   "introduced": "8.0.28",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/lock-instance-for-backup.html",
+   "note": "手册写明 From MySQL 8.0.28 起不允许；8.0.22 仍属未禁止的旧行为，本轮未实测（实例未开 binlog）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F1/lock-instance.json"
+  ],
+  "notes": "覆盖 DML/读允许、文件类 DDL 被阻止、临时表 DDL 允许、多会话持有、与事务独立、UNLOCK TABLES 不影响、无锁时 UNLOCK INSTANCE 不报错；REPAIR/OPTIMIZE 的表现是结果集错误行而非 errno"
+ },
+ "omissions": [
+  "未测：非 BACKUP_ADMIN 用户的权限错误",
+  "未测：账户管理语句被阻止",
+  "未测：与 FLUSH TABLES WITH READ LOCK 的四种允许序列",
+  "未测：会话终止后备份锁自动释放",
+  "未测：PURGE BINARY LOGS 在 8.0.22 的实际行为"
+ ],
+ "next": [
+  "补 BACKUP_ADMIN 权限分支（需要能切换账号的执行器）",
+  "补 FLUSH TABLES WITH READ LOCK 与备份锁的组合序列",
+  "补会话断开后锁释放的验证"
+ ],
+ "notes_for_integrator": "probe.py 的 connections 只能复用同一账号，权限类分支无法在现有工具内覆盖；REPAIR/OPTIMIZE 被阻止时返回 errno 0 但结果集含 Error 行，判读时不能只看 errno；15.3.5 手册明确多个会话可同时持有备份锁；与 FLUSH TABLES ... WITH READ LOCK 相互独立",
+ "card": {
+  "form": "LOCK INSTANCE FOR BACKUP",
+  "aliases": "-",
+  "axes": "并发动作=DML|SELECT|临时表 DDL|CREATE/DROP/RENAME TABLE|TRUNCATE|REPAIR/OPTIMIZE；持锁会话=单会话|多会话同时持有|同会话重复获取；事务组合=事务外|事务内不隐式提交|与 UNLOCK TABLES 并存；等待与权限=lock_wait_timeout=2|默认长等待|无 BACKUP_ADMIN",
+  "variants": "把 c2 的并发动作由 INSERT 改为 CREATE TABLE / TRUNCATE / REPAIR，观察 1205 与结果集错误行的差别；把持锁会话由 c1 改为 c1+c2 同时持锁，观察各自释放后的限制；把获取时机放进事务内，观察 ROLLBACK 是否仍能撤销写入",
+  "check": "c2 语句的 errno 与结果集、是否出现 Lock wait timeout exceeded、解锁后同一语句是否成功、事务写入是否被 ROLLBACK 撤销",
+  "limits": "需要 BACKUP_ADMIN；阻止创建/重命名/删除文件与 REPAIR/TRUNCATE/OPTIMIZE 及账户管理语句；允许 DML 与用户临时表 DDL；多会话可同时持有；独立于事务锁与全局读锁；等待时长由 lock_wait_timeout 决定；8.0.28 起禁止 PURGE BINARY LOGS"
+ }
+}

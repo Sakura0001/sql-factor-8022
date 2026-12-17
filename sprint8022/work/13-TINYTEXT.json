@@ -1,0 +1,834 @@
+{
+ "id": "13-TINYTEXT",
+ "name": "TINYTEXT",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "13.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/string-type-syntax.html",
+   "topic": "字符串类型语法：BLOB/TEXT 的字节与字符长度单位、四档容量与长度前缀字节数、BLOB[(M)]/TEXT[(M)] 的 M 含义、TEXT 可带 CHARACTER SET/COLLATE 而 BLOB 不行、CHARACTER SET binary 使 TEXT 变 BLOB、BINARY 属性自 8.0.17 起弃用、ASCII/UNICODE 自 8.0.28 起弃用"
+  },
+  {
+   "section": "13.3.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/blob.html",
+   "topic": "BLOB/TEXT 四档容量、二进制串与非二进制串的比较排序、非严格模式截断警告、TEXT 尾部空格截断恒给警告、插入不补齐读出不剥离、索引必须给前缀、TEXT 索引比较补空格、不能有 DEFAULT、max_sort_length、内部临时表落盘、max_allowed_packet"
+  },
+  {
+   "section": "13.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/data-type-defaults.html",
+   "topic": "8.0.13 起的表达式默认值：BLOB/TEXT/GEOMETRY/JSON 只能写表达式默认值，DEFAULT(col) 不适用于表达式默认值列"
+  },
+  {
+   "section": "13.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/storage-requirements.html",
+   "topic": "BLOB/TEXT 的 L+1/L+2/L+3/L+4 字节存储与行大小只计 9~12 字节"
+  },
+  {
+   "section": "10.3.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/column-indexes.html",
+   "topic": "BLOB/TEXT 索引必须指定前缀长度；前缀长度对 TEXT 按字符、对 BLOB 按字节；InnoDB DYNAMIC/COMPRESSED 前缀上限 3072 字节"
+  },
+  {
+   "section": "15.1.15",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-index.html",
+   "topic": "BLOB/TEXT 前缀键值、只能用于 InnoDB/MyISAM/BLACKHOLE、FULLTEXT 只支持 CHAR/VARCHAR/TEXT 且不支持前缀"
+  },
+  {
+   "section": "15.1.20.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/silent-column-changes.html",
+   "topic": "静默列变更：CHARACTER SET binary 把 TEXT 变 BLOB；非严格模式下超长 VARCHAR/VARBINARY 转 TEXT/BLOB"
+  },
+  {
+   "section": "7.1.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/server-system-variables.html",
+   "topic": "max_allowed_packet（全局与会话，会话值只读）与 max_sort_length（会话可改）"
+  },
+  {
+   "section": "7.1.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/sql-mode.html",
+   "topic": "严格模式决定超长写入是报错还是截断警告"
+  },
+  {
+   "section": "13.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/other-vendor-data-types.html",
+   "topic": "LONG VARBINARY→MEDIUMBLOB、LONG VARCHAR/LONG→MEDIUMTEXT 的映射"
+  },
+  {
+   "section": "12.3.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/charset-column.html",
+   "topic": "列字符集与排序规则的推导：列级 > 表级 > 库级 > 服务器默认"
+  },
+  {
+   "section": "28.3.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-collations-table.html",
+   "topic": "COLLATIONS.PAD_ATTRIBUTE：PAD SPACE 与 NO PAD 决定尾部空格是否影响比较"
+  },
+  {
+   "section": "14.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/fulltext-search.html",
+   "topic": "FULLTEXT 只支持 CHAR/VARCHAR/TEXT，且不支持前缀索引"
+  }
+ ],
+ "syntax": "TINYTEXT [CHARACTER SET charset_name] [COLLATE collation_name]。最大 255（2^8-1）字节，1 字节长度前缀；手册按“255 字符”表述，但实测边界按字节判定（utf8mb4 下 63 个 4 字节 emoji=252 字节可写，64 个=256 字节报 1406）。不接受 (M)。默认字符集取表/库/服务器默认（实测 utf8mb4 + utf8mb4_0900_ai_ci）。TEXT 索引条目比较在 PAD SPACE 排序规则下补空格。",
+ "optional_items": [
+  {
+   "item": "CHARACTER SET / CHARSET",
+   "meaning": "列字符集",
+   "range": "任意支持字符集；写 CHARACTER SET binary 会把 TEXT 静默变成 BLOB",
+   "version": "8.0.22",
+   "source": "13.3.1 / 15.1.20.7"
+  },
+  {
+   "item": "(M)",
+   "meaning": "不存在",
+   "range": "TINYTEXT(10) 报 1064",
+   "version": "8.0.22",
+   "source": "13.3.1"
+  },
+  {
+   "item": "COLLATE",
+   "meaning": "列排序规则",
+   "range": "必须是该字符集的排序规则；latin1_general_cs/utf8mb4_bin 为 PAD SPACE，utf8mb4_0900_ai_ci 为 NO PAD",
+   "version": "8.0.22",
+   "source": "13.3.1 / 28.3.6"
+  },
+  {
+   "item": "BINARY 属性",
+   "meaning": "等价于该字符集的 _bin 排序规则",
+   "range": "8.0.17 起弃用，8.0.22 可用并给 1287 警告",
+   "version": "8.0.22（弃用未移除）",
+   "source": "13.3.1"
+  },
+  {
+   "item": "DEFAULT (expr)",
+   "meaning": "表达式默认值",
+   "range": "DEFAULT 'abc' 报 1101；DEFAULT ('abc') 可用；DEFAULT(col) 报 3773",
+   "version": "8.0.13 起",
+   "source": "13.6"
+  },
+  {
+   "item": "索引前缀 col(N)",
+   "meaning": "必须给前缀，N 按字符",
+   "range": "无前缀报 1170；utf8mb4 下 N=768 可建（768×4=3072 字节），N=769 报 1071",
+   "version": "8.0.22",
+   "source": "10.3.5 / 15.1.15"
+  },
+  {
+   "item": "FULLTEXT",
+   "meaning": "全文索引",
+   "range": "TEXT 支持；写前缀 v(10) 被接受但前缀被静默丢弃（SHOW CREATE 为 FULLTEXT KEY `v` (`v`)，SUB_PART 为 NULL）",
+   "version": "8.0.22",
+   "source": "15.1.15 / 14.9"
+  }
+ ],
+ "branches": [
+  {
+   "form": "TINYTEXT",
+   "subject": "表 tt1 的列 v",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "连接字符集 utf8mb4",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE tt1(v TINYTEXT) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO tt1 VALUES (REPEAT('a',255)), (REPEAT(_utf8mb4 0xF09F9880, 63)), (''), (NULL), ('  '), ('a b')",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "REPEAT(_utf8mb4 0xF09F9880, 64)（256 字节）",
+     "kind": "边界"
+    },
+    {
+     "axis": "输入",
+     "replace": "REPEAT('a',256)",
+     "kind": "边界"
+    },
+    {
+     "axis": "声明",
+     "replace": "TINYTEXT(10)",
+     "kind": "负例"
+    },
+    {
+     "axis": "读回",
+     "replace": "SELECT CHAR_LENGTH(v), OCTET_LENGTH(v), HEX(v), v IS NULL FROM tt1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "information_schema 报 tinytext、CHARACTER_SET_NAME=utf8mb4、COLLATION_NAME=utf8mb4_0900_ai_ci、CHARACTER_MAXIMUM_LENGTH=255、CHARACTER_OCTET_LENGTH=255",
+    "255 个 'a' 可写；63 个 emoji（252 字节）可写；64 个 emoji（256 字节）报 1406",
+    "空串 OCTET_LENGTH=0 且非 NULL；'  ' 保留 2 字节；NULL 保留",
+    "TINYTEXT(10) 报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/text-family.json",
+     "seq": [
+      3,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      16,
+      17,
+      23
+     ],
+     "proves": "TINYTEXT 元数据为 tinytext/utf8mb4/utf8mb4_0900_ai_ci/255/255；255 字符 ASCII 可写；63 个 4 字节 emoji（252 字节）可写而 64 个（256 字节）报 1406；空串、两个空格、NULL 读回一致；TINYTEXT(10) 报 1064"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/text-rest.json",
+     "seq": [
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71
+     ],
+     "proves": "R2 复测：TINYTEXT 元数据 utf8mb4/utf8mb4_0900_ai_ci、长度 255；255 个 a 与 63 个 emoji 可写；256 个 a 与 64 个 emoji 报 1406；空串/空格/NULL 读回；TINYTEXT(10) 报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-TINYTEXT#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "TINYTEXT 元数据 utf8mb4/utf8mb4_0900_ai_ci、长度 255；255 个 a 与 63 个 emoji 可写；256 个 a 与 64 个 emoji 报 1406；空串/空格/NULL 读回；TINYTEXT(10) 报 1064"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/text-family.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/S1/text-family.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/S1/text-family.json",
+      "seq": 16
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 64
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 65
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 66
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 67
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 68
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 69
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 70
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 71
+     }
+    ],
+    "basis": "R2/types-rest/text-rest.json 第65步 expect_rows 证明 TINYTEXT 元数据，第66-70步 expect 证明合法写入与长度读回、两种越界 1406，第71步 expect_errno=1064 证明 TINYTEXT(10) 被拒；旧 S1 第8/11/16步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "TINYTEXT 的尾部空格截断与模式无关",
+   "subject": "表 tt1 的列 v",
+   "preconditions": [
+    "严格模式（默认）"
+   ],
+   "setup": [
+    "INSERT INTO tt1 VALUES (REPEAT('a',255))"
+   ],
+   "action": "INSERT INTO tt1 VALUES (CONCAT(REPEAT('a',255),' '))",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "非空格超长 REPEAT('a',256)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "sql_mode=''",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "仅尾部空格超长时在严格模式也只给 Note 1265，不报 1406，值被截到 255 字节",
+    "非空格超长在严格模式报 1406"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/text-family.json",
+     "seq": [
+      10,
+      14,
+      15
+     ],
+     "proves": "256 字节非空格值在严格模式报 1406；255 字符加一个尾部空格在严格模式只给 Note 1265 并被截断，与手册 13.3.4 的“恒给警告”一致"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/text-rest.json",
+     "seq": [
+      72,
+      73,
+      74,
+      75
+     ],
+     "proves": "R2 复测：TINYTEXT 尾部空格超长值（255 个 a 加空格）在严格模式写入成功并截为 255 字节；非空格 256 字节在严格模式报 1406"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-TINYTEXT#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "TINYTEXT 尾部空格超长值（255 个 a 加空格）在严格模式写入成功并截为 255 字节；非空格 256 字节在严格模式报 1406"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/text-family.json",
+      "seq": 14
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 72
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 73
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 74
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 75
+     }
+    ],
+    "basis": "R2/types-rest/text-rest.json 第73步 expect_errno=0 证明尾部空格超长写入不报错（输出 Warning 1265），第74步 expect_rows 证明截为 255 字节，第75步 expect_errno=1406 证明非空格超限；旧 S1 第14步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "TINYTEXT 的字符集、排序规则与索引",
+   "subject": "表 cs1/cs2/cs3/cs4/cs5/ix1/ix2 的列 v",
+   "preconditions": [
+    "InnoDB DYNAMIC 行格式"
+   ],
+   "setup": [
+    "CREATE TABLE cs1(v TEXT CHARACTER SET latin1 COLLATE latin1_general_cs) ENGINE=InnoDB",
+    "CREATE TABLE cs2(v TEXT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin) ENGINE=InnoDB",
+    "CREATE TABLE cs3(v TEXT) ENGINE=InnoDB",
+    "CREATE TABLE cs4(v TEXT CHARACTER SET binary) ENGINE=InnoDB",
+    "CREATE TABLE cs5(v TEXT BINARY) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO cs3 VALUES ('A'),('a'); SELECT COUNT(*) FROM cs3 WHERE v='a'",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "CHARACTER SET latin1 COLLATE latin1_general_cs",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "CHARACTER SET binary",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "TEXT BINARY 属性",
+     "kind": "单因素"
+    },
+    {
+     "axis": "索引",
+     "replace": "KEY(v) 无前缀 / KEY(v(10))",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "latin1_general_cs 与 utf8mb4_bin 下 v='a' 只命中 1 行；默认 utf8mb4_0900_ai_ci 命中 2 行",
+    "CHARACTER SET binary 把列建成 blob",
+    "TEXT BINARY 得到 utf8mb4_bin 并给 1287 弃用警告",
+    "无前缀索引报 1170"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/text-family.json",
+     "seq": [
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      52,
+      53
+     ],
+     "proves": "四种字符集/排序规则声明的元数据结果（含 CHARACTER SET binary→blob、TEXT BINARY→utf8mb4_bin+1287）；大小写敏感与不敏感比较的命中行数；无前缀索引报 1170、有前缀可建"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/text-rest.json",
+     "seq": [
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88
+     ],
+     "proves": "R2 复测：latin1_general_cs 与 utf8mb4_bin 下 v='a' 只命中 1 行，默认 utf8mb4_0900_ai_ci 命中 2 行；CHARACTER SET binary 把 TINYTEXT 建成 tinyblob；TINYTEXT BINARY 得到 utf8mb4_bin；无前缀索引报 1170"
+    }
+   ],
+   "unknown": [
+    "TINYTEXT 声明下的索引与排序规则未单独复测，以同族 TEXT 列实测类推"
+   ],
+   "branch_id": "13-TINYTEXT#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "latin1_general_cs 与 utf8mb4_bin 下 v='a' 只命中 1 行，默认 utf8mb4_0900_ai_ci 命中 2 行；CHARACTER SET binary 把 TINYTEXT 建成 tinyblob；TINYTEXT BINARY 得到 utf8mb4_bin；无前缀索引报 1170"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/text-family.json",
+      "seq": 45
+     },
+     {
+      "run": "work/evidence/S1/text-family.json",
+      "seq": 48
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 76
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 77
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 78
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 79
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 80
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 81
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 82
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 83
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 84
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 85
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 86
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 87
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 88
+     }
+    ],
+    "basis": "R2/types-rest/text-rest.json 第84-86步 expect_rows 证明三种排序规则下的等值命中数，第87步 expect_rows 证明 cs4 为 tinyblob/无字符集且 cs5 为 utf8mb4_bin，第88步 expect_errno=1170 证明无前缀索引被拒；旧 S1 第45/48步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "TINYTEXT 的默认值与 ALTER 互转",
+   "subject": "表 df1/df2/tt1 的列 v",
+   "preconditions": [
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE df1(v TEXT DEFAULT 'abc') ENGINE=InnoDB",
+    "CREATE TABLE df2(v TEXT DEFAULT ('abc')) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO df2 () VALUES (); SELECT v, CHAR_LENGTH(v) FROM df2",
+   "variations": [
+    {
+     "axis": "默认值",
+     "replace": "DEFAULT 'abc' 字面量",
+     "kind": "负例"
+    },
+    {
+     "axis": "默认值",
+     "replace": "INSERT INTO df2 VALUES (DEFAULT(v))",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "ALTER TABLE tt1 MODIFY v VARCHAR(300)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "字面量默认值报 1101；表达式默认值可建并读回 'abc'",
+    "DEFAULT(v) 报 3773",
+    "TINYTEXT→VARCHAR(300) 的 ALTER 成功"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/text-family.json",
+     "seq": [
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      82,
+      83
+     ],
+     "proves": "TEXT 字面量默认值报 1101、表达式默认值可建并读回 'abc'、DEFAULT(col) 报 3773；TINYTEXT→VARCHAR(300) 的 ALTER 成功且字符集保持 utf8mb4"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/text-rest.json",
+     "seq": [
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95,
+      96,
+      97
+     ],
+     "proves": "R2 复测：TINYTEXT 字面量默认值报 1101、表达式默认值可建并读回 abc/3、DEFAULT(v) 报 3773；TINYTEXT→VARCHAR(300) ALTER 成功且元数据为 varchar/300"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-TINYTEXT#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "TINYTEXT 字面量默认值报 1101、表达式默认值可建并读回 abc/3、DEFAULT(v) 报 3773；TINYTEXT→VARCHAR(300) ALTER 成功且元数据为 varchar/300"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/text-family.json",
+      "seq": 67
+     },
+     {
+      "run": "work/evidence/S1/text-family.json",
+      "seq": 68
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 89
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 90
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 91
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 92
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 93
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 94
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 95
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 96
+     },
+     {
+      "run": "work/evidence/R2/types-rest/text-rest.json",
+      "seq": 97
+     }
+    ],
+    "basis": "R2/types-rest/text-rest.json 第89-93步 expect 证明默认值规则，第94-97步 expect 证明 TINYTEXT→VARCHAR(300) ALTER 成功及元数据；旧 S1 第67/68步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "TINYTEXT 的 FULLTEXT、LOAD DATA 与前缀上限",
+   "subject": "表 ft(v TINYTEXT, FULLTEXT KEY(v))、ft2、rf5、ltt",
+   "preconditions": [
+    "InnoDB；server 端 LOAD DATA，文件 text.txt 每行带尾部空格"
+   ],
+   "setup": [
+    "CREATE TABLE ft(v TINYTEXT, FULLTEXT KEY(v)) ENGINE=InnoDB",
+    "CREATE TABLE ltt(v TINYTEXT)"
+   ],
+   "action": "CREATE TABLE ft(v TINYTEXT, FULLTEXT KEY(v)) ENGINE=InnoDB",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO ft VALUES ('hello world') 后 MATCH AGAINST('hello')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "CREATE TABLE ft2(v TINYTEXT, FULLTEXT KEY(v(10))) 后 SHOW CREATE TABLE",
+     "kind": "边界"
+    },
+    {
+     "axis": "声明",
+     "replace": "CREATE TABLE rf5(v TINYTEXT, KEY(v(767))) ROW_FORMAT=REDUNDANT",
+     "kind": "负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "LOAD DATA 写入带尾部空格的文本后查 HEX/CHAR_LENGTH",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "TINYTEXT 可建 FULLTEXT 并能用 MATCH...AGAINST 命中",
+    "FULLTEXT KEY(v(10)) 的前缀被静默丢弃（SHOW CREATE 为 FULLTEXT KEY `v` (`v`)）",
+    "TINYTEXT 上 KEY(v(767)) 报 1071 max key length 255 bytes（类型 255 字节上限先于行格式）",
+    "LOAD DATA 写入 TINYTEXT 保留尾部空格（HEX 61622020、CHAR_LENGTH=4）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/string-deep.json",
+     "seq": [
+      43,
+      75,
+      76,
+      77,
+      78,
+      79
+     ],
+     "proves": "seq 75-77 建 TINYTEXT 的 FULLTEXT 表、插入 'hello world' 并 MATCH AGAINST 命中；seq 78-79 FULLTEXT KEY(v(10)) 被接受但 SHOW CREATE 显示无前缀；seq 43 TINYTEXT KEY(v(767)) REDUNDANT 报 1071 max 255；补充 string-deep2 seq 37-39 LOAD DATA 写入 TINYTEXT 两行 HEX=61622020、CHAR_LENGTH=4"
+    },
+    {
+     "run": "work/evidence/A/string-deep2.json",
+     "seq": [
+      37,
+      38,
+      39
+     ],
+     "proves": "string-deep2 seq 37-39：LOAD DATA 写入 TINYTEXT 后两行 HEX=61622020、CHAR_LENGTH=4（尾部空格保留）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-TINYTEXT#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "TINYTEXT",
+    "CHARACTER SET utf8mb4",
+    "COLLATE utf8mb4_bin"
+   ],
+   "boundary": [
+    "CHARACTER SET binary",
+    "BINARY 属性"
+   ],
+   "abnormal": [
+    "TINYTEXT(10)",
+    "latin1 列写 emoji",
+    "无前缀索引"
+   ],
+   "note": "不接受 (M)；CHARACTER SET binary 会变成 BLOB"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "'a'",
+    "''",
+    "NULL",
+    "'  '",
+    "多字节字符"
+   ],
+   "boundary": [
+    "255 字节 ASCII",
+    "63 个 4 字节 emoji",
+    "255 字符加一个尾部空格"
+   ],
+   "abnormal": [
+    "256 字节",
+    "64 个 emoji",
+    "latin1 列写 emoji（1366）"
+   ],
+   "note": "边界按字节判定，不是按字符"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "CHAR_LENGTH",
+    "OCTET_LENGTH",
+    "HEX",
+    "IS NULL"
+   ],
+   "boundary": [
+    "尾部空格是否保留",
+    "v='a' 与 v='a ' 是否相等"
+   ],
+   "abnormal": [
+    "X'FF' 写入非 binary 字符集列（1366）"
+   ],
+   "note": "读回保留尾部空格，不补齐不剥离"
+  },
+  {
+   "axis": "语境",
+   "normal": [
+    "严格模式",
+    "非严格模式",
+    "PAD SPACE 排序规则",
+    "NO PAD 排序规则"
+   ],
+   "boundary": [
+    "唯一前缀索引",
+    "表达式默认值",
+    "FULLTEXT"
+   ],
+   "abnormal": [
+    "字面量默认值",
+    "DEFAULT(col)",
+    "MEMORY 引擎"
+   ],
+   "note": "MEMORY 引擎不支持 TEXT（1163）"
+  }
+ ],
+ "combinable": [
+  "可与 CHARACTER SET/COLLATE/BINARY 属性组合",
+  "可与前缀索引、FULLTEXT 索引、CHECK、生成列、分区键组合",
+  "可与 VARCHAR/CHAR 互相比较与 ALTER 互转"
+ ],
+ "exclusive": [
+  "TINYTEXT 边界按字节判定，与手册“255 字符”的表述需区分",
+  "TINYTEXT 保留尾部空格，CHAR 不保留",
+  "CHARACTER SET binary 与 BINARY 属性结果不同（前者变 BLOB，后者变 _bin 排序规则）"
+ ],
+ "version_limits": [
+  "8.0.22：TINYTEXT 上限 255 字节，1 字节长度前缀",
+  "8.0.13 起可用表达式默认值；字面量默认值仍报 1101",
+  "8.0.17 起 BINARY 属性弃用但可用（1287 警告）",
+  "8.0.28 起 ASCII/UNICODE 属性弃用（8.0.22 仍可用，本条未测）",
+  "ASCII / UNICODE 列属性弃用（8.0.28 起）：8.0.22 仍可用，本轮未实测"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S1/text-family.json",
+   "work/evidence/S1/blob-text-extra.json",
+   "work/evidence/A/string-deep.json",
+   "work/evidence/A/string-deep2.json"
+  ],
+  "notes": "已实测：元数据、255/256 字节边界（ASCII 与 emoji 两种）、尾部空格截断恒给 Note 1265、四种字符集/排序规则声明、大小写比较命中行数、索引前缀（1170）、默认值（1101/3773）、ALTER 到 VARCHAR。手册与实测分歧：13.3.4 写 TEXT 不能有 DEFAULT，实测表达式默认值可用（text-family.json seq 66-68）；13.3.4 写 TEXT 索引比较补空格导致 'a' 与 'a ' 重复，实测仅在 PAD SPACE 排序规则下成立，NO PAD 的 utf8mb4_0900_ai_ci 下不成立（blob-text-extra.json seq 15-23）。 深化：新增 string-deep/string-deep2：TINYTEXT 的 FULLTEXT、前缀静默丢弃、前缀上限与 LOAD DATA。"
+ },
+ "omissions": [
+  "未测：TINYTEXT 作为分区键、SELECT INTO OUTFILE"
+ ],
+ "next": [
+  "补测 TINYTEXT 作为分区键与 OUTFILE",
+  "复核 TINYTEXT 前缀索引的 255 字节正边界"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：13.6、13.7、10.3.5、15.1.15、15.1.20.7、7.1.8、7.1.11、12.3.5、28.3.6、14.9。 深化：新增 TINYTEXT 分支；原 unknown 的 FULLTEXT/索引与 LOAD DATA 已补。",
+ "card": {
+  "form": "TINYTEXT [CHARACTER SET cs] [COLLATE co]",
+  "aliases": "-",
+  "axes": "声明=TINYTEXT|CHARACTER SET utf8mb4|COLLATE utf8mb4_bin|CHARACTER SET binary|BINARY属性；输入=空串|NULL|255字节ASCII|63个emoji|64个emoji|256字节|尾部空格超长；读回=CHAR_LENGTH|OCTET_LENGTH|HEX|IS NULL|尾部空格比较；语境=严格模式|非严格模式|PAD SPACE|NO PAD|前缀索引|表达式默认值",
+  "variants": "用 255 字符 ASCII 与 63/64 个 4 字节 emoji 对照 255 字节边界的判定单位；把 255 字符加一个尾部空格与 256 字符非空格对照 1265 与 1406；把列字符集在 latin1_general_cs、utf8mb4_bin、utf8mb4_0900_ai_ci 之间切换后比较 'A' 与 'a' 的命中行数；把声明改成 CHARACTER SET binary 与 BINARY 属性对照列类型与排序规则；给 TINYTEXT 建 FULLTEXT 并用 MATCH 查询；建 FULLTEXT KEY(v(10)) 观察前缀被丢弃；在 REDUNDANT 表上建 767 前缀索引查 1071",
+  "check": "核对 COLUMN_TYPE/CHARACTER_SET_NAME/COLLATION_NAME/CHARACTER_MAXIMUM_LENGTH/CHARACTER_OCTET_LENGTH、CHAR_LENGTH 与 OCTET_LENGTH、比较命中行数、警告与错误码（1406/1265/1170/1101/3773/1287/1366/1163/1064）",
+  "limits": "上限 255 字节（不是 255 字符）；不接受 (M)；索引必须给前缀且按字符计；字面量默认值被拒；CHARACTER SET binary 会变成 BLOB；MEMORY 引擎不支持；TINYTEXT 可建 FULLTEXT；FULLTEXT 前缀会被静默丢弃；前缀索引上限受类型 255 字节约束（KEY(v(767)) 报 1071 max 255）"
+ }
+}

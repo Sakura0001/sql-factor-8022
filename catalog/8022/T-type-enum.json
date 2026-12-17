@@ -1,0 +1,1154 @@
+{
+  "schema": "catalog/8022/1",
+  "package": "T-type-enum",
+  "target": "8.0.22",
+  "status": "candidate",
+  "measured": {
+    "state": "not_measured",
+    "reason": "D 阶段只登记候选因子与取值"
+  },
+  "type": {
+    "name": "ENUM",
+    "category": "enum",
+    "aliases": [
+      "ENUM"
+    ],
+    "default_declaration": "ENUM('a','b')",
+    "storage_bytes": {
+      "value": "1 字节（≤255 成员）或 2 字节",
+      "source": "manual"
+    },
+    "range": {
+      "rule": "最多 65535 个成员",
+      "source": "manual"
+    },
+    "parameters": [
+      {
+        "name": "members",
+        "meaning": "成员列表",
+        "valid": [
+          1,
+          65535
+        ],
+        "default": null
+      }
+    ],
+    "modifiers": [
+      "CHARACTER SET",
+      "COLLATE",
+      "NOT NULL",
+      "DEFAULT"
+    ],
+    "charset_applicable": true,
+    "readback_expr": "b",
+    "value_unit": "none",
+    "notes": [
+      "按成员序号存储与排序",
+      "非法值在非严格模式写入空串"
+    ],
+    "sources": [
+      {
+        "type": "manual",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/enum.html",
+        "note": "最多 65535 个成员；按成员序号存储与排序；非法值在严格模式报错"
+      }
+    ]
+  },
+  "declarations": [
+    {
+      "slug": "two-members",
+      "sql": "ENUM('a','b')",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "enum",
+        "column_type": "enum('a','b')",
+        "charset": "utf8mb4"
+      },
+      "basis": "手册：ENUM 成员列表"
+    },
+    {
+      "slug": "single-member",
+      "sql": "ENUM('a')",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "enum",
+        "column_type": "enum('a')"
+      }
+    },
+    {
+      "slug": "charset-latin1",
+      "sql": "ENUM('a','b') CHARACTER SET latin1",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "enum",
+        "charset": "latin1"
+      }
+    },
+    {
+      "slug": "empty-members",
+      "sql": "ENUM()",
+      "outcome": "reject",
+      "error_class": "syntax",
+      "basis": "成员列表不能为空"
+    },
+    {
+      "slug": "not-null",
+      "sql": "ENUM('a','b') NOT NULL",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "enum",
+        "is_nullable": "NO"
+      }
+    }
+  ],
+  "value_samples": [
+    {
+      "slug": "member-a",
+      "literal": "'a'",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": "a",
+      "readback_kind": "str"
+    },
+    {
+      "slug": "member-b",
+      "literal": "'b'",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": "b",
+      "readback_kind": "str"
+    },
+    {
+      "slug": "invalid-strict",
+      "literal": "'c'",
+      "mode": "strict",
+      "outcome": "reject",
+      "error_class": "data_truncated",
+      "errno": 1265,
+      "boundary": true,
+      "basis": "严格模式非法成员报 1265"
+    },
+    {
+      "slug": "invalid-loose",
+      "literal": "'c'",
+      "mode": "loose",
+      "outcome": "accept",
+      "warnings": [
+        1265
+      ],
+      "readback": "",
+      "readback_kind": "str",
+      "boundary": true,
+      "basis": "非严格模式写入空串并告警"
+    },
+    {
+      "slug": "index-1",
+      "literal": "1",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": "a",
+      "readback_kind": "str",
+      "basis": "序号 1 对应第一个成员"
+    },
+    {
+      "slug": "index-2",
+      "literal": "2",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": "b",
+      "readback_kind": "str"
+    },
+    {
+      "slug": "index-0-strict",
+      "literal": "0",
+      "mode": "strict",
+      "outcome": "reject",
+      "error_class": "data_truncated",
+      "errno": 1265,
+      "boundary": true,
+      "basis": "序号 0 为非法值"
+    },
+    {
+      "slug": "empty-string-strict",
+      "literal": "''",
+      "mode": "strict",
+      "outcome": "reject",
+      "error_class": "data_truncated",
+      "errno": 1265,
+      "boundary": true,
+      "basis": "空串是非法成员"
+    },
+    {
+      "slug": "case-variant",
+      "literal": "'A'",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": "a",
+      "readback_kind": "str",
+      "basis": "默认排序规则大小写不敏感，匹配成员 a 并回读规范值"
+    },
+    {
+      "slug": "null",
+      "literal": "NULL",
+      "mode": "strict",
+      "outcome": "accept",
+      "readback": null,
+      "readback_kind": "null",
+      "boundary": true
+    }
+  ],
+  "compare_samples": [
+    {
+      "slug": "order-by-index",
+      "declaration": "ENUM('b','a')",
+      "literals": [
+        "'a'",
+        "'b'"
+      ],
+      "sql": "SELECT id FROM t ORDER BY b, id",
+      "expect_rows": [
+        [
+          2
+        ],
+        [
+          1
+        ]
+      ],
+      "basis": "ENUM 按成员序号排序：'b' 是第 1 个成员，'a' 是第 2 个"
+    }
+  ],
+  "convert_samples": [],
+  "special": [
+    {
+      "slug": "index-value",
+      "declaration": "ENUM('a','b')",
+      "note": "ENUM 的数值序号",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b ENUM('a','b')) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define"
+        },
+        {
+          "sql": "INSERT INTO t VALUES ('a'), ('b')",
+          "expected": {},
+          "phase": "write"
+        },
+        {
+          "sql": "SELECT b + 0, CAST(b + 0 AS UNSIGNED) FROM t ORDER BY b + 0",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "float",
+                  "value": 1.0
+                },
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ],
+              [
+                {
+                  "kind": "float",
+                  "value": 2.0
+                },
+                {
+                  "kind": "int",
+                  "value": 2
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "ENUM 参与数值运算时取成员序号；b+0 的结果类型为浮点，CAST 后为整数"
+        }
+      ]
+    }
+  ],
+  "contexts": [
+    {
+      "slug": "generated-virtual-target",
+      "description": "作为 VIRTUAL 生成列的结果类型",
+      "outcome": "accept",
+      "basis": "手册：生成列的结果类型可以是任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b ENUM('a','b'), g ENUM('a','b') GENERATED ALWAYS AS (b) VIRTUAL) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "生成列定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES ('a')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g' AND EXTRA LIKE '%GENERATED%'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在且带 GENERATED"
+        }
+      ]
+    },
+    {
+      "slug": "generated-stored-target",
+      "description": "作为 STORED 生成列的结果类型",
+      "outcome": "accept",
+      "basis": "手册：生成列的结果类型可以是任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b ENUM('a','b'), g ENUM('a','b') GENERATED ALWAYS AS (b) STORED) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "生成列定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES ('a')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g' AND EXTRA LIKE '%GENERATED%'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在且带 GENERATED"
+        }
+      ]
+    },
+    {
+      "slug": "generated-source",
+      "description": "作为生成列表达式的来源列",
+      "outcome": "accept",
+      "basis": "手册：生成列表达式可引用同表的其他列",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b ENUM('a','b'), g BLOB GENERATED ALWAYS AS (b) VIRTUAL) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "以 b 为来源、目标为 BLOB 的生成列"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES ('a')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在"
+        }
+      ]
+    },
+    {
+      "slug": "index-plain",
+      "description": "普通二级索引",
+      "outcome": "accept",
+      "basis": "手册：该类型可直接作为索引列",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b ENUM('a','b'), KEY i(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "索引定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES ('a')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND INDEX_NAME = 'i'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "索引存在"
+        }
+      ]
+    },
+    {
+      "slug": "index-prefix",
+      "description": "带前缀长度的索引",
+      "outcome": "either",
+      "basis": "前缀长度只适用于字符串与二进制列；其他类型的行为按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b ENUM('a','b'), KEY i(b(4))) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": null,
+          "phase": "define",
+          "basis": "前缀索引定义"
+        }
+      ]
+    },
+    {
+      "slug": "index-unique",
+      "description": "唯一索引",
+      "outcome": "accept",
+      "error_class": null,
+      "basis": "手册：唯一索引同样受前缀长度与类型限制；空间索引不能是唯一索引",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b ENUM('a','b'), UNIQUE KEY u(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "唯一索引定义"
+        }
+      ]
+    },
+    {
+      "slug": "default-literal",
+      "description": "DEFAULT 字面量",
+      "outcome": "accept",
+      "error_class": null,
+      "basis": "手册：BLOB、TEXT、GEOMETRY、JSON 列不能有字面量默认值；空间类型没有合法字面量",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b ENUM('a','b') DEFAULT 'a') ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "默认值定义"
+        }
+      ]
+    },
+    {
+      "slug": "default-expression",
+      "description": "DEFAULT (表达式)",
+      "outcome": "either",
+      "basis": "8.0.13 起支持表达式默认值；本类型是否接受按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b ENUM('a','b') DEFAULT ('a')) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": null,
+          "phase": "define",
+          "basis": "表达式默认值定义"
+        }
+      ]
+    },
+    {
+      "slug": "primary-key",
+      "description": "作为主键",
+      "outcome": "accept",
+      "error_class": null,
+      "basis": "手册：主键需要 NOT NULL 且可完整索引；BLOB/TEXT/JSON/空间类型不能作为主键",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b ENUM('a','b') NOT NULL PRIMARY KEY) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "主键定义"
+        }
+      ]
+    },
+    {
+      "slug": "auto-increment",
+      "description": "AUTO_INCREMENT",
+      "outcome": "reject",
+      "error_class": "column_specifier",
+      "basis": "MySQL 8.0 CREATE TABLE：整数或浮点列可带 AUTO_INCREMENT，且自增列必须定义为键；浮点自 8.0.17 起弃用（浮点见另一分支）",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b ENUM('a','b') NOT NULL AUTO_INCREMENT PRIMARY KEY) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {
+            "error_class": "column_specifier"
+          },
+          "phase": "define",
+          "basis": "自增定义"
+        }
+      ]
+    },
+    {
+      "slug": "foreign-key",
+      "description": "作为外键列",
+      "outcome": "accept",
+      "basis": "外键要求两端类型一致且父表有索引。",
+      "steps": [
+        {
+          "sql": "CREATE TABLE p (b ENUM('a','b') NOT NULL, UNIQUE KEY u(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "父表"
+        },
+        {
+          "sql": "CREATE TABLE t (b ENUM('a','b'), CONSTRAINT fk FOREIGN KEY (b) REFERENCES p(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "子表外键"
+        }
+      ]
+    },
+    {
+      "slug": "partition-key",
+      "description": "作为分区键",
+      "outcome": "accept",
+      "basis": "手册：BLOB/TEXT/JSON/空间类型不能作为分区键；其余类型按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b ENUM('a','b')) ENGINE=InnoDB PARTITION BY KEY(b) PARTITIONS 2",
+          "expected": {},
+          "phase": "define",
+          "basis": "KEY 分区"
+        }
+      ]
+    },
+    {
+      "slug": "trigger-new-old",
+      "description": "触发器中读取 NEW.b",
+      "outcome": "accept",
+      "basis": "手册：触发器可通过 NEW/OLD 引用普通列",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b ENUM('a','b')) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "CREATE TRIGGER tr BEFORE INSERT ON t FOR EACH ROW SET @seen = NEW.b",
+          "expected": {},
+          "phase": "define",
+          "basis": "触发器定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES ('a')",
+          "expected": {},
+          "phase": "write",
+          "basis": "插入"
+        },
+        {
+          "sql": "SELECT @seen IS NULL",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 0
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "触发器读到了 NEW.b"
+        }
+      ]
+    },
+    {
+      "slug": "view-column",
+      "description": "作为视图列",
+      "outcome": "accept",
+      "basis": "手册：视图列沿用基表列类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b ENUM('a','b')) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "CREATE VIEW v AS SELECT b FROM t",
+          "expected": {},
+          "phase": "define",
+          "basis": "视图定义"
+        },
+        {
+          "sql": "SELECT DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'v' AND COLUMN_NAME = 'b'",
+          "expected": null,
+          "phase": "observe",
+          "basis": "视图列类型"
+        }
+      ]
+    },
+    {
+      "slug": "temporary-table",
+      "description": "作为临时表列",
+      "outcome": "accept",
+      "basis": "手册：临时表支持与普通表相同的列类型",
+      "steps": [
+        {
+          "sql": "CREATE TEMPORARY TABLE tt (b ENUM('a','b'))",
+          "expected": {},
+          "phase": "define",
+          "basis": "临时表定义"
+        },
+        {
+          "sql": "INSERT INTO tt VALUES ('a')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM tt",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "行数"
+        }
+      ]
+    },
+    {
+      "slug": "routine-parameter",
+      "description": "作为存储过程参数",
+      "outcome": "accept",
+      "basis": "手册：存储过程参数可使用任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE PROCEDURE p(IN x ENUM('a','b')) BEGIN END",
+          "expected": {},
+          "phase": "define",
+          "basis": "过程定义"
+        },
+        {
+          "sql": "DROP PROCEDURE p",
+          "expected": {},
+          "phase": "cleanup",
+          "basis": "清理"
+        }
+      ]
+    },
+    {
+      "slug": "prepare-binding",
+      "description": "SQL 级 PREPARE/EXECUTE 绑定",
+      "outcome": "accept",
+      "basis": "手册：SQL 级预处理可用 USING 绑定用户变量",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b ENUM('a','b')) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "PREPARE s FROM 'INSERT INTO t VALUES (?)'",
+          "expected": {},
+          "phase": "define",
+          "basis": "准备语句"
+        },
+        {
+          "sql": "SET @v = 'a'",
+          "expected": {},
+          "phase": "write",
+          "basis": "绑定值"
+        },
+        {
+          "sql": "EXECUTE s USING @v",
+          "expected": {},
+          "phase": "write",
+          "basis": "执行"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM t",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "行数"
+        },
+        {
+          "sql": "DEALLOCATE PREPARE s",
+          "expected": {},
+          "phase": "cleanup",
+          "basis": "释放"
+        }
+      ]
+    }
+  ],
+  "factors": [
+    {
+      "factor_id": "fac.T-type-enum.declaration",
+      "name": "ENUM 声明形式",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "ENUM 列的声明写法",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/enum.html",
+          "note": "最多 65535 个成员；按成员序号存储与排序；非法值在严格模式报错"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-enum.declaration.two-members",
+          "slug": "two-members",
+          "value": "ENUM('a','b')",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.declaration.single-member",
+          "slug": "single-member",
+          "value": "ENUM('a')",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.declaration.charset-latin1",
+          "slug": "charset-latin1",
+          "value": "ENUM('a','b') CHARACTER SET latin1",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.declaration.empty-members",
+          "slug": "empty-members",
+          "value": "ENUM()",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.declaration.not-null",
+          "slug": "not-null",
+          "value": "ENUM('a','b') NOT NULL",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-enum.value",
+      "name": "ENUM 写入值",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "写入 ENUM 列的单个值",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/enum.html",
+          "note": "最多 65535 个成员；按成员序号存储与排序；非法值在严格模式报错"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-enum.value.member-a",
+          "slug": "member-a",
+          "value": "'a'",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.value.member-b",
+          "slug": "member-b",
+          "value": "'b'",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.value.invalid-strict",
+          "slug": "invalid-strict",
+          "value": "'c'",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.value.invalid-loose",
+          "slug": "invalid-loose",
+          "value": "'c'",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.value.index-1",
+          "slug": "index-1",
+          "value": "1",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.value.index-2",
+          "slug": "index-2",
+          "value": "2",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.value.index-0-strict",
+          "slug": "index-0-strict",
+          "value": "0",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.value.empty-string-strict",
+          "slug": "empty-string-strict",
+          "value": "''",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.value.case-variant",
+          "slug": "case-variant",
+          "value": "'A'",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.value.null",
+          "slug": "null",
+          "value": "NULL",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-enum.compare",
+      "name": "ENUM 比较与排序",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "ENUM 的比较与排序",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/enum.html",
+          "note": "最多 65535 个成员；按成员序号存储与排序；非法值在严格模式报错"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-enum.compare.order-by-index",
+          "slug": "order-by-index",
+          "value": "SELECT id FROM t ORDER BY b, id",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-enum.special",
+      "name": "ENUM 特有行为",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "ENUM 的类型特有行为",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/enum.html",
+          "note": "最多 65535 个成员；按成员序号存储与排序；非法值在严格模式报错"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-enum.special.index-value",
+          "slug": "index-value",
+          "value": "ENUM 的数值序号",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": "ENUM 的数值序号"
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-enum.context",
+      "name": "ENUM 对象上下文",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "ENUM 在生成列、索引、默认值、主键、外键、分区、触发器等上下文中的适用性",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/enum.html",
+          "note": "最多 65535 个成员；按成员序号存储与排序；非法值在严格模式报错"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-enum.context.generated-virtual-target",
+          "slug": "generated-virtual-target",
+          "value": "generated-virtual-target",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.context.generated-stored-target",
+          "slug": "generated-stored-target",
+          "value": "generated-stored-target",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.context.generated-source",
+          "slug": "generated-source",
+          "value": "generated-source",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.context.index-plain",
+          "slug": "index-plain",
+          "value": "index-plain",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.context.index-prefix",
+          "slug": "index-prefix",
+          "value": "index-prefix",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.context.index-unique",
+          "slug": "index-unique",
+          "value": "index-unique",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.context.default-literal",
+          "slug": "default-literal",
+          "value": "default-literal",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.context.default-expression",
+          "slug": "default-expression",
+          "value": "default-expression",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.context.primary-key",
+          "slug": "primary-key",
+          "value": "primary-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.context.auto-increment",
+          "slug": "auto-increment",
+          "value": "auto-increment",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.context.foreign-key",
+          "slug": "foreign-key",
+          "value": "foreign-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.context.partition-key",
+          "slug": "partition-key",
+          "value": "partition-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.context.trigger-new-old",
+          "slug": "trigger-new-old",
+          "value": "trigger-new-old",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.context.view-column",
+          "slug": "view-column",
+          "value": "view-column",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.context.temporary-table",
+          "slug": "temporary-table",
+          "value": "temporary-table",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.context.routine-parameter",
+          "slug": "routine-parameter",
+          "value": "routine-parameter",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-enum.context.prepare-binding",
+          "slug": "prepare-binding",
+          "value": "prepare-binding",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    }
+  ],
+  "constraints": [],
+  "notes": "ENUM：枚举，最多 65535 个成员。"
+}

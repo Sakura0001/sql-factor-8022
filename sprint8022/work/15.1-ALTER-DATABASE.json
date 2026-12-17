@@ -1,0 +1,684 @@
+{
+ "id": "15.1-ALTER-DATABASE",
+ "name": "ALTER DATABASE",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.1.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/alter-database.html",
+   "topic": "字符集/排序规则、ENCRYPTION、READ ONLY 选项及其交互"
+  }
+ ],
+ "syntax": "ALTER {DATABASE|SCHEMA} [db_name] alter_option ...；alter_option: [DEFAULT] CHARACTER SET [=] charset_name | [DEFAULT] COLLATE [=] collation_name | [DEFAULT] ENCRYPTION [=] {'Y'|'N'} | READ ONLY [=] {DEFAULT|0|1}。省略 db_name 时作用于当前默认库，无默认库则报错；未列出的选项保持原值，例外是改字符集可能连带改排序规则、反之亦然。需要该库的 ALTER 权限。",
+ "optional_items": [
+  {
+   "item": "[DEFAULT] CHARACTER SET [=] charset_name",
+   "meaning": "库默认字符集",
+   "range": "任意已存在字符集名；未知字符集报 1115",
+   "version": "8.0.22",
+   "source": "15.1.2"
+  },
+  {
+   "item": "[DEFAULT] COLLATE [=] collation_name",
+   "meaning": "库默认排序规则",
+   "range": "任意已存在排序规则名；未知排序规则报 1273",
+   "version": "8.0.22",
+   "source": "15.1.2"
+  },
+  {
+   "item": "[DEFAULT] ENCRYPTION [=] {'Y'|'N'}",
+   "meaning": "库默认加密，被新建表继承",
+   "range": "仅 Y/N，其它值报 1525；8.0.16 引入；已有表不变；table_encryption_privilege_check 打开时需 TABLE_ENCRYPTION_ADMIN",
+   "version": "8.0.16（8.0.22 可用）",
+   "source": "15.1.2"
+  },
+  {
+   "item": "READ ONLY [=] {DEFAULT|0|1}",
+   "meaning": "库只读开关",
+   "range": "DEFAULT/0 非只读，1 只读；8.0.22 引入；mysql/information_schema/performance_schema 不可设为只读",
+   "version": "8.0.22",
+   "source": "15.1.2"
+  },
+  {
+   "item": "ALTER SCHEMA",
+   "meaning": "ALTER DATABASE 的同义词",
+   "range": "语法与语义完全相同",
+   "version": "8.0.22",
+   "source": "15.1.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "ALTER DATABASE d1 DEFAULT COLLATE utf8mb4_bin",
+   "subject": "库 d1 的默认排序规则",
+   "preconditions": [
+    "d1 存在",
+    "记录变更前 SHOW CREATE DATABASE"
+   ],
+   "setup": [
+    "CREATE DATABASE d1 DEFAULT CHARACTER SET latin1"
+   ],
+   "action": "ALTER DATABASE d1 DEFAULT COLLATE utf8mb4_bin",
+   "variations": [
+    {
+     "axis": "属性",
+     "replace": "ALTER DATABASE d1 CHARACTER SET = utf8mb4（改字符集）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "写法",
+     "replace": "ALTER SCHEMA d1 DEFAULT CHARACTER SET latin1（同义词）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "目标",
+     "replace": "省略库名：USE d1 后执行 ALTER DATABASE DEFAULT COLLATE utf8mb4_bin",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE DATABASE 的 CHARACTER SET / COLLATE 子句",
+    "information_schema.SCHEMATA 的 DEFAULT_CHARACTER_SET_NAME / DEFAULT_COLLATION_NAME",
+    "改字符集后排序规则是否被连带改为该字符集的默认排序规则（实测 utf8mb4_bin → utf8mb4_0900_ai_ci）",
+    "新建表是否继承新默认值，已有表是否不变"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-database-options.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "改 COLLATE 后 SHOW CREATE DATABASE 显示 utf8mb4 COLLATE utf8mb4_bin；只改 CHARACTER SET 时排序规则变为 utf8mb4_0900_ai_ci；ALTER SCHEMA 等价；新建表继承 latin1"
+    },
+    {
+     "run": "work/evidence/C/alter-database-readonly.json",
+     "seq": [
+      3,
+      4,
+      5
+     ],
+     "proves": "省略库名时作用于当前默认库 d3"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-DATABASE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER DATABASE d1 READ ONLY = 1",
+   "subject": "库 d1 的只读状态",
+   "preconditions": [
+    "d1 为用户库",
+    "d1 内已有表 d1.t1"
+   ],
+   "setup": [
+    "CREATE DATABASE d1 DEFAULT CHARACTER SET latin1",
+    "CREATE TABLE d1.t1(a CHAR(4))"
+   ],
+   "action": "ALTER DATABASE d1 READ ONLY = 1",
+   "variations": [
+    {
+     "axis": "取值",
+     "replace": "READ ONLY = 0 / READ ONLY = DEFAULT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "叠加",
+     "replace": "ALTER DATABASE d1 READ ONLY = 0 DEFAULT COLLATE utf8mb4_bin",
+     "kind": "单因素"
+    },
+    {
+     "axis": "目标",
+     "replace": "ALTER DATABASE mysql READ ONLY = 1（系统库）",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE DATABASE 是否出现 /* READ ONLY = 1 */ 注释",
+    "information_schema.SCHEMATA_EXTENSIONS.OPTIONS 是否为 READ ONLY=1",
+    "只读期间 CREATE TABLE / INSERT / ALTER TABLE / DROP TABLE / ALTER DATABASE 改其它选项是否被拒（实测均为 3989）",
+    "READ ONLY = DEFAULT 是否把只读清掉（实测清掉）",
+    "临时表是否仍可创建与写入（实测可以）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-database-options.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "设只读后 SHOW CREATE DATABASE 带 /* READ ONLY = 1 */，SCHEMATA_EXTENSIONS.OPTIONS=READ ONLY=1，建表/写入/改表/删表/改其它库选项均报 3989"
+    },
+    {
+     "run": "work/evidence/C/alter-database-options.json",
+     "seq": [
+      22,
+      23
+     ],
+     "proves": "READ ONLY = 0 与其它选项混合可把库恢复可写"
+    },
+    {
+     "run": "work/evidence/C/alter-database-readonly.json",
+     "seq": [
+      6,
+      7,
+      8,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "READ ONLY = DEFAULT 会清除只读状态；只读库内 TEMPORARY 表仍可创建、写入、删除"
+    }
+   ],
+   "unknown": [
+    "只读库内的视图、存储程序、触发器、事件被拒绝时的具体错误码未逐项实测",
+    "NDB Cluster 下只读状态同步未测"
+   ],
+   "branch_id": "15.1-ALTER-DATABASE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER DATABASE d1 READ ONLY = 1 READ ONLY = 0",
+   "subject": "同一条语句内多个 READ ONLY 选项",
+   "preconditions": [
+    "d1 存在"
+   ],
+   "setup": [
+    "CREATE DATABASE d1"
+   ],
+   "action": "ALTER DATABASE d1 READ ONLY = 1 READ ONLY = 0",
+   "variations": [
+    {
+     "axis": "冲突",
+     "replace": "READ ONLY = 1 READ ONLY = 1（不冲突）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "混合",
+     "replace": "库已只读时执行 ALTER DATABASE d1 READ ONLY = 1 DEFAULT COLLATE utf8mb4_general_ci",
+     "kind": "单因素"
+    },
+    {
+     "axis": "混合",
+     "replace": "库已只读时执行 ALTER DATABASE d1 READ ONLY = 0 DEFAULT COLLATE utf8mb4_bin",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "冲突时报 1302 Conflicting declarations（实测）",
+    "不冲突的重复 READ ONLY 是否被接受（实测接受，状态为 READ ONLY=1）",
+    "只读库上“变可写 + 改其它选项”是否成功（实测成功）",
+    "只读库上“仍只读 + 改其它选项”是否成功（实测成功，因为变更后状态仍可写）",
+    "只读库上不带 READ ONLY 的纯其它选项是否被拒（实测 3989）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-database-options.json",
+     "seq": [
+      21,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "READ ONLY=1 与 READ ONLY=0 冲突报 1302；库已只读时 READ ONLY=1 + 改排序规则成功且仍为 READ ONLY=1；READ ONLY=0 + 改排序规则成功"
+    },
+    {
+     "run": "work/evidence/C/alter-database-readonly.json",
+     "seq": [
+      16,
+      17
+     ],
+     "proves": "重复且不冲突的 READ ONLY = 1 被接受，最终 OPTIONS=READ ONLY=1"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-DATABASE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER DATABASE d2 DEFAULT ENCRYPTION = 'Y'",
+   "subject": "库默认加密",
+   "preconditions": [
+    "d2 存在",
+    "记录 @@table_encryption_privilege_check 与 @@default_table_encryption"
+   ],
+   "setup": [
+    "CREATE DATABASE d2"
+   ],
+   "action": "ALTER DATABASE d2 DEFAULT ENCRYPTION = 'Y'",
+   "variations": [
+    {
+     "axis": "取值",
+     "replace": "DEFAULT ENCRYPTION = 'X'（非法值）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "目标",
+     "replace": "ALTER DATABASE mysql DEFAULT ENCRYPTION = 'Y'",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "后续",
+     "replace": "在加密库中 CREATE TABLE，观察无 keyring 时的结果",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE DATABASE 的 /*!80016 DEFAULT ENCRYPTION='Y' */",
+    "information_schema.SCHEMATA.DEFAULT_ENCRYPTION",
+    "非法值报 1525（实测）",
+    "系统库 mysql 报 3552（实测）",
+    "无 keyring 时在该库建表的结果（实测 3185，建表失败、表不存在）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-database-options.json",
+     "seq": [
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      40
+     ],
+     "proves": "ENCRYPTION='Y' 写入库定义并出现在 SHOW CREATE DATABASE 与 SCHEMATA.DEFAULT_ENCRYPTION=YES；非法值 1525；mysql 库 3552；无 keyring 时建表报 3185"
+    },
+    {
+     "run": "work/evidence/C/alter-database-readonly.json",
+     "seq": [
+      18,
+      19
+     ],
+     "proves": "table_encryption_privilege_check=0、default_table_encryption=0，ENCRYPTION='N' 与 READ ONLY=0 混合执行成功"
+    }
+   ],
+   "unknown": [
+    "安装了 keyring 的实例上加密表是否真正加密未测",
+    "table_encryption_privilege_check=1 时的权限报错未测"
+   ],
+   "branch_id": "15.1-ALTER-DATABASE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER DATABASE nodb DEFAULT CHARACTER SET utf8mb4",
+   "subject": "不存在的库 / 无默认库 / 空选项",
+   "preconditions": [
+    "nodb 不存在",
+    "另开一个没有默认库的连接"
+   ],
+   "setup": [
+    "CREATE DATABASE d3"
+   ],
+   "action": "ALTER DATABASE nodb DEFAULT CHARACTER SET utf8mb4",
+   "variations": [
+    {
+     "axis": "缺省库",
+     "replace": "未 USE 任何库时执行 ALTER DATABASE DEFAULT CHARACTER SET utf8mb4",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空选项",
+     "replace": "ALTER DATABASE d3（不带任何 alter_option）",
+     "kind": "边界候选"
+    },
+    {
+     "axis": "取值",
+     "replace": "DEFAULT CHARACTER SET nosuchcs / DEFAULT COLLATE nosuchcoll",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "不存在的库报 3503 Database 'nodb' doesn't exist（实测；注意不是 1049）",
+    "无默认库报 1046 No database selected（实测）",
+    "不带任何选项报 1064 语法错误（实测）",
+    "未知字符集 1115、未知排序规则 1273（实测）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-database-options.json",
+     "seq": [
+      31,
+      38,
+      39
+     ],
+     "proves": "不存在的库报 3503；未知字符集 1115；未知排序规则 1273"
+    },
+    {
+     "run": "work/evidence/C/alter-database-readonly.json",
+     "seq": [
+      2,
+      20
+     ],
+     "proves": "无默认库报 1046；不带选项的 ALTER DATABASE 报 1064"
+    },
+    {
+     "run": "work/evidence/R1/B-admin/alter-database-br5.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7
+     ],
+     "proves": "独立复测显式断言：不存在的库 nodb 报 3503；未知字符集 1115、未知排序规则 1273；空选项 1064；无默认库 1046。（原 expected_errno=1049 已更正为 3503）"
+    }
+   ],
+   "unknown": [],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/C/alter-database-options.json",
+      "seq": 31,
+      "role": "target",
+      "expected": "expect_errno=1049",
+      "actual": "errno=3503，message=\"Database 'nodb' doesn't exist\"，warnings=[['Error',3503,\"Database 'nodb' doesn't exist\"]]",
+      "disposition": "expected_errno_corrected",
+      "basis": "官方 15.1.2 ALTER DATABASE；原 run 第 31 步实测 3503（旧 expected 1049 是把 Unknown database 的 1049 误作缺库错误）。本轮 R1 复测 alter-database-br5.json 第 3 步显式 expect_errno=3503 且 errno_ok=true，第 4-7 步同批复现 1115/1273/1064/1046。分支文字已写 3503，无需改。",
+      "recheck": {
+       "run": "work/evidence/R1/B-admin/alter-database-br5.json",
+       "seq": [
+        3
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.1-ALTER-DATABASE#B5",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-database-options.json",
+      "seq": 31
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-admin/alter-database-br5.json",
+      "seq": 3
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "ALTER DATABASE nodb DEFAULT CHARACTER SET utf8mb4"
+    ]
+   }
+  },
+  {
+   "form": "ALTER DATABASE ro READ ONLY = 1（对象写操作矩阵）",
+   "subject": "只读库中各类对象与临时表的可见行为",
+   "preconditions": [
+    "库 ro 中已有表 t 与一行数据",
+    "当前默认库为 ro"
+   ],
+   "setup": [
+    "CREATE DATABASE ro",
+    "USE ro",
+    "CREATE TABLE t(a INT)",
+    "INSERT INTO t VALUES (1)",
+    "ALTER DATABASE ro READ ONLY = 1"
+   ],
+   "action": "ALTER DATABASE ro READ ONLY = 1",
+   "variations": [
+    {
+     "axis": "对象",
+     "replace": "CREATE TABLE nt(a INT) / INSERT INTO t VALUES (2)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "对象",
+     "replace": "CREATE VIEW v AS SELECT a FROM t / CREATE PROCEDURE p() SELECT 1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "对象",
+     "replace": "CREATE TRIGGER trg ... / CREATE EVENT e ... / CREATE INDEX ix ON t(a)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "对象",
+     "replace": "ALTER TABLE t ADD COLUMN b INT / DROP TABLE t",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "例外",
+     "replace": "CREATE TEMPORARY TABLE tt(a INT); INSERT INTO tt VALUES (1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "值",
+     "replace": "ALTER DATABASE ro READ ONLY = 2",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "ALTER DATABASE d READ ONLY（省略值）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "解除",
+     "replace": "ALTER DATABASE ro READ ONLY = 0 / READ ONLY = DEFAULT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE DATABASE ro 以 /* READ ONLY = 1 */ 注释形式输出只读状态",
+    "只读库内 CREATE TABLE/INSERT/CREATE VIEW/CREATE PROCEDURE/CREATE TRIGGER/CREATE EVENT/CREATE INDEX/ALTER TABLE/DROP TABLE 均报 3989 Schema 'ro' is in read only mode",
+    "CREATE PROCEDURE 的 warnings 还带 1307 Failed to CREATE PROCEDURE p（第二层错误）",
+    "CREATE TEMPORARY TABLE 与对临时表的 INSERT 被允许（COUNT=1），临时表可 DROP",
+    "READ ONLY = 2 报 1064；READ ONLY 省略值报 1064（8.0.22 要求给出值）",
+    "READ ONLY = 0 后 INSERT 成功（COUNT=2）；READ ONLY = DEFAULT 成功等价于关闭只读"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/ddl-object-gaps.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "seq 8-9 设置只读并观察 SHOW CREATE 注释；seq 10-22 证明表/视图/过程/触发器/事件/索引/ALTER/DROP 均报 3989 而临时表可建可写；seq 23 证明值 2 报 1064；seq 24-27 证明关闭只读与 DEFAULT 后写入恢复"
+    },
+    {
+     "run": "work/evidence/C2/ddl-object-gaps2.json",
+     "seq": [
+      27,
+      29
+     ],
+     "proves": "seq 27 证明省略值 READ ONLY 报 1064；seq 29 证明在其它默认库下 ALTER DATABASE d READ ONLY = 0 仍可执行"
+    }
+   ],
+   "unknown": [
+    "只读库中的事件调度器执行失败行为、NDB 非 SQL 写入路径未测",
+    "只读库对已有存储程序/事件定义与元数据的其它写操作（GRANT/REVOKE 等）未逐一测"
+   ],
+   "branch_id": "15.1-ALTER-DATABASE#B6",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "目标库",
+   "normal": [
+    "显式库名",
+    "当前默认库"
+   ],
+   "boundary": [
+    "系统库 mysql/information_schema/performance_schema",
+    "只读库"
+   ],
+   "abnormal": [
+    "不存在的库",
+    "未选择默认库"
+   ],
+   "note": "系统库对 READ ONLY 与 ENCRYPTION 都被拒绝（3552）"
+  },
+  {
+   "axis": "属性",
+   "normal": [
+    "CHARACTER SET",
+    "COLLATE",
+    "ENCRYPTION",
+    "READ ONLY"
+   ],
+   "boundary": [
+    "同语句内重复同一选项",
+    "READ ONLY 与其它选项混合"
+   ],
+   "abnormal": [
+    "不带任何选项",
+    "未知字符集/排序规则",
+    "ENCRYPTION 非法值"
+   ],
+   "note": "改字符集可能连带改排序规则"
+  },
+  {
+   "axis": "READ ONLY 取值",
+   "normal": [
+    "0",
+    "1",
+    "DEFAULT"
+   ],
+   "boundary": [
+    "1 与 0 同时出现",
+    "1 与 1 同时出现"
+   ],
+   "abnormal": [
+    "在已只读库上只改其它选项"
+   ],
+   "note": "冲突报 1302；混合选项只在变更前后至少一侧可写时允许"
+  },
+  {
+   "axis": "变更后状态",
+   "normal": [
+    "新库默认值对新建表生效"
+   ],
+   "boundary": [
+    "已有表不受影响",
+    "存储程序保留创建时的默认值"
+   ],
+   "abnormal": [
+    "只读库内的写操作"
+   ],
+   "note": "DDL 分清创建后/变更后/删除后的对象状态"
+  },
+  {
+   "axis": "权限与变量",
+   "normal": [
+    "table_encryption_privilege_check=0"
+   ],
+   "boundary": [
+    "table_encryption_privilege_check=1 需 TABLE_ENCRYPTION_ADMIN"
+   ],
+   "abnormal": [
+    "无 ALTER 权限"
+   ],
+   "note": "权限分支未实测"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE TABLE 的库默认值继承组合",
+  "可与 SHOW CREATE DATABASE / information_schema.SCHEMATA / SCHEMATA_EXTENSIONS 对照",
+  "可与 TEMPORARY TABLE、视图、存储程序、触发器、事件在只读库中的行为组合"
+ ],
+ "exclusive": [
+  "READ ONLY 不能用于 mysql、information_schema、performance_schema",
+  "ENCRYPTION 只能取 'Y'/'N'",
+  "mysql 系统库不能设默认加密",
+  "同一语句内冲突的 READ ONLY 声明互斥"
+ ],
+ "version_limits": [
+  "READ ONLY 选项在 MySQL 8.0.22 引入，目标版本恰好可用",
+  "ENCRYPTION 选项在 8.0.16 引入，8.0.22 可用；只有新建表继承库默认加密",
+  "READ ONLY 开启后除服务器初始化/init_file/TEMPORARY 表/NDB 非 SQL 写入外，禁止对库及对象定义、数据、元数据的写操作",
+  "只读库中事件执行会失败并导致事件调度器停止；事件若写只读库对象则失败但不停止调度器",
+  "SHOW CREATE DATABASE 把 READ ONLY 以注释形式输出，服务器执行带该注释的 CREATE DATABASE 时忽略它",
+  "ALTER DATABASE 会等待已访问该库对象的并发事务提交；并发的写事务会被 ALTER DATABASE 阻塞",
+  "8.0.22 中只读库写操作（非临时表）报 3989；READ ONLY=DEFAULT 等价于关闭；READ ONLY 省略值报 1064",
+  "READ ONLY 状态通过 SHOW CREATE DATABASE 的 /* READ ONLY = 1 */ 注释输出"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/C/alter-database-options.json",
+   "work/evidence/C/alter-database-readonly.json",
+   "work/evidence/C2/ddl-object-gaps.json",
+   "work/evidence/C2/ddl-object-gaps2.json"
+  ],
+  "notes": "已实测四个选项、只读开关及其冲突/混合规则、非法值与系统库拒绝；未测权限、keyring 加密落地、只读库中视图/存储程序/触发器/事件的逐项报错 C2 补充：READ ONLY 只读库的对象写操作统一报 3989，临时表例外；READ ONLY=2/省略值 1064；READ ONLY=DEFAULT 可关闭；SHOW CREATE 以注释输出只读状态。"
+ },
+ "omissions": [
+  "未展开：只读库中视图、存储程序、触发器、事件、外键级联、MERGE 表的逐项拒绝行为",
+  "未展开：并发事务与 ALTER DATABASE 的阻塞关系",
+  "未测只读库中事件调度器执行与 NDB 非 SQL 写入路径",
+  "未测跨库对象在本库只读时被操作时的权限/模式检查顺序"
+ ],
+ "next": [
+  "在只读库中逐类对象补测拒绝时的错误码",
+  "补测 table_encryption_privilege_check=1 的权限分支",
+  "用第二会话并发验证只读切换与事务的等待关系",
+  "补测只读库上 DDL 与 GRANT/REVOKE 的具体错误"
+ ],
+ "notes_for_integrator": "手册示例与实测的错误码有差异：不存在的库实测为 3503（ER_SCHEMA_DOES_NOT_EXIST），不是常见的 1049，建议复核 source 中的期望值 C2 补只读库对象写操作矩阵：除临时表外报 3989；READ ONLY=DEFAULT 可用。",
+ "card": {
+  "form": "ALTER {DATABASE|SCHEMA} [db] 选项",
+  "aliases": "ALTER SCHEMA",
+  "axes": "目标=当前默认库|显式库|系统库|不存在的库；属性=CHARACTER SET|COLLATE|ENCRYPTION|READ ONLY；只读=0|1|DEFAULT|冲突组合；后续=新建表继承|已有表不变|写操作被拒",
+  "variants": "在同一库改默认排序规则并对比新旧表；切换 READ ONLY 后对照查询、写入与 SHOW CREATE DATABASE；同一语句写 READ ONLY=1 与 READ ONLY=0 观察冲突错误码",
+  "check": "对照 SHOW CREATE DATABASE、information_schema.SCHEMATA、SCHEMATA_EXTENSIONS.OPTIONS 与写操作是否报 3989",
+  "limits": "只读选项自 8.0.22 引入；系统库不可设只读与加密；ENCRYPTION 仅 Y/N；不存在的库报 3503"
+ }
+}

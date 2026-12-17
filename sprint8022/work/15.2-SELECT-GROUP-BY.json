@@ -1,0 +1,717 @@
+{
+ "id": "15.2-SELECT-GROUP-BY",
+ "name": "SELECT GROUP BY",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.2.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/select.html",
+   "topic": "GROUP BY/HAVING 的位置、列名/别名/序号引用、解析优先级、GROUP BY 的 ASC/DESC 扩展已移除"
+  },
+  {
+   "section": "14.19.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/group-by-modifiers.html",
+   "topic": "WITH ROLLUP 的超级聚合行、GROUPING()、ROLLUP 与 ORDER BY/DISTINCT 的组合、NULL 判定位置"
+  },
+  {
+   "section": "14.19.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/aggregate-functions.html",
+   "topic": "聚合函数对 NULL 的处理与 ONLY_FULL_GROUP_BY 的关系"
+  }
+ ],
+ "syntax": "SELECT ... [WHERE ...] GROUP BY {col_name | expr | position} [, ...] [WITH ROLLUP] [HAVING where_condition] [WINDOW ...] [ORDER BY ...] [LIMIT ...]；GROUP BY 的列可写成列名、表达式、select_expr 别名或列序号（序号从 1 开始）；WITH ROLLUP 为每个分组层级追加超级聚合行；HAVING 在分组之后过滤，可引用聚合函数、select 列表列与外层子查询列。",
+ "optional_items": [
+  {
+   "item": "col_name | expr | position",
+   "meaning": "分组键的三种写法",
+   "range": "列名、任意表达式、select_expr 的别名、列序号",
+   "version": "8.0.22",
+   "source": "15.2.13"
+  },
+  {
+   "item": "WITH ROLLUP",
+   "meaning": "追加更高层级的超级聚合行",
+   "range": "可与 ORDER BY、DISTINCT 同用（8.0.12 起）",
+   "version": "8.0.22",
+   "source": "14.19.2"
+  },
+  {
+   "item": "HAVING where_condition",
+   "meaning": "分组后过滤",
+   "range": "可引用聚合函数、select 列表列、外层子查询列；无 GROUP BY 时全体行视为一组",
+   "version": "8.0.22",
+   "source": "15.2.13"
+  },
+  {
+   "item": "GROUPING(expr [, expr ...])",
+   "meaning": "判断 NULL 是否来自超级聚合行；多参数返回位掩码",
+   "range": "可用于 select list、HAVING、ORDER BY（ORDER BY 自 8.0.12 起）",
+   "version": "8.0.22",
+   "source": "14.19.2"
+  },
+  {
+   "item": "ANY_VALUE(col)",
+   "meaning": "在 ONLY_FULL_GROUP_BY 下显式取任意值",
+   "range": "替代非分组列",
+   "version": "8.0.22",
+   "source": "14.19.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SELECT keys, agg FROM t GROUP BY keys",
+   "subject": "分组键（列名/多列/表达式/别名/序号）与 NULL 分组",
+   "preconditions": [
+    "数据中要有 NULL 键、重复键与不同键"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t VALUES (1,10,'a'),(2,NULL,'b'),(3,0,''),(4,20,'a'),(5,10,'b'),(6,20,'b')"
+   ],
+   "action": "SELECT v, COUNT(*) AS c FROM t GROUP BY v ORDER BY v",
+   "variations": [
+    {
+     "axis": "分组键",
+     "replace": "SELECT s, v, COUNT(*) AS c FROM t GROUP BY s, v ORDER BY s, v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分组键",
+     "replace": "SELECT v+1 AS k, COUNT(*) AS c FROM t GROUP BY v+1 ORDER BY k",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分组键",
+     "replace": "SELECT v+1 AS k, COUNT(*) AS c FROM t GROUP BY k ORDER BY k",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分组键",
+     "replace": "SELECT s, COUNT(*) AS c FROM t GROUP BY 1 ORDER BY s",
+     "kind": "单因素"
+    },
+    {
+     "axis": "聚合",
+     "replace": "SELECT v, COUNT(*), COUNT(v), SUM(v), AVG(v) FROM t GROUP BY v ORDER BY v",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "组数与每组行数",
+    "表达式键与别名键是否得到同一分组",
+    "列序号是否可用",
+    "NULL 键是否单独成组且 COUNT(v)/SUM(v)/AVG(v) 对 NULL 的处理"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/groupby-rollup.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "单列分组得 4 组（NULL、0、10、20）；多列分组得 6 组；GROUP BY v+1 与 GROUP BY k（别名）结果一致；GROUP BY 1 可用；NULL 组 COUNT(*)=1 而 COUNT(v)=0、SUM/AVG 为 NULL"
+    }
+   ],
+   "unknown": [
+    "列序号在 GROUP BY 中虽可用，手册称使用列位置已弃用，本次未观察到弃用警告"
+   ],
+   "branch_id": "15.2-SELECT-GROUP-BY#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "GROUP BY keys WITH ROLLUP + GROUPING()",
+   "subject": "超级聚合行与 GROUPING() 判定",
+   "preconditions": [
+    "分组键中要有真实 NULL 值以区分超级聚合 NULL"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t VALUES (1,10,'a'),(2,NULL,'b'),(3,0,''),(4,20,'a'),(5,10,'b'),(6,20,'b')",
+    "CREATE TABLE sales(year INT, country VARCHAR(20), product VARCHAR(32), profit INT)",
+    "INSERT INTO sales VALUES (2000,'Finland','Computer',1500),(2000,'Finland','Phone',100),(2000,'USA','Computer',1500),(2001,'USA','TV',250),(2001,'USA','Computer',2700)"
+   ],
+   "action": "SELECT year, country, SUM(profit) AS p, GROUPING(year) AS gy, GROUPING(country) AS gc FROM sales GROUP BY year, country WITH ROLLUP ORDER BY year, country",
+   "variations": [
+    {
+     "axis": "层级",
+     "replace": "SELECT v, COUNT(*) AS c FROM t GROUP BY v WITH ROLLUP ORDER BY v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位掩码",
+     "replace": "SELECT year, country, SUM(profit) AS p, GROUPING(year,country) AS g FROM sales GROUP BY year, country WITH ROLLUP ORDER BY year, country",
+     "kind": "单因素"
+    },
+    {
+     "axis": "过滤",
+     "replace": "SELECT year, country, SUM(profit) AS p FROM sales GROUP BY year, country WITH ROLLUP HAVING GROUPING(year,country) <> 0 ORDER BY year, country",
+     "kind": "单因素"
+    },
+    {
+     "axis": "NULL 区分",
+     "replace": "SELECT v, GROUPING(v) AS g, COUNT(*) AS c FROM t GROUP BY v WITH ROLLUP ORDER BY g, v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分组键",
+     "replace": "SELECT v+1 AS k, COUNT(*) AS c FROM t GROUP BY v+1 WITH ROLLUP ORDER BY k",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "每个层级追加的超级聚合行数",
+    "GROUPING() 是否为 1 标记超级聚合 NULL",
+    "多参数 GROUPING() 的位掩码值",
+    "HAVING GROUPING(...)<>0 是否只保留超级聚合行",
+    "真实 NULL 组与超级聚合 NULL 是否可区分"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/groupby-rollup.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      20,
+      33
+     ],
+     "proves": "单列 ROLLUP 追加 1 行总计（6）；两级 ROLLUP 追加 3 行；GROUPING(year)/GROUPING(country) 在超级聚合行为 1；GROUPING(year,country) 返回 3 与 1 的位掩码；HAVING GROUPING(...)<>0 只保留 3 行超级聚合；真实 NULL 组 GROUPING=0 而超级聚合 NULL 组 GROUPING=1；GROUP BY 表达式键同样支持 WITH ROLLUP"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SELECT-GROUP-BY#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "GROUP BY ... WITH ROLLUP 与 ORDER BY / DISTINCT / WHERE 组合",
+   "subject": "ROLLUP 结果的排序、去重与过滤位置",
+   "preconditions": [
+    "记录 WHERE 能否过滤掉超级聚合行"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t VALUES (1,10,'a'),(2,NULL,'b'),(3,0,''),(4,20,'a'),(5,10,'b'),(6,20,'b')"
+   ],
+   "action": "SELECT v, COUNT(*) AS c FROM t GROUP BY v WITH ROLLUP ORDER BY v DESC",
+   "variations": [
+    {
+     "axis": "去重",
+     "replace": "SELECT DISTINCT v, COUNT(*) AS c FROM t GROUP BY v WITH ROLLUP ORDER BY v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "过滤位置",
+     "replace": "SELECT v, COUNT(*) FROM t WHERE v IS NULL GROUP BY v WITH ROLLUP",
+     "kind": "边界"
+    },
+    {
+     "axis": "外层排序",
+     "replace": "SELECT v, COUNT(*) AS c FROM t GROUP BY v WITH ROLLUP ORDER BY v, c",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ORDER BY 与 ROLLUP 是否可同用及 NULL 的位置",
+    "DISTINCT 是否保留超级聚合行",
+    "WHERE v IS NULL 是否仍然返回超级聚合行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/groupby-rollup.json",
+     "seq": [
+      18,
+      19,
+      37
+     ],
+     "proves": "ROLLUP 与 ORDER BY v DESC 同用成功且 NULL 行排在最后；ROLLUP 与 DISTINCT 同用成功并保留 5 行；WHERE v IS NULL GROUP BY v WITH ROLLUP 仍返回 2 行（真实 NULL 组 + 超级聚合行），证明 WHERE 无法区分或过滤超级聚合 NULL"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SELECT-GROUP-BY#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "GROUP BY col ASC | DESC",
+   "subject": "GROUP BY 列上的显式排序方向",
+   "preconditions": [
+    "8.0.13 起该扩展不再支持"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT, s VARCHAR(10))"
+   ],
+   "action": "SELECT v, COUNT(*) FROM t GROUP BY v ASC",
+   "variations": [
+    {
+     "axis": "方向",
+     "replace": "SELECT v, COUNT(*) FROM t GROUP BY v DESC",
+     "kind": "单因素"
+    },
+    {
+     "axis": "替代写法",
+     "replace": "SELECT v, COUNT(*) AS t FROM t GROUP BY v ORDER BY v DESC",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "是否报语法错",
+    "错误码是否为 1064",
+    "用 ORDER BY 聚合函数或列排序的替代写法是否可用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/groupby-rollup.json",
+     "seq": [
+      21,
+      22
+     ],
+     "proves": "GROUP BY v ASC 与 GROUP BY v DESC 在 8.0.22 都是 1064 语法错（near 'ASC' / near 'DESC'），与手册 “8.0.13 起不再支持” 一致"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SELECT-GROUP-BY#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/D/groupby-rollup.json",
+      "seq": 21
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/D/groupby-rollup.json",
+      "seq": 21
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "GROUP BY col ASC | DESC；动作：SELECT v, COUNT(*) FROM t GROUP BY v ASC"
+    ]
+   }
+  },
+  {
+   "form": "GROUP BY keys HAVING cond",
+   "subject": "HAVING 过滤的对象（分组结果）",
+   "preconditions": [
+    "准备同名列与别名以观察歧义警告"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t VALUES (1,10,'a'),(2,NULL,'b'),(3,0,''),(4,20,'a'),(5,10,'b'),(6,20,'b')"
+   ],
+   "action": "SELECT v, COUNT(*) AS c FROM t GROUP BY v HAVING COUNT(*)>1 ORDER BY v",
+   "variations": [
+    {
+     "axis": "引用",
+     "replace": "SELECT v, COUNT(*) AS c FROM t GROUP BY v HAVING c>1 ORDER BY v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "无分组",
+     "replace": "SELECT COUNT(*) AS c FROM t HAVING COUNT(*)>1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "歧义",
+     "replace": "SELECT COUNT(v) AS v FROM t GROUP BY v HAVING v=2",
+     "kind": "边界"
+    },
+    {
+     "axis": "非分组列",
+     "replace": "SELECT v, COUNT(*) FROM t GROUP BY v HAVING id>1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "分组前后",
+     "replace": "SELECT v, COUNT(*) AS c FROM t WHERE v>0 GROUP BY v HAVING COUNT(*)>1 ORDER BY v",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "HAVING 能否引用聚合别名",
+    "无 GROUP BY 时是否整体成组",
+    "别名与列名同名时的 1052 警告与结果",
+    "HAVING 引用未出现在 select 列表的列的错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/groupby-rollup.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "HAVING COUNT(*)>1 与 HAVING c>1 都保留 v=10、20 两组；无 GROUP BY 的 HAVING 把全体行当一组返回 6；别名与列名同名时产生两条 1052 歧义警告且结果为空；HAVING id>1 报 1054 'Unknown column id in having clause'（不是 1055）；WHERE 先过滤再分组与 HAVING 组合得到预期两组"
+    },
+    {
+     "run": "work/evidence/R1/B-query/groupby-having-unknown.json",
+     "seq": [
+      5,
+      6
+     ],
+     "proves": "R1 复测：HAVING COUNT(*)>1 返回 v=10、20 两组；HAVING id>1 报 1054 'Unknown column id in having clause'（显式 expect_errno=1054 通过），确认旧证据 seq29 的 expect_errno=1055 为预期写错。"
+    }
+   ],
+   "unknown": [
+    "手册称 HAVING 优先取 GROUP BY 列而非 select 别名，本次歧义用例结果为空，未能区分优先级方向"
+   ],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/D/groupby-rollup.json",
+      "seq": 29,
+      "role": "target",
+      "expected": "expect_errno=1055",
+      "actual": "errno=1054, message=\"Unknown column 'id' in 'having clause'\"",
+      "disposition": "expected_errno_corrected",
+      "basis": "MySQL 错误参考：1054 ER_BAD_FIELD_ERROR = \"Unknown column '%s' in '%s'\"；1055 ER_WRONG_FIELD_WITH_GROUP 用于 ONLY_FULL_GROUP_BY 下 SELECT/ORDER/HAVING 引用未分组非聚合列（同一旧 run seq23），不是未知列。15.2.13 SELECT 与 14.19.3 MySQL Handling of GROUP BY 说明 HAVING 只能解析分组/选择列表/外层列，引用不存在的 id 按未知列报 1054。R1 新实例复测 seq 6 以显式 expect_errno=1054 复现并一致，旧 expected 1055 属于预期写错；分支正文已按 1054 描述，无需改字。",
+      "recheck": {
+       "run": "work/evidence/R1/B-query/groupby-having-unknown.json",
+       "seq": [
+        6
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.2-SELECT-GROUP-BY#B5",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/D/groupby-rollup.json",
+      "seq": 29
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-query/groupby-having-unknown.json",
+      "seq": 6
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "GROUP BY keys HAVING cond；动作：SELECT v, COUNT(*) AS c FROM t GROUP BY v HAVING COUNT(*)>1 ORDER BY v"
+    ]
+   }
+  },
+  {
+   "form": "SELECT 非分组列 FROM t GROUP BY keys（ONLY_FULL_GROUP_BY 开关）",
+   "subject": "非分组列在 select 列表中的合法性",
+   "preconditions": [
+    "记录会话 sql_mode 的变化",
+    "测试后恢复 sql_mode"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t VALUES (1,10,'a'),(2,NULL,'b'),(3,0,''),(4,20,'a'),(5,10,'b'),(6,20,'b')"
+   ],
+   "action": "SELECT id, v, COUNT(*) FROM t GROUP BY v",
+   "variations": [
+    {
+     "axis": "模式",
+     "replace": "SET SESSION sql_mode='' 后重跑同一语句",
+     "kind": "单因素"
+    },
+    {
+     "axis": "函数",
+     "replace": "SELECT ANY_VALUE(id) AS id, v, COUNT(*) FROM t GROUP BY v ORDER BY v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分组键",
+     "replace": "SELECT COUNT(*) AS c FROM t GROUP BY (SELECT 1)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ONLY_FULL_GROUP_BY 下的错误码",
+    "关闭该模式后是否返回任意代表行",
+    "ANY_VALUE() 是否让语句通过",
+    "GROUP BY 子查询是否被接受"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/groupby-rollup.json",
+     "seq": [
+      23,
+      24,
+      32,
+      34,
+      35,
+      36
+     ],
+     "proves": "默认 sql_mode 下 SELECT id, v, COUNT(*) GROUP BY v 报 1055；ANY_VALUE(id) 版本通过；SET SESSION sql_mode='' 后同一语句返回每组一个代表 id；GROUP BY (SELECT 1) 解析通过（该语句因 select 列表含非分组列而报 1055）"
+    },
+    {
+     "run": "work/evidence/D/batch1-supp.json",
+     "seq": [
+      17,
+      18
+     ],
+     "proves": "SELECT COUNT(*) FROM t GROUP BY (SELECT 1) 在 8.0.22 成功返回 1 行 4；GROUP BY 中带相关子查询的写法也被接受"
+    }
+   ],
+   "unknown": [
+    "关闭 ONLY_FULL_GROUP_BY 后代表行的选择规则不可断言，本次只记录返回"
+   ],
+   "branch_id": "15.2-SELECT-GROUP-BY#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/D/groupby-rollup.json",
+      "seq": 23
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/D/groupby-rollup.json",
+      "seq": 23
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "SELECT 非分组列 FROM t GROUP BY keys（ONLY_FULL_GROUP_BY 开关）；动作：SELECT id, v, COUNT(*) FROM t GROUP BY v"
+    ]
+   }
+  },
+  {
+   "form": "GROUP BY 位置/别名、HAVING 别名歧义与 GROUPING SETS/CUBE",
+   "subject": "分组键引用方式与 8.0.22 不支持的扩展",
+   "preconditions": [
+    "记录 1052 警告与 1064 语法错"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+    "CREATE TABLE t2(a INT, b INT)",
+    "INSERT INTO t2 VALUES (1,2),(1,3),(2,4)"
+   ],
+   "action": "SELECT v, COUNT(*) FROM t GROUP BY 1 ORDER BY 1",
+   "variations": [
+    {
+     "axis": "列别名分组",
+     "replace": "SELECT v AS vv, COUNT(*) FROM t GROUP BY vv ORDER BY vv",
+     "kind": "单因素"
+    },
+    {
+     "axis": "HAVING 别名",
+     "replace": "SELECT v AS vv, COUNT(*) AS c FROM t GROUP BY v HAVING vv > 10 ORDER BY vv",
+     "kind": "单因素"
+    },
+    {
+     "axis": "HAVING 歧义",
+     "replace": "SELECT COUNT(a) AS b FROM t2 GROUP BY b HAVING b = 2",
+     "kind": "边界"
+    },
+    {
+     "axis": "GROUPING SETS",
+     "replace": "SELECT v, COUNT(*) FROM t GROUP BY GROUPING SETS ((v))",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "CUBE",
+     "replace": "SELECT v, COUNT(*) FROM t GROUP BY CUBE(v)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "ROLLUP+LIMIT",
+     "replace": "SELECT v, COUNT(*) FROM t GROUP BY v WITH ROLLUP LIMIT 2",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "位置/别名是否可分组或过滤",
+    "歧义列是否产生 1052 警告",
+    "GROUPING SETS/CUBE 是否 1064",
+    "ROLLUP 与 LIMIT 是否可组合"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/core-select-join-table.json",
+     "seq": [
+      16,
+      17,
+      18,
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "seq16：GROUP BY 1 按第一列分组返回 v=null/10/20 三组；seq17：GROUP BY 别名 vv 返回同样分组；seq18：HAVING 引用 select 别名 vv 筛选出 v=20 组；seq24：GROUP BY b 与别名 b 歧义产生两条 1052 警告并返回 1 行；seq22/23：GROUPING SETS/CUBE 均报 1064；seq25：GROUP BY v WITH ROLLUP LIMIT 2 返回前两行 null、10。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SELECT-GROUP-BY#B7",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "分组键",
+   "normal": [
+    "单列",
+    "多列",
+    "表达式",
+    "别名"
+   ],
+   "boundary": [
+    "列序号",
+    "NULL 键",
+    "子查询"
+   ],
+   "abnormal": [
+    "ASC/DESC 方向修饰"
+   ],
+   "note": "8.0.13 起 GROUP BY 不再支持 ASC/DESC"
+  },
+  {
+   "axis": "汇总",
+   "normal": [
+    "无 ROLLUP",
+    "WITH ROLLUP"
+   ],
+   "boundary": [
+    "ROLLUP + ORDER BY",
+    "ROLLUP + DISTINCT",
+    "ROLLUP + 表达式键"
+   ],
+   "abnormal": [
+    "ROLLUP 列用于 MATCH()"
+   ],
+   "note": "ROLLUP 与 ORDER BY/DISTINCT 同用自 8.0.12 起"
+  },
+  {
+   "axis": "筛选",
+   "normal": [
+    "WHERE（分组前）",
+    "HAVING（分组后）"
+   ],
+   "boundary": [
+    "HAVING 无 GROUP BY",
+    "HAVING 引用别名"
+   ],
+   "abnormal": [
+    "HAVING 引用非 select 列表列",
+    "WHERE 试图过滤超级聚合行"
+   ],
+   "note": "超级聚合 NULL 只能在 select list 或 HAVING 中判断"
+  },
+  {
+   "axis": "模式",
+   "normal": [
+    "ONLY_FULL_GROUP_BY 开启",
+    "关闭"
+   ],
+   "boundary": [
+    "ANY_VALUE()"
+   ],
+   "abnormal": [
+    "非分组列直接出现在 select 列表"
+   ],
+   "note": "只调整测试会话 sql_mode，测试后恢复"
+  },
+  {
+   "axis": "NULL 判定",
+   "normal": [
+    "GROUPING() 单参数"
+   ],
+   "boundary": [
+    "GROUPING() 多参数位掩码",
+    "真实 NULL 组"
+   ],
+   "abnormal": [
+    "用 IS NULL 区分超级聚合行"
+   ],
+   "note": "GROUPING() 可用于 select list、HAVING、ORDER BY"
+  }
+ ],
+ "combinable": [
+  "可与 WHERE、HAVING、WINDOW、ORDER BY、LIMIT、ROLLUP 组合",
+  "可与子查询、CTE、派生表、JOIN 组合",
+  "GROUPING() 可与 IF()/CASE 组合生成标签"
+ ],
+ "exclusive": [
+  "GROUP BY 列不能带 ASC/DESC（8.0.13 起）",
+  "ROLLUP 的超级聚合 NULL 不能在 WHERE 或连接条件中判断",
+  "HAVING 不能引用未出现在 select 列表且未分组的列"
+ ],
+ "version_limits": [
+  "GROUP BY 的 ASC/DESC 扩展自 8.0.13 起不再支持（8.0.22 实测 1064）",
+  "WITH ROLLUP 与 ORDER BY、DISTINCT 同用自 8.0.12 起支持",
+  "GROUPING() 用于 ORDER BY 自 8.0.12 起支持",
+  "GROUP BY 与 HAVING 的名称解析先查 FROM 再查 select_expr（与 ORDER BY 相反）",
+  "排序与分组只使用 max_sort_length 指示的前缀字节数",
+  "GROUPING SETS 与 CUBE 在 8.0.22 不支持（1064），仅 WITH ROLLUP 可用",
+  "GROUP BY 序号/别名与 HAVING 别名沿用 MySQL 扩展；歧义时产生 1052 警告"
+ ],
+ "exclusions": [
+  {
+   "feature": "ROLLUP 列作为 MATCH() 参数（除 WHERE 外）被拒绝",
+   "introduced": "8.0.28",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/group-by-modifiers.html",
+   "note": "8.0.22 手册未声明该限制，是否已存在未测"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/D/groupby-rollup.json",
+   "work/evidence/D/batch1-supp.json",
+   "work/evidence/D2/core-select-join-table.json"
+  ],
+  "notes": "覆盖分组键五种写法、NULL 分组、ROLLUP 与 GROUPING()、ROLLUP 与 ORDER BY/DISTINCT/WHERE、GROUP BY ASC/DESC 负例、HAVING 四种形态、ONLY_FULL_GROUP_BY 开关与 ANY_VALUE、GROUP BY 子查询；未覆盖：GROUPING() 在 ORDER BY 中的使用、max_sort_length 对分组的影响、ROLLUP 与窗口函数组合 D2 补：GROUP BY 位置/别名、HAVING 别名与歧义警告、GROUPING SETS/CUBE 1064、ROLLUP+LIMIT 已实测。"
+ },
+ "omissions": [
+  "未展开：GROUPING() 在 ORDER BY 中的使用与 IF() 标签替换",
+  "未展开：ROLLUP 与窗口函数、LIMIT 的组合",
+  "未展开：GROUP BY 与 max_sort_length 前缀排序的关系"
+ ],
+ "next": [
+  "补 GROUPING() 出现在 ORDER BY 的实测",
+  "补 ROLLUP + 窗口函数 + LIMIT 的组合",
+  "补 HAVING 引用外层子查询列的形态",
+  "补 GROUPING()/ROLLUP 与窗口函数组合",
+  "补 GROUPING SETS/CUBE 在 8.0 后续版本的对照（如条件允许）"
+ ],
+ "notes_for_integrator": "group-by-modifiers.html（14.19.2）与 aggregate-functions.html（14.19.1）不在 source/manual.tsv 覆盖的章节范围内（该表只含第 13、15 章），如需引用需补页面映射；本条目已在 manual 中记录链接。",
+ "card": {
+  "form": "SELECT keys,agg FROM t [WHERE cond] GROUP BY {col|expr|alias|position}[, ...] [WITH ROLLUP] [HAVING cond] [ORDER BY ...] [LIMIT ...]",
+  "aliases": "GROUP BY|HAVING|WITH ROLLUP",
+  "axes": "分组键=单列|多列|表达式|别名|列序号；汇总=普通|WITH ROLLUP；筛选=WHERE|HAVING|两者；模式=ONLY_FULL_GROUP_BY开启|关闭|ANY_VALUE；NULL判定=GROUPING单参|GROUPING多参位掩码|IS NULL",
+  "variants": "对两级分组加 WITH ROLLUP 并投影 GROUPING 与位掩码；把同一右表条件分别放到 WHERE 与 HAVING；把 GROUP BY v 改成 GROUP BY v ASC 作负例；在 ONLY_FULL_GROUP_BY 开启与关闭下各跑一次非分组列查询",
+  "check": "核对组数、组内 NULL 数量、超级聚合层级与 GROUPING 值、1052 歧义警告、1054/1055/1064 错误码与关闭模式后的代表行",
+  "limits": "GROUP BY 不支持 ASC/DESC（8.0.13 起）；超级聚合 NULL 只能在 select list 或 HAVING 中判断；HAVING 引用非 select 列表列报 1054；ROLLUP 与 MATCH() 的限制属 8.0.28"
+ }
+}

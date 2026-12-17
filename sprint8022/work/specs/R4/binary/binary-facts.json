@@ -1,0 +1,245 @@
+{
+ "label": "R4 BINARY fact-level criteria: metadata, padding/readback, NULL compare/counts, empty string, prefix index, VIRTUAL/STORED generated columns",
+ "connect": {
+  "autocommit": true
+ },
+ "steps": [
+  {
+   "label": "env",
+   "sql": "SELECT VERSION(), @@sql_mode"
+  },
+  {
+   "label": "create_db",
+   "sql": "CREATE DATABASE r4bin"
+  },
+  {
+   "label": "use_db",
+   "sql": "USE r4bin"
+  },
+  {
+   "label": "b0_table",
+   "sql": "CREATE TABLE b0(a BINARY) ENGINE=InnoDB"
+  },
+  {
+   "label": "b0_metadata",
+   "sql": "SELECT COLUMN_TYPE, DATA_TYPE, CHARACTER_SET_NAME, COLLATION_NAME, CHARACTER_MAXIMUM_LENGTH, CHARACTER_OCTET_LENGTH FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='b0'",
+   "expect_rows": [
+    [
+     "binary(1)",
+     "binary",
+     null,
+     null,
+     1,
+     1
+    ]
+   ]
+  },
+  {
+   "label": "b4_table",
+   "sql": "CREATE TABLE b4(a BINARY(4)) ENGINE=InnoDB"
+  },
+  {
+   "label": "b4_insert",
+   "sql": "INSERT INTO b4 VALUES (X'41'),('a '),('a\\0'),(X'41424344'),(NULL)"
+  },
+  {
+   "label": "b4_readback",
+   "sql": "SELECT HEX(a), OCTET_LENGTH(a), LENGTH(a), a IS NULL FROM b4 ORDER BY a",
+   "expect_rows": [
+    [
+     null,
+     null,
+     null,
+     1
+    ],
+    [
+     "41000000",
+     4,
+     4,
+     0
+    ],
+    [
+     "41424344",
+     4,
+     4,
+     0
+    ],
+    [
+     "61000000",
+     4,
+     4,
+     0
+    ],
+    [
+     "61200000",
+     4,
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "label": "b4_compare_target",
+   "sql": "SELECT HEX(a), a = 'a\\0\\0', a = 'a\\0\\0\\0', a = X'61000000', a = 'a' FROM b4 WHERE a = X'61000000'",
+   "expect_rows": [
+    [
+     "61000000",
+     0,
+     1,
+     1,
+     0
+    ]
+   ]
+  },
+  {
+   "label": "b4_null_target",
+   "sql": "SELECT HEX(a), a IS NULL, a = 'a\\0\\0', a = 'a\\0\\0\\0' FROM b4 WHERE a IS NULL",
+   "expect_rows": [
+    [
+     null,
+     1,
+     null,
+     null
+    ]
+   ]
+  },
+  {
+   "label": "b4_counts",
+   "sql": "SELECT COUNT(*), COUNT(a), SUM(a IS NULL) FROM b4",
+   "expect_rows": [
+    [
+     5,
+     4,
+     "1"
+    ]
+   ]
+  },
+  {
+   "label": "b4_sort_observation",
+   "sql": "SELECT HEX(a) FROM b4 ORDER BY a"
+  },
+  {
+   "label": "b4_short_compare_observation",
+   "sql": "SELECT HEX(a), a = 'a', a > 'a' FROM b4 ORDER BY a"
+  },
+  {
+   "label": "b4e_table",
+   "sql": "CREATE TABLE b4e(a BINARY(4)) ENGINE=InnoDB"
+  },
+  {
+   "label": "b4e_insert",
+   "sql": "INSERT INTO b4e VALUES (X''),(NULL)"
+  },
+  {
+   "label": "b4e_readback",
+   "sql": "SELECT HEX(a), OCTET_LENGTH(a), a IS NULL, a = X'00000000' FROM b4e ORDER BY a",
+   "expect_rows": [
+    [
+     null,
+     null,
+     1,
+     null
+    ],
+    [
+     "00000000",
+     4,
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "label": "bpi_table",
+   "sql": "CREATE TABLE bpi(a BINARY(4), KEY(a(2))) ENGINE=InnoDB"
+  },
+  {
+   "label": "bpi_insert",
+   "sql": "INSERT INTO bpi VALUES (X'41424344'),(X'41424345'),(X'41000000'),(X'41200000')"
+  },
+  {
+   "label": "bpi_readback",
+   "sql": "SELECT HEX(a) FROM bpi ORDER BY a",
+   "expect_rows": [
+    [
+     "41000000"
+    ],
+    [
+     "41200000"
+    ],
+    [
+     "41424344"
+    ],
+    [
+     "41424345"
+    ]
+   ]
+  },
+  {
+   "label": "bpi_stats",
+   "sql": "SELECT COLUMN_NAME, SUB_PART, NON_UNIQUE FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='bpi' AND index_name='a' ORDER BY SEQ_IN_INDEX",
+   "expect_rows": [
+    [
+     "a",
+     2,
+     1
+    ]
+   ]
+  },
+  {
+   "label": "gbv_table",
+   "sql": "CREATE TABLE gbv(a BINARY(4), g BINARY(4) GENERATED ALWAYS AS (a) VIRTUAL) ENGINE=InnoDB"
+  },
+  {
+   "label": "gbs_table",
+   "sql": "CREATE TABLE gbs(a BINARY(4), g BINARY(4) GENERATED ALWAYS AS (a) STORED) ENGINE=InnoDB"
+  },
+  {
+   "label": "gbv_insert",
+   "sql": "INSERT INTO gbv(a) VALUES ('a')"
+  },
+  {
+   "label": "gbs_insert",
+   "sql": "INSERT INTO gbs(a) VALUES ('a')"
+  },
+  {
+   "label": "gbv_readback",
+   "sql": "SELECT HEX(a), HEX(g), OCTET_LENGTH(g) FROM gbv",
+   "expect_rows": [
+    [
+     "61000000",
+     "61000000",
+     4
+    ]
+   ]
+  },
+  {
+   "label": "gbs_readback",
+   "sql": "SELECT HEX(a), HEX(g), OCTET_LENGTH(g) FROM gbs",
+   "expect_rows": [
+    [
+     "61000000",
+     "61000000",
+     4
+    ]
+   ]
+  },
+  {
+   "label": "gen_meta",
+   "sql": "SELECT table_name, column_name, extra, generation_expression FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name IN ('gbv','gbs') AND column_name='g' ORDER BY table_name",
+   "expect_rows": [
+    [
+     "gbs",
+     "g",
+     "STORED GENERATED",
+     "`a`"
+    ],
+    [
+     "gbv",
+     "g",
+     "VIRTUAL GENERATED",
+     "`a`"
+    ]
+   ]
+  }
+ ]
+}

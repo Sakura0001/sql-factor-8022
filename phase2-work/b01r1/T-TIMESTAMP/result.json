@@ -1,0 +1,457 @@
+{
+  "task_id": "T-TIMESTAMP",
+  "wave": "B",
+  "status": "done",
+  "target": "8.0.22",
+  "dependencies": [
+    "S02"
+  ],
+  "sources": [
+    "phase2-work/b01r1/logs/preserved.json",
+    "phase2-work/b01r1/logs/command-results.json",
+    "phase2-work/b01r1/logs/inspect-b01r1.json",
+    "phase2-work/b01r1/logs/clean-artifacts/output__p2__b01-checks.json",
+    "phase2-work/b01r1/logs/clean-artifacts/output__p2__b01-negative.json",
+    "phase2-work/b01r1/logs/clean-artifacts/output__p2__reverse-validation.json",
+    "phase2-work/b01r1/logs/clean-artifacts/output__p2__audit.json",
+    "phase2-work/b01r1/logs/clean-artifacts/output__p2__binding-checks.json",
+    "phase2-work/candidate-b01r1/sprint8022/phase2/records.jsonl",
+    "phase2-work/candidate-b01r1/sprint8022/phase2/fact-bindings.json",
+    "phase2-work/candidate-b01r1/sprint8022/phase2/claims/selected-deep-claims.json",
+    "phase2-work/candidate-b01r1/sprint8022/phase2/deep/raw-cases.jsonl",
+    "phase2-work/candidate-b01r1/sprint8022/work/13-TIMESTAMP.json",
+    "claims/8022/T-type-timestamp.json",
+    "claims/8022/T-type-timestamp.json",
+    "claims/8022/T-type-timestamp.json",
+    "claims/8022/T-type-timestamp.json",
+    "claims/8022/T-type-timestamp.json"
+  ],
+  "changes": [
+    "B01R1 返修 T 卡：从深库 T-type-timestamp 包选定 5 个完整 claim/事实；gaps 展平为字符串，r6_comparison 增加逐事实条件/适用差异。R6 仅作入口/交叉核对。"
+  ],
+  "evidence": {
+    "record_id": "P2-T-TIMESTAMP",
+    "citation": "behavior",
+    "citable": true,
+    "facts": [
+      {
+        "fact_id": "P2-T-TIMESTAMP.declaration",
+        "citation": "behavior",
+        "statement": "TIMESTAMP 在 8.0.22 上可声明为 TIMESTAMP 与 TIMESTAMP(6)：建表都被接受；information_schema 中 DATA_TYPE 为 timestamp，COLUMN_TYPE 分别为 timestamp 与 timestamp(6)（DATETIME_PRECISION 为 0 与 6）；TIMESTAMP(7) 被拒绝。",
+        "conditions": {
+          "type": "TIMESTAMP",
+          "declarations": "TIMESTAMP / TIMESTAMP(6) / TIMESTAMP(7)",
+          "sql_mode": "instance-default"
+        },
+        "evidence": [
+          {
+            "source": "deep_claim",
+            "path": "phase2/claims/selected-deep-claims.json",
+            "claim_id": "clm.T-type-timestamp.declaration-forms",
+            "step_ids": [
+              "cas.T-type-timestamp.declaration.0001.s01",
+              "cas.T-type-timestamp.declaration.0001.s02",
+              "cas.T-type-timestamp.declaration.0002.s01",
+              "cas.T-type-timestamp.declaration.0002.s02",
+              "cas.T-type-timestamp.declaration.0003.s01"
+            ],
+            "role": "declaration-forms"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-T-TIMESTAMP.range",
+        "citation": "behavior",
+        "statement": "TIMESTAMP 的手册下界 1970-01-01 00:00:01 与上界 2038-01-19 03:14:07 均可写入，并原样回读为同样的值。",
+        "conditions": {
+          "type": "TIMESTAMP",
+          "declarations": "TIMESTAMP（下界）/ TIMESTAMP（上界）",
+          "sql_mode": "strict",
+          "inputs": "'1970-01-01 00:00:01' / '2038-01-19 03:14:07'"
+        },
+        "evidence": [
+          {
+            "source": "deep_claim",
+            "path": "phase2/claims/selected-deep-claims.json",
+            "claim_id": "clm.T-type-timestamp.range",
+            "step_ids": [
+              "cas.T-type-timestamp.value-boundary.0005.s02",
+              "cas.T-type-timestamp.value-boundary.0005.s03",
+              "cas.T-type-timestamp.value-boundary.0006.s02",
+              "cas.T-type-timestamp.value-boundary.0006.s03"
+            ],
+            "role": "range"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-T-TIMESTAMP.above-max",
+        "citation": "behavior",
+        "statement": "向 TIMESTAMP 写入超过上界的 '2038-01-19 03:14:08'，在严格模式下被拒绝并报 1292。",
+        "conditions": {
+          "type": "TIMESTAMP",
+          "declaration": "TIMESTAMP（可空）",
+          "sql_mode": "STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+          "input": "'2038-01-19 03:14:08'"
+        },
+        "evidence": [
+          {
+            "source": "deep_claim",
+            "path": "phase2/claims/selected-deep-claims.json",
+            "claim_id": "clm.T-type-timestamp.above-max-strict",
+            "step_ids": [
+              "cas.T-type-timestamp.value-boundary.0009.s02"
+            ],
+            "role": "above-max-strict"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-T-TIMESTAMP.timezone",
+        "citation": "behavior",
+        "statement": "TIMESTAMP 列的读写按会话 time_zone 换算：会话 time_zone 为 +08:00 时写入 '2020-01-01 10:00:00' 并回读为 2020-01-01 10:00:00；同一行在会话 time_zone 改为 +00:00 后回读为 2020-01-01 02:00:00（相差 8 小时）。",
+        "conditions": {
+          "type": "TIMESTAMP",
+          "declaration": "TIMESTAMP（可空）",
+          "sql_mode": "instance-default",
+          "session_time_zone": "+08:00（写入与首次回读）→ +00:00（第二次回读）",
+          "input": "'2020-01-01 10:00:00'"
+        },
+        "evidence": [
+          {
+            "source": "deep_claim",
+            "path": "phase2/claims/selected-deep-claims.json",
+            "claim_id": "clm.T-type-timestamp.timezone-conversion",
+            "step_ids": [
+              "cas.T-type-timestamp.special-timezone-conversion.0016.s03",
+              "cas.T-type-timestamp.special-timezone-conversion.0016.s04",
+              "cas.T-type-timestamp.special-timezone-conversion.0016.s05",
+              "cas.T-type-timestamp.special-timezone-conversion.0016.s06"
+            ],
+            "role": "timezone-conversion"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-T-TIMESTAMP.generated",
+        "citation": "behavior",
+        "statement": "TIMESTAMP 可作为 VIRTUAL 与 STORED 生成列的结果类型，也可作为生成列表达式的来源列：这三种声明均被接受，源列写入成功，且 information_schema.COLUMNS 中存在对应的生成列（结果类型场景下 EXTRA 含 GENERATED）。本结论不涉及生成列的具体取值。",
+        "conditions": {
+          "type": "TIMESTAMP",
+          "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+          "contexts": "生成列结果类型（VIRTUAL/STORED）与生成列表达式来源列"
+        },
+        "evidence": [
+          {
+            "source": "deep_claim",
+            "path": "phase2/claims/selected-deep-claims.json",
+            "claim_id": "clm.T-type-timestamp.context-generated-columns",
+            "step_ids": [
+              "cas.T-type-timestamp.context-generated-virtual-target.0017.s01",
+              "cas.T-type-timestamp.context-generated-virtual-target.0017.s02",
+              "cas.T-type-timestamp.context-generated-virtual-target.0017.s03",
+              "cas.T-type-timestamp.context-generated-stored-target.0018.s01",
+              "cas.T-type-timestamp.context-generated-stored-target.0018.s02",
+              "cas.T-type-timestamp.context-generated-stored-target.0018.s03",
+              "cas.T-type-timestamp.context-generated-source.0019.s01",
+              "cas.T-type-timestamp.context-generated-source.0019.s02",
+              "cas.T-type-timestamp.context-generated-source.0019.s03"
+            ],
+            "role": "context-generated-columns"
+          }
+        ],
+        "citable": true
+      }
+    ],
+    "r6_comparison": {
+      "entry": "13-TIMESTAMP",
+      "branch_count": 8,
+      "branches": [
+        {
+          "branch_id": "13-TIMESTAMP#B1",
+          "citation": "behavior",
+          "status": "verified",
+          "form": "TIMESTAMP"
+        },
+        {
+          "branch_id": "13-TIMESTAMP#B2",
+          "citation": "behavior",
+          "status": "verified",
+          "form": "TIMESTAMP 零值与越界在非严格模式"
+        },
+        {
+          "branch_id": "13-TIMESTAMP#B3",
+          "citation": "behavior",
+          "status": "verified",
+          "form": "TIMESTAMP 时区换算与 AT TIME ZONE"
+        },
+        {
+          "branch_id": "13-TIMESTAMP#B4",
+          "citation": "behavior",
+          "status": "verified",
+          "form": "TIMESTAMP 自动初始化与更新"
+        },
+        {
+          "branch_id": "13-TIMESTAMP#B5",
+          "citation": "behavior",
+          "status": "verified",
+          "form": "TIMESTAMP NULL 属性与 fsp"
+        },
+        {
+          "branch_id": "13-TIMESTAMP#B6",
+          "citation": "behavior",
+          "status": "verified",
+          "form": "explicit_defaults_for_timestamp 的会话切换、弃用警告与 TIMESTAMP 自动属性"
+        },
+        {
+          "branch_id": "13-TIMESTAMP#B7",
+          "citation": "behavior",
+          "status": "verified",
+          "form": "TIMESTAMP(6) 的 .500000 上界与 DEFAULT 0 的 sql_mode 依赖"
+        },
+        {
+          "branch_id": "13-TIMESTAMP#B8",
+          "citation": "behavior",
+          "status": "verified",
+          "form": "TIMESTAMP 与 DATETIME 的时区读回对照"
+        }
+      ],
+      "fact_comparison": [
+        {
+          "fact_id": "P2-T-TIMESTAMP.declaration",
+          "claim_id": "clm.T-type-timestamp.declaration-forms",
+          "deep_conditions": {
+            "type": "TIMESTAMP",
+            "declarations": "TIMESTAMP / TIMESTAMP(6) / TIMESTAMP(7)",
+            "sql_mode": "instance-default"
+          },
+          "r6_branch_ids": [
+            "13-TIMESTAMP#B1"
+          ],
+          "relation": "related",
+          "note": "R6 #B1 覆盖 TIMESTAMP 元数据/默认属性；深库声明只用 DATETIME/TIMESTAMP(6) 声明，表/列不同。"
+        },
+        {
+          "fact_id": "P2-T-TIMESTAMP.range",
+          "claim_id": "clm.T-type-timestamp.range",
+          "deep_conditions": {
+            "type": "TIMESTAMP",
+            "declarations": "TIMESTAMP（下界）/ TIMESTAMP（上界）",
+            "sql_mode": "strict",
+            "inputs": "'1970-01-01 00:00:01' / '2038-01-19 03:14:07'"
+          },
+          "r6_branch_ids": [
+            "13-TIMESTAMP#B1"
+          ],
+          "relation": "related",
+          "note": "R6 #B1 与深库都用 1970-01-01 00:00:01/2038-01-19 03:14:07；表/列/时区环境不同，仅交叉。"
+        },
+        {
+          "fact_id": "P2-T-TIMESTAMP.above-max",
+          "claim_id": "clm.T-type-timestamp.above-max-strict",
+          "deep_conditions": {
+            "type": "TIMESTAMP",
+            "declaration": "TIMESTAMP（可空）",
+            "sql_mode": "STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+            "input": "'2038-01-19 03:14:08'"
+          },
+          "r6_branch_ids": [
+            "13-TIMESTAMP#B1",
+            "13-TIMESTAMP#B2"
+          ],
+          "relation": "related",
+          "note": "R6 #B1 严格 1292，#B2 非严格落零；深库只断言严格 1292，不能把非严格并入。"
+        },
+        {
+          "fact_id": "P2-T-TIMESTAMP.timezone",
+          "claim_id": "clm.T-type-timestamp.timezone-conversion",
+          "deep_conditions": {
+            "type": "TIMESTAMP",
+            "declaration": "TIMESTAMP（可空）",
+            "sql_mode": "instance-default",
+            "session_time_zone": "+08:00（写入与首次回读）→ +00:00（第二次回读）",
+            "input": "'2020-01-01 10:00:00'"
+          },
+          "r6_branch_ids": [
+            "13-TIMESTAMP#B3"
+          ],
+          "relation": "related",
+          "note": "R6 #B3 覆盖 +00:00/+05:00 与 AT TIME ZONE；深库时区换算会话设置/读回序列不同。"
+        },
+        {
+          "fact_id": "P2-T-TIMESTAMP.generated",
+          "claim_id": "clm.T-type-timestamp.context-generated-columns",
+          "deep_conditions": {
+            "type": "TIMESTAMP",
+            "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+            "contexts": "生成列结果类型（VIRTUAL/STORED）与生成列表达式来源列"
+          },
+          "r6_branch_ids": [],
+          "relation": "none",
+          "note": "R6 13-TIMESTAMP 无生成列分支。"
+        }
+      ],
+      "reuse_scope": "R6 分支只用于类型入口/检索与交叉核对；本卡可引用事实来自深库 verified claim。只有模式、DDL、输入、前置行、操作、读回范围一致才可互证；R6 分支的输入/前置行/模式/对象组合与深库不同时，不能替换或借用深库结论。",
+      "note": "按事实列深库条件、R6 分支与关联关系；R6 分支只用于入口/交叉核对，不替代深库 verified claim。"
+    },
+    "acceptance": {
+      "facts": 5,
+      "boundary_fact_ids": [
+        "P2-T-TIMESTAMP.range",
+        "P2-T-TIMESTAMP.above-max"
+      ],
+      "object_fact_ids": [
+        "P2-T-TIMESTAMP.generated"
+      ]
+    },
+    "coverage": {
+      "selected_claims": 5,
+      "total_claims": 5,
+      "unselected_claims": 0
+    },
+    "not_packaged_claim_ids": [],
+    "conflict_notes": [],
+    "gaps": [
+      "未打包：自动初始化与更新、NULL 属性/fsp、explicit_defaults_for_timestamp、DEFAULT 0、TIMESTAMP/DATETIME 对照；R6 13-TIMESTAMP 的 8 个分支仅作对照。",
+      "深库 T-type-timestamp 共 5 个 claim；本包打包 5 个完整 claim，未打包 0 个。"
+    ],
+    "manual": [
+      {
+        "section": "13.2.1",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/date-and-time-type-syntax.html",
+        "topic": "DATE/DATETIME/TIMESTAMP/TIME/YEAR 的语法、fsp 0..6（省略为 0）、各类型范围、TIMESTAMP 依赖 explicit_defaults_for_timestamp、YEAR(4) 自 8.0.19 起弃用"
+      },
+      {
+        "section": "13.2.2",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/datetime.html",
+        "topic": "DATE/DATETIME/TIMESTAMP 的范围与显示格式、松散分隔符、非法日期与零值、两位年份规则、8.0.19 起可带时区偏移、8.0.22 起 CAST(... AT TIME ZONE ...)"
+      },
+      {
+        "section": "13.2.5",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/timestamp-initialization.html",
+        "topic": "DEFAULT CURRENT_TIMESTAMP / ON UPDATE CURRENT_TIMESTAMP、explicit_defaults_for_timestamp、NULL 属性、fsp 必须一致"
+      },
+      {
+        "section": "13.2.6",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/fractional-seconds.html",
+        "topic": "小数秒精度、写入时四舍五入、TIME_TRUNCATE_FRACTIONAL 改为截断"
+      },
+      {
+        "section": "13.2.8",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/date-and-time-type-conversion.html",
+        "topic": "类型间转换：DATE→DATETIME 补 00:00:00、DATETIME→DATE 考虑小数秒并舍入、TIME→日期类型按经过时间加到当前日期"
+      },
+      {
+        "section": "13.2.9",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/two-digit-years.html",
+        "topic": "两位年份 00-69→2000-2069、70-99→1970-1999；YEAR 的数值 0 特殊"
+      },
+      {
+        "section": "13.6",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/data-type-defaults.html",
+        "topic": "DEFAULT 字面量与表达式默认值；TIMESTAMP/DATETIME 的 CURRENT_TIMESTAMP 可不加括号"
+      },
+      {
+        "section": "7.1.11",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/sql-mode.html",
+        "topic": "STRICT_TRANS_TABLES、NO_ZERO_DATE、NO_ZERO_IN_DATE、ALLOW_INVALID_DATES、TIME_TRUNCATE_FRACTIONAL"
+      },
+      {
+        "section": "7.1.15",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/time-zone-support.html",
+        "topic": "TIMESTAMP 按会话时区与 UTC 互换；time_zone 系统变量"
+      },
+      {
+        "section": "7.1.8",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/server-system-variables.html",
+        "topic": "explicit_defaults_for_timestamp 的 Scope=Global,Session、Dynamic=Yes、Deprecated=Yes；关闭时产生警告，TIMESTAMP 非标准行为弃用；8.0.18 起会话值可设置"
+      }
+    ],
+    "b01_check": {
+      "record": "P2-T-TIMESTAMP",
+      "facts": 5,
+      "boundary_facts": [
+        "P2-T-TIMESTAMP.range",
+        "P2-T-TIMESTAMP.above-max"
+      ],
+      "object_facts": [
+        "P2-T-TIMESTAMP.generated"
+      ],
+      "claims": 5,
+      "r6_branches": 8,
+      "fact_comparison": 5,
+      "conflict_notes": 0
+    },
+    "validation": {
+      "records_checked": 40,
+      "record_errors": 0,
+      "claims_checked": 87,
+      "claim_errors": 0,
+      "coverage_errors": 0,
+      "package_digest": "d60d3ce805d8f44e0cb28b351ddffbb49403ee35575865cfb8db5a07557ba478"
+    },
+    "preserved": {
+      "a01_a02_a03_b01_ok": true,
+      "a03_candidate_digest": "b41f615dc593db9c510b072d0cfc2a5fb57275eff5323e65e9aaff695b7e341b",
+      "b01_candidate_digest": "4d23d0ecb71a3f7f1e928fb299a741f7bf8b0a128062ab14c280bf51281cf14e"
+    }
+  },
+  "acceptance": {
+    "facts_checked": 5,
+    "at_least_3_facts": true,
+    "boundary_fact_ids": [
+      "P2-T-TIMESTAMP.range",
+      "P2-T-TIMESTAMP.above-max"
+    ],
+    "object_fact_ids": [
+      "P2-T-TIMESTAMP.generated"
+    ],
+    "r6_branches": 8,
+    "r6_comparison_present": true
+  },
+  "verification": [
+    {
+      "id": "clean.lookup.T-TIMESTAMP",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B lookup.py T-TIMESTAMP --proof",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"mysql\": \"8.0.22\", \"rule\": \"候选值与变化方向未逐项验证。基础样例 sample_steps 与深化证据 evidence 分开；evidence 只支持对应 SQL 在记录条件下的结果；未命中不代表不支持。字符集/排序规则按名查询来自实际 8.0.22 构建库存与 R5 逐字符集实测。\", \"count\": 1, \"offset\": 0, \"next\": null, \"excluded\": [], \"items\": [{\"id\": \"P2-T-TIMESTAMP\", \"name\": \"T-TIMESTAMP\", \"category\": \"类型\", \"aliases"
+    },
+    {
+      "id": "clean.p2_b01_checks",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_b01_checks.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"status\": \"PASS\", \"types\": 9, \"e_reviews\": 17, \"x06_runs\": {\"a\": \"probe-20261216T134759Z-d10878\", \"b\": \"probe-20261216T134807Z-c7f464\"}, \"q09\": \"P2-Q09\", \"new_cards\": 27, \"claims\": 87, \"facts\": 121, \"records\": 40}"
+    },
+    {
+      "id": "clean.p2_b01_negative",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_b01_negative.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "PASS: 13/13 B01R1 injections rejected"
+    },
+    {
+      "id": "clean.p2_reverse_validation",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_reverse_validation.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"checked_steps\": 27443, \"branch_ref_mismatch_steps\": 0, \"factor_ref_mismatch_steps\": 0, \"binding_manifest_mismatches\": 0, \"missing_branch_steps\": 0, \"p2_records_checked\": 40, \"p2_record_errors\": 0, \"p2_claims_checked\": 87, \"p2_claim_errors\": 0, \"p2_binding_coverage_errors\": 0, \"p2_evidence_pairs\": "
+    },
+    {
+      "id": "clean.r6_audit",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/r6_audit.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"branches\": 1646, \"citation\": {\"observed\": 777, \"behavior\": 669, \"candidate\": 119, \"restricted\": 12, \"pending\": 69}, \"status\": {\"verified\": 1476, \"observed\": 51, \"candidate\": 119}, \"runs\": 636, \"steps\": 27443, \"registries\": {\"r1\": 108, \"r2\": 50, \"r3\": 26, \"r4\": 31, \"r5\": 2}, \"baseline_files\": 419, "
+    }
+  ],
+  "untested_reasons": [
+    "未打包：自动初始化与更新、NULL 属性/fsp、explicit_defaults_for_timestamp、DEFAULT 0、TIMESTAMP/DATETIME 对照；R6 13-TIMESTAMP 的 8 个分支仅作对照。",
+    "深库 T-type-timestamp 共 5 个 claim；本包打包 5 个完整 claim，未打包 0 个。"
+  ]
+}

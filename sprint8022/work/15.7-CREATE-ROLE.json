@@ -1,0 +1,465 @@
+{
+ "id": "15.7-CREATE-ROLE",
+ "name": "CREATE ROLE",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.1.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-role.html",
+   "topic": "CREATE ROLE [IF NOT EXISTS] role [, role] ...；需全局 CREATE ROLE 或 CREATE USER 权限；read_only 时还需 CONNECTION_ADMIN/SUPER；创建的角色默认锁定、无密码、使用默认认证插件；要么全部成功要么回滚；IF NOT EXISTS 对已存在角色发警告"
+  },
+  {
+   "section": "8.2.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/role-names.html",
+   "topic": "角色名格式 'role'@'host'，省略主机默认 %"
+  },
+  {
+   "section": "8.2.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/using-roles.html",
+   "topic": "角色作为权限集合；GRANT role TO、SET DEFAULT ROLE、SET ROLE、mandatory_roles"
+  },
+  {
+   "section": "8.2.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/privilege-changes.html",
+   "topic": "权限/角色变更何时对当前会话生效"
+  }
+ ],
+ "syntax": "CREATE ROLE [IF NOT EXISTS] role [, role] ...；role 形如 'name' 或 'name'@'host'，省略 host 时为 '%'。8.0.22 无 CREATE ROLE ... DEFAULT ROLE 等附加子句。",
+ "optional_items": [
+  {
+   "item": "IF NOT EXISTS",
+   "meaning": "对已存在角色发 warning 而不是报错",
+   "range": "8.0.22 实测可用；已存在返回 Note 3163",
+   "version": "8.0.22",
+   "source": "15.7.1.2"
+  },
+  {
+   "item": "role [, role] ...",
+   "meaning": "一次创建多个角色，全成或全回滚",
+   "range": "含已存在且无 IF NOT EXISTS 时整条失败",
+   "version": "8.0.22",
+   "source": "15.7.1.2"
+  },
+  {
+   "item": "role 的 host 部分",
+   "meaning": "省略主机默认 %；可显式写 @localhost 等",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "8.2.5"
+  },
+  {
+   "item": "角色创建后的默认属性",
+   "meaning": "锁定、无密码、默认认证插件（caching_sha2_password）",
+   "range": "可用 ALTER USER 解锁/改属性",
+   "version": "8.0.22",
+   "source": "15.7.1.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE ROLE role [, role] ...",
+   "subject": "新建一个或多个角色",
+   "preconditions": [
+    "root 或具备 CREATE ROLE/CREATE USER 权限",
+    "隔离实例"
+   ],
+   "setup": [
+    "无"
+   ],
+   "action": "CREATE ROLE 'r1'",
+   "variations": [
+    {
+     "axis": "多个角色",
+     "replace": "CREATE ROLE 'admin', 'developer'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "带主机",
+     "replace": "CREATE ROLE 'r2'@'localhost'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "默认主机",
+     "replace": "CREATE ROLE 'r1'（SHOW CREATE USER 'r1'@'%' 可见，主机为 %）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "mysql.user/角色表是否新增行",
+    "SHOW CREATE USER role 的回显",
+    "省略主机时是否为 %"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      6,
+      7
+     ],
+     "proves": "CREATE ROLE 'r1' 与 CREATE ROLE 'r2'@'localhost' 均成功"
+    },
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      3,
+      6
+     ],
+     "proves": "CREATE ROLE 'ra' 成功；SHOW CREATE USER 'ra'@'%' 显示默认主机为 %"
+    }
+   ],
+   "unknown": [
+    "未单条执行 'admin','developer' 多角色形式（多角色创建已由原子性分支覆盖）"
+   ],
+   "branch_id": "15.7-CREATE-ROLE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "CREATE ROLE [IF NOT EXISTS] 已存在角色",
+   "subject": "角色存在性",
+   "preconditions": [
+    "角色 r3 已存在"
+   ],
+   "setup": [
+    "CREATE ROLE 'r3'"
+   ],
+   "action": "CREATE ROLE IF NOT EXISTS 'r3'",
+   "variations": [
+    {
+     "axis": "已存在且无 IF NOT EXISTS",
+     "replace": "CREATE ROLE 'r3'（文档报 1396；本批以多角色混合场景验证，见 accounts seq 87）",
+     "kind": "负例"
+    },
+    {
+     "axis": "混合已存在与新建",
+     "replace": "CREATE ROLE IF NOT EXISTS 'r3', 'r5'（已存在给 Note 3163，新角色创建成功）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "IF NOT EXISTS 返回 Note 3163 并继续",
+    "无 IF NOT EXISTS 报 1396"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      84,
+      85,
+      86,
+      87
+     ],
+     "proves": "CREATE ROLE IF NOT EXISTS 对已存在角色报 Note 3163；混合列表仍创建新角色；CREATE ROLE 'r4','r1' 因 r1 已存在报 1396"
+    }
+   ],
+   "unknown": [
+    "未单独执行不含 IF NOT EXISTS 的单角色已存在语句，但混合场景已触发同一 1396"
+   ],
+   "branch_id": "15.7-CREATE-ROLE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "CREATE ROLE 原子性",
+   "subject": "部分失败时回滚",
+   "preconditions": [
+    "r1 已存在"
+   ],
+   "setup": [
+    "CREATE ROLE 'r1'"
+   ],
+   "action": "CREATE ROLE 'r4', 'r1'",
+   "variations": [
+    {
+     "axis": "先失败后重试",
+     "replace": "CREATE ROLE 'r4', 'r1' 失败后再 CREATE ROLE 'r4' 成功（证明 r4 未被部分创建）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "失败语句后 r4 是否可重新创建",
+    "错误码 1396"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      87,
+      88
+     ],
+     "proves": "CREATE ROLE 'r4','r1' 因 r1 已存在报 1396；随后 CREATE ROLE 'r4' 成功，证明前一条未部分创建 r4"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-CREATE-ROLE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "创建后角色默认属性",
+   "subject": "角色账户的锁定/认证状态",
+   "preconditions": [
+    "角色由 CREATE ROLE 创建"
+   ],
+   "setup": [
+    "CREATE ROLE 'rd'"
+   ],
+   "action": "SHOW CREATE USER 'rd'@'%'",
+   "variations": [
+    {
+     "axis": "解锁",
+     "replace": "ALTER USER 'rd'@'%' ACCOUNT UNLOCK 后再查",
+     "kind": "单因素"
+    },
+    {
+     "axis": "角色被 RENAME USER 改名",
+     "replace": "RENAME USER 'rr'@'%' TO 'rr2'@'%'（成功，SHOW CREATE USER 仍为 ACCOUNT LOCK）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ACCOUNT LOCK",
+    "IDENTIFIED WITH 默认插件",
+    "PASSWORD EXPIRE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      6,
+      7,
+      8,
+      66
+     ],
+     "proves": "新建角色 SHOW CREATE USER 显示 ACCOUNT LOCK；ALTER USER ... ACCOUNT UNLOCK 后变为 UNLOCK"
+    },
+    {
+     "run": "work/evidence/G1/accounts4.json",
+     "seq": [
+      19,
+      20,
+      21
+     ],
+     "proves": "角色可用 RENAME USER 改名，属性保持 ACCOUNT LOCK"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-CREATE-ROLE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "角色也是账户：DROP USER / DROP ROLE / RENAME USER 的交叉作用",
+   "subject": "角色与普通用户共用账户表",
+   "preconditions": [
+    "root 具备 CREATE USER 等权限"
+   ],
+   "setup": [
+    "CREATE ROLE 'dr'",
+    "CREATE USER 'du2'@'localhost'"
+   ],
+   "action": "DROP USER 'dr'",
+   "variations": [
+    {
+     "axis": "对普通解锁用户使用 DROP ROLE",
+     "replace": "DROP ROLE 'du2'@'localhost'（root 有 CREATE USER 权限时成功）",
+     "kind": "边界"
+    },
+    {
+     "axis": "对角色使用 DROP USER",
+     "replace": "DROP USER 'dr'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "RENAME USER 角色",
+     "replace": "RENAME USER 'rr'@'%' TO 'rr2'@'%'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "角色是否可被 DROP USER 删除",
+    "普通账户是否可被 DROP ROLE 删除",
+    "账户表行是否消失"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts4.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      19,
+      20,
+      21
+     ],
+     "proves": "DROP USER 删除角色 dr 成功；root 用 DROP ROLE 删除解锁普通用户 du2 成功；RENAME USER 可重命名角色 rr 为 rr2"
+    }
+   ],
+   "unknown": [
+    "仅有 DROP ROLE 权限（无 CREATE USER）的账户是否只能删锁定账户，未用非 root 会话验证（文档条款）"
+   ],
+   "branch_id": "15.7-CREATE-ROLE#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "权限与只读环境前提",
+   "subject": "权限要求",
+   "preconditions": [
+    "需要全局 CREATE ROLE 或 CREATE USER 权限",
+    "read_only 开启时需 CONNECTION_ADMIN（或已弃用的 SUPER）"
+   ],
+   "setup": [],
+   "action": "CREATE ROLE 'perm'",
+   "variations": [
+    {
+     "axis": "权限不足",
+     "replace": "无 CREATE ROLE/CREATE USER 权限时（probe 仅 root，未执行）",
+     "kind": "未执行"
+    },
+    {
+     "axis": "read_only",
+     "replace": "read_only=ON 时（未执行）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "权限不足/只读时的错误码"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 固定 root 连接，无法构造无权限或 read_only 场景"
+   ],
+   "branch_id": "15.7-CREATE-ROLE#B6",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "数量",
+   "normal": [
+    "单个",
+    "多个"
+   ],
+   "boundary": [
+    "含已存在角色"
+   ],
+   "abnormal": [
+    "多角色中任一已存在且无 IF NOT EXISTS（1396，整条回滚）"
+   ],
+   "note": "原子性回滚已验证"
+  },
+  {
+   "axis": "存在性",
+   "normal": [
+    "新角色"
+   ],
+   "boundary": [
+    "IF NOT EXISTS"
+   ],
+   "abnormal": [
+    "已存在且无 IF NOT EXISTS（1396）"
+   ],
+   "note": "IF NOT EXISTS 给 Note 3163"
+  },
+  {
+   "axis": "角色名",
+   "normal": [
+    "'r'（默认 %）",
+    "'r'@'localhost'"
+   ],
+   "boundary": [
+    "可用反引号/引号形式"
+   ],
+   "abnormal": [
+    "非法/空角色名（未测）"
+   ],
+   "note": "省略主机默认 %"
+  },
+  {
+   "axis": "默认属性",
+   "normal": [
+    "ACCOUNT LOCK",
+    "无密码",
+    "默认认证插件"
+   ],
+   "boundary": [
+    "ALTER USER 解锁/改名后保持其他属性"
+   ],
+   "abnormal": [
+    "无 DROP ROLE 权限且账户未锁定（文档限制）"
+   ],
+   "note": "角色与用户共享账户表"
+  },
+  {
+   "axis": "权限环境",
+   "normal": [
+    "root"
+   ],
+   "boundary": [
+    "read_only=ON"
+   ],
+   "abnormal": [
+    "无 CREATE ROLE 权限（未测）"
+   ],
+   "note": "权限分支未实测"
+  }
+ ],
+ "combinable": [
+  "可与 GRANT role TO、REVOKE role FROM、SET DEFAULT ROLE、SET ROLE、DROP ROLE 组合",
+  "角色可被 GRANT 给用户或其他角色",
+  "可与 ALTER USER 修改角色属性",
+  "与 mandatory_roles 交互（mandatory 角色不可删/不可撤销）"
+ ],
+ "exclusive": [
+  "mandatory_roles 中列出的角色不能 DROP ROLE/REVOKE",
+  "无 IF NOT EXISTS 时任一角色已存在导致整条失败",
+  "read_only 下需额外 CONNECTION_ADMIN/SUPER 权限"
+ ],
+ "version_limits": [
+  "CREATE ROLE 在 MySQL 8.0 可用，8.0.22 实测支持 IF NOT EXISTS 与多角色原子创建",
+  "8.0.22 的 CREATE ROLE 无 MFA/注释等 8.0.27+ 属性",
+  "手册关于 DROP ROLE 权限差异（8.0.16 起 CREATE USER 可删解锁/锁定账户）在 8.0.22 适用"
+ ],
+ "exclusions": [
+  {
+   "feature": "CREATE ROLE ... 多因素认证相关选项",
+   "introduced": "8.0.27",
+   "source": "create-role.html",
+   "note": "CREATE ROLE 本身无认证参数，相关账户属性变更属 ALTER USER 8.0.27+ 能力"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/accounts.json",
+   "work/evidence/G1/accounts3.json",
+   "work/evidence/G1/accounts4.json"
+  ],
+  "notes": "已实测单/多角色创建、IF NOT EXISTS、原子性、默认锁定属性、角色与账户交叉操作；权限/read_only 分支仅文档"
+ },
+ "omissions": [
+  "未用非 root 账户验证 CREATE ROLE 权限不足",
+  "未验证 read_only=ON 下需要 CONNECTION_ADMIN 的行为",
+  "未验证非法角色名/超长角色名边界"
+ ],
+ "next": [
+  "用受限账户验证权限分支",
+  "测试超长/空角色名与通配 host",
+  "记录角色授予链对最终权限的影响"
+ ],
+ "notes_for_integrator": "①角色默认 ACCOUNT LOCK、无密码、默认认证插件（8.0.22 实测）；②角色与用户共用账户表：root 可以用 DROP USER 删角色、用 DROP ROLE 删解锁普通用户、用 RENAME USER 改名角色；③mandatory_roles 中的角色 DROP/REVOKE 报 3628。",
+ "card": {
+  "form": "CREATE ROLE [IF NOT EXISTS] role [, role] ...",
+  "aliases": "-",
+  "axes": "数量=单个|多个；存在性=新角色|已存在|IF NOT EXISTS；角色名=默认主机%|显式主机|带引号；原子性=全部成功|部分失败回滚；属性=默认锁定|ALTER USER 解锁|改名",
+  "variants": "把数量由单个改为多个或混合已存在角色，观察 1396 与回滚；把存在性由新建改为已存在并加 IF NOT EXISTS，观察 Note 3163；把角色名由省略主机改为显式主机，观察 SHOW CREATE USER 的 @host；创建后 ALTER USER 解锁/改名，观察默认属性保持",
+  "check": "mysql.user 行、SHOW CREATE USER 的 ACCOUNT LOCK/UNLOCK 与 @host、错误 1396、Note 3163、多角色失败的原子性",
+  "limits": "需 CREATE ROLE/CREATE USER 权限；read_only 需 CONNECTION_ADMIN/SUPER；mandatory_roles 中角色受限；角色与用户共用账户表"
+ }
+}

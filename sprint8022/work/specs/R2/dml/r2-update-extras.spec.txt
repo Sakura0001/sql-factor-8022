@@ -1,0 +1,18 @@
+{
+ "label": "R2 DML review: 15.2-UPDATE#B5 generated column UPDATE DEFAULT/3105 and #B6 partition UPDATE",
+ "session": ["CREATE DATABASE d", "USE d"],
+ "steps": [
+  {"label": "b5-create-g", "sql": "CREATE TABLE g(id INT PRIMARY KEY, v INT, gc INT AS (v*2) STORED) ENGINE=InnoDB"},
+  {"label": "b5-seed-g", "sql": "INSERT INTO g(id,v) VALUES (1,1)"},
+  {"label": "b5-target-update-default", "sql": "UPDATE g SET v=5, gc=DEFAULT WHERE id=1", "expect_errno": 0},
+  {"label": "b5-readback", "sql": "SELECT id, v, gc FROM g ORDER BY id", "expect_rows": [[1, 5, 10]]},
+  {"label": "b5-nondefault-gc", "sql": "UPDATE g SET gc=99 WHERE id=1", "expect_errno": 3105},
+  {"label": "b6-create-pt", "sql": "CREATE TABLE pt(id INT, v INT) ENGINE=InnoDB PARTITION BY RANGE(id) (PARTITION p0 VALUES LESS THAN (3), PARTITION p1 VALUES LESS THAN (6))"},
+  {"label": "b6-seed-pt", "sql": "INSERT INTO pt VALUES (1,1),(2,2),(3,3),(4,4)"},
+  {"label": "b6-target-update-partition", "sql": "UPDATE pt PARTITION (p0) SET v=99", "expect_errno": 0},
+  {"label": "b6-readback", "sql": "SELECT id, v FROM pt ORDER BY id", "expect_rows": [[1, 99], [2, 99], [3, 3], [4, 4]]},
+  {"label": "b6-p1-where-other", "sql": "UPDATE pt PARTITION (p1) SET v=77 WHERE id=1", "expect_errno": 0},
+  {"label": "b6-readback-p1", "sql": "SELECT id, v FROM pt ORDER BY id", "expect_rows": [[1, 99], [2, 99], [3, 3], [4, 4]]},
+  {"label": "b6-unknown-partition", "sql": "UPDATE pt PARTITION (p9) SET v=1", "expect_errno": 1735}
+ ]
+}

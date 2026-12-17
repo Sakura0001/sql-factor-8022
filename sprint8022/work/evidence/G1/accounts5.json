@@ -1,0 +1,699 @@
+{
+ "label": "账户管理补充4：8.0.22 orphan DEFINER 限制：CREATE/DROP/RENAME USER 命名存储对象 DEFINER 时的行为与 SET_USER_ID 作用（MySQL 8.0.22 隔离实例）",
+ "run_id": "probe-20261216T024957Z-196cc6",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-msml7yq3/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "setup db",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.8
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "create od",
+   "sql": "CREATE USER 'od'@'localhost' IDENTIFIED BY 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.58
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "create procedure definer od without SET_USER_ID",
+   "sql": "CREATE DEFINER='od'@'localhost' PROCEDURE d.p() SELECT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.51
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "observe routines",
+   "sql": "SELECT ROUTINE_NAME, DEFINER FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "p",
+     "od@localhost"
+    ]
+   ],
+   "columns": [
+    "ROUTINE_NAME",
+    "DEFINER"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.4
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "DROP USER definer without SET_USER_ID",
+   "sql": "DROP USER 'od'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Warning",
+     4005,
+     "User 'od'@'localhost' is referenced as a definer account in a stored routine."
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.43
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "observe od",
+   "sql": "SHOW CREATE USER 'od'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation SHOW CREATE USER failed for 'od'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation SHOW CREATE USER failed for 'od'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "RENAME USER definer without SET_USER_ID",
+   "sql": "RENAME USER 'od'@'localhost' TO 'od2'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation RENAME USER failed for 'od'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Warning",
+     4005,
+     "User 'od'@'localhost' is referenced as a definer account in a stored routine."
+    ],
+    [
+     "Error",
+     1396,
+     "Operation RENAME USER failed for 'od'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.5
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "observe od after rename attempt",
+   "sql": "SHOW CREATE USER 'od'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation SHOW CREATE USER failed for 'od'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation SHOW CREATE USER failed for 'od'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "create od3",
+   "sql": "CREATE USER 'od3'@'localhost' IDENTIFIED BY 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.3
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "grant SET_USER_ID",
+   "sql": "GRANT SET_USER_ID ON *.* TO 'root'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "create procedure definer od3 with SET_USER_ID",
+   "sql": "CREATE DEFINER='od3'@'localhost' PROCEDURE d.q() SELECT 2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "drop od3 with SET_USER_ID (orphan)",
+   "sql": "DROP USER 'od3'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Warning",
+     4005,
+     "User 'od3'@'localhost' is referenced as a definer account in a stored routine."
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "observe od3 dropped",
+   "sql": "SHOW CREATE USER 'od3'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation SHOW CREATE USER failed for 'od3'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation SHOW CREATE USER failed for 'od3'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "revoke SET_USER_ID",
+   "sql": "REVOKE SET_USER_ID ON *.* FROM 'root'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "CREATE USER orphan name without SET_USER_ID",
+   "sql": "CREATE USER 'od3'@'localhost' IDENTIFIED BY 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 4006,
+   "message": "Operation CREATE USER failed for 'od3'@'localhost' as it is referenced as a definer account in a stored routine.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     4006,
+     "Operation CREATE USER failed for 'od3'@'localhost' as it is referenced as a definer account in a stored routine."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "observe od3 not created",
+   "sql": "SHOW CREATE USER 'od3'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation SHOW CREATE USER failed for 'od3'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation SHOW CREATE USER failed for 'od3'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "grant SET_USER_ID again",
+   "sql": "GRANT SET_USER_ID ON *.* TO 'root'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "CREATE USER orphan name with SET_USER_ID",
+   "sql": "CREATE USER 'od3'@'localhost' IDENTIFIED BY 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Warning",
+     4005,
+     "User 'od3'@'localhost' is referenced as a definer account in a stored routine."
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 1.2
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "observe od3 created",
+   "sql": "SHOW CREATE USER 'od3'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'od3'@'localhost' IDENTIFIED WITH 'caching_sha2_password' AS '$A$005$:G9a\u000fP\u000eL#\u0005\u001c\u001e\\ZRB+pBFKCcctupiQe3nJWvj73Nv0uvSyln5VkPZknDNzcT6Mbw5' REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for od3@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "drop q",
+   "sql": "DROP PROCEDURE d.q",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.33
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "create od4",
+   "sql": "CREATE USER 'od4'@'localhost' IDENTIFIED BY 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.23
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "create procedure definer od4",
+   "sql": "CREATE DEFINER='od4'@'localhost' PROCEDURE d.r() SELECT 3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "revoke SET_USER_ID 2",
+   "sql": "REVOKE SET_USER_ID ON *.* FROM 'root'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "DROP USER od4 definer without privilege",
+   "sql": "DROP USER 'od4'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 4006,
+   "message": "Operation DROP USER failed for 'od4'@'localhost' as it is referenced as a definer account in a stored routine.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     4006,
+     "Operation DROP USER failed for 'od4'@'localhost' as it is referenced as a definer account in a stored routine."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "RENAME USER od4 definer without privilege",
+   "sql": "RENAME USER 'od4'@'localhost' TO 'od5'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 4006,
+   "message": "Operation RENAME USER failed for 'od4'@'localhost' as it is referenced as a definer account in a stored routine.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     4006,
+     "Operation RENAME USER failed for 'od4'@'localhost' as it is referenced as a definer account in a stored routine."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "observe od4",
+   "sql": "SHOW CREATE USER 'od4'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "CREATE USER 'od4'@'localhost' IDENTIFIED WITH 'caching_sha2_password' AS '$A$005$|=h\u0016o\\rBAai:<op\u0013\u001d_S%UtO/8zmNwp1IjR1BwY7j.kw6yFfm8qc6sXUZ3GKzTgW2' REQUIRE NONE PASSWORD EXPIRE DEFAULT ACCOUNT UNLOCK PASSWORD HISTORY DEFAULT PASSWORD REUSE INTERVAL DEFAULT PASSWORD REQUIRE CURRENT DEFAULT"
+    ]
+   ],
+   "columns": [
+    "CREATE USER for od4@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "grant SET_USER_ID 3",
+   "sql": "GRANT SET_USER_ID ON *.* TO 'root'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "drop p if exists",
+   "sql": "DROP PROCEDURE d.p",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "drop r",
+   "sql": "DROP PROCEDURE d.r",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "drop od",
+   "sql": "DROP USER 'od'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1396,
+   "message": "Operation DROP USER failed for 'od'@'localhost'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1396,
+     "Operation DROP USER failed for 'od'@'localhost'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "drop od3",
+   "sql": "DROP USER 'od3'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "drop od4",
+   "sql": "DROP USER 'od4'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "revoke SET_USER_ID cleanup",
+   "sql": "REVOKE SET_USER_ID ON *.* FROM 'root'@'localhost'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.26
+  }
+ ]
+}

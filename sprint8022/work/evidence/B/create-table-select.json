@@ -1,0 +1,1665 @@
+{
+ "label": "CREATE TABLE SELECT 列推导/属性保留/冲突处理/VALUES 与 TABLE 源/负例分支（隔离实例 8.0.22；含外键的 CTAS 因导致实例崩溃已从本运行移除，见条目 unknown）",
+ "run_id": "probe-20261215T102613Z-ef2042",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-nvt122vm/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.64
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "SELECT @@sql_mode, @@binlog_format, @@log_bin",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+     "ROW",
+     0
+    ]
+   ],
+   "columns": [
+    "@@sql_mode",
+    "@@binlog_format",
+    "@@log_bin"
+   ],
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "src",
+   "sql": "CREATE TABLE src(id INT NOT NULL AUTO_INCREMENT PRIMARY KEY COMMENT 'id col', b VARCHAR(20) CHARACTER SET latin1 COLLATE latin1_bin NOT NULL DEFAULT 'x' COMMENT 'b col', c INT DEFAULT (1+2), gv INT GENERATED ALWAYS AS (b IS NOT NULL) VIRTUAL, e ENUM('a','b') DEFAULT 'a', KEY k_b (b(4))) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 3.39
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "src-insert",
+   "sql": "INSERT INTO src(id,b,c) VALUES (1,'hello',5),(2,'world',7)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 3.34
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "ctas-min",
+   "sql": "CREATE TABLE ct1 AS SELECT * FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.49
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "ct1-show",
+   "sql": "SHOW CREATE TABLE ct1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "ct1",
+     "CREATE TABLE `ct1` (\n  `id` int NOT NULL DEFAULT '0' COMMENT 'id col',\n  `b` varchar(20) CHARACTER SET latin1 COLLATE latin1_bin NOT NULL DEFAULT 'x' COMMENT 'b col',\n  `c` int DEFAULT ((1 + 2)),\n  `gv` int DEFAULT NULL,\n  `e` enum('a','b') DEFAULT 'a'\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "warnings": [],
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "ct1-columns",
+   "sql": "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, EXTRA, CHARACTER_SET_NAME, COLLATION_NAME, COLUMN_COMMENT, GENERATION_EXPRESSION FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='ct1' ORDER BY ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 5,
+   "rows": [
+    [
+     "id",
+     "int",
+     "NO",
+     "0",
+     "",
+     null,
+     null,
+     "id col",
+     ""
+    ],
+    [
+     "b",
+     "varchar(20)",
+     "NO",
+     "x",
+     "",
+     "latin1",
+     "latin1_bin",
+     "b col",
+     ""
+    ],
+    [
+     "c",
+     "int",
+     "YES",
+     "(1 + 2)",
+     "DEFAULT_GENERATED",
+     null,
+     null,
+     "",
+     ""
+    ],
+    [
+     "gv",
+     "int",
+     "YES",
+     null,
+     "",
+     null,
+     null,
+     "",
+     ""
+    ],
+    [
+     "e",
+     "enum('a','b')",
+     "YES",
+     "a",
+     "",
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci",
+     "",
+     ""
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME",
+    "COLUMN_TYPE",
+    "IS_NULLABLE",
+    "COLUMN_DEFAULT",
+    "EXTRA",
+    "CHARACTER_SET_NAME",
+    "COLLATION_NAME",
+    "COLUMN_COMMENT",
+    "GENERATION_EXPRESSION"
+   ],
+   "warnings": [],
+   "duration_ms": 1.58
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "ct1-stat",
+   "sql": "SELECT INDEX_NAME, COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='ct1'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "INDEX_NAME",
+    "COLUMN_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 0.98
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "ct1-rows",
+   "sql": "SELECT id,b,c,gv,e FROM ct1 ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1,
+     "hello",
+     5,
+     1,
+     "a"
+    ],
+    [
+     2,
+     "world",
+     7,
+     1,
+     "a"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     "hello",
+     5,
+     1,
+     "a"
+    ],
+    [
+     2,
+     "world",
+     7,
+     1,
+     "a"
+    ]
+   ],
+   "columns": [
+    "id",
+    "b",
+    "c",
+    "gv",
+    "e"
+   ],
+   "warnings": [],
+   "duration_ms": 0.18,
+   "rows_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "ctas-explicit",
+   "sql": "CREATE TABLE ct2 (a INT NOT NULL, PRIMARY KEY(a), KEY k(b)) ENGINE=InnoDB SELECT b,c FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1364,
+   "message": "Field 'a' doesn't have a default value",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1364,
+     "Field 'a' doesn't have a default value"
+    ]
+   ],
+   "duration_ms": 2.85
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "ct2-show",
+   "sql": "SHOW CREATE TABLE ct2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.ct2' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.ct2' doesn't exist"
+    ]
+   ],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "ct2-columns",
+   "sql": "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='ct2' ORDER BY ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "COLUMN_NAME",
+    "COLUMN_TYPE",
+    "IS_NULLABLE",
+    "EXTRA"
+   ],
+   "warnings": [],
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "ct2-rows",
+   "sql": "SELECT a,b,c FROM ct2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.ct2' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.ct2' doesn't exist"
+    ]
+   ],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "ctas-override-type",
+   "sql": "CREATE TABLE ct3 (b TINYINT NOT NULL) SELECT b FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1366,
+   "message": "Incorrect integer value: 'hello' for column 'b' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1366,
+     "Incorrect integer value: 'hello' for column 'b' at row 1"
+    ]
+   ],
+   "duration_ms": 2.08
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "ct3-columns",
+   "sql": "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='ct3' ORDER BY ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "COLUMN_NAME",
+    "COLUMN_TYPE",
+    "IS_NULLABLE"
+   ],
+   "warnings": [],
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "ctas-empty",
+   "sql": "CREATE TABLE ct4 SELECT * FROM src WHERE 1=0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.75
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "ct4-rows",
+   "sql": "SELECT COUNT(*) FROM ct4",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     0
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.18,
+   "rows_ok": true
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "ct4-columns",
+   "sql": "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='ct4' ORDER BY ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 5,
+   "rows": [
+    [
+     "id"
+    ],
+    [
+     "b"
+    ],
+    [
+     "c"
+    ],
+    [
+     "gv"
+    ],
+    [
+     "e"
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "ctas-no-alias",
+   "sql": "CREATE TABLE ct5 SELECT id, b, c+1 FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.69
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "ct5-columns",
+   "sql": "SELECT COLUMN_NAME, COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='ct5' ORDER BY ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "id",
+     "int"
+    ],
+    [
+     "b",
+     "varchar(20)"
+    ],
+    [
+     "c+1",
+     "bigint"
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME",
+    "COLUMN_TYPE"
+   ],
+   "warnings": [],
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "ctas-alias",
+   "sql": "CREATE TABLE ct6 SELECT id, b, c+1 AS c1 FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.57
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "ct6-columns",
+   "sql": "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='ct6' ORDER BY ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "id"
+    ],
+    [
+     "b"
+    ],
+    [
+     "c1"
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 0.37
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "ctas-unique-ignore",
+   "sql": "CREATE TABLE ct7 (UNIQUE (id)) IGNORE SELECT id,b FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.38
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "ct7-rows",
+   "sql": "SELECT COUNT(*) FROM ct7",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "ctas-dup-source",
+   "sql": "CREATE TABLE dup_src(id INT, b VARCHAR(10))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.24
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "dup-insert",
+   "sql": "INSERT INTO dup_src VALUES (1,'a'),(1,'b'),(2,'c')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.45
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "ctas-plain-dup",
+   "sql": "CREATE TABLE ct8 (UNIQUE (id)) SELECT id,b FROM dup_src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1062,
+   "message": "Duplicate entry '1' for key 'ct8.id'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1062,
+     "Duplicate entry '1' for key 'ct8.id'"
+    ]
+   ],
+   "duration_ms": 2.21
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "ct8-check",
+   "sql": "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' AND TABLE_NAME='ct8'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.71
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "ctas-ignore-dup",
+   "sql": "CREATE TABLE ct9 (UNIQUE (id)) IGNORE SELECT id,b FROM dup_src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [
+    [
+     "Warning",
+     1062,
+     "Duplicate entry '1' for key 'ct9.id'"
+    ]
+   ],
+   "duration_ms": 1.58
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "ct9-rows",
+   "sql": "SELECT id,b FROM ct9 ORDER BY id,b",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     "a"
+    ],
+    [
+     2,
+     "c"
+    ]
+   ],
+   "columns": [
+    "id",
+    "b"
+   ],
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "ctas-replace-dup",
+   "sql": "CREATE TABLE ct10 (UNIQUE (id)) REPLACE SELECT id,b FROM dup_src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.62
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "ct10-rows",
+   "sql": "SELECT id,b FROM ct10 ORDER BY id,b",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     "b"
+    ],
+    [
+     2,
+     "c"
+    ]
+   ],
+   "columns": [
+    "id",
+    "b"
+   ],
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "ctas-engine-after-select",
+   "sql": "CREATE TABLE ct11 SELECT * FROM src ENGINE=InnoDB",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '=InnoDB' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '=InnoDB' at line 1"
+    ]
+   ],
+   "duration_ms": 0.08,
+   "errno_ok": true
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "ctas-engine-before-select",
+   "sql": "CREATE TABLE ct12 ENGINE=InnoDB SELECT * FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.57
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "ct12-show",
+   "sql": "SHOW CREATE TABLE ct12",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "ct12",
+     "CREATE TABLE `ct12` (\n  `id` int NOT NULL DEFAULT '0' COMMENT 'id col',\n  `b` varchar(20) CHARACTER SET latin1 COLLATE latin1_bin NOT NULL DEFAULT 'x' COMMENT 'b col',\n  `c` int DEFAULT ((1 + 2)),\n  `gv` int DEFAULT NULL,\n  `e` enum('a','b') DEFAULT 'a'\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "ctas-if-not-exists-existing",
+   "sql": "CREATE TABLE IF NOT EXISTS ct1 SELECT * FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [
+    [
+     "Note",
+     1050,
+     "Table 'ct1' already exists"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "ct1-rows-after",
+   "sql": "SELECT COUNT(*) FROM ct1",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     2
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.26,
+   "rows_ok": true
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "ctas-for-update",
+   "sql": "CREATE TABLE ct13 SELECT * FROM src FOR UPDATE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1746,
+   "message": "Can't update table 'src' while 'ct13' is being created.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1746,
+     "Can't update table 'src' while 'ct13' is being created."
+    ]
+   ],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "ctas-values",
+   "sql": "CREATE TABLE tv1 SELECT * FROM (VALUES ROW(1,3,5), ROW(2,4,6)) AS v",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.51
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "tv1-columns",
+   "sql": "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='tv1' ORDER BY ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "column_0"
+    ],
+    [
+     "column_1"
+    ],
+    [
+     "column_2"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "column_0"
+    ],
+    [
+     "column_1"
+    ],
+    [
+     "column_2"
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 0.42,
+   "rows_ok": true
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "ctas-values-alias",
+   "sql": "CREATE TABLE tv2 SELECT * FROM (VALUES ROW(1,3,5), ROW(2,4,6)) AS v(x,y,z)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.6
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "tv2-columns",
+   "sql": "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='tv2' ORDER BY ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "x"
+    ],
+    [
+     "y"
+    ],
+    [
+     "z"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "x"
+    ],
+    [
+     "y"
+    ],
+    [
+     "z"
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 0.33,
+   "rows_ok": true
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "ctas-values-bare",
+   "sql": "CREATE TABLE tv3 VALUES ROW(1,3,5), ROW(2,4,6)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.28
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "tv3-rows",
+   "sql": "SELECT * FROM tv3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     3,
+     5
+    ],
+    [
+     2,
+     4,
+     6
+    ]
+   ],
+   "columns": [
+    "column_0",
+    "column_1",
+    "column_2"
+   ],
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "ctas-values-partial",
+   "sql": "CREATE TABLE tvx SELECT (x,z) FROM (VALUES ROW(1,3,5), ROW(2,4,6)) AS v(x,y,z)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1241,
+   "message": "Operand should contain 1 column(s)",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1241,
+     "Operand should contain 1 column(s)"
+    ]
+   ],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "ctas-table-stmt",
+   "sql": "CREATE TABLE tt1 TABLE src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.69
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "tt1-columns",
+   "sql": "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='tt1' ORDER BY ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 5,
+   "rows": [
+    [
+     "id"
+    ],
+    [
+     "b"
+    ],
+    [
+     "c"
+    ],
+    [
+     "gv"
+    ],
+    [
+     "e"
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 0.45
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "ctas-table-stmt-explicit",
+   "sql": "CREATE TABLE tt2 (x INT) TABLE src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.57
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "tt2-columns",
+   "sql": "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='tt2' ORDER BY ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 6,
+   "rows": [
+    [
+     "x"
+    ],
+    [
+     "id"
+    ],
+    [
+     "b"
+    ],
+    [
+     "c"
+    ],
+    [
+     "gv"
+    ],
+    [
+     "e"
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME"
+   ],
+   "warnings": [],
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "ctas-join",
+   "sql": "CREATE TABLE ct14 SELECT s.id, s.b, p.id AS pid FROM src s JOIN src p ON s.id=p.id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.4
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "ct14-rows",
+   "sql": "SELECT COUNT(*) FROM ct14",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 53,
+   "conn": "c1",
+   "label": "ctas-order-limit",
+   "sql": "CREATE TABLE ct15 SELECT * FROM src ORDER BY id DESC LIMIT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.46
+  },
+  {
+   "seq": 54,
+   "conn": "c1",
+   "label": "ct15-rows",
+   "sql": "SELECT id FROM ct15",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 55,
+   "conn": "c1",
+   "label": "ctas-from-view",
+   "sql": "CREATE VIEW v_src AS SELECT id,b FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 56,
+   "conn": "c1",
+   "label": "ctas-view",
+   "sql": "CREATE TABLE ct16 SELECT * FROM v_src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.32
+  },
+  {
+   "seq": 57,
+   "conn": "c1",
+   "label": "ct16-rows",
+   "sql": "SELECT COUNT(*) FROM ct16",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 58,
+   "conn": "c1",
+   "label": "ctas-temp",
+   "sql": "CREATE TEMPORARY TABLE ct17 SELECT * FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 59,
+   "conn": "c1",
+   "label": "ct17-rows",
+   "sql": "SELECT COUNT(*) FROM ct17",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 60,
+   "conn": "c1",
+   "label": "ctas-not-null-violation",
+   "sql": "CREATE TABLE ct19 (b INT NOT NULL) SELECT b FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1366,
+   "message": "Incorrect integer value: 'hello' for column 'b' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1366,
+     "Incorrect integer value: 'hello' for column 'b' at row 1"
+    ]
+   ],
+   "duration_ms": 1.69
+  },
+  {
+   "seq": 61,
+   "conn": "c1",
+   "label": "ct19-check",
+   "sql": "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' AND TABLE_NAME='ct19'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 62,
+   "conn": "c1",
+   "label": "ctas-start-transaction",
+   "sql": "CREATE TABLE ct20 (a INT) START TRANSACTION SELECT id FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3979,
+   "message": "START TRANSACTION clause cannot be used with CREATE TABLE ... AS SELECT statement.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3979,
+     "START TRANSACTION clause cannot be used with CREATE TABLE ... AS SELECT statement."
+    ]
+   ],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 63,
+   "conn": "c1",
+   "label": "ctas-start-transaction-commit",
+   "sql": "COMMIT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 64,
+   "conn": "c1",
+   "label": "ct20-rows",
+   "sql": "SELECT COUNT(*) FROM ct20",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.ct20' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.ct20' doesn't exist"
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 65,
+   "conn": "c1",
+   "label": "ctas-auto-inc-not-preserved",
+   "sql": "SELECT COLUMN_NAME, EXTRA FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='ct1' AND COLUMN_NAME='id'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "id",
+     ""
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME",
+    "EXTRA"
+   ],
+   "warnings": [],
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 66,
+   "conn": "c1",
+   "label": "ctas-varchar-to-char",
+   "sql": "CREATE TABLE ch_src(b CHAR(10), v VARCHAR(10))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.32
+  },
+  {
+   "seq": 67,
+   "conn": "c1",
+   "label": "ch-insert",
+   "sql": "INSERT INTO ch_src VALUES ('a','b')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 68,
+   "conn": "c1",
+   "label": "ctas-char",
+   "sql": "CREATE TABLE ct21 SELECT * FROM ch_src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.25
+  },
+  {
+   "seq": 69,
+   "conn": "c1",
+   "label": "ct21-columns",
+   "sql": "SELECT COLUMN_NAME, COLUMN_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='ct21' ORDER BY ORDINAL_POSITION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "b",
+     "char(10)"
+    ],
+    [
+     "v",
+     "varchar(10)"
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME",
+    "COLUMN_TYPE"
+   ],
+   "warnings": [],
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 70,
+   "conn": "c1",
+   "label": "affected-rows",
+   "sql": "CREATE TABLE ct22 SELECT * FROM src",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.42
+  },
+  {
+   "seq": 71,
+   "conn": "c1",
+   "label": "final-list",
+   "sql": "SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA='d' ORDER BY TABLE_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 22,
+   "rows": [
+    [
+     "ch_src",
+     "InnoDB"
+    ],
+    [
+     "ct1",
+     "InnoDB"
+    ],
+    [
+     "ct10",
+     "InnoDB"
+    ],
+    [
+     "ct12",
+     "InnoDB"
+    ],
+    [
+     "ct14",
+     "InnoDB"
+    ],
+    [
+     "ct15",
+     "InnoDB"
+    ],
+    [
+     "ct16",
+     "InnoDB"
+    ],
+    [
+     "ct21",
+     "InnoDB"
+    ],
+    [
+     "ct22",
+     "InnoDB"
+    ],
+    [
+     "ct4",
+     "InnoDB"
+    ],
+    [
+     "ct5",
+     "InnoDB"
+    ],
+    [
+     "ct6",
+     "InnoDB"
+    ],
+    [
+     "ct7",
+     "InnoDB"
+    ],
+    [
+     "ct9",
+     "InnoDB"
+    ],
+    [
+     "dup_src",
+     "InnoDB"
+    ],
+    [
+     "src",
+     "InnoDB"
+    ],
+    [
+     "tt1",
+     "InnoDB"
+    ],
+    [
+     "tt2",
+     "InnoDB"
+    ],
+    [
+     "tv1",
+     "InnoDB"
+    ],
+    [
+     "tv2",
+     "InnoDB"
+    ],
+    [
+     "tv3",
+     "InnoDB"
+    ],
+    [
+     "v_src",
+     null
+    ]
+   ],
+   "columns": [
+    "TABLE_NAME",
+    "ENGINE"
+   ],
+   "warnings": [],
+   "duration_ms": 0.44
+  },
+  {
+   "seq": 72,
+   "conn": "c1",
+   "label": "final-count",
+   "sql": "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     22
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.27
+  }
+ ]
+}

@@ -1,0 +1,18 @@
+{
+ "label": "R2 DML rest: 15.2-INSERT-SET#B1 basic SET, #B2 column reference, #B4 partition SET",
+ "session": ["CREATE DATABASE d", "USE d"],
+ "steps": [
+  {"label": "create-t", "sql": "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, v INT NOT NULL DEFAULT 7, s VARCHAR(10) DEFAULT 'x') ENGINE=InnoDB"},
+  {"label": "b1-target-insert-set", "sql": "INSERT INTO t SET v=1", "expect_errno": 0},
+  {"label": "b1-readback-t", "sql": "SELECT id, v, s FROM t ORDER BY id", "expect_rows": [[1, 1, "x"]]},
+  {"label": "b2-create-u2", "sql": "CREATE TABLE u2(a INT, b INT) ENGINE=InnoDB"},
+  {"label": "b2-target-ref-earlier", "sql": "INSERT INTO u2 SET a=15, b=a*2", "expect_errno": 0},
+  {"label": "b2-ref-later", "sql": "INSERT INTO u2 SET a=b*2, b=15", "expect_errno": 0},
+  {"label": "b2-readback-u2", "sql": "SELECT a, b FROM u2 ORDER BY a, b", "expect_rows": [[null, 15], [15, 30]]},
+  {"label": "b4-create-pt", "sql": "CREATE TABLE pt(id INT, v INT) ENGINE=InnoDB PARTITION BY RANGE(id) (PARTITION p0 VALUES LESS THAN (3), PARTITION p1 VALUES LESS THAN (6))"},
+  {"label": "b4-target-partition-set", "sql": "INSERT INTO pt PARTITION (p0) SET id=1, v=1", "expect_errno": 0},
+  {"label": "b4-readback-pt", "sql": "SELECT id, v FROM pt ORDER BY id", "expect_rows": [[1, 1]]},
+  {"label": "b4-partition-mismatch", "sql": "INSERT INTO pt PARTITION (p0) SET id=5, v=5", "expect_errno": 1748},
+  {"label": "b4-readback-after-mismatch", "sql": "SELECT id, v FROM pt ORDER BY id", "expect_rows": [[1, 1]]}
+ ]
+}

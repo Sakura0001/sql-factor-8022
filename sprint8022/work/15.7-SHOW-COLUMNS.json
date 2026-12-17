@@ -1,0 +1,806 @@
+{
+ "id": "15.7-SHOW-COLUMNS",
+ "name": "SHOW COLUMNS",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.7.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-columns.html",
+   "topic": "SHOW [EXTENDED] [FULL] {COLUMNS | FIELDS} {FROM | IN} tbl_name [{FROM | IN} db_name] [LIKE 'pattern' | WHERE expr]；可用于表和视图；只显示调用者有某种权限的列；FROM tbl FROM db 与 db.tbl 等价；EXTENDED 追加 MySQL 内部隐藏列；FULL 追加 Collation、Privileges、Comment；输出列 Field、Type、Null、Key、Default、Extra 及各列取值含义（Key 的 PRI>UNI>MUL 优先级、Extra 的 auto_increment / on update CURRENT_TIMESTAMP / VIRTUAL GENERATED / STORED GENERATED / DEFAULT_GENERATED）；隐藏列信息只能通过 SHOW EXTENDED COLUMNS 取得；DESCRIBE 提供类似信息；8.0.30 起默认包含生成的不可见主键"
+  },
+  {
+   "section": "28.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/extended-show.html",
+   "topic": "SHOW COLUMNS 属于接受 WHERE 的 SHOW 语句，WHERE 针对输出列名求值"
+  },
+  {
+   "section": "15.1.20.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/invisible-columns.html",
+   "topic": "不可见列自 8.0.23 起支持；可见性信息出现在 information_schema.COLUMNS 与 SHOW COLUMNS 输出的 EXTRA 列（不可见列显示 INVISIBLE）"
+  },
+  {
+   "section": "15.1.20.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/generated-invisible-primary-keys.html",
+   "topic": "生成的不可见主键与 show_gipk_in_create_table_and_information_schema（8.0.30 起）"
+  },
+  {
+   "section": "15.8.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/describe.html",
+   "topic": "DESCRIBE 语句与 SHOW COLUMNS 的关系（含 DESCRIBE tbl col 形式）"
+  }
+ ],
+ "syntax": "SHOW [EXTENDED] [FULL] {COLUMNS | FIELDS} {FROM | IN} tbl_name [{FROM | IN} db_name] [LIKE 'pattern' | WHERE expr]。EXTENDED 必须写在 FULL 之前（SHOW FULL EXTENDED COLUMNS 实测 1064）；LIKE 与 WHERE 二选一；不能加 ORDER BY / LIMIT；表名与库名在 lower_case_table_names=2 的实例上不区分大小写。",
+ "optional_items": [
+  {
+   "item": "COLUMNS | FIELDS",
+   "meaning": "两种写法等价",
+   "range": "实测输出列与行完全一致",
+   "version": "8.0.22",
+   "source": "15.7.7.5"
+  },
+  {
+   "item": "EXTENDED",
+   "meaning": "追加 MySQL 内部隐藏列",
+   "range": "有主键的 InnoDB 表追加 DB_TRX_ID、DB_ROLL_PTR；无主键表再加 DB_ROW_ID；隐藏列 Type 为空串、Null=NO、Default=NULL、Extra 为空",
+   "version": "8.0.22",
+   "source": "15.7.7.5"
+  },
+  {
+   "item": "FULL",
+   "meaning": "追加 Collation、Privileges、Comment 三列",
+   "range": "输出 9 列：Field、Type、Collation、Null、Key、Default、Extra、Privileges、Comment；非字符串列的 Collation 为 NULL",
+   "version": "8.0.22",
+   "source": "15.7.7.5"
+  },
+  {
+   "item": "{FROM | IN} tbl_name / {FROM | IN} db_name",
+   "meaning": "表名与库名限定",
+   "range": "FROM t FROM d、FROM d.t、IN t IN d 等价；目标库无此表 1146；库不存在 1049；d.t.t 报 1064",
+   "version": "8.0.22",
+   "source": "15.7.7.5"
+  },
+  {
+   "item": "LIKE 'pattern'",
+   "meaning": "按列名匹配",
+   "range": "支持 % 与 _；列名匹配大小写不敏感（'A%' 命中 a）；LIKE '_' 命中所有单字符列名",
+   "version": "8.0.22",
+   "source": "15.7.7.5"
+  },
+  {
+   "item": "WHERE expr",
+   "meaning": "按输出列过滤",
+   "range": "可用 Field、Type、Null、Key、Default、Extra（含反引号）；未知列名 1054；WHERE 1=0 返回 0 行",
+   "version": "8.0.22",
+   "source": "28.8"
+  },
+  {
+   "item": "FULL 下的 WHERE 列",
+   "meaning": "WHERE 可引用 FULL 输出的全部列（含 Collation/Privileges/Comment）",
+   "range": "8.0.22 实测 WHERE Collation='utf8mb4_bin'、Comment='cb'、Privileges LIKE '%insert%'、Collation IS NULL 均可用；未知列 1054",
+   "version": "8.0.22",
+   "source": "28.8"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW COLUMNS FROM t",
+   "subject": "InnoDB 表 d.t（8 列：自增主键、字面量默认值、字符串列、ON UPDATE 时间戳、虚拟/存储生成列、表达式默认值、唯一键列、普通索引列）",
+   "preconditions": [
+    "CREATE TABLE d.t(...) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 已执行",
+    "记录 @@lower_case_table_names（本实例为 2）与 sql_mode"
+   ],
+   "setup": [
+    "CREATE TABLE d.t(id INT NOT NULL AUTO_INCREMENT PRIMARY KEY COMMENT 'pk', a INT NOT NULL DEFAULT 5, b VARCHAR(20) COLLATE utf8mb4_bin COMMENT 'cb', c TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, e INT GENERATED ALWAYS AS (a+1) VIRTUAL, f INT GENERATED ALWAYS AS (a+2) STORED, g INT DEFAULT (a+10), h INT, UNIQUE KEY uk_g (g), KEY idx_h (h), KEY idx_ab (a,b)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+   ],
+   "action": "SHOW COLUMNS FROM t",
+   "variations": [
+    {
+     "axis": "别名",
+     "replace": "SHOW FIELDS FROM t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限定",
+     "replace": "SHOW COLUMNS FROM t FROM d",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限定",
+     "replace": "SHOW COLUMNS FROM d.t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限定",
+     "replace": "SHOW COLUMNS IN t IN d",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限定",
+     "replace": "SHOW COLUMNS FROM d2.t（另一个库的同名表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限定",
+     "replace": "SHOW COLUMNS FROM nopk FROM d2（该库无此表）",
+     "kind": "边界"
+    },
+    {
+     "axis": "限定",
+     "replace": "SHOW COLUMNS FROM t FROM nosuchdb（库不存在）",
+     "kind": "边界"
+    },
+    {
+     "axis": "限定",
+     "replace": "SHOW COLUMNS FROM d.t.t",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "名称大小写",
+     "replace": "SHOW COLUMNS FROM T / SHOW COLUMNS FROM D.T",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "8.0.22 输出 6 列：Field、Type、Null、Key、Default、Extra（没有 IS_VISIBLE 列）",
+    "Type 显示 int / varchar(20) / timestamp，不带显示宽度（手册示例里的 int(11) 是旧版本）",
+    "Key 优先级：id=PRI（主键）、g=UNI（唯一键首列）、a=MUL（非唯一索引首列）、h=MUL、b 为空（只是 idx_ab 的第二列）",
+    "Default：字面量默认值显示 '5'；表达式默认值显示 '(`a` + 10)' 且 Extra=DEFAULT_GENERATED；无默认值显示 NULL",
+    "Extra：auto_increment / DEFAULT_GENERATED on update CURRENT_TIMESTAMP / VIRTUAL GENERATED / STORED GENERATED",
+    "FROM t FROM d 与 FROM d.t 与 IN t IN d 结果一致；目标库缺表 1146；库不存在 1049；d.t.t 报 1064",
+    "本实例 lower_case_table_names=2：表名与库名大小写不敏感，输出仍按定义时的列名大小写"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-columns.json",
+     "seq": [
+      9,
+      10,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "最小形式与 SHOW FIELDS、FROM t FROM d、FROM d.t、IN t IN d 输出完全一致的 6 列 8 行；Key/Default/Extra 取值如上；另一个库的同名表返回另一套列；d.t.t 报 1064"
+    },
+    {
+     "run": "work/evidence/R4/show-columns-supp.json",
+     "seq": [
+      14,
+      15,
+      19,
+      20,
+      34
+     ],
+     "proves": "目标库缺表报 1146、库不存在报 1049；表名/库名大写仍能命中（lower_case_table_names=2）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-COLUMNS#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW FULL COLUMNS FROM t / SHOW EXTENDED COLUMNS FROM t / SHOW EXTENDED FULL COLUMNS FROM t",
+   "subject": "同一张表的扩展输出",
+   "preconditions": [
+    "表 d.t 有主键；表 d.nopk 无主键（用于观察 DB_ROW_ID）"
+   ],
+   "setup": [
+    "CREATE TABLE d.nopk(x INT, y VARCHAR(10)) ENGINE=InnoDB"
+   ],
+   "action": "SHOW FULL COLUMNS FROM t",
+   "variations": [
+    {
+     "axis": "显示",
+     "replace": "SHOW EXTENDED COLUMNS FROM t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "显示",
+     "replace": "SHOW EXTENDED FULL COLUMNS FROM t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "显示",
+     "replace": "SHOW FULL EXTENDED COLUMNS FROM t",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "对象",
+     "replace": "SHOW EXTENDED COLUMNS FROM nopk（无主键表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "SHOW EXTENDED FULL COLUMNS FROM nopk",
+     "kind": "单因素"
+    },
+    {
+     "axis": "WHERE 列",
+     "replace": "SHOW FULL COLUMNS FROM t WHERE Collation = 'utf8mb4_bin'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "WHERE 列",
+     "replace": "SHOW FULL COLUMNS FROM t WHERE Comment = 'cb'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "WHERE 列",
+     "replace": "SHOW FULL COLUMNS FROM t WHERE Privileges LIKE '%insert%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "WHERE 列",
+     "replace": "SHOW FULL COLUMNS FROM t WHERE Collation IS NULL",
+     "kind": "边界"
+    },
+    {
+     "axis": "字符集版本命名",
+     "replace": "CREATE TABLE u8 (c VARCHAR(5) CHARACTER SET utf8) 后 SHOW FULL COLUMNS FROM u8",
+     "kind": "版本排除"
+    }
+   ],
+   "observe": [
+    "FULL 输出 9 列：Field、Type、Collation、Null、Key、Default、Extra、Privileges、Comment；b 的 Collation=utf8mb4_bin、Comment='cb'，非字符串列 Collation 为 NULL",
+    "root 的 Privileges 列全部是 select,insert,update,references",
+    "EXTENDED 在 8 列之后追加隐藏列 DB_TRX_ID、DB_ROLL_PTR（10 行）；无主键表追加 DB_ROW_ID、DB_TRX_ID、DB_ROLL_PTR（5 行）",
+    "隐藏列的 Type 为空串、Null=NO、Key 空、Default=NULL、Extra 空；FULL 下 Collation 为 NULL、Privileges 仍是 select,insert,update,references",
+    "EXTENDED 必须写在 FULL 之前，SHOW FULL EXTENDED COLUMNS 报 1064",
+    "information_schema.COLUMNS 里没有隐藏列（nopk 只有 x、y 两行）",
+    "FULL 输出的 Collation/Comment/Privileges 都能出现在 WHERE 中：按 Collation 精确匹配、按 Comment 匹配、按 Privileges LIKE 过滤、Collation IS NULL 均返回预期行",
+    "WHERE 引用的未在 FULL 输出中存在的列（如 Field 存在于所有形式）正常；未知列名报 1054",
+    "8.0.22 的 utf8 列在 SHOW FULL COLUMNS 中 Collation 显示 utf8_general_ci（建列时警告 3719：utf8 目前是 UTF8MB3 的别名）；8.0.29/8.0.30 起相应名称显示为 utf8mb3/utf8mb3_*"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-columns.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14,
+      37,
+      38,
+      39,
+      43
+     ],
+     "proves": "FULL 的 9 列与取值；EXTENDED 追加 DB_TRX_ID/DB_ROLL_PTR、无主键表再追加 DB_ROW_ID；FULL EXTENDED 顺序报 1064；information_schema.COLUMNS 不含隐藏列"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch2.json",
+     "seq": [
+      4,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "FULL 下 WHERE 可引用 Collation、Comment、Privileges；Collation IS NULL 与 AND 组合可用；未知列 1054"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch3.json",
+     "seq": [
+      7,
+      8
+     ],
+     "proves": "8.0.22 中 CHARACTER SET utf8 的列 Collation 为 utf8_general_ci；建列产生 Warning 3719（utf8 是 UTF8MB3 别名）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-COLUMNS#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW COLUMNS FROM t LIKE 'a%' / SHOW COLUMNS FROM t WHERE `Key` = 'PRI'",
+   "subject": "对输出行的过滤",
+   "preconditions": [
+    "表 d.t 已创建"
+   ],
+   "setup": [],
+   "action": "SHOW COLUMNS FROM t LIKE 'a%'",
+   "variations": [
+    {
+     "axis": "模式",
+     "replace": "SHOW COLUMNS FROM t LIKE '_'（单字符列名）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW COLUMNS FROM t LIKE 'A%'（大写）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "SHOW COLUMNS FROM t WHERE Field = 'a'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "SHOW COLUMNS FROM t WHERE Type LIKE '%int%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "SHOW COLUMNS FROM t WHERE Extra = 'auto_increment'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "SHOW COLUMNS FROM t WHERE `Default` IS NULL / `Null` = 'YES' / `Key` = ''",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "SHOW COLUMNS FROM t WHERE Field = 'a' OR Field = 'b'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "SHOW COLUMNS FROM t WHERE 1 = 0",
+     "kind": "边界"
+    },
+    {
+     "axis": "条件",
+     "replace": "SHOW COLUMNS FROM t WHERE nosuchcol = 1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "组合",
+     "replace": "SHOW COLUMNS FROM t LIKE 'a%' WHERE `Key` = ''",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "限定",
+     "replace": "SHOW COLUMNS FROM t FROM d LIKE 'a%'（库限定在前）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "WHERE 列",
+     "replace": "SHOW FULL COLUMNS FROM t WHERE Collation = 'utf8mb4_bin'（FULL 专属列出现在 WHERE）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "LIKE 只匹配 Field 列：'a%' 返回 1 行；'_' 返回 7 个单字符列名；大小写不敏感",
+    "WHERE 可用 Field/Type/Null/Key/Default/Extra；保留字 Key、Default、Null 用反引号引用",
+    "未知列名报 1054；LIKE 与 WHERE 同时写报 1064",
+    "WHERE 1 = 0 返回 0 行且不报错",
+    "库限定子句写在 LIKE/WHERE 之前"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-columns.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "LIKE '_' 命中 7 个单字符列名、'A%' 命中 a；WHERE 各条件行数正确；未知列 1054；LIKE+WHERE 1064"
+    },
+    {
+     "run": "work/evidence/R4/show-columns-supp.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "FROM t FROM d LIKE 'a%' 可用；WHERE Field LIKE '%a%'、`Default` IS NULL、`Null`='YES'、`Key`=''、OR 条件、Extra='' 的行数"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-COLUMNS#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW COLUMNS FROM <非普通表对象>",
+   "subject": "视图、临时表、information_schema 表、不存在的表",
+   "preconditions": [
+    "视图 d.v、临时表 d.tt、information_schema.TABLES 均存在"
+   ],
+   "setup": [
+    "CREATE VIEW d.v AS SELECT id, a FROM d.t",
+    "CREATE TEMPORARY TABLE d.tt(id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, q INT DEFAULT 1 COMMENT 'tc', r VARCHAR(5) COLLATE utf8mb4_bin)",
+    "CREATE TEMPORARY TABLE d.tt2 LIKE d.t"
+   ],
+   "action": "SHOW COLUMNS FROM v",
+   "variations": [
+    {
+     "axis": "对象",
+     "replace": "SHOW FULL COLUMNS FROM v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "SHOW COLUMNS FROM tt（临时表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "SHOW FULL COLUMNS FROM tt",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "SHOW EXTENDED COLUMNS FROM tt",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "SHOW COLUMNS FROM tt2（CREATE TEMPORARY TABLE ... LIKE 建的临时表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "SHOW COLUMNS FROM information_schema.TABLES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "SHOW COLUMNS FROM nosuchtbl",
+     "kind": "边界"
+    },
+    {
+     "axis": "引擎",
+     "replace": "SHOW EXTENDED COLUMNS FROM tmy（MyISAM 表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎",
+     "replace": "SHOW EXTENDED FULL COLUMNS FROM tmy（MyISAM 表）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "视图列的 Key 为空（即使底层列是主键），Null/Default 取自底层列；FULL 下 Comment 仍取底层列注释；本例 id 的 Default 显示 '0' 而底层自增列无显式默认值",
+    "临时表可用 SHOW COLUMNS 读取，但非自增列的 Extra 显示字符串 'NULL'（普通表为空白），这是 8.0.22 观察到的差异",
+    "临时表不在 information_schema.COLUMNS 中（COUNT=0），且 SHOW EXTENDED COLUMNS 不追加隐藏列",
+    "information_schema.TABLES 返回 21 行，Type 形如 enum('BASE TABLE','VIEW','SYSTEM VIEW')",
+    "不存在的表报 1146",
+    "MyISAM 表 SHOW EXTENDED COLUMNS 只返回 2 个用户列 a、b，不追加隐藏列（隐藏列机制属 InnoDB）",
+    "MyISAM 表 SHOW EXTENDED FULL COLUMNS 输出 9 列，b 的 Collation 为 utf8mb4_0900_ai_ci"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-columns.json",
+     "seq": [
+      34,
+      35,
+      36,
+      40,
+      41
+     ],
+     "proves": "视图输出（Key 空、Default 取底层）与 FULL 视图；不存在的表 1146；临时表最小形式；information_schema.TABLES 返回 21 行"
+    },
+    {
+     "run": "work/evidence/R4/show-columns-priv.json",
+     "seq": [
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29
+     ],
+     "proves": "临时表 Extra 显示字符串 'NULL'（含 CREATE TEMPORARY TABLE ... LIKE 建的表）、FULL 下同样如此、EXTENDED 不追加隐藏列、information_schema.COLUMNS 中计数为 0；SHOW CREATE TABLE 正常输出临时表定义"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch2.json",
+     "seq": [
+      5,
+      6,
+      13,
+      14
+     ],
+     "proves": "MyISAM 表的 SHOW EXTENDED COLUMNS 不追加隐藏列（2 行）；EXTENDED FULL 输出 9 列"
+    }
+   ],
+   "unknown": [
+    "临时表 Extra='NULL' 的成因未查源码；仅作为 8.0.22 观察记录，不建议作为稳定契约断言"
+   ],
+   "branch_id": "15.7-SHOW-COLUMNS#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "CALL d.p1()（DEFINER='u1'@'localhost' 的 SQL SECURITY DEFINER 过程内执行 SHOW COLUMNS FROM d.t 与 SHOW FULL COLUMNS FROM d.t）",
+   "subject": "列级权限、表级权限、无权限三种账号下的可见列",
+   "preconditions": [
+    "u1 只有 GRANT SELECT (a) ON d.t；u2 有 GRANT SELECT ON d.t；u3 无任何表权限",
+    "三者都需要 EXECUTE ON d.* 才能被调用（否则 CALL 报 1370）"
+   ],
+   "setup": [
+    "CREATE USER 'u1'@'localhost'; GRANT SELECT (a) ON d.t TO 'u1'@'localhost'; GRANT EXECUTE ON d.* TO 'u1'@'localhost'",
+    "CREATE USER 'u2'@'localhost'; GRANT SELECT ON d.t TO 'u2'@'localhost'; GRANT EXECUTE ON d.* TO 'u2'@'localhost'",
+    "CREATE USER 'u3'@'localhost'; GRANT EXECUTE ON d.* TO 'u3'@'localhost'",
+    "CREATE DEFINER='u1'@'localhost' PROCEDURE d.p1() SQL SECURITY DEFINER BEGIN SHOW COLUMNS FROM d.t; SHOW FULL COLUMNS FROM d.t; SHOW DATABASES; END"
+   ],
+   "action": "CALL d.p1()",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "CALL d.p2()（定义者 u2，表级 SELECT）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "CALL d.p3()（定义者 u3，无表权限）",
+     "kind": "边界"
+    },
+    {
+     "axis": "权限",
+     "replace": "不给定义者授 EXECUTE 就 CALL（得到 1370，与 SHOW COLUMNS 无关）",
+     "kind": "边界"
+    },
+    {
+     "axis": "对照",
+     "replace": "root 直接执行 SHOW COLUMNS FROM d.t 与 SHOW FULL COLUMNS FROM d.t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "CALL d.p_ins()（DEFINER 只有 GRANT INSERT (a) ON d.t）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "CALL d.p_upd()（DEFINER 只有 GRANT UPDATE (b) ON d.t）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "u1（列级 SELECT(a)）只看到 1 列 a，FULL 下 Privileges 为 'select'",
+    "u2（表级 SELECT）看到全部 4 列，Privileges 为 'select'；root 的 Privileges 是 'select,insert,update,references'",
+    "u3（无权限）执行 SHOW COLUMNS FROM d.t 报 1142 SELECT command denied to user 'u3'@'localhost' for table 't'，且过程内后续语句不再执行",
+    "同一过程里 SHOW DATABASES 在 u1/u2 下只返回 d 与 information_schema（root 返回 6 个库）",
+    "定义者没有 EXECUTE 权限时 CALL 报 1370 execute command denied to user ... for routine",
+    "只有列级 INSERT(a) 的账号执行 SHOW FULL COLUMNS 只看到列 a，Privileges='insert'",
+    "只有列级 UPDATE(b) 的账号只看到列 b，Privileges='update'；与 root 的 'select,insert,update,references' 不同",
+    "再次确认 SHOW COLUMNS 只显示调用者有某种权限的列，且 Privileges 是实际持有的列级权限"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/show-columns-priv.json",
+     "seq": [
+      19,
+      20,
+      21,
+      22
+     ],
+     "proves": "u1 只看到列 a（FULL 的 Privileges=select）；u2 看到全部 4 列且 Privileges=select；u3 报 1142；root 看到 4 列且 Privileges 含 insert/update/references"
+    },
+    {
+     "run": "work/evidence/R4/show-columns-supp.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33
+     ],
+     "proves": "定义者缺少 EXECUTE 时 CALL 报 1370；root 自身输出 4 列；u1 的授权是 GRANT SELECT (`a`) ON `d`.`t`"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch2.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "列级 INSERT(a) 只显示 a 且 Privileges='insert'；列级 UPDATE(b) 只显示 b 且 Privileges='update'"
+    }
+   ],
+   "unknown": [
+    "未测：只有 SHOW VIEW 权限时的视图列输出"
+   ],
+   "branch_id": "15.7-SHOW-COLUMNS#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "显示修饰",
+   "normal": [
+    "无",
+    "FULL",
+    "EXTENDED",
+    "EXTENDED FULL"
+   ],
+   "boundary": [
+    "FULL EXTENDED（顺序错，1064）"
+   ],
+   "abnormal": [
+    "重复写两次 FULL"
+   ],
+   "note": "EXTENDED 追加隐藏列，FULL 追加三列"
+  },
+  {
+   "axis": "对象",
+   "normal": [
+    "普通 InnoDB 表",
+    "视图",
+    "information_schema 表"
+   ],
+   "boundary": [
+    "临时表",
+    "无主键表",
+    "另一个库的同名表"
+   ],
+   "abnormal": [
+    "不存在的表（1146）",
+    "库不存在（1049）"
+   ],
+   "note": "视图与临时表的 Key/Extra 与普通表不同"
+  },
+  {
+   "axis": "限定",
+   "normal": [
+    "FROM t",
+    "FROM t FROM d",
+    "FROM d.t",
+    "IN t IN d"
+   ],
+   "boundary": [
+    "目标库无此表（1146）",
+    "库不存在（1049）",
+    "大小写不同"
+   ],
+   "abnormal": [
+    "d.t.t（1064）",
+    "不写表名（1064）"
+   ],
+   "note": "两种限定写法等价"
+  },
+  {
+   "axis": "过滤",
+   "normal": [
+    "LIKE 'a%'",
+    "WHERE Field='a'"
+   ],
+   "boundary": [
+    "LIKE '_'",
+    "WHERE 1=0",
+    "LIKE 与 WHERE 同时写（1064）"
+   ],
+   "abnormal": [
+    "未知列名（1054）",
+    "ORDER BY / LIMIT（1064）"
+   ],
+   "note": "LIKE 只匹配 Field，WHERE 可用全部输出列"
+  },
+  {
+   "axis": "列定义",
+   "normal": [
+    "自增主键",
+    "字面量默认值",
+    "生成列",
+    "唯一键"
+   ],
+   "boundary": [
+    "表达式默认值",
+    "ON UPDATE CURRENT_TIMESTAMP",
+    "隐藏列"
+   ],
+   "abnormal": [
+    "INVISIBLE 列（8.0.22 语法错误 1064）"
+   ],
+   "note": "决定 Key/Default/Extra 的取值"
+  },
+  {
+   "axis": "权限",
+   "normal": [
+    "root（全权限）",
+    "表级 SELECT"
+   ],
+   "boundary": [
+    "列级 SELECT",
+    "列级 INSERT",
+    "列级 UPDATE"
+   ],
+   "abnormal": [
+    "无权限（1142）"
+   ],
+   "note": "Privileges 列按实际持有的列级权限显示"
+  }
+ ],
+ "combinable": [
+  "与 SHOW CREATE TABLE、SHOW INDEX/SHOW KEYS、DESCRIBE 组合对照同一张表的结构",
+  "与 information_schema.COLUMNS 对照（隐藏列只在 SHOW EXTENDED COLUMNS 中出现）",
+  "与 SHOW FULL COLUMNS 组合验证 Collation/Privileges/Comment 三列的来源",
+  "与 DEFINER 存储过程组合，在 probe.py 只能以 root 连接的前提下验证权限过滤"
+ ],
+ "exclusive": [
+  "LIKE 与 WHERE 不能同时写；没有 ORDER BY / LIMIT",
+  "EXTENDED 必须写在 FULL 之前",
+  "隐藏列（DB_ROW_ID/DB_TRX_ID/DB_ROLL_PTR）只能通过 SHOW EXTENDED COLUMNS 看到，information_schema.COLUMNS 里没有",
+  "8.0.22 的 SHOW COLUMNS 输出没有 IS_VISIBLE 列，不可见列语法也不存在"
+ ],
+ "version_limits": [
+  "8.0.22 实测输出 6 列（FULL 为 9 列），没有 IS_VISIBLE 列",
+  "8.0.22 的 Type 不带显示宽度（int 而不是手册示例的 int(11)）",
+  "8.0.22 实测 CREATE TABLE ... INVISIBLE 报 1064，@@sql_generate_invisible_primary_key 报 1193",
+  "8.0.22 实测临时表非自增列的 Extra 显示字符串 'NULL'，普通表为空",
+  "8.0.22 的 utf8 相关列在 SHOW FULL COLUMNS 中显示 utf8_general_ci 一类排序规则名；8.0.29/8.0.30 起相关名称改为 utf8mb3/utf8mb3_*（release notes）",
+  "8.0.22 实测 CHARACTER SET utf8 的列在 SHOW FULL COLUMNS 中 Collation=utf8_general_ci，建列时产生 Warning 3719（utf8 是 UTF8MB3 的别名）；8.0.29/8.0.30 起名称改为 utf8mb3/utf8mb3_*"
+ ],
+ "exclusions": [
+  {
+   "feature": "不可见列及其在 SHOW COLUMNS 输出 EXTRA 列中的 INVISIBLE 标记",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/invisible-columns.html",
+   "note": "手册写明 MySQL supports invisible columns as of 8.0.23；8.0.22 实测 CREATE TABLE t(i INT INVISIBLE) 报 1064（work/evidence/R4/show-columns.json seq 46）"
+  },
+  {
+   "feature": "SHOW COLUMNS 默认包含生成的不可见主键（show_gipk_in_create_table_and_information_schema）",
+   "introduced": "8.0.30",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/show-columns.html",
+   "note": "手册标注 MySQL 8.0.30 and later；8.0.22 实测 @@sql_generate_invisible_primary_key 报 1193（work/evidence/R4/show-columns.json seq 47）"
+  },
+  {
+   "feature": "SHOW FULL COLUMNS 输出中的 utf8mb3_* 排序规则名",
+   "introduced": "8.0.30",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-30.html",
+   "note": "8.0.30 将 utf8_* 排序规则改名为 utf8mb3_*；8.0.22 使用 utf8_* 名称"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R4/show-columns.json",
+   "work/evidence/R4/show-columns-supp.json",
+   "work/evidence/R4/show-columns-priv.json",
+   "work/evidence/G2/g2-batch2.json",
+   "work/evidence/G2/g2-batch3.json"
+  ],
+  "notes": "已实测：6/9 列输出、Key/Default/Extra 取值、EXTENDED 隐藏列（有无主键两种）、LIKE/WHERE 过滤与错误码、限定写法与 1146/1049/1064、视图与临时表差异、information_schema 对照、三种权限下的可见列与 1142、8.0.23/8.0.30 排除项的负例。未实测：FULL 形式下 WHERE 引用 Collation/Privileges/Comment；非 InnoDB 引擎的隐藏列；权限组合的更多形态。 G2 新增：FULL 形式 WHERE 可引用 Collation/Comment/Privileges；MyISAM EXTENDED 无隐藏列；列级 INSERT/UPDATE 权限下可见列与 Privileges 取值；utf8mb3 版本排除。 G3 追加：utf8 列在 SHOW FULL COLUMNS 中 Collation=utf8_general_ci（8.0.22 命名，Warning 3719）。"
+ },
+ "omissions": [
+  "已实测（G2）：FULL 下 WHERE 可用 Collation/Comment/Privileges 等输出列",
+  "已实测（G2）：MyISAM 的 SHOW EXTENDED COLUMNS 不追加隐藏列，仅 InnoDB 有",
+  "已实测（G2）：列级 INSERT 只显示该列且 Privileges='insert'，列级 UPDATE 同理",
+  "未展开：临时表 Extra='NULL' 的成因"
+ ],
+ "next": [
+  "补测 FULL + WHERE 引用 Collation/Privileges/Comment",
+  "补测 MyISAM 表的 SHOW EXTENDED COLUMNS 输出",
+  "用列级 INSERT/UPDATE 权限账号补测 Privileges 列组合"
+ ],
+ "notes_for_integrator": "手册页面 show-columns.html、invisible-columns.html（15.1.20.10）、generated-invisible-primary-keys.html（15.1.20.11）、describe.html（15.8.1）均已使用；其中 15.1.20.10/15.1.20.11 与 28.8 是否已在 source/subpages.tsv 需主模型核对。 G2 补充：FULL+WHERE 引用三列已实测；MyISAM EXTENDED 无隐藏列；列级 INSERT/UPDATE 权限分支已测；新增 utf8mb3 版本排除（8.0.29/8.0.30）。",
+ "card": {
+  "form": "SHOW [EXTENDED] [FULL] {COLUMNS | FIELDS} {FROM | IN} tbl [{FROM | IN} db] [LIKE 'pattern' | WHERE expr]",
+  "aliases": "SHOW FIELDS",
+  "axes": "显示=无|FULL|EXTENDED|EXTENDED FULL；对象=普通表|视图|临时表|information_schema 表|无主键表；限定=FROM t|FROM t FROM d|FROM d.t|IN t IN d|库名错；过滤=LIKE|WHERE|LIKE+WHERE；权限=全权限|表级 SELECT|列级 SELECT|无",
+  "variants": "同一张表依次加 FULL、EXTENDED、EXTENDED FULL 比较列数与隐藏列；把 FROM t 改成 FROM t FROM d 与 FROM d.t 对照；把 LIKE 换成 WHERE 并引用 Key/Default/Extra；用列级权限账号执行观察可见列",
+  "check": "核对输出列名与顺序（8.0.22 为 6 列/FULL 9 列）、Key/Default/Extra 取值、隐藏列 DB_ROW_ID/DB_TRX_ID/DB_ROLL_PTR、错误码 1146/1049/1054/1064/1142、视图与临时表差异",
+  "limits": "8.0.22 没有 IS_VISIBLE 与不可见列；EXTENDED 必须写在 FULL 前；权限分支用 DEFINER 过程间接验证；临时表 Extra='NULL' 仅为观察"
+ }
+}

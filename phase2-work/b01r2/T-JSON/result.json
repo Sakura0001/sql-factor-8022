@@ -1,0 +1,561 @@
+{
+  "task_id": "T-JSON",
+  "wave": "B",
+  "status": "done",
+  "target": "8.0.22",
+  "dependencies": [
+    "S02"
+  ],
+  "sources": [
+    "phase2-work/b01r2/logs/preserved.json",
+    "phase2-work/b01r2/logs/command-results.json",
+    "phase2-work/b01r2/logs/inspect-b01r2.json",
+    "phase2-work/b01r2/logs/clean-artifacts/output__p2__b01-checks.json",
+    "phase2-work/b01r2/logs/clean-artifacts/output__p2__b01-negative.json",
+    "phase2-work/b01r2/logs/clean-artifacts/output__p2__reverse-validation.json",
+    "phase2-work/b01r2/logs/clean-artifacts/output__p2__audit.json",
+    "phase2-work/b01r2/logs/clean-artifacts/output__p2__binding-checks.json",
+    "phase2-work/candidate-b01r2/sprint8022/phase2/records.jsonl",
+    "phase2-work/candidate-b01r2/sprint8022/phase2/fact-bindings.json",
+    "phase2-work/candidate-b01r2/sprint8022/phase2/claims/selected-deep-claims.json",
+    "phase2-work/candidate-b01r2/sprint8022/phase2/deep/raw-cases.jsonl",
+    "phase2-work/candidate-b01r2/sprint8022/work/13-JSON.json",
+    "claims/8022/T-type-json.json",
+    "claims/8022/T-type-json.json",
+    "claims/8022/T-type-json.json",
+    "claims/8022/T-type-json.json",
+    "claims/8022/T-type-json.json",
+    "claims/8022/T-type-json.json"
+  ],
+  "changes": [
+    "B01R2 小修：invalid-json 分开 INSERT 3140 与 CAST 3141；generated 按 b JSON → g JSON VIRTUAL/STORED、g BLOB VIRTUAL 改写。"
+  ],
+  "evidence": {
+    "record_id": "P2-T-JSON",
+    "citation": "behavior",
+    "citable": true,
+    "facts": [
+      {
+        "fact_id": "P2-T-JSON.declaration",
+        "citation": "behavior",
+        "statement": "JSON 在 8.0.22 上：JSON 与 JSON NOT NULL 的建表声明被接受，information_schema.COLUMNS 中 DATA_TYPE 与 COLUMN_TYPE 均为 json，NOT NULL 形式 IS_NULLABLE 为 NO；带长度参数的 JSON(10) 被拒绝并报 1064（syntax）。",
+        "conditions": {
+          "type": "JSON"
+        },
+        "evidence": [
+          {
+            "source": "deep_claim",
+            "path": "phase2/claims/selected-deep-claims.json",
+            "claim_id": "clm.T-type-json.declaration-forms",
+            "step_ids": [
+              "cas.T-type-json.declaration.0001.s01",
+              "cas.T-type-json.declaration.0001.s02",
+              "cas.T-type-json.declaration.0003.s01",
+              "cas.T-type-json.declaration.0003.s02",
+              "cas.T-type-json.declaration.0002.s01"
+            ],
+            "role": "declaration-forms"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-T-JSON.type-detection",
+        "citation": "behavior",
+        "statement": "JSON 列按内容识别类型，JSON_TYPE(b) 回读为：对象→OBJECT、数组→ARRAY、整数→INTEGER、小数→DOUBLE、字符串→STRING、布尔→BOOLEAN、JSON 字面量 null→NULL。（SQL NULL 的回读没有独立判据，见 sql-null-observed。）",
+        "conditions": {
+          "type": "JSON",
+          "declaration": "JSON（可空）",
+          "sql_mode": "strict",
+          "inputs": "'{\"a\":1}' / '[1,2]' / '1' / '1.5' / '\"s\"' / 'true' / 'null'",
+          "readback": "JSON_TYPE(b)"
+        },
+        "evidence": [
+          {
+            "source": "deep_claim",
+            "path": "phase2/claims/selected-deep-claims.json",
+            "claim_id": "clm.T-type-json.type-detection",
+            "step_ids": [
+              "cas.T-type-json.value-boundary.0004.s02",
+              "cas.T-type-json.value-boundary.0004.s03",
+              "cas.T-type-json.value-boundary.0005.s02",
+              "cas.T-type-json.value-boundary.0005.s03",
+              "cas.T-type-json.value-boundary.0006.s02",
+              "cas.T-type-json.value-boundary.0006.s03",
+              "cas.T-type-json.value-boundary.0007.s02",
+              "cas.T-type-json.value-boundary.0007.s03",
+              "cas.T-type-json.value-boundary.0008.s02",
+              "cas.T-type-json.value-boundary.0008.s03",
+              "cas.T-type-json.value-boundary.0009.s02",
+              "cas.T-type-json.value-boundary.0009.s03",
+              "cas.T-type-json.value-boundary.0010.s02",
+              "cas.T-type-json.value-boundary.0010.s03"
+            ],
+            "role": "type-detection"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-T-JSON.invalid-json",
+        "citation": "behavior",
+        "statement": "向 JSON 列写入非法 JSON 文本 '{'，在严格模式下被拒绝并报 3140。",
+        "conditions": {
+          "type": "JSON",
+          "declaration": "JSON（可空）",
+          "sql_mode": "STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+          "input": "'{'"
+        },
+        "evidence": [
+          {
+            "source": "deep_claim",
+            "path": "phase2/claims/selected-deep-claims.json",
+            "claim_id": "clm.T-type-json.invalid-json",
+            "step_ids": [
+              "cas.T-type-json.value-boundary.0012.s02"
+            ],
+            "role": "invalid-json"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-T-JSON.storage-extract",
+        "citation": "behavior",
+        "statement": "JSON 列写入 '{\"b\":2,\"a\":1}' 后：JSON_EXTRACT(b, '$.a') 回读为 JSON 文本 1（客户端以字符串返回）；JSON_VALID(b) 为 1；JSON_STORAGE_SIZE(b) > 0 为 1。",
+        "conditions": {
+          "type": "JSON",
+          "declaration": "裸类型 JSON（可空）",
+          "sql_mode": "instance-default",
+          "input": "'{\"b\":2,\"a\":1}'",
+          "client": "PyMySQL（JSON 值以字符串返回）"
+        },
+        "evidence": [
+          {
+            "source": "deep_claim",
+            "path": "phase2/claims/selected-deep-claims.json",
+            "claim_id": "clm.T-type-json.storage-and-extract",
+            "step_ids": [
+              "cas.T-type-json.special-storage-and-extract.0015.s02",
+              "cas.T-type-json.special-storage-and-extract.0015.s03",
+              "cas.T-type-json.special-storage-and-extract.0015.s04"
+            ],
+            "role": "storage-and-extract"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-T-JSON.restrictions",
+        "citation": "behavior",
+        "statement": "JSON 列不能有 DEFAULT 字面量：CREATE TABLE t (b JSON DEFAULT …) 被拒绝，错误类别 blob_default。",
+        "conditions": {
+          "type": "JSON",
+          "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+          "context": "DEFAULT 字面量",
+          "error_class": "blob_default"
+        },
+        "evidence": [
+          {
+            "source": "deep_claim",
+            "path": "phase2/claims/selected-deep-claims.json",
+            "claim_id": "clm.T-type-json.context-restrictions",
+            "step_ids": [
+              "cas.T-type-json.context-default-literal.0022.s01"
+            ],
+            "role": "context-restrictions"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-T-JSON.generated",
+        "citation": "behavior",
+        "statement": "JSON 可作为 VIRTUAL 与 STORED 生成列的结果类型，也可作为生成列表达式的来源列：这三种声明均被接受，源列写入成功，且 information_schema.COLUMNS 中存在对应的生成列（结果类型场景下 EXTRA 含 GENERATED）。本结论不涉及生成列的具体取值。",
+        "conditions": {
+          "type": "JSON",
+          "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+          "contexts": "生成列结果类型（VIRTUAL/STORED）与生成列表达式来源列"
+        },
+        "evidence": [
+          {
+            "source": "deep_claim",
+            "path": "phase2/claims/selected-deep-claims.json",
+            "claim_id": "clm.T-type-json.context-generated-columns",
+            "step_ids": [
+              "cas.T-type-json.context-generated-virtual-target.0016.s01",
+              "cas.T-type-json.context-generated-virtual-target.0016.s02",
+              "cas.T-type-json.context-generated-virtual-target.0016.s03",
+              "cas.T-type-json.context-generated-stored-target.0017.s01",
+              "cas.T-type-json.context-generated-stored-target.0017.s02",
+              "cas.T-type-json.context-generated-stored-target.0017.s03",
+              "cas.T-type-json.context-generated-source.0018.s01",
+              "cas.T-type-json.context-generated-source.0018.s02",
+              "cas.T-type-json.context-generated-source.0018.s03"
+            ],
+            "role": "context-generated-columns"
+          }
+        ],
+        "citable": true
+      }
+    ],
+    "r6_comparison": {
+      "entry": "13-JSON",
+      "branch_count": 9,
+      "branches": [
+        {
+          "branch_id": "13-JSON#B1",
+          "citation": "behavior",
+          "status": "verified",
+          "form": "JSON 列的声明、写入与读回"
+        },
+        {
+          "branch_id": "13-JSON#B2",
+          "citation": "behavior",
+          "status": "verified",
+          "form": "路径表达式与 -> / ->> / JSON_EXTRACT / JSON_UNQUOTE"
+        },
+        {
+          "branch_id": "13-JSON#B3",
+          "citation": "behavior",
+          "status": "verified",
+          "form": "属性、搜索、比较、排序、聚合与 CAST"
+        },
+        {
+          "branch_id": "13-JSON#B4",
+          "citation": "observed",
+          "status": "verified",
+          "form": "JSON 列的索引：直接索引被拒、生成列、函数索引、JSON_VALUE 索引与多值索引"
+        },
+        {
+          "branch_id": "13-JSON#B5",
+          "citation": "behavior",
+          "status": "verified",
+          "form": "部分更新与 JSON_STORAGE_SIZE / JSON_STORAGE_FREE"
+        },
+        {
+          "branch_id": "13-JSON#B6",
+          "citation": "observed",
+          "status": "verified",
+          "form": "JSON_TABLE、JSON_VALUE、JSON Schema 校验、合并/修改/工具函数与版本边界"
+        },
+        {
+          "branch_id": "13-JSON#B7",
+          "citation": "observed",
+          "status": "verified",
+          "form": "多值索引每记录值个数上限 1606（错误码 3905）与 CAST ARRAY 表达式限制"
+        },
+        {
+          "branch_id": "13-JSON#B8",
+          "citation": "behavior",
+          "status": "verified",
+          "form": "JSON_VALUE RETURNING YEAR 与 JSON_TABLE YEAR 列（8.0.22 新增）"
+        },
+        {
+          "branch_id": "13-JSON#B9",
+          "citation": "behavior",
+          "status": "verified",
+          "form": "JSON 标量/空串/非法文本输入在严格与非严格模式"
+        }
+      ],
+      "fact_comparison": [
+        {
+          "fact_id": "P2-T-JSON.declaration",
+          "claim_id": "clm.T-type-json.declaration-forms",
+          "deep_conditions": {
+            "type": "JSON"
+          },
+          "r6_branch_ids": [
+            "13-JSON#B1"
+          ],
+          "relation": "related",
+          "note": "R6 #B1 覆盖声明/写入/读回/默认值；深库 declaration 只 DDL/元数据，范围更窄。"
+        },
+        {
+          "fact_id": "P2-T-JSON.type-detection",
+          "claim_id": "clm.T-type-json.type-detection",
+          "deep_conditions": {
+            "type": "JSON",
+            "declaration": "JSON（可空）",
+            "sql_mode": "strict",
+            "inputs": "'{\"a\":1}' / '[1,2]' / '1' / '1.5' / '\"s\"' / 'true' / 'null'",
+            "readback": "JSON_TYPE(b)"
+          },
+          "r6_branch_ids": [
+            "13-JSON#B1",
+            "13-JSON#B3"
+          ],
+          "relation": "related",
+          "note": "R6 #B1 含 JSON_TYPE/VALID/IS NULL，#B3 含属性/搜索/比较；深库 type-detection 用独立 14 步 typed 输入集合，条件不同。"
+        },
+        {
+          "fact_id": "P2-T-JSON.invalid-json",
+          "claim_id": "clm.T-type-json.invalid-json",
+          "deep_conditions": {
+            "type": "JSON",
+            "declaration": "JSON（可空）",
+            "sql_mode": "STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+            "input": "'{'"
+          },
+          "r6_branch_ids": [
+            "13-JSON#B1",
+            "13-JSON#B9"
+          ],
+          "relation": "related",
+          "note": "R6 #B1 把非法文本写入 JSON 列报 3140，非法文本 CAST AS JSON 报 3141。#B9 另有模式对照。深库只核查严格模式写入左花括号报 3140。"
+        },
+        {
+          "fact_id": "P2-T-JSON.storage-extract",
+          "claim_id": "clm.T-type-json.storage-and-extract",
+          "deep_conditions": {
+            "type": "JSON",
+            "declaration": "裸类型 JSON（可空）",
+            "sql_mode": "instance-default",
+            "input": "'{\"b\":2,\"a\":1}'",
+            "client": "PyMySQL（JSON 值以字符串返回）"
+          },
+          "r6_branch_ids": [
+            "13-JSON#B2",
+            "13-JSON#B3",
+            "13-JSON#B5"
+          ],
+          "relation": "related",
+          "note": "R6 #B2 路径/->/->>、#B3 属性/搜索、#B5 部分更新；深库 storage-extract 是独立 3 步 JSON_EXTRACT/JSON_VALID/JSON_STORAGE_SIZE 序列，条件不同。"
+        },
+        {
+          "fact_id": "P2-T-JSON.restrictions",
+          "claim_id": "clm.T-type-json.context-restrictions",
+          "deep_conditions": {
+            "type": "JSON",
+            "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+            "context": "DEFAULT 字面量",
+            "error_class": "blob_default"
+          },
+          "r6_branch_ids": [
+            "13-JSON#B1",
+            "13-JSON#B4"
+          ],
+          "relation": "related",
+          "note": "R6 #B1 有字面量 DEFAULT 1101 等限制，#B4 索引限制；深库只检查 JSON DEFAULT 被拒，范围更窄。"
+        },
+        {
+          "fact_id": "P2-T-JSON.generated",
+          "claim_id": "clm.T-type-json.context-generated-columns",
+          "deep_conditions": {
+            "type": "JSON",
+            "engine": "InnoDB ROW_FORMAT=DYNAMIC",
+            "contexts": "生成列结果类型（VIRTUAL/STORED）与生成列表达式来源列"
+          },
+          "r6_branch_ids": [
+            "13-JSON#B4"
+          ],
+          "relation": "related",
+          "note": "R6 #B4 包含生成列与索引对照。深库以 b JSON 作为来源，分别声明 g JSON VIRTUAL、g JSON STORED、g BLOB VIRTUAL，均使用表达式 (b)。"
+        }
+      ],
+      "reuse_scope": "R6 分支只用于类型入口/检索与交叉核对；本卡可引用事实来自深库 verified claim。只有模式、DDL、输入、前置行、操作、读回范围一致才可互证；R6 分支的输入/前置行/模式/对象组合与深库不同时，不能替换或借用深库结论。",
+      "note": "按事实列深库条件、R6 分支与关联关系；R6 分支只用于入口/交叉核对，不替代深库 verified claim。"
+    },
+    "acceptance": {
+      "facts": 6,
+      "boundary_fact_ids": [
+        "P2-T-JSON.invalid-json",
+        "P2-T-JSON.declaration"
+      ],
+      "object_fact_ids": [
+        "P2-T-JSON.restrictions",
+        "P2-T-JSON.generated"
+      ]
+    },
+    "coverage": {
+      "selected_claims": 6,
+      "total_claims": 6,
+      "unselected_claims": 0
+    },
+    "not_packaged_claim_ids": [],
+    "conflict_notes": [],
+    "gaps": [
+      "未打包（observed）：SQL NULL 与 JSON null 区分、键顺序；未打包：JSON_TABLE/JSON_VALUE/JSON Schema、多值索引、部分更新、存储大小、YEAR 8.0.22 新增、严格/非严格非法文本；R6 13-JSON 的 9 个分支仅作对照。",
+      "深库 T-type-json 共 6 个 claim；本包打包 6 个完整 claim，未打包 0 个。"
+    ],
+    "manual": [
+      {
+        "section": "13.5",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/json.html",
+        "topic": "JSON 类型定义、自动校验、内部二进制存储、max_allowed_packet 限制、8.0.13 前不能有非 NULL 默认值、不能直接建索引、路径语法、比较与排序规则、JSON 与非 JSON 的转换表、聚合规则、部分更新条件"
+      },
+      {
+        "section": "13.6",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/data-type-defaults.html",
+        "topic": "8.0.13 起 BLOB/TEXT/JSON/GEOMETRY 只能使用表达式默认值"
+      },
+      {
+        "section": "13.7",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/storage-requirements.html",
+        "topic": "JSON 存储量大致等同 LONGBLOB/LONGTEXT，外加二进制编码开销"
+      },
+      {
+        "section": "14.17.1",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/json-function-reference.html",
+        "topic": "JSON 函数清单（表 14.22）：32 个函数加 ->、->>、MEMBER OF 三个运算符"
+      },
+      {
+        "section": "14.17.2",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/json-creation-functions.html",
+        "topic": "JSON_ARRAY/JSON_OBJECT/JSON_QUOTE 与 JSON_ARRAYAGG/JSON_OBJECTAGG"
+      },
+      {
+        "section": "14.17.3",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/json-search-functions.html",
+        "topic": "JSON_CONTAINS/JSON_CONTAINS_PATH/JSON_EXTRACT/->/->>/JSON_OVERLAPS/JSON_SEARCH/JSON_VALUE/MEMBER OF；JSON_SEARCH 的 utf8mb4 已知问题标注 8.0.24 修复；JSON_OVERLAPS、MEMBER OF 与多值索引优化标注 8.0.17；JSON_VALUE 标注 8.0.21，RETURNING YEAR 标注 8.0.22"
+      },
+      {
+        "section": "14.17.4",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/json-modification-functions.html",
+        "topic": "JSON_ARRAY_APPEND/JSON_ARRAY_INSERT/JSON_INSERT/JSON_REPLACE/JSON_SET/JSON_REMOVE/JSON_MERGE(_PATCH/_PRESERVE)；JSON_MERGE 弃用；JSON_APPEND 名称不再使用"
+      },
+      {
+        "section": "14.17.5",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/json-attribute-functions.html",
+        "topic": "JSON_DEPTH/JSON_LENGTH/JSON_TYPE/JSON_VALID；8.0.26 之前路径含 * 或 ** 会报错"
+      },
+      {
+        "section": "14.17.6",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/json-table-functions.html",
+        "topic": "JSON_TABLE 的 COLUMNS 四种列类型、ON EMPTY/ON ERROR、FOR ORDINALITY、EXISTS、NESTED PATH；列名大小写比较自 8.0.27 起不敏感；ON ERROR 在 ON EMPTY 之前自 8.0.20 起弃用；JSON null 自 8.0.21 起返回 SQL NULL；LATERAL 隐含不可写"
+      },
+      {
+        "section": "14.17.7",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/json-validation-functions.html",
+        "topic": "JSON_SCHEMA_VALID/JSON_SCHEMA_VALIDATION_REPORT（8.0.17 起，Draft 4）；$ref 不支持；非法 pattern 被静默忽略"
+      },
+      {
+        "section": "14.17.8",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/json-utility-functions.html",
+        "topic": "JSON_PRETTY/JSON_STORAGE_SIZE/JSON_STORAGE_FREE 与部分更新的关系"
+      },
+      {
+        "section": "15.1.15",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/create-index.html",
+        "topic": "多值索引（8.0.17 起）：CAST(... AS type ARRAY) 写法、可用于 MEMBER OF/JSON_CONTAINS/JSON_OVERLAPS、唯一性、空数组与 NULL 的处理、限制（单个多值键部分、不能做主键、不支持 ASC/DESC、不能覆盖索引、不支持前缀、不能用 BINARY/JSON/YEAR、不支持在线创建、字符集排序规则限制、外键不允许）"
+      },
+      {
+        "section": "10.3.11",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/optimizer-use-generated-column-indexes.html",
+        "topic": "优化器对与生成列表达式相同的 WHERE/ORDER BY 表达式的索引使用"
+      },
+      {
+        "section": "14.3",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/cast-functions.html",
+        "topic": "CAST 目标类型清单（含 JSON）、多值索引的 ARRAY 关键字规则"
+      },
+      {
+        "section": "8.0.22 Release Notes",
+        "url": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-22.html",
+        "topic": "JSON_VALUE RETURNING YEAR 与 CAST 到 YEAR 为 8.0.22 新增；JSON_TABLE 相应接受 YEAR 列类型"
+      },
+      {
+        "section": "14.10",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/cast-functions.html",
+        "topic": "CAST(expr AS YEAR) 与 CAST(... AS type ARRAY) 语法；ARRAY 只用于多值索引或函数索引上下文"
+      }
+    ],
+    "b01_check": {
+      "record": "P2-T-JSON",
+      "facts": 6,
+      "boundary_facts": [
+        "P2-T-JSON.invalid-json",
+        "P2-T-JSON.declaration"
+      ],
+      "object_facts": [
+        "P2-T-JSON.restrictions",
+        "P2-T-JSON.generated"
+      ],
+      "claims": 6,
+      "r6_branches": 9,
+      "fact_comparison": 6,
+      "conflict_notes": 0
+    },
+    "comparisons": {
+      "comparisons": 46,
+      "refs": 60,
+      "unique_refs": 36
+    },
+    "validation": {
+      "records_checked": 40,
+      "record_errors": 0,
+      "claims_checked": 87,
+      "claim_errors": 0,
+      "coverage_errors": 0,
+      "package_digest": "1cbc0011bf0a5d7f86d98cd92afbdf03710a47b2c055af3f8aacae649c7d243f"
+    },
+    "preserved": {
+      "a01_a02_a03_b01_b01r1_ok": true,
+      "a03_candidate_digest": "b41f615dc593db9c510b072d0cfc2a5fb57275eff5323e65e9aaff695b7e341b",
+      "b01_candidate_digest": "4d23d0ecb71a3f7f1e928fb299a741f7bf8b0a128062ab14c280bf51281cf14e",
+      "b01r1_candidate_digest": "d60d3ce805d8f44e0cb28b351ddffbb49403ee35575865cfb8db5a07557ba478"
+    }
+  },
+  "acceptance": {
+    "facts_checked": 6,
+    "at_least_3_facts": true,
+    "boundary_fact_ids": [
+      "P2-T-JSON.invalid-json",
+      "P2-T-JSON.declaration"
+    ],
+    "object_fact_ids": [
+      "P2-T-JSON.restrictions",
+      "P2-T-JSON.generated"
+    ],
+    "r6_branches": 9,
+    "r6_comparison_present": true
+  },
+  "verification": [
+    {
+      "id": "clean.lookup.T-JSON",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B lookup.py T-JSON --proof",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"mysql\": \"8.0.22\", \"rule\": \"候选值与变化方向未逐项验证。基础样例 sample_steps 与深化证据 evidence 分开；evidence 只支持对应 SQL 在记录条件下的结果；未命中不代表不支持。字符集/排序规则按名查询来自实际 8.0.22 构建库存与 R5 逐字符集实测。\", \"count\": 1, \"offset\": 0, \"next\": null, \"excluded\": [], \"items\": [{\"id\": \"P2-T-JSON\", \"name\": \"T-JSON\", \"category\": \"类型\", \"aliases\": [\"T-JSO"
+    },
+    {
+      "id": "clean.p2_b01_checks",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_b01_checks.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"status\": \"PASS\", \"types\": 9, \"e_reviews\": 17, \"findings\": {\"total\": 26, \"citable\": 5, \"observed\": 21}, \"comparisons\": {\"comparisons\": 46, \"refs\": 60, \"unique_refs\": 36}, \"x06_runs\": {\"a\": \"probe-20261216T134759Z-d10878\", \"b\": \"probe-20261216T134807Z-c7f464\"}, \"q09\": \"P2-Q09\", \"new_cards\": 27, \"cla"
+    },
+    {
+      "id": "clean.p2_b01_negative",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_b01_negative.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "PASS: 15/15 B01R2 injections rejected"
+    },
+    {
+      "id": "clean.check_links",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B '/Users/yuyu/Documents/ChatGPT/sql因子/reviews/phase2-8022/B01R1/check_links.py'",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "}"
+    },
+    {
+      "id": "clean.p2_reverse_validation",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_reverse_validation.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"checked_steps\": 27443, \"branch_ref_mismatch_steps\": 0, \"factor_ref_mismatch_steps\": 0, \"binding_manifest_mismatches\": 0, \"missing_branch_steps\": 0, \"p2_records_checked\": 40, \"p2_record_errors\": 0, \"p2_claims_checked\": 87, \"p2_claim_errors\": 0, \"p2_binding_coverage_errors\": 0, \"p2_evidence_pairs\": "
+    },
+    {
+      "id": "clean.r6_audit",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/r6_audit.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"branches\": 1646, \"citation\": {\"observed\": 777, \"behavior\": 669, \"candidate\": 119, \"restricted\": 12, \"pending\": 69}, \"status\": {\"verified\": 1476, \"observed\": 51, \"candidate\": 119}, \"runs\": 636, \"steps\": 27443, \"registries\": {\"r1\": 108, \"r2\": 50, \"r3\": 26, \"r4\": 31, \"r5\": 2}, \"baseline_files\": 419, "
+    }
+  ],
+  "untested_reasons": [
+    "未打包（observed）：SQL NULL 与 JSON null 区分、键顺序；未打包：JSON_TABLE/JSON_VALUE/JSON Schema、多值索引、部分更新、存储大小、YEAR 8.0.22 新增、严格/非严格非法文本；R6 13-JSON 的 9 个分支仅作对照。",
+    "深库 T-type-json 共 6 个 claim；本包打包 6 个完整 claim，未打包 0 个。"
+  ]
+}

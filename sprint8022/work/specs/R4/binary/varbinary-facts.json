@@ -1,0 +1,295 @@
+{
+ "label": "R4 VARBINARY fact-level criteria: readback/NULL, counts, comparisons, sort/dedup on v4, full-column index, VIRTUAL/STORED generated columns",
+ "connect": {
+  "autocommit": true
+ },
+ "steps": [
+  {
+   "label": "env",
+   "sql": "SELECT VERSION(), @@sql_mode"
+  },
+  {
+   "label": "create_db",
+   "sql": "CREATE DATABASE r4var"
+  },
+  {
+   "label": "use_db",
+   "sql": "USE r4var"
+  },
+  {
+   "label": "v4_table",
+   "sql": "CREATE TABLE v4(a VARBINARY(4)) ENGINE=InnoDB"
+  },
+  {
+   "label": "v4_insert",
+   "sql": "INSERT INTO v4 VALUES (X'41'),('a '),('a\\0'),(X'41424344'),(X''),(NULL)"
+  },
+  {
+   "label": "v4_readback",
+   "sql": "SELECT HEX(a), OCTET_LENGTH(a), LENGTH(a), a IS NULL FROM v4 ORDER BY a",
+   "expect_rows": [
+    [
+     null,
+     null,
+     null,
+     1
+    ],
+    [
+     "",
+     0,
+     0,
+     0
+    ],
+    [
+     "41",
+     1,
+     1,
+     0
+    ],
+    [
+     "41424344",
+     4,
+     4,
+     0
+    ],
+    [
+     "6100",
+     2,
+     2,
+     0
+    ],
+    [
+     "6120",
+     2,
+     2,
+     0
+    ]
+   ]
+  },
+  {
+   "label": "v4_counts",
+   "sql": "SELECT COUNT(*), COUNT(a), SUM(a IS NULL), SUM(a = X'') FROM v4",
+   "expect_rows": [
+    [
+     6,
+     5,
+     "1",
+     "1"
+    ]
+   ]
+  },
+  {
+   "label": "v4_compare_all",
+   "sql": "SELECT HEX(a), a IS NULL, a = 'a', a = 'a\\0', a = 'a\\0\\0', a = 'a\\0\\0\\0', a = 'a ', a = X'6100' FROM v4 ORDER BY a",
+   "expect_rows": [
+    [
+     null,
+     1,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     "",
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     "41",
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     "41424344",
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    [
+     "6100",
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1
+    ],
+    [
+     "6120",
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0
+    ]
+   ]
+  },
+  {
+   "label": "v4_compare_6100",
+   "sql": "SELECT HEX(a), a = 'a\\0', a = 'a\\0\\0', a = 'a' FROM v4 WHERE a = X'6100'",
+   "expect_rows": [
+    [
+     "6100",
+     1,
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "label": "v4_null_compare",
+   "sql": "SELECT HEX(a), a IS NULL, a = 'a\\0', a = 'a\\0\\0' FROM v4 WHERE a IS NULL",
+   "expect_rows": [
+    [
+     null,
+     1,
+     null,
+     null
+    ]
+   ]
+  },
+  {
+   "label": "v4_sort",
+   "sql": "SELECT HEX(a) FROM v4 ORDER BY a",
+   "expect_rows": [
+    [
+     null
+    ],
+    [
+     ""
+    ],
+    [
+     "41"
+    ],
+    [
+     "41424344"
+    ],
+    [
+     "6100"
+    ],
+    [
+     "6120"
+    ]
+   ]
+  },
+  {
+   "label": "v4_distinct",
+   "sql": "SELECT COUNT(DISTINCT a) FROM v4",
+   "expect_rows": [
+    [
+     5
+    ]
+   ]
+  },
+  {
+   "label": "vif_table",
+   "sql": "CREATE TABLE vif(a VARBINARY(10), KEY(a)) ENGINE=InnoDB"
+  },
+  {
+   "label": "vif_insert",
+   "sql": "INSERT INTO vif VALUES ('a'),('a\\0'),('a ')"
+  },
+  {
+   "label": "vif_readback",
+   "sql": "SELECT HEX(a) FROM vif ORDER BY a",
+   "expect_rows": [
+    [
+     "61"
+    ],
+    [
+     "6100"
+    ],
+    [
+     "6120"
+    ]
+   ]
+  },
+  {
+   "label": "vif_stats",
+   "sql": "SELECT COLUMN_NAME, SUB_PART, NON_UNIQUE FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='vif' AND index_name='a' ORDER BY SEQ_IN_INDEX",
+   "expect_rows": [
+    [
+     "a",
+     null,
+     1
+    ]
+   ]
+  },
+  {
+   "label": "gvv_table",
+   "sql": "CREATE TABLE gvv(a VARBINARY(4), g VARBINARY(4) GENERATED ALWAYS AS (a) VIRTUAL) ENGINE=InnoDB"
+  },
+  {
+   "label": "gvs_table",
+   "sql": "CREATE TABLE gvs(a VARBINARY(4), g VARBINARY(4) GENERATED ALWAYS AS (a) STORED) ENGINE=InnoDB"
+  },
+  {
+   "label": "gvv_insert",
+   "sql": "INSERT INTO gvv(a) VALUES ('a')"
+  },
+  {
+   "label": "gvs_insert",
+   "sql": "INSERT INTO gvs(a) VALUES ('a')"
+  },
+  {
+   "label": "gvv_readback",
+   "sql": "SELECT HEX(a), HEX(g), OCTET_LENGTH(g) FROM gvv",
+   "expect_rows": [
+    [
+     "61",
+     "61",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "gvs_readback",
+   "sql": "SELECT HEX(a), HEX(g), OCTET_LENGTH(g) FROM gvs",
+   "expect_rows": [
+    [
+     "61",
+     "61",
+     1
+    ]
+   ]
+  },
+  {
+   "label": "gen_meta",
+   "sql": "SELECT table_name, column_name, extra, generation_expression FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name IN ('gvv','gvs') AND column_name='g' ORDER BY table_name",
+   "expect_rows": [
+    [
+     "gvs",
+     "g",
+     "STORED GENERATED",
+     "`a`"
+    ],
+    [
+     "gvv",
+     "g",
+     "VIRTUAL GENERATED",
+     "`a`"
+    ]
+   ]
+  }
+ ]
+}

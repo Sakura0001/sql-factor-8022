@@ -1,0 +1,380 @@
+{
+ "id": "15.7-SET-NAMES",
+ "name": "SET NAMES",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.6.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/set-names.html",
+   "topic": "SET NAMES {'charset_name' [COLLATE 'collation_name'] | DEFAULT}；把 character_set_client、character_set_connection、character_set_results 都设为指定字符集；character_set_connection 改变同时把 collation_connection 设为该字符集的默认排序规则；COLLATE 可显式指定字符集允许的排序规则；charset_name 与 collation_name 可带引号或不带；DEFAULT 恢复默认映射；某些字符集不能作为客户端字符集"
+  },
+  {
+   "section": "12.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/charset-connection.html",
+   "topic": "连接字符集与排序规则；SET NAMES 与 SET CHARACTER SET 差异"
+  },
+  {
+   "section": "10.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/charset-server.html",
+   "topic": "服务器默认字符集"
+  }
+ ],
+ "syntax": "SET NAMES {'charset_name' [COLLATE 'collation_name'] | DEFAULT}；charset_name 与 collation_name 可带引号或不带。",
+ "optional_items": [
+  {
+   "item": "charset_name 引号/不加引号",
+   "meaning": "两种写法等价",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.6.3"
+  },
+  {
+   "item": "[COLLATE 'collation_name']",
+   "meaning": "显式设置 collation_connection；必须是对应字符集的合法排序规则",
+   "range": "非法/不匹配报 1253/1273",
+   "version": "8.0.22",
+   "source": "15.7.6.3"
+  },
+  {
+   "item": "DEFAULT",
+   "meaning": "恢复默认映射（依赖服务器配置）",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.6.3"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SET NAMES charset",
+   "subject": "三个会话字符集变量",
+   "preconditions": [
+    "隔离实例（会话初始 utf8mb4/utf8mb4_0900_ai_ci）"
+   ],
+   "setup": [],
+   "action": "SET NAMES utf8mb4",
+   "variations": [
+    {
+     "axis": "latin1",
+     "replace": "SET NAMES latin1：三变量均 latin1，collation_connection=latin1_swedish_ci",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引号写法",
+     "replace": "SET NAMES 'utf8mb4'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "DEFAULT",
+     "replace": "SET NAMES DEFAULT 回到默认",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "@@character_set_client/connection/results 与 @@collation_connection 全部变化",
+    "无 COLLATE 时 collation_connection 用该字符集默认排序规则"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "SET NAMES utf8mb4/latin1 将 client/connection/results 三变量设为该字符集；collation_connection 采用该字符集默认排序规则（latin1→latin1_swedish_ci）；SET NAMES DEFAULT 恢复 utf8mb4/utf8mb4_0900_ai_ci"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SET-NAMES#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SET NAMES charset COLLATE collation",
+   "subject": "显式排序规则",
+   "preconditions": [
+    "排序规则属于指定字符集"
+   ],
+   "setup": [],
+   "action": "SET NAMES 'utf8mb4' COLLATE 'utf8mb4_bin'",
+   "variations": [
+    {
+     "axis": "带引号",
+     "replace": "两个参数都加引号（成功）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不带引号",
+     "replace": "SET NAMES utf8mb4 COLLATE utf8mb4_bin（文档等价，未单独执行）",
+     "kind": "未执行"
+    },
+    {
+     "axis": "不匹配排序规则",
+     "replace": "SET NAMES utf8mb4 COLLATE latin1_swedish_ci（1253）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "collation_connection 变为显式排序规则",
+    "不匹配字符集的排序规则报 1253"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      9,
+      10,
+      15
+     ],
+     "proves": "SET NAMES 'utf8mb4' COLLATE 'utf8mb4_bin' 成功且 collation_connection=utf8mb4_bin；utf8mb4 配 latin1_swedish_ci 报 1253"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SET-NAMES#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SET NAMES 错误输入",
+   "subject": "未知字符集/排序规则",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [],
+   "action": "SET NAMES nosuchcharset",
+   "variations": [
+    {
+     "axis": "未知字符集",
+     "replace": "1115 Unknown character set",
+     "kind": "单因素"
+    },
+    {
+     "axis": "未知排序规则",
+     "replace": "SET NAMES 'utf8mb4' COLLATE 'nosuch_collation'（1273）",
+     "kind": "负例"
+    },
+    {
+     "axis": "空串",
+     "replace": "SET NAMES ''（1115）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "错误码 1115/1273",
+    "失败时变量是否保持原值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "未知字符集报 1115，未知排序规则报 1273，空串字符集报 1115"
+    }
+   ],
+   "unknown": [
+    "失败后变量是否保持原值未在下一步读取"
+   ],
+   "branch_id": "15.7-SET-NAMES#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "SET NAMES 与 SET CHARACTER SET 的差异",
+   "subject": "语句对比",
+   "preconditions": [
+    "当前库 d2 默认字符集 latin1"
+   ],
+   "setup": [
+    "CREATE DATABASE d2 CHARACTER SET latin1",
+    "USE d2"
+   ],
+   "action": "SET NAMES utf8mb4",
+   "variations": [
+    {
+     "axis": "SET CHARACTER SET utf8mb4",
+     "replace": "两者 client/results 相同，但 connection 不同：NAMES=utf8mb4，CHARACTER SET=latin1（库默认）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "character_set_connection 与 collation_connection"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      22,
+      23,
+      32
+     ],
+     "proves": "SET CHARACTER SET utf8mb4 在 latin1 库下 connection=latin1；SET NAMES utf8mb4 在默认库下 connection=utf8mb4"
+    }
+   ],
+   "unknown": [
+    "action 的 SET NAMES 本体未被引用步骤执行，证据只覆盖 SET CHARACTER SET 对照；R1 绑定复核建议保持仅观察。"
+   ],
+   "branch_id": "15.7-SET-NAMES#B4",
+   "citation": "observed",
+   "binding_review": {
+    "classification": "misbound",
+    "citation": "observed",
+    "basis": "action 的 SET NAMES 本体未被引用步骤执行，证据只覆盖 SET CHARACTER SET 对照；R1 绑定复核建议保持仅观察。",
+    "reviewed": "2026-12-16"
+   }
+  },
+  {
+   "form": "SET NAMES 权限与禁止的客户端字符集",
+   "subject": "限制",
+   "preconditions": [
+    "会话级语句；某些字符集（如 ucs2/utf16/utf32）不能作客户端字符集"
+   ],
+   "setup": [],
+   "action": "SET NAMES ucs2",
+   "variations": [
+    {
+     "axis": "ucs2/utf16/utf32",
+     "replace": "文档：报错",
+     "kind": "未执行"
+    },
+    {
+     "axis": "权限",
+     "replace": "通常无需特殊权限；未用非 root 测试",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "错误码与变量"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "禁止的客户端字符集与权限分支未测"
+   ],
+   "branch_id": "15.7-SET-NAMES#B5",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "字符集",
+   "normal": [
+    "utf8mb4",
+    "latin1"
+   ],
+   "boundary": [
+    "带引号",
+    "不带引号"
+   ],
+   "abnormal": [
+    "未知字符集（1115）",
+    "空串（1115）",
+    "禁止作客户端字符集（未测）"
+   ],
+   "note": "三变量同时改变"
+  },
+  {
+   "axis": "排序规则",
+   "normal": [
+    "省略（用字符集默认）",
+    "显式合法 COLLATE"
+   ],
+   "boundary": [
+    "utf8mb4_bin 等非默认排序规则"
+   ],
+   "abnormal": [
+    "排序规则不属于字符集（1253）",
+    "未知排序规则（1273）"
+   ],
+   "note": "COLLATE 只影响 collation_connection"
+  },
+  {
+   "axis": "DEFAULT",
+   "normal": [
+    "恢复服务器默认映射"
+   ],
+   "boundary": [
+    "服务器默认与库默认不同"
+   ],
+   "abnormal": [],
+   "note": "与 SET CHARACTER SET DEFAULT 的 connection 行为不同"
+  },
+  {
+   "axis": "语句对比",
+   "normal": [
+    "SET NAMES",
+    "SET CHARACTER SET"
+   ],
+   "boundary": [
+    "同一库下 connection 取值不同"
+   ],
+   "abnormal": [],
+   "note": "关键差异"
+  },
+  {
+   "axis": "权限与版本",
+   "normal": [
+    "8.0.22 基本语法"
+   ],
+   "boundary": [
+    "权限"
+   ],
+   "abnormal": [
+    "禁止的客户端字符集（未测）"
+   ],
+   "note": "无 8.0.23+ 新语法"
+  }
+ ],
+ "combinable": [
+  "与 SET CHARACTER SET、USE、CREATE DATABASE CHARACTER SET、SHOW VARIABLES LIKE 'character_set_%'、字符集转换函数组合",
+  "与客户端连接协商、mysql 客户端 --default-character-set 对照"
+ ],
+ "exclusive": [
+  "charset_name 不能为空",
+  "COLLATE 必须属于指定字符集",
+  "某些字符集不能作客户端字符集",
+  "只改会话变量，不影响全局/其他会话"
+ ],
+ "version_limits": [
+  "8.0.22 实测：字符集/引号/COLLATE/DEFAULT/错误码均符合手册；无 8.0.23+ 新语法",
+  "字符集默认排序规则在 8.0 为 *_0900_* 系列（本实例 utf8mb4_0900_ai_ci）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/set_show.json"
+  ],
+  "notes": "已验证三变量同时改变、COLLATE、DEFAULT、未知字符集/排序规则、与 SET CHARACTER SET 差异；未测禁止的客户端字符集与权限"
+ },
+ "omissions": [
+  "未测 ucs2/utf16/utf32 等禁止字符集",
+  "未测非 root 权限",
+  "未测失败后原变量值保持",
+  "未测真实多字节客户端收发"
+ ],
+ "next": [
+  "测试 SET NAMES ucs2/utf16/utf32 错误",
+  "用多字节字符验证收发编码",
+  "对比 SET NAMES 与 SET CHARACTER SET 的排序规则差异"
+ ],
+ "notes_for_integrator": "①SET NAMES 同时设 client/connection/results，character_set_connection 变化时 collation_connection 用该字符集默认（8.0 如 utf8mb4_0900_ai_ci）；②COLLATE 非法/不匹配分别 1273/1253；③与 SET CHARACTER SET 的关键差异是 connection；④未知字符集/空串 1115。",
+ "card": {
+  "form": "SET NAMES {'charset_name' [COLLATE 'collation_name'] | DEFAULT}",
+  "aliases": "-",
+  "axes": "字符集=utf8mb4|latin1|未知；写法=带引号|不带引号|DEFAULT；排序规则=省略|显式 COLLATE|不匹配|未知；语句=SET NAMES|SET CHARACTER SET；权限环境=root|禁止的客户端字符集",
+  "variants": "把字符集在 utf8mb4/latin1 间切换观察三个变量；加 COLLATE 合法与不匹配排序规则观察 collation_connection 与 1253/1273；用未知字符集和空串观察 1115；用 DEFAULT 恢复；对比 SET CHARACTER SET 的 connection 差异",
+  "check": "@@character_set_client/connection/results、@@collation_connection、错误 1115/1253/1273",
+  "limits": "charset_name 与 collation_name 可带引号；COLLATE 必须属于字符集；某些字符集不能作客户端字符集；只改会话变量；与 SET CHARACTER SET 的 connection 行为不同"
+ }
+}

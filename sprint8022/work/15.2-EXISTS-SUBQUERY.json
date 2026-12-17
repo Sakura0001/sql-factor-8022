@@ -1,0 +1,866 @@
+{
+ "id": "15.2-EXISTS-SUBQUERY",
+ "name": "EXISTS SUBQUERY",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.2.15.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/exists-and-not-exists-subqueries.html",
+   "topic": "EXISTS/NOT EXISTS 的真值、select 列表被忽略、含 NULL 行仍为 TRUE、双层 NOT EXISTS、TABLE 作为来源"
+  },
+  {
+   "section": "15.2.15.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/correlated-subqueries.html",
+   "topic": "相关子查询的作用域规则与 8.0.24 起的转换优化"
+  },
+  {
+   "section": "15.2.15.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/scalar-subqueries.html",
+   "topic": "聚合使空集也产出一行，从而影响 EXISTS"
+  }
+ ],
+ "syntax": "[NOT] EXISTS (subquery)；子查询只要返回任意行（哪怕全是 NULL）EXISTS 即为 TRUE，NOT EXISTS 为 FALSE；MySQL 忽略此类子查询的 select 列表，传统写法是 SELECT *，也可写 SELECT 1、SELECT NULL 或任意列。",
+ "optional_items": [
+  {
+   "item": "NOT",
+   "meaning": "取反",
+   "range": "省略 | NOT | NOT NOT",
+   "version": "8.0.22",
+   "source": "15.2.15.6"
+  },
+  {
+   "item": "select 列表",
+   "meaning": "被忽略的投影",
+   "range": "* / 1 / NULL / 任意列 / DISTINCT / GROUP BY",
+   "version": "8.0.22",
+   "source": "15.2.15.6"
+  },
+  {
+   "item": "内层来源",
+   "meaning": "子查询的结果集来源",
+   "range": "SELECT / TABLE（自 8.0.19）/ UNION",
+   "version": "8.0.22",
+   "source": "15.2.15.6"
+  },
+  {
+   "item": "关联",
+   "meaning": "是否引用外层表",
+   "range": "无 / 按外键 / 双层嵌套",
+   "version": "8.0.22",
+   "source": "15.2.15.6"
+  },
+  {
+   "item": "内层子句",
+   "meaning": "会改变行数的子句",
+   "range": "WHERE、LIMIT 0、聚合、HAVING、GROUP BY、DISTINCT",
+   "version": "8.0.22",
+   "source": "15.2.15.6"
+  }
+ ],
+ "branches": [
+  {
+   "form": "[NOT] EXISTS (SELECT ... FROM u [WHERE cond])",
+   "subject": "子查询是否产出行",
+   "preconditions": [
+    "准备非空表、空表与只含 NULL 的表"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)",
+    "INSERT INTO t2 VALUES (1,100),(2,200),(3,300)",
+    "CREATE TABLE te(x INT)",
+    "CREATE TABLE tallnull(z INT)",
+    "INSERT INTO tallnull VALUES (NULL),(NULL)"
+   ],
+   "action": "SELECT id FROM t1 WHERE EXISTS (SELECT * FROM t2) ORDER BY id",
+   "variations": [
+    {
+     "axis": "投影",
+     "replace": "SELECT EXISTS (SELECT 1 FROM t2) / (SELECT NULL FROM t2) / (SELECT k FROM t2)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空表",
+     "replace": "SELECT EXISTS (SELECT * FROM te)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "NULL 行",
+     "replace": "SELECT EXISTS (SELECT * FROM tallnull)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "取反",
+     "replace": "SELECT id FROM t1 WHERE NOT EXISTS (SELECT * FROM te) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "取反",
+     "replace": "SELECT id FROM t1 WHERE NOT EXISTS (SELECT * FROM t2) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "取反",
+     "replace": "SELECT id FROM t1 WHERE NOT NOT EXISTS (SELECT 1 FROM t2) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "括号",
+     "replace": "SELECT id FROM t1 WHERE EXISTS SELECT 1 FROM t2",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "投影内容是否影响真值",
+    "空表是否返回 0",
+    "只含 NULL 的表是否仍为 TRUE",
+    "NOT EXISTS 在空表与非空表下的结果",
+    "EXISTS 是否必须带括号"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/exists-subquery.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      50,
+      51
+     ],
+     "proves": "非空表上 EXISTS 为 TRUE 且 SELECT *、SELECT 1、SELECT NULL、SELECT k 结果相同；空表返回 0；只含 NULL 行的表仍返回 1；NOT EXISTS 在空表上返回全部 4 行、在非空表上返回空集；NOT NOT EXISTS 可用；EXISTS 不带括号是 1064 语法错"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-EXISTS-SUBQUERY#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "EXISTS (SELECT ... WHERE 关联条件) 与双层 NOT EXISTS",
+   "subject": "相关子查询与“对所有 y 成立”的表达",
+   "preconditions": [
+    "子查询几乎总是带关联条件"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)",
+    "CREATE TABLE t5(z INT)",
+    "INSERT INTO t5 VALUES (1),(2)",
+    "CREATE TABLE tnull(z INT)",
+    "INSERT INTO tnull VALUES (1),(NULL)",
+    "CREATE TABLE te(x INT)"
+   ],
+   "action": "SELECT id FROM t1 WHERE EXISTS (SELECT 1 FROM t2 WHERE t2.k=t1.id) ORDER BY id",
+   "variations": [
+    {
+     "axis": "取反",
+     "replace": "SELECT id FROM t1 WHERE NOT EXISTS (SELECT 1 FROM t2 WHERE t2.k=t1.id) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "双层",
+     "replace": "SELECT id FROM t1 WHERE NOT EXISTS (SELECT 1 FROM t2 WHERE NOT EXISTS (SELECT 1 FROM t5 WHERE t5.z=t2.k)) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空表关联",
+     "replace": "SELECT id FROM t1 WHERE NOT EXISTS (SELECT 1 FROM te WHERE te.x=t1.id) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "NULL 关联",
+     "replace": "SELECT id FROM t1 WHERE EXISTS (SELECT 1 FROM tnull WHERE tnull.z=t1.v) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "带 LIMIT",
+     "replace": "SELECT id FROM t1 WHERE EXISTS (SELECT 1 FROM t2 WHERE t2.k=t1.id LIMIT 1) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "投影位置",
+     "replace": "SELECT id, EXISTS (SELECT 1 FROM t2 WHERE t2.k=t1.id) AS f FROM t1 ORDER BY id 与 NOT EXISTS 版本对照",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "相关 EXISTS 是否按外层行求值",
+    "NOT EXISTS 是否保留无匹配的外层行",
+    "双层 NOT EXISTS 的语义",
+    "关联列为 NULL 时是否匹配",
+    "内层 LIMIT 1 是否改变结果",
+    "投影位置的三值结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/exists-subquery.json",
+     "seq": [
+      30,
+      31,
+      32,
+      40,
+      41,
+      44,
+      45,
+      46
+     ],
+     "proves": "相关 EXISTS 返回 1、2、3，NOT EXISTS 返回 4；双层 NOT EXISTS 在给定数据下返回空集；空表关联的 NOT EXISTS 返回全部 4 行；关联列为 NULL 时无匹配（返回空集）；内层 LIMIT 1 不改变结果；投影位置分别返回 1/1/1/0 与 0/0/0/1"
+    }
+   ],
+   "unknown": [
+    "双层 NOT EXISTS 只在一组数据上验证了“对所有 y 成立”的语义，未做反向数据对照"
+   ],
+   "branch_id": "15.2-EXISTS-SUBQUERY#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "EXISTS (改变行数的内层子句)",
+   "subject": "聚合、LIMIT 0、HAVING、GROUP BY、DISTINCT、UNION、TABLE",
+   "preconditions": [
+    "聚合会让空表也产出一行"
+   ],
+   "setup": [
+    "CREATE TABLE te(x INT)",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)",
+    "CREATE TABLE t5(z INT)"
+   ],
+   "action": "SELECT EXISTS (SELECT COUNT(*) FROM te) AS c",
+   "variations": [
+    {
+     "axis": "聚合+HAVING",
+     "replace": "SELECT EXISTS (SELECT COUNT(*) FROM te HAVING COUNT(*)>0) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "LIMIT",
+     "replace": "SELECT EXISTS (SELECT * FROM t2 LIMIT 0) AS c 与 LIMIT 1 对照",
+     "kind": "单因素"
+    },
+    {
+     "axis": "TABLE",
+     "replace": "SELECT EXISTS (TABLE t2) AS c 与 SELECT EXISTS (TABLE te) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "UNION",
+     "replace": "SELECT EXISTS (SELECT 1 FROM te UNION SELECT 1 FROM t2) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "DISTINCT",
+     "replace": "SELECT EXISTS (SELECT DISTINCT k FROM t2) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "GROUP BY",
+     "replace": "SELECT EXISTS (SELECT k FROM t2 GROUP BY k) AS c",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "空表上的聚合是否让 EXISTS 变 TRUE",
+    "HAVING 是否把该行过滤掉",
+    "LIMIT 0 是否让 EXISTS 变 FALSE",
+    "TABLE 与 UNION 作为来源是否可用",
+    "DISTINCT/GROUP BY 是否影响存在性"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/exists-subquery.json",
+     "seq": [
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      42,
+      43
+     ],
+     "proves": "空表上 EXISTS (SELECT COUNT(*) FROM te) 返回 1（聚合产出一行），加 HAVING COUNT(*)>0 后返回 0；LIMIT 0 返回 0、LIMIT 1 返回 1；TABLE t2 返回 1、TABLE te 返回 0；UNION、DISTINCT、GROUP BY 作为内层都不改变存在性"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-EXISTS-SUBQUERY#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "EXISTS 出现在 HAVING / ORDER BY / JOIN ON",
+   "subject": "EXISTS 作为布尔表达式的位置",
+   "preconditions": [
+    "记录各位置是否接受"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)",
+    "CREATE TABLE t5(z INT)"
+   ],
+   "action": "SELECT v, COUNT(*) AS c FROM t1 GROUP BY v HAVING EXISTS (SELECT 1 FROM t2) ORDER BY v",
+   "variations": [
+    {
+     "axis": "位置",
+     "replace": "SELECT id FROM t1 ORDER BY EXISTS (SELECT 1 FROM t2), id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "SELECT t1.id FROM t1 JOIN t2 ON EXISTS (SELECT 1 FROM t5 WHERE t5.z=t2.k) ORDER BY t1.id",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "HAVING、ORDER BY、JOIN ON 是否接受 EXISTS",
+    "JOIN ON 中的 EXISTS 是否产生重复行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/exists-subquery.json",
+     "seq": [
+      47,
+      48,
+      49
+     ],
+     "proves": "HAVING、ORDER BY 与 JOIN ON 都接受 EXISTS；JOIN ON 中的 EXISTS 为真时产生 6 行（两表各 3 行的笛卡尔组合）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-EXISTS-SUBQUERY#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "EXISTS/NOT EXISTS 在 UPDATE/DELETE、TABLE/UNION 来源与 LIMIT 0 中",
+   "subject": "EXISTS 的 DML 位置与来源形态",
+   "preconditions": [
+    "记录布尔结果与影响行数"
+   ],
+   "setup": [
+    "CREATE TABLE s1(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO s1 VALUES (1,10),(2,20),(3,20)",
+    "CREATE TABLE s2(id INT, w INT)",
+    "INSERT INTO s2 VALUES (1,100),(2,200)",
+    "CREATE TABLE te(x INT)",
+    "CREATE TABLE q(a INT PRIMARY KEY, b INT)",
+    "INSERT INTO q VALUES (1,10),(2,20),(3,30)",
+    "CREATE TABLE ud1(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO ud1 VALUES (1,10),(2,20),(3,10)",
+    "CREATE TABLE ud2(id INT, w INT)",
+    "INSERT INTO ud2 VALUES (1,100),(2,200)"
+   ],
+   "action": "UPDATE q SET b=b+1 WHERE EXISTS (SELECT 1 FROM s2 WHERE s2.id=q.a)",
+   "variations": [
+    {
+     "axis": "存在性真假",
+     "replace": "SELECT EXISTS(SELECT 1 FROM te) AS a, EXISTS(SELECT 1 FROM s1) AS b, NOT EXISTS(SELECT 1 FROM te) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "LIMIT 0 与不存在的行",
+     "replace": "SELECT EXISTS(SELECT 1 FROM s1 LIMIT 0) AS a, EXISTS(SELECT 1 FROM s1 WHERE id=99) AS b",
+     "kind": "边界"
+    },
+    {
+     "axis": "TABLE 来源",
+     "replace": "SELECT EXISTS(TABLE s1) AS a",
+     "kind": "单因素"
+    },
+    {
+     "axis": "UNION 来源",
+     "replace": "SELECT EXISTS(SELECT * FROM s1 UNION SELECT * FROM s2) AS a",
+     "kind": "单因素"
+    },
+    {
+     "axis": "DELETE 中 EXISTS",
+     "replace": "DELETE FROM ud1 WHERE EXISTS (SELECT 1 FROM ud2 WHERE ud2.id=ud1.id)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "空表/有行/LIMIT 0/NOT EXISTS 的 0/1",
+    "TABLE/UNION 是否可作 EXISTS 来源",
+    "UPDATE/DELETE 的影响行数"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/subquery-window-derived.json",
+     "seq": [
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      112,
+      113
+     ],
+     "proves": "seq77：EXISTS(空表)=0、EXISTS(有行)=1、NOT EXISTS(空表)=1；seq78：EXISTS(... LIMIT 0)=0、WHERE id=99 为 0；seq79：EXISTS(TABLE s1)=1；seq80：相关 EXISTS 返回 id=1,2；seq81：EXISTS(SELECT * FROM s1 UNION SELECT * FROM s2)=1；seq82：WHERE id=(SELECT 1) 子查询存在=1；seq112/113：DELETE ud1 WHERE EXISTS (SELECT 1 FROM ud2 WHERE ud2.id=ud1.id) 删除 id=1。"
+    },
+    {
+     "run": "work/evidence/D2/pqe-explain-routine-locking.json",
+     "seq": [
+      45,
+      46
+     ],
+     "proves": "seq45/46：UPDATE q SET b=b+1 WHERE EXISTS (SELECT 1 FROM s2 WHERE s2.id=q.a) 影响 2 行，随后查询 a=1,2 的 b 均加 1。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-EXISTS-SUBQUERY#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "非相关 [NOT] EXISTS 子查询：只需判断子查询是否产出行",
+   "subject": "EXISTS 真值与投影内容无关，空表/只含 NULL 行/NOT EXISTS 取反",
+   "preconditions": [
+    "准备非空表、空表与只含 NULL 的表",
+    "隔离实例 mysql-8.0.22"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)",
+    "INSERT INTO t2 VALUES (1,100),(2,200),(3,300)",
+    "CREATE TABLE t5(z INT)",
+    "INSERT INTO t5 VALUES (1),(2)",
+    "CREATE TABLE tnull(z INT)",
+    "INSERT INTO tnull VALUES (1),(NULL)",
+    "CREATE TABLE tallnull(z INT)",
+    "INSERT INTO tallnull VALUES (NULL),(NULL)",
+    "CREATE TABLE te(x INT)"
+   ],
+   "action": "SELECT id FROM t1 WHERE EXISTS (SELECT * FROM t2) ORDER BY id",
+   "variations": [
+    {
+     "axis": "投影",
+     "replace": "SELECT EXISTS (SELECT NULL FROM t2) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "投影",
+     "replace": "SELECT EXISTS (SELECT 1 FROM t2) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空表",
+     "replace": "SELECT EXISTS (SELECT * FROM te) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "NULL 行",
+     "replace": "SELECT EXISTS (SELECT * FROM tallnull) AS c",
+     "kind": "边界"
+    },
+    {
+     "axis": "取反",
+     "replace": "SELECT id FROM t1 WHERE NOT EXISTS (SELECT * FROM te) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "取反",
+     "replace": "SELECT id FROM t1 WHERE NOT EXISTS (SELECT * FROM t2) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "双重取反",
+     "replace": "SELECT id FROM t1 WHERE NOT NOT EXISTS (SELECT 1 FROM t2) ORDER BY id",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "投影内容是否影响真值",
+    "空表是否返回 0",
+    "只含 NULL 的表是否仍为 TRUE",
+    "NOT EXISTS 在空表与非空表下的结果",
+    "NOT NOT EXISTS 是否可用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/subquery/exists.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "seq14 非空表 EXISTS 返回 t1 全部 4 行；seq15 SELECT NULL 与 seq16 SELECT 1 都返回 1；seq17 空表返回 0；seq18 只含 NULL 行的表返回 1；seq19 空表上 NOT EXISTS 返回全部 4 行；seq20 非空表上 NOT EXISTS 返回空集；seq21 NOT NOT EXISTS 返回全部 4 行。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-EXISTS-SUBQUERY#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "非空表 EXISTS 为 TRUE，SELECT NULL 与 SELECT 1 结果相同",
+     "空表 EXISTS 为 FALSE，只含 NULL 行的表 EXISTS 仍为 TRUE",
+     "NOT EXISTS 在空表返回全部行、在非空表返回空集；NOT NOT EXISTS 可还原"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 14
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 21
+     }
+    ],
+    "basis": "R3 新建独立可复跑运行，seq14-21 均有显式 expect_rows 且 rows_ok=true。",
+    "reviewed": "r3-content-subquery",
+    "source": "review"
+   }
+  },
+  {
+   "form": "EXISTS/NOT EXISTS 相关、外层列组合与聚集/LIMIT 变化",
+   "subject": "相关 EXISTS、外层列投影、NULL 相关、聚集空集与 LIMIT/UNION/双层嵌套",
+   "preconditions": [
+    "记录错误码与结果",
+    "隔离实例 mysql-8.0.22"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)",
+    "INSERT INTO t2 VALUES (1,100),(2,200),(3,300)",
+    "CREATE TABLE t5(z INT)",
+    "INSERT INTO t5 VALUES (1),(2)",
+    "CREATE TABLE tnull(z INT)",
+    "INSERT INTO tnull VALUES (1),(NULL)",
+    "CREATE TABLE tallnull(z INT)",
+    "INSERT INTO tallnull VALUES (NULL),(NULL)",
+    "CREATE TABLE te(x INT)"
+   ],
+   "action": "SELECT id FROM t1 WHERE EXISTS (SELECT 1 FROM t2 WHERE t2.k=t1.id) ORDER BY id",
+   "variations": [
+    {
+     "axis": "取反相关",
+     "replace": "SELECT id FROM t1 WHERE NOT EXISTS (SELECT 1 FROM t2 WHERE t2.k=t1.id) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "外层列组合",
+     "replace": "SELECT id, EXISTS (SELECT 1 FROM t2 WHERE t2.k=t1.id) AS f FROM t1 ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "NULL 相关",
+     "replace": "SELECT id FROM t1 WHERE EXISTS (SELECT 1 FROM tnull WHERE tnull.z=t1.v) ORDER BY id",
+     "kind": "边界"
+    },
+    {
+     "axis": "聚集空集",
+     "replace": "SELECT EXISTS (SELECT COUNT(*) FROM te) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "聚集 HAVING",
+     "replace": "SELECT EXISTS (SELECT COUNT(*) FROM te HAVING COUNT(*)>0) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "LIMIT 0",
+     "replace": "SELECT EXISTS (SELECT * FROM t2 LIMIT 0) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "LIMIT 1",
+     "replace": "SELECT EXISTS (SELECT * FROM t2 LIMIT 1) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "UNION 来源",
+     "replace": "SELECT EXISTS (SELECT 1 FROM te UNION SELECT 1 FROM t2) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "双层嵌套",
+     "replace": "SELECT id FROM t1 WHERE NOT EXISTS (SELECT 1 FROM t2 WHERE NOT EXISTS (SELECT 1 FROM t5 WHERE t5.z=t2.k)) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "括号",
+     "replace": "SELECT id FROM t1 WHERE EXISTS SELECT 1 FROM t2",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "相关 EXISTS/NOT EXISTS 是否按外层行匹配",
+    "外层列在投影中是否逐行求值",
+    "外层列为 NULL 时相关 EXISTS 是否不成立",
+    "空表上聚合是否让 EXISTS 变 TRUE，HAVING/LIMIT 0 是否抵消",
+    "EXISTS 是否必须带括号"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/subquery/exists.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "seq22 相关 EXISTS 返回 1,2,3；seq23 NOT EXISTS 返回 4；seq24 投影中外层列组合返回每行 1/1/1/0；seq25 相关列为 NULL 时返回空集；seq26 空表 COUNT(*) 使 EXISTS 为 1；seq27 HAVING COUNT(*)>0 使其为 0；seq28 LIMIT 0 返回 0；seq29 LIMIT 1 返回 1；seq30 UNION 来源返回 1；seq31 双层 NOT EXISTS 返回空集；seq32 不带括号报 1064。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-EXISTS-SUBQUERY#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "相关 EXISTS 返回 1,2,3，相关 NOT EXISTS 返回 4",
+     "投影中与外层列组合逐行返回 1/1/1/0",
+     "外层相关列为 NULL 时 EXISTS 不返回任何行",
+     "空表上 COUNT(*) 使 EXISTS 为 TRUE，HAVING COUNT(*)>0 或 LIMIT 0 使之为 FALSE",
+     "EXISTS 不带括号报 1064；UNION 与双层 NOT EXISTS 按行产出判断"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 22
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 28
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 29
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 30
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 31
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 32
+     }
+    ],
+    "basis": "R3 新建独立可复跑运行，seq22-32 均有显式 expect_errno/expect_rows 且匹配。",
+    "reviewed": "r3-content-subquery",
+    "source": "review"
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "返回行数",
+   "normal": [
+    "零",
+    "一",
+    "多"
+   ],
+   "boundary": [
+    "只含 NULL 的行"
+   ],
+   "abnormal": [
+    "聚合把空集变成一行"
+   ],
+   "note": "只要产出行即为 TRUE"
+  },
+  {
+   "axis": "投影",
+   "normal": [
+    "常量",
+    "NULL",
+    "星号",
+    "列"
+   ],
+   "boundary": [
+    "DISTINCT",
+    "GROUP BY"
+   ],
+   "abnormal": [
+    "带聚合的投影"
+   ],
+   "note": "MySQL 忽略 select 列表"
+  },
+  {
+   "axis": "关联",
+   "normal": [
+    "无",
+    "按外键"
+   ],
+   "boundary": [
+    "双层 NOT EXISTS",
+    "关联列为 NULL"
+   ],
+   "abnormal": [
+    "跨层同名别名"
+   ],
+   "note": "相关子查询几乎总是带关联条件"
+  },
+  {
+   "axis": "内层来源",
+   "normal": [
+    "SELECT",
+    "TABLE",
+    "UNION"
+   ],
+   "boundary": [
+    "LIMIT 0/1",
+    "HAVING"
+   ],
+   "abnormal": [
+    "无括号"
+   ],
+   "note": "TABLE 自 8.0.19 起"
+  },
+  {
+   "axis": "位置",
+   "normal": [
+    "WHERE",
+    "投影",
+    "HAVING",
+    "ORDER BY",
+    "JOIN ON"
+   ],
+   "boundary": [
+    "NOT NOT EXISTS"
+   ],
+   "abnormal": [
+    "UPDATE/DELETE 的目标表"
+   ],
+   "note": "EXISTS 是布尔表达式"
+  }
+ ],
+ "combinable": [
+  "可与 WHERE、投影、HAVING、ORDER BY、JOIN ON 组合",
+  "可与相关子查询、NOT IN 对照、双层嵌套、TABLE/UNION 来源组合"
+ ],
+ "exclusive": [
+  "EXISTS 必须带括号",
+  "EXISTS 的真值只取决于是否产出行，与 select 列表内容无关",
+  "聚合会让空表的 EXISTS 变 TRUE（需用 HAVING 或 LIMIT 0 抵消）"
+ ],
+ "version_limits": [
+  "EXISTS 子查询的 select 列表被忽略，SELECT *、SELECT 1、SELECT NULL 等价",
+  "只含 NULL 值的行也会让 EXISTS 为 TRUE",
+  "TABLE 作为 EXISTS 来源自 8.0.19 起可用",
+  "相关标量子查询转派生表的优化自 8.0.24 起（不适用于 8.0.22）"
+ ],
+ "exclusions": [
+  {
+   "feature": "相关标量子查询转派生表（subquery_to_derived）",
+   "introduced": "8.0.24",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/correlated-subqueries.html",
+   "note": "8.0.22 不具备该优化"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/D/exists-subquery.json",
+   "work/evidence/D2/subquery-window-derived.json",
+   "work/evidence/D2/pqe-explain-routine-locking.json",
+   "work/evidence/R3/subquery/exists.json"
+  ],
+  "notes": "覆盖投影无关性、空表与全 NULL 表、NOT EXISTS、相关与双层嵌套、聚合/LIMIT 0/HAVING/TABLE/UNION/DISTINCT/GROUP BY 对行数的影响、HAVING/ORDER BY/JOIN ON 位置、无括号负例；未覆盖：EXISTS 的半连接优化与 EXPLAIN、EXISTS 在 UPDATE/DELETE 中的形态 D2 补：EXISTS/NOT EXISTS 空表/LIMIT 0/TABLE/UNION、相关 EXISTS、UPDATE/DELETE 中 EXISTS 已实测。；R3 subquery/exists.json 新建 32 步（基础与变化各 1 个 behavior 分支）。"
+ },
+ "omissions": [
+  "未展开：EXISTS 子查询的优化（半连接、materialization）与 EXPLAIN 观察",
+  "未展开：EXISTS 在 UPDATE/DELETE 与 CTE 中的形态",
+  "未展开：双层 NOT EXISTS 在反向数据下的对照"
+ ],
+ "next": [
+  "补 EXISTS 的 EXPLAIN 观察（半连接/物化）",
+  "补双层 NOT EXISTS 的正反两组数据对照",
+  "补 EXISTS 与 NOT IN 在同一含 NULL 数据下的完整对照表",
+  "补 EXISTS 在 INSERT/REPLACE 中的使用",
+  "补 EXISTS 与半连接/反半连接策略的 EXPLAIN 对照"
+ ],
+ "notes_for_integrator": "exists-and-not-exists-subqueries.html（15.2.15.6）已在 source/subpages.tsv 中，无需补页面。本条目的 limits 特别记录了“空表 + 聚合会让 EXISTS 变 TRUE”这一边界。",
+ "card": {
+  "form": "[NOT] EXISTS (SELECT ... FROM u [WHERE 关联条件])",
+  "aliases": "EXISTS|NOT EXISTS",
+  "axes": "返回行数=零|一|多|只含NULL；投影=常量|NULL|星号|列|DISTINCT|GROUP BY；关联=无|按外键|双层嵌套；内层来源=SELECT|TABLE|UNION|LIMIT 0|聚合；位置=WHERE|投影|HAVING|ORDER BY|JOIN ON",
+  "variants": "比较 SELECT 1、SELECT NULL 与 SELECT * 的存在性；外表含孤立行时切换 NOT EXISTS；在空表上比较普通投影与不分组 COUNT(*)、加 HAVING 与 LIMIT 0；把内层换成 TABLE t 与 UNION",
+  "check": "核对存在性真值、外表保留行数、是否产生重复行、1064 语法错与聚合对空集行数的影响",
+  "limits": "存在性只取决于是否产出行；全 NULL 行也算存在；空表上的聚合会让 EXISTS 变 TRUE；EXISTS 必须带括号；TABLE 作为来源自 8.0.19 起"
+ }
+}

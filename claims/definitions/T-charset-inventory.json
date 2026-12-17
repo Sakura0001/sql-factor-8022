@@ -1,0 +1,192 @@
+{
+  "package": "T-charset-inventory",
+  "claims": [
+    {
+      "claim_id": "clm.T-charset-inventory.invariants",
+      "statement": "8.0.22 实例清单满足：字符集与排序规则名称唯一（COUNT(*) = COUNT(DISTINCT …) 均为 1）；每个字符集的默认排序规则存在于 COLLATIONS 且标记为默认（两项计数均为 0）；每个排序规则所属字符集存在于 CHARACTER_SETS（计数为 0）；不存在没有排序规则的字符集（计数为 0）。",
+      "conditions": {
+        "source": "information_schema.CHARACTER_SETS / COLLATIONS",
+        "target": "8.0.22",
+        "sql_mode": "实例默认"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "assertion_scope": "behavior",
+      "criterion_note": "不变式由清单结构本身推出，与具体数量无关（计划 step.basis：清单不变式）；各步骤的 rows 判据断言计数结果。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-charset-inventory.unique-names"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "read",
+              "sql_contains": "SELECT COUNT(*) = COUNT(DISTINCT CHARACTER_SET_NAME) FROM information_schema.CHARACTER_SETS",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s02",
+              "expect_phase": "read",
+              "sql_contains": "SELECT COUNT(*) = COUNT(DISTINCT COLLATION_NAME) FROM information_schema.COLLATIONS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "名称唯一：s01、s02 的 rows 判据均为 [[1]]。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.T-charset-inventory.default-collation-exists"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "read",
+              "sql_contains": "LEFT JOIN information_schema.COLLATIONS c ON c.COLLATION_NAME = cs.DEFAULT_COLLATE_NAME WHERE c.COLLATION_NAME IS NULL",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s02",
+              "expect_phase": "read",
+              "sql_contains": "JOIN information_schema.COLLATIONS c ON c.COLLATION_NAME = cs.DEFAULT_COLLATE_NAME WHERE c.IS_DEFAULT <> 'Yes'",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "默认排序规则存在且标记为默认：s01（缺失的默认排序规则数）与 s02（非默认的默认排序规则数）的 rows 判据均为 [[0]]。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.T-charset-inventory.collation-charset-exists"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "read",
+              "sql_contains": "FROM information_schema.COLLATIONS c LEFT JOIN information_schema.CHARACTER_SETS cs ON cs.CHARACTER_SET_NAME = c.CHARACTER_SET_NAME WHERE cs.CHARACTER_SET_NAME IS NULL",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "排序规则所属字符集存在：s01 的 rows 判据为 [[0]]。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.T-charset-inventory.no-unpaired"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "read",
+              "sql_contains": "FROM information_schema.CHARACTER_SETS cs WHERE NOT EXISTS (SELECT 1 FROM information_schema.COLLATIONS c WHERE c.CHARACTER_SET_NAME = cs.CHARACTER_SET_NAME)",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "不存在没有排序规则的字符集：s01 的 rows 判据为 [[0]]。"
+        }
+      ]
+    },
+    {
+      "claim_id": "clm.T-charset-inventory.scale",
+      "statement": "8.0.22 目标实例的清单规模：information_schema.CHARACTER_SETS 清单 41 行、information_schema.COLLATIONS 清单 272 行（由所引用步骤返回的行数计得，步骤本身无独立判据）；8.0.45 历史快照为 41 与 286，属版本差异。",
+      "conditions": {
+        "source": "information_schema.CHARACTER_SETS / COLLATIONS",
+        "target": "8.0.22"
+      },
+      "status": "observed",
+      "independent_criterion": false,
+      "assertion_scope": "behavior",
+      "criterion_note": "数量来自实例清单本身，只作观察记录；历史数量仅用于说明版本差异，不作为判据。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-charset-inventory.unique-names"
+          },
+          "steps": [
+            {
+              "step": "s03",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT CHARACTER_SET_NAME, DEFAULT_COLLATE_NAME, MAXLEN FROM information_schema.CHARACTER_SETS ORDER BY CHARACTER_SET_NAME"
+            }
+          ],
+          "note": "s03 返回 41 行字符集清单（无独立判据；发布器按 MAX_ROWS 截断为前 20 行并标记 rows_truncated）。"
+        },
+        {
+          "select": {
+            "scenario_id": "scn.T-charset-inventory.show-matches-is"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT CHARACTER_SET_NAME FROM information_schema.CHARACTER_SETS ORDER BY CHARACTER_SET_NAME"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "observe",
+              "sql_contains": "SHOW COLLATION"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT COLLATION_NAME FROM information_schema.COLLATIONS ORDER BY COLLATION_NAME"
+            }
+          ],
+          "note": "s02 返回 41 行字符集名称；s03（SHOW COLLATION）与 s04（information_schema.COLLATIONS）各返回 272 行排序规则（均无独立判据）。"
+        }
+      ]
+    },
+    {
+      "claim_id": "clm.T-charset-inventory.show-vs-is",
+      "statement": "SHOW CHARACTER SET / SHOW COLLATION 与 information_schema 的名称清单已分别记录，尚未实现逐项相等的派生检查。",
+      "conditions": {
+        "source": "SHOW 语句与 information_schema",
+        "target": "8.0.22"
+      },
+      "status": "observed",
+      "independent_criterion": false,
+      "assertion_scope": "behavior",
+      "criterion_note": "派生检查（列清单相等）尚未实现，暂记观察；四步的 expected 均为 null。",
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-charset-inventory.show-matches-is"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "observe",
+              "sql_contains": "SHOW CHARACTER SET"
+            },
+            {
+              "step": "s02",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT CHARACTER_SET_NAME FROM information_schema.CHARACTER_SETS ORDER BY CHARACTER_SET_NAME"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "observe",
+              "sql_contains": "SHOW COLLATION"
+            },
+            {
+              "step": "s04",
+              "expect_phase": "observe",
+              "sql_contains": "SELECT COLLATION_NAME FROM information_schema.COLLATIONS ORDER BY COLLATION_NAME"
+            }
+          ],
+          "note": "s01/s02 各返回 41 行字符集清单，s03/s04 各返回 272 行排序规则清单；仅记录，未做逐项相等断言。"
+        }
+      ]
+    }
+  ]
+}

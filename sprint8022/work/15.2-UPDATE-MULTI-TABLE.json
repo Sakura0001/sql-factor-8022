@@ -1,0 +1,1018 @@
+{
+ "id": "15.2-UPDATE-MULTI-TABLE",
+ "name": "UPDATE MULTI TABLE",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.2.17",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/update.html",
+   "topic": "多表 UPDATE 语法、table_references 连接、每行只更新一次、不能用 ORDER BY/LIMIT、赋值顺序不保证、PARTITION、外键顺序可能导致失败并回滚、同表子查询的派生表绕行"
+  }
+ ],
+ "syntax": "UPDATE [LOW_PRIORITY] [IGNORE] table_references SET assignment_list [WHERE where_condition] ；table_references 与 SELECT 的 JOIN 子句同语法（逗号连接、INNER/LEFT JOIN、别名），SET 里用表名或别名限定列；ORDER BY 与 LIMIT 不可用。",
+ "optional_items": [
+  {
+   "item": "table_references",
+   "meaning": "参与连接的表",
+   "range": "逗号连接或 JOIN；可带别名；可含派生表",
+   "version": "8.0.22",
+   "source": "15.2.17"
+  },
+  {
+   "item": "SET assignment_list",
+   "meaning": "要更新的列",
+   "range": "可同时更新多张表的列；必须用表名或别名限定以免歧义",
+   "version": "8.0.22",
+   "source": "15.2.17"
+  },
+  {
+   "item": "WHERE",
+   "meaning": "连接与过滤条件",
+   "range": "省略时更新所有连接匹配行",
+   "version": "8.0.22",
+   "source": "15.2.17"
+  },
+  {
+   "item": "PARTITION",
+   "meaning": "限定某表参与的行",
+   "range": "写在表引用里；只检查列出的分区",
+   "version": "8.0.22",
+   "source": "15.2.17"
+  },
+  {
+   "item": "IGNORE",
+   "meaning": "冲突行不更新",
+   "range": "语义同单表",
+   "version": "8.0.22",
+   "source": "15.2.17"
+  }
+ ],
+ "branches": [
+  {
+   "form": "UPDATE t1, t2 SET t1.v=t2.v WHERE t1.id=t2.id",
+   "subject": "t1(id PK, v) 与 t2(id PK, v) 的匹配行",
+   "preconditions": [
+    "InnoDB",
+    "SET 里必须限定表名或别名",
+    "记录 sql_mode"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO t1 VALUES (1,10),(2,20),(3,30)",
+    "CREATE TABLE t2(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO t2 VALUES (1,100),(2,200)",
+    "CREATE TABLE t3(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO t3 VALUES (1,1000)"
+   ],
+   "action": "UPDATE t1, t2 SET t1.v=t2.v WHERE t1.id=t2.id",
+   "variations": [
+    {
+     "axis": "连接",
+     "replace": "UPDATE t1 JOIN t2 ON t1.id=t2.id SET t1.v=t2.v+1 WHERE t1.id=1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "目标",
+     "replace": "UPDATE t1 JOIN t2 ON t1.id=t2.id SET t2.v=t1.v WHERE t1.id=2（只更新右表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "连接",
+     "replace": "UPDATE t1 LEFT JOIN t3 ON t1.id=t3.id SET t1.v=COALESCE(t3.v, -1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "别名",
+     "replace": "UPDATE t1 AS a JOIN t2 AS b ON a.id=b.id SET a.v=b.v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "目标",
+     "replace": "UPDATE t1 JOIN t2 ON t1.id=t2.id SET t1.v=1, t2.v=2 WHERE t1.id=1（同时更新两表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限定",
+     "replace": "UPDATE t1 JOIN t2 ON t1.id=t2.id SET v=1（未限定列）",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "各表被更新的行与 affected 汇总",
+    "只更新一侧时另一侧是否不变",
+    "LEFT JOIN 下无匹配行是否被更新",
+    "别名是否可用",
+    "未限定列的 errno（1052）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/update-multi.json",
+     "seq": [
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "逗号连接更新 t1 的两行（affected=2）；JOIN 语法更新 1 行；只更新右表时 t2 变化而 t1 不变"
+    },
+    {
+     "run": "work/evidence/E/update-multi.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33
+     ],
+     "proves": "LEFT JOIN 下无匹配行被写成 -1（affected=3）；别名可用；同时更新两表时 affected=2 且两表各变一行"
+    },
+    {
+     "run": "work/evidence/E/update-multi.json",
+     "seq": [
+      40
+     ],
+     "proves": "未限定列名报 1052 Column 'v' in field list is ambiguous"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+     "seq": [
+      6,
+      7,
+      8,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35
+     ],
+     "proves": "R1 显式断言：逗号连接、JOIN、LEFT JOIN 与同时更新两表均按预期改写两表；未限定列报 1052"
+    }
+   ],
+   "unknown": [
+    "多表赋值的求值顺序不保证，未构造依赖顺序的用例"
+   ],
+   "branch_id": "15.2-UPDATE-MULTI-TABLE#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/update-multi.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+      "seq": 27
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+      "seq": 27
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UPDATE t1, t2 SET t1.v=t2.v WHERE t1.id=t2.id"
+    ]
+   }
+  },
+  {
+   "form": "UPDATE t1 JOIN t2b ON t1.id=t2b.id SET t1.v=t2b.v WHERE t1.id=1",
+   "subject": "一对多匹配下同一目标行的更新次数",
+   "preconditions": [
+    "t2b(id INT, v INT) 无主键，id=1 有两行 (1,100),(1,200)",
+    "手册称每个匹配行只更新一次"
+   ],
+   "setup": [
+    "CREATE TABLE t2b(id INT, v INT) ENGINE=InnoDB",
+    "INSERT INTO t2b VALUES (1,100),(1,200)"
+   ],
+   "action": "UPDATE t1 JOIN t2b ON t1.id=t2b.id SET t1.v=t2b.v WHERE t1.id=1",
+   "variations": [
+    {
+     "axis": "右表",
+     "replace": "把右表先聚合成每键一行再连接",
+     "kind": "单因素"
+    },
+    {
+     "axis": "目标",
+     "replace": "同时更新右表（多行）",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "t1 的目标行是否只被更新一次（affected=1）",
+    "最终取到哪个右值（不保证）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/update-multi.json",
+     "seq": [
+      34,
+      35
+     ],
+     "proves": "一对多匹配下 t1 的 id=1 只更新一次（affected=1），最终 v=100（取哪个右值不保证）"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+     "seq": [
+      10,
+      12,
+      36,
+      37
+     ],
+     "proves": "R1 显式断言：一对多匹配下 om1.id=1 只更新一次为 100"
+    }
+   ],
+   "unknown": [
+    "最终取哪个右值不保证，未做多组验证"
+   ],
+   "branch_id": "15.2-UPDATE-MULTI-TABLE#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "UPDATE om1 JOIN om2 ON om1.id=om2.id SET om1.v=om2.v WHERE om1.id=1 在一对多匹配下只更新一次，读回 (1,100),(2,20)"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/update-multi.json",
+      "seq": 34
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+      "seq": 36
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+      "seq": 37
+     }
+    ],
+    "basis": "R1 r1-update-multi.json 显式断言：seq36 目标一对多 UPDATE expect_errno=0；seq37 读回 expect_rows=[[1,100],[2,20]]，证明目标行只更新一次。旧 E/update-multi 第34/35步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "UPDATE t1 JOIN t2 ON t1.id=t2.id SET t1.v=1 ORDER BY t1.id",
+   "subject": "多表形式的 ORDER BY / LIMIT",
+   "preconditions": [
+    "手册明确多表 UPDATE 不能用 ORDER BY 与 LIMIT"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "CREATE TABLE t2(id INT PRIMARY KEY, v INT) ENGINE=InnoDB"
+   ],
+   "action": "UPDATE t1 JOIN t2 ON t1.id=t2.id SET t1.v=1 ORDER BY t1.id",
+   "variations": [
+    {
+     "axis": "限量",
+     "replace": "UPDATE t1 JOIN t2 ON t1.id=t2.id SET t1.v=1 LIMIT 1",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "目标",
+     "replace": "UPDATE (SELECT * FROM t1) AS x SET x.v=1（派生表作目标）",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "列",
+     "replace": "UPDATE t1 JOIN t2 ON t1.id=t2.id SET t9.v=1（未知表）",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "errno 与 message",
+    "派生表目标的 errno（1288）",
+    "未知表的 errno（1054）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/update-multi.json",
+     "seq": [
+      36,
+      37
+     ],
+     "proves": "多表 UPDATE 带 ORDER BY 或 LIMIT 都报 1221（Incorrect usage of UPDATE and ORDER BY / LIMIT）"
+    },
+    {
+     "run": "work/evidence/E/update-multi.json",
+     "seq": [
+      38,
+      39
+     ],
+     "proves": "SET 里引用未知表报 1054；派生表作更新目标报 1288 The target table x of the UPDATE is not updatable"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UPDATE-MULTI-TABLE#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/update-multi.json",
+      "seq": 36
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/E/update-multi.json",
+      "seq": 36
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UPDATE t1 JOIN t2 ON t1.id=t2.id SET t1.v=1 ORDER BY t1.id"
+    ]
+   }
+  },
+  {
+   "form": "UPDATE par, chi SET par.id=2, chi.pid=2 WHERE par.id=1 AND chi.pid=1",
+   "subject": "有外键约束的父子表",
+   "preconditions": [
+    "chi.pid 参照 par.id，ON UPDATE RESTRICT",
+    "手册称优化器处理顺序可能与父子关系不同，语句失败并回滚"
+   ],
+   "setup": [
+    "CREATE TABLE par(id INT PRIMARY KEY) ENGINE=InnoDB",
+    "CREATE TABLE chi(id INT PRIMARY KEY, pid INT, CONSTRAINT fk FOREIGN KEY(pid) REFERENCES par(id) ON UPDATE RESTRICT ON DELETE RESTRICT) ENGINE=InnoDB",
+    "INSERT INTO par VALUES (1)",
+    "INSERT INTO chi VALUES (10,1)"
+   ],
+   "action": "UPDATE par, chi SET par.id=2, chi.pid=2 WHERE par.id=1 AND chi.pid=1",
+   "variations": [
+    {
+     "axis": "目标",
+     "replace": "UPDATE par SET id=2 WHERE id=1（只改父表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "目标",
+     "replace": "UPDATE chi SET pid=2 WHERE id=10（只改子表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "参照动作",
+     "replace": "ON UPDATE CASCADE 下的同一多表更新",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "errno（1451/1452）与两表是否完全不变",
+    "单表改父表与单表改子表各自的错误"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/update-multi.json",
+     "seq": [
+      41,
+      42,
+      43,
+      44,
+      45
+     ],
+     "proves": "多表同时改父子键报 1451 且两表不变（整句回滚）；单表改父表报 1451；单表把子表 pid 改成不存在的值报 1452"
+    },
+    {
+     "run": "work/evidence/E2/update-delete-extra.json",
+     "seq": [
+      67,
+      68,
+      69
+     ],
+     "proves": "多表 UPDATE 中只改父表键 id=1→3，子表通过 FK ON UPDATE CASCADE 自动变为 pid=3，affected=1"
+    },
+    {
+     "run": "work/evidence/R2/dml-rest/r2-update-multi.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "R2 新运行：多表父子 FK 更新报 1451 且两表不变；单表父表 1451、子表非法值 1452 均显式匹配"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UPDATE-MULTI-TABLE#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "多表同时更新父子外键 UPDATE par, chi SET par.id=2, chi.pid=2 ... 报 1451，两表保持 (par=1, chi=10:1)",
+     "单表改父表报 1451；单表把子表 pid 改为不存在值报 1452"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/update-multi.json",
+      "seq": 41
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml-rest/r2-update-multi.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-update-multi.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-update-multi.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-update-multi.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-update-multi.json",
+      "seq": 11
+     }
+    ],
+    "basis": "R2 新运行 r2-update-multi.json：seq7 目标多表 FK 更新显式 expect_errno=1451；seq8 读回 expect_rows=[['1','10:1']] 证明两表未变；seq9 单表父表更新 expect_errno=1451；seq10 子表不合法 pid expect_errno=1452；seq11 读回不变。旧 E/update-multi 第41-45步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "UPDATE pt PARTITION (p0) JOIN j ON pt.id=j.id SET pt.v=j.v",
+   "subject": "多表形式里的分区限制",
+   "preconditions": [
+    "pt 按 RANGE(id) 分区：p0 <3，p1 <6"
+   ],
+   "setup": [
+    "CREATE TABLE pt(id INT, v INT) ENGINE=InnoDB PARTITION BY RANGE(id) (PARTITION p0 VALUES LESS THAN (3), PARTITION p1 VALUES LESS THAN (6))",
+    "INSERT INTO pt VALUES (1,1),(2,2),(3,3)",
+    "CREATE TABLE j(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO j VALUES (1,111),(2,222),(3,333)"
+   ],
+   "action": "UPDATE pt PARTITION (p0) JOIN j ON pt.id=j.id SET pt.v=j.v",
+   "variations": [
+    {
+     "axis": "分区",
+     "replace": "改成 PARTITION (p1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分区",
+     "replace": "同一张表写两个 PARTITION 子句",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "只更新列出分区的行",
+    "其它分区的行是否保持不变",
+    "affected"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/update-multi.json",
+     "seq": [
+      46,
+      47
+     ],
+     "proves": "PARTITION (p0) 只更新 id 1、2（affected=2），p1 的 id=3 保持原值 3"
+    },
+    {
+     "run": "work/evidence/E2/version-misc-extra.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32,
+      33
+     ],
+     "proves": "UPDATE 的表引用中 PARTITION 必须写在别名之前；同一表可在两侧各带一个 PARTITION 子句（改写为别名 a/b 时语法通过，但无公共 id 行 affected=0）"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+     "seq": [
+      14,
+      16,
+      38,
+      39
+     ],
+     "proves": "R1 显式断言：PARTITION (p0) 只更新 id 1,2，p1 的 id=3 保持原值"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UPDATE-MULTI-TABLE#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/update-multi.json",
+      "seq": 46
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+      "seq": 38
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+      "seq": 38
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UPDATE pt PARTITION (p0) JOIN j ON pt.id=j.id SET pt.v=j.v"
+    ]
+   }
+  },
+  {
+   "form": "UPDATE IGNORE t1u JOIN t2u ON t1u.id=t2u.id SET t1u.v=t2u.v",
+   "subject": "多表形式的唯一键冲突",
+   "preconditions": [
+    "t1u(id PK, v UNIQUE) 已有 (1,10),(2,20)；t2u 已有 (1,20)"
+   ],
+   "setup": [
+    "CREATE TABLE t1u(id INT PRIMARY KEY, v INT, UNIQUE KEY uk(v)) ENGINE=InnoDB",
+    "INSERT INTO t1u VALUES (1,10),(2,20)",
+    "CREATE TABLE t2u(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "INSERT INTO t2u VALUES (1,20)"
+   ],
+   "action": "UPDATE IGNORE t1u JOIN t2u ON t1u.id=t2u.id SET t1u.v=t2u.v",
+   "variations": [
+    {
+     "axis": "修饰",
+     "replace": "去掉 IGNORE",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "IGNORE 下冲突行是否保持原值且 affected=0",
+    "警告码（1062）",
+    "去掉 IGNORE 时的 errno 与附加错误"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/update-multi.json",
+     "seq": [
+      48,
+      49,
+      50
+     ],
+     "proves": "IGNORE 下冲突行不更新（t1u 保持 (1,10),(2,20)）、affected=0 并给 1062 警告；去掉 IGNORE 报 1062 并附带 1105 An error occurred in multi-table update"
+    },
+    {
+     "run": "work/evidence/R2/dml-rest/r2-update-multi.json",
+     "seq": [
+      16,
+      17,
+      18
+     ],
+     "proves": "R2 新运行：UPDATE IGNORE 冲突行保持原值（读回匹配）；无 IGNORE 同语句显式 expect_errno=1062"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UPDATE-MULTI-TABLE#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "UPDATE IGNORE 多表更新遇唯一键冲突时冲突行保持原值，读回 (1,10),(2,20)",
+     "去掉 IGNORE 同一语句报 1062"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/update-multi.json",
+      "seq": 48
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml-rest/r2-update-multi.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-update-multi.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-update-multi.json",
+      "seq": 18
+     }
+    ],
+    "basis": "R2 新运行 r2-update-multi.json：seq16 目标 UPDATE IGNORE 显式 expect_errno=0（warnings 记录 1062）；seq17 读回 expect_rows=[[1,10],[2,20]]；seq18 去掉 IGNORE 显式 expect_errno=1062。旧 E/update-multi 第48-50步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "UPDATE mpar JOIN mchi ON mchi.pid=mpar.id SET mpar.id=3 WHERE mpar.id=1（ON UPDATE CASCADE）",
+   "subject": "多表 UPDATE 与 ON UPDATE CASCADE 的交互",
+   "preconditions": [
+    "mpar(id PK) 被 mchi(pid) 以 ON UPDATE CASCADE 引用"
+   ],
+   "setup": [
+    "CREATE TABLE mpar(id INT PRIMARY KEY) ENGINE=InnoDB",
+    "CREATE TABLE mchi(id INT PRIMARY KEY, pid INT, CONSTRAINT fk_m FOREIGN KEY (pid) REFERENCES mpar(id) ON UPDATE CASCADE) ENGINE=InnoDB",
+    "INSERT INTO mpar VALUES (1)",
+    "INSERT INTO mchi VALUES (10,1)"
+   ],
+   "action": "UPDATE mpar JOIN mchi ON mchi.pid=mpar.id SET mpar.id=3 WHERE mpar.id=1",
+   "variations": [
+    {
+     "axis": "父键与子键同时赋值",
+     "replace": "UPDATE mpar, mchi SET mpar.id=4, mchi.pid=4 WHERE mpar.id=3 AND mchi.pid=3",
+     "kind": "单因素"
+    },
+    {
+     "axis": "是否显式写子表",
+     "replace": "只 SET mpar.id=5 并依赖 CASCADE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "父表 id 是否 3",
+    "子表 pid 是否 3",
+    "affected 是否只计父表 1 行",
+    "错误/回滚"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/update-delete-extra.json",
+     "seq": [
+      67,
+      68,
+      69
+     ],
+     "proves": "SET mpar.id=3 后 mpar=(3)，mchi.pid=3 由ON UPDATE CASCADE 更新，affected=1（未显式更新子表）"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+     "seq": [
+      19,
+      20,
+      40,
+      41,
+      42
+     ],
+     "proves": "R1 显式断言：更新父键触发 ON UPDATE CASCADE，mchi.pid 变为 3"
+    }
+   ],
+   "unknown": [
+    "未测：显式同时赋值父键与子键且依赖 CASCADE 时的失败/回滚组合在 8.0.22 的更多样例"
+   ],
+   "branch_id": "15.2-UPDATE-MULTI-TABLE#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/update-delete-extra.json",
+      "seq": 67
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+      "seq": 40
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+      "seq": 40
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UPDATE mpar JOIN mchi ON mchi.pid=mpar.id SET mpar.id=3 WHERE mpar.id=1（ON UPDATE CASCADE）"
+    ]
+   }
+  },
+  {
+   "form": "UPDATE upt PARTITION (p0) AS a JOIN upt PARTITION (p1) AS b ON a.id=b.id SET a.v=8",
+   "subject": "多表 UPDATE 的 PARTITION 与别名书写顺序",
+   "preconditions": [
+    "upt 按 RANGE(id) 分区，p0 id<2、p1 id<10"
+   ],
+   "setup": [
+    "CREATE TABLE upt(id INT PRIMARY KEY, v INT) ENGINE=InnoDB PARTITION BY RANGE(id) (PARTITION p0 VALUES LESS THAN (2), PARTITION p1 VALUES LESS THAN (10))",
+    "INSERT INTO upt VALUES (1,1),(5,5)"
+   ],
+   "action": "UPDATE upt PARTITION (p0) AS a JOIN upt PARTITION (p1) AS b ON a.id=b.id SET a.v=8",
+   "variations": [
+    {
+     "axis": "顺序",
+     "replace": "UPDATE upt AS a PARTITION (p0) SET a.v=9",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "单表",
+     "replace": "UPDATE upt PARTITION (p0) AS a SET a.v=7",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno（正确顺序 0，别名在前 1064）",
+    "affected 与分区内行值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/version-misc-extra.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32,
+      33
+     ],
+     "proves": "UPDATE upt PARTITION (p0) AS a JOIN upt PARTITION (p1) AS b 语法通过（无公共 id，affected=0）；UPDATE upt AS a PARTITION (p0) 报 1064；PARTITION 需写在别名之前"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+     "seq": [
+      22,
+      43,
+      44,
+      45,
+      46,
+      47
+     ],
+     "proves": "R1 显式断言：PARTITION 必须写在别名前；同一表两侧各带 PARTITION 通过但无匹配；别名后写 PARTITION 报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UPDATE-MULTI-TABLE#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/version-misc-extra.json",
+      "seq": 31
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+      "seq": 45
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+      "seq": 45
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UPDATE upt PARTITION (p0) AS a JOIN upt PARTITION (p1) AS b ON a.id=b.id SET a.v=8"
+    ]
+   }
+  },
+  {
+   "form": "UPDATE x1 JOIN x2 ON x1.id=x2.id SET x1.v=100, x2.v=200 WHERE x1.id=1",
+   "subject": "多表 UPDATE 同时改两张表",
+   "preconditions": [
+    "x1(id INT PRIMARY KEY, v INT)",
+    "x2(id INT PRIMARY KEY, v INT)"
+   ],
+   "setup": [
+    "CREATE TABLE x1(id INT PRIMARY KEY, v INT)",
+    "CREATE TABLE x2(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO x1 VALUES (1,1),(2,2)",
+    "INSERT INTO x2 VALUES (1,10),(2,20)"
+   ],
+   "action": "UPDATE x1 JOIN x2 ON x1.id=x2.id SET x1.v=100, x2.v=200 WHERE x1.id=1",
+   "variations": [
+    {
+     "axis": "只改一张表",
+     "replace": "SET x1.v=100",
+     "kind": "单因素"
+    },
+    {
+     "axis": "去掉 WHERE",
+     "replace": "同时更新 id=1,2 两行",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected=2",
+    "SELECT id,v FROM x1",
+    "SELECT id,v FROM x2"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+     "seq": [
+      48,
+      49,
+      50
+     ],
+     "proves": "R1 显式断言：同时更新 x1.id=1 为 100、x2.id=1 为 200，其余行不变"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UPDATE-MULTI-TABLE#B9",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+      "seq": 48
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-update-multi.json",
+      "seq": 48
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UPDATE x1 JOIN x2 ON x1.id=x2.id SET x1.v=100, x2.v=200 WHERE x1.id=1"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "连接",
+   "normal": [
+    "逗号连接",
+    "INNER JOIN",
+    "LEFT JOIN"
+   ],
+   "boundary": [
+    "无 WHERE（更新全部匹配行）"
+   ],
+   "abnormal": [
+    "派生表作目标"
+   ],
+   "note": "派生表目标 1288"
+  },
+  {
+   "axis": "目标",
+   "normal": [
+    "仅左表",
+    "仅右表",
+    "两表同时"
+   ],
+   "boundary": [
+    "一行多次匹配"
+   ],
+   "abnormal": [
+    "未知表",
+    "未限定列"
+   ],
+   "note": "未知表 1054，未限定列 1052"
+  },
+  {
+   "axis": "匹配",
+   "normal": [
+    "一对一",
+    "一对多",
+    "无匹配（LEFT JOIN）"
+   ],
+   "boundary": [
+    "同一目标行匹配多次"
+   ],
+   "abnormal": [
+    "一对多下取值不确定"
+   ],
+   "note": "每个匹配行只更新一次"
+  },
+  {
+   "axis": "子句",
+   "normal": [
+    "WHERE",
+    "PARTITION",
+    "IGNORE"
+   ],
+   "boundary": [
+    "ORDER BY",
+    "LIMIT"
+   ],
+   "abnormal": [
+    "ORDER BY 或 LIMIT 出现在多表形式"
+   ],
+   "note": "报 1221"
+  },
+  {
+   "axis": "约束",
+   "normal": [
+    "无外键"
+   ],
+   "boundary": [
+    "父子同时改键"
+   ],
+   "abnormal": [
+    "RESTRICT 下父子同改",
+    "子表指向不存在的父键"
+   ],
+   "note": "1451 / 1452，整句回滚"
+  },
+  {
+   "axis": "赋值",
+   "normal": [
+    "左表列",
+    "右表列",
+    "两表列"
+   ],
+   "boundary": [
+    "引用另一表的列"
+   ],
+   "abnormal": [
+    "依赖赋值顺序"
+   ],
+   "note": "多表赋值顺序不保证"
+  }
+ ],
+ "combinable": [
+  "可与 PARTITION、IGNORE、别名、派生表、触发器组合",
+  "可与外键参照动作组合",
+  "可与 ON UPDATE CASCADE、同一表两侧各带 PARTITION 与别名顺序、两连接事务组合"
+ ],
+ "exclusive": [
+  "不能用 ORDER BY 与 LIMIT（1221）",
+  "派生表不能作为更新目标（1288）"
+ ],
+ "version_limits": [
+  "refman/8.0 的 update.html 多表部分未标注 8.0.23 及之后新增语法",
+  "手册称多表 UPDATE 涉及 InnoDB 外键时可能因处理顺序失败并回滚，建议改为单表更新并依赖 ON UPDATE 动作",
+  "多表 UPDATE 的表引用中 PARTITION 必须位于别名之前；别名在前报 1064（E2 version-misc seq 32）",
+  "同一张表可在多表 UPDATE 中两次出现并各自带一个 PARTITION 子句（改写为不同别名时语法通过，E2 version-misc seq 29-31）",
+  "多表 UPDATE 只 SET 父表键时，子表由 FK ON UPDATE CASCADE 自动更新且 affected 只计父表（E2 update-delete seq 67-69）"
+ ],
+ "exclusions": [
+  {
+   "feature": "不可见列 INVISIBLE",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-23.html",
+   "note": "8.0.22 无 INVISIBLE 列语法（1064）"
+  },
+  {
+   "feature": "EXCEPT 与 INTERSECT 集合运算用于多表 UPDATE 子查询",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-31.html",
+   "note": "8.0.22 报 1064"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/E/update-multi.json",
+   "work/evidence/E2/update-delete-extra.json",
+   "work/evidence/E2/version-misc-extra.json",
+   "work/evidence/R1/E-dml/r1-update-multi.json"
+  ],
+  "notes": "覆盖逗号连接与 JOIN、只更新一侧、LEFT JOIN、别名、同时更新两表、一对多只更新一次、ORDER BY/LIMIT 禁用（1221）、未知表与未限定列、派生表目标、外键失败与回滚、PARTITION、IGNORE 与无 IGNORE 对照；CASCADE、同表双 PARTITION、赋值顺序依赖未测；E2 新增覆盖 ON UPDATE CASCADE、同一表双 PARTITION 与别名顺序"
+ },
+ "omissions": [
+  "未测：依赖多表赋值顺序的用例",
+  "未测：多表 UPDATE 的锁范围与两连接可见性",
+  "未测：派生表绕行同表子查询（单表条目已测）",
+  "未测：CASCADE 与显式同时改父子键的其他组合"
+ ],
+ "next": [
+  "补多表 UPDATE 两连接锁与可见性",
+  "补显式父子键同时赋值依赖 CASCADE 的失败回滚"
+ ],
+ "notes_for_integrator": "多表 UPDATE 的 ORDER BY/LIMIT 禁用报 1221（多表 DELETE 是 1064），卡片不要混用。去掉 IGNORE 的多表唯一键冲突除 1062 外还带 1105。 E2 补充：ON UPDATE CASCADE 在只改父表键时生效且 affected=1；同一表两次出现各带 PARTITION 时需把 PARTITION 写在别名前（E2 update-delete seq 67-69；version-misc seq 29-33）。",
+ "card": {
+  "form": "UPDATE [LOW_PRIORITY] [IGNORE] t1 [[AS] a] [PARTITION (p)] [,|JOIN] t2 [[AS] b] [ON ...] SET a.x=expr[,b.y=expr...] [WHERE cond]",
+  "aliases": "UPDATE JOIN",
+  "axes": "连接=逗号连接|内连接|左外连接|无WHERE；目标=仅左表|仅右表|两表同时|派生表目标；匹配=一对一|一对多|无匹配；子句=WHERE|PARTITION|IGNORE|ORDER BY|LIMIT；约束=无外键|父子同改|子表指向不存在父键；赋值=左表列|右表列|两表列|未限定列；外键动作=ON UPDATE CASCADE|无外键；子句顺序=PARTITION 在别名前|别名在前（1064）",
+  "variants": "以相同的右表值构造一对多并核对左表只更新一次；同时更新两张表并核对 affected 汇总；把 ORDER BY 或 LIMIT 加进多表形式作负例；在目标表上追加 PARTITION (p0) 与不追加对照；父子表同时改键与分别单表改键对照；IGNORE 与无 IGNORE 的唯一键冲突对照；只改父表键并依赖 ON UPDATE CASCADE；把 PARTITION 写到别名之后作负例；同一表两次出现并各带一个 PARTITION",
+  "check": "按表对比前后值，核对同一目标行匹配多次时的修改次数、affected 汇总、失败时的回滚范围与各表最终行集；核对 CASCADE 子表更新、affected 计数与 PARTITION/别名 1064",
+  "limits": "不支持 ORDER BY 与 LIMIT（1221）；派生表不能作更新目标（1288）；未知表 1054、未限定列 1052；多表赋值次序不保证；外键约束下父子同改可能失败并回滚（1451）；一对多时取哪个右值不保证；PARTITION 必须在别名前；同一表可两次出现各带 PARTITION；多表 SET 父键可触发 ON UPDATE CASCADE"
+ }
+}

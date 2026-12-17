@@ -1,0 +1,906 @@
+{
+ "label": "S2-LEAVE：离开循环与块、离开最外层块即退出程序、内层 LEAVE 外层、未定义/兄弟/后定义标签 1308、处理器内引用 1308、WHILE/REPEAT、循环内的块、标签大小写、函数与触发器与事件宿主、函数最外层 LEAVE 的返回值",
+ "run_id": "probe-20261215T103351Z-3898b6",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-r9ac7erp/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count": 1,
+   "warnings": [],
+   "duration_ms": 0.59
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "leave-loop-create",
+   "sql": "CREATE PROCEDURE pl1() BEGIN DECLARE i INT DEFAULT 0; lp: LOOP SET i = i + 1; IF i >= 3 THEN LEAVE lp; END IF; END LOOP lp; SET @i = i; SET @after = 1; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 1.17
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "leave-loop-call",
+   "sql": "CALL pl1()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "leave-loop-check",
+   "sql": "SELECT @i, @after",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     3,
+     1
+    ]
+   ],
+   "columns": [
+    "@i",
+    "@after"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "leave-block-create",
+   "sql": "CREATE PROCEDURE pl2() bl: BEGIN SET @a = 1; IF 1 THEN LEAVE bl; END IF; SET @b = 2; END bl; SET @c = 3; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'SET @c = 3; END' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'SET @c = 3; END' at line 1"
+    ]
+   ],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "leave-block-call",
+   "sql": "CALL pl2()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "PROCEDURE d.pl2 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "PROCEDURE d.pl2 does not exist"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "leave-block-check",
+   "sql": "SELECT @a, @b, @c",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null,
+     null,
+     null
+    ]
+   ],
+   "columns": [
+    "@a",
+    "@b",
+    "@c"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "leave-outermost-create",
+   "sql": "CREATE PROCEDURE pl3() ol: BEGIN SET @a = 1; LEAVE ol; SET @b = 2; END ol; SET @c = 3; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'SET @c = 3; END' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'SET @c = 3; END' at line 1"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "leave-outermost-call",
+   "sql": "CALL pl3()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "PROCEDURE d.pl3 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "PROCEDURE d.pl3 does not exist"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "leave-outermost-check",
+   "sql": "SELECT @a, @b, @c",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null,
+     null,
+     null
+    ]
+   ],
+   "columns": [
+    "@a",
+    "@b",
+    "@c"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "leave-inner-to-outer-create",
+   "sql": "CREATE PROCEDURE pl4() BEGIN DECLARE i INT DEFAULT 0; DECLARE n INT DEFAULT 0; ol: LOOP SET i = i + 1; il: LOOP SET n = n + 1; IF n >= 2 THEN LEAVE ol; END IF; END LOOP il; END LOOP ol; SET @i = i; SET @n = n; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "leave-inner-to-outer-call",
+   "sql": "CALL pl4()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "leave-inner-to-outer-check",
+   "sql": "SELECT @i, @n",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     2
+    ]
+   ],
+   "columns": [
+    "@i",
+    "@n"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "leave-inner-only-create",
+   "sql": "CREATE PROCEDURE pl5() BEGIN DECLARE i INT DEFAULT 0; DECLARE n INT DEFAULT 0; ol: LOOP SET i = i + 1; il: LOOP SET n = n + 1; IF n >= 2 THEN LEAVE il; END IF; END LOOP il; IF i >= 3 THEN LEAVE ol; END IF; END LOOP ol; SET @i = i; SET @n = n; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "leave-inner-only-call",
+   "sql": "CALL pl5()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "leave-inner-only-check",
+   "sql": "SELECT @i, @n",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     3,
+     4
+    ]
+   ],
+   "columns": [
+    "@i",
+    "@n"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "leave-undefined",
+   "sql": "CREATE PROCEDURE pl6() BEGIN LEAVE nosuch; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1308,
+   "message": "LEAVE with no matching label: nosuch",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1308,
+     "LEAVE with no matching label: nosuch"
+    ]
+   ],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "leave-sibling",
+   "sql": "CREATE PROCEDURE pl7() BEGIN l1: BEGIN SET @a=1; END l1; l2: BEGIN LEAVE l1; END l2; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1308,
+   "message": "LEAVE with no matching label: l1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1308,
+     "LEAVE with no matching label: l1"
+    ]
+   ],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "leave-in-handler",
+   "sql": "CREATE PROCEDURE pl8() hl: BEGIN DECLARE CONTINUE HANDLER FOR SQLEXCEPTION LEAVE hl; SET @a=1; END hl",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1308,
+   "message": "LEAVE with no matching label: hl",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1308,
+     "LEAVE with no matching label: hl"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "leave-later-label",
+   "sql": "CREATE PROCEDURE pl9() BEGIN BEGIN LEAVE later; END; later: BEGIN SET @a=1; END later; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1308,
+   "message": "LEAVE with no matching label: later",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1308,
+     "LEAVE with no matching label: later"
+    ]
+   ],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "leave-while-create",
+   "sql": "CREATE PROCEDURE pl10() BEGIN DECLARE i INT DEFAULT 0; wl: WHILE i < 10 DO SET i = i + 1; IF i = 3 THEN LEAVE wl; END IF; END WHILE wl; SET @i = i; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "leave-while-call",
+   "sql": "CALL pl10()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "leave-while-check",
+   "sql": "SELECT @i",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "@i"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "leave-repeat-create",
+   "sql": "CREATE PROCEDURE pl11() BEGIN DECLARE i INT DEFAULT 0; rl: REPEAT SET i = i + 1; IF i = 2 THEN LEAVE rl; END IF; UNTIL i >= 100 END REPEAT rl; SET @i = i; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "leave-repeat-call",
+   "sql": "CALL pl11()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "leave-repeat-check",
+   "sql": "SELECT @i",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "@i"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "leave-block-in-loop",
+   "sql": "CREATE PROCEDURE pl12() BEGIN DECLARE i INT DEFAULT 0; lp: LOOP SET i = i + 1; bl: BEGIN IF i = 2 THEN LEAVE bl; END IF; SET @inner = i; END bl; IF i >= 3 THEN LEAVE lp; END IF; END LOOP lp; SET @i = i; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "leave-block-in-loop-call",
+   "sql": "CALL pl12()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "leave-block-in-loop-check",
+   "sql": "SELECT @i, @inner",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     3,
+     3
+    ]
+   ],
+   "columns": [
+    "@i",
+    "@inner"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "leave-case",
+   "sql": "CREATE PROCEDURE pl13() BEGIN DECLARE i INT DEFAULT 0; LpCase: LOOP SET i = i + 1; IF i >= 2 THEN LEAVE lpcase; END IF; END LOOP LpCase; SET @i = i; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "leave-case-call",
+   "sql": "CALL pl13()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "leave-case-check",
+   "sql": "SELECT @i",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "@i"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "leave-in-function",
+   "sql": "CREATE FUNCTION fl1(n INT) RETURNS INT DETERMINISTIC BEGIN DECLARE i INT DEFAULT 0; ol: BEGIN SET i = 1; LEAVE ol; END ol; RETURN i; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "leave-in-function-call",
+   "sql": "SELECT fl1(1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "fl1(1)"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "leave-function-outermost",
+   "sql": "CREATE FUNCTION fl2() RETURNS INT DETERMINISTIC ol: BEGIN SET @fa = 1; LEAVE ol; END ol",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1320,
+   "message": "No RETURN found in FUNCTION d.fl2",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1320,
+     "No RETURN found in FUNCTION d.fl2"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "leave-function-outermost-call",
+   "sql": "SELECT fl2()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "FUNCTION d.fl2 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "FUNCTION d.fl2 does not exist"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "leave-function-outermost-check",
+   "sql": "SELECT @fa",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null
+    ]
+   ],
+   "columns": [
+    "@fa"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "leave-in-trigger-table",
+   "sql": "CREATE TABLE tlv(id INT PRIMARY KEY, a INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 2.08
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "leave-in-trigger",
+   "sql": "CREATE TRIGGER trg_lv BEFORE INSERT ON tlv FOR EACH ROW BEGIN DECLARE i INT DEFAULT 0; lp: LOOP SET i = i + 1; IF i >= 2 THEN LEAVE lp; END IF; END LOOP lp; SET NEW.a = i; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 3.03
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "leave-in-trigger-fire",
+   "sql": "INSERT INTO tlv VALUES (1,0)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count": 1,
+   "warnings": [],
+   "duration_ms": 0.57
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "leave-in-trigger-check",
+   "sql": "SELECT id, a FROM tlv",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     2
+    ]
+   ],
+   "columns": [
+    "id",
+    "a"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "leave-in-event",
+   "sql": "CREATE EVENT e_lv ON SCHEDULE EVERY 1 HOUR DISABLE DO BEGIN lbl: LOOP LEAVE lbl; END LOOP lbl; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "warnings": [],
+   "duration_ms": 0.44
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "leave-in-event-def",
+   "sql": "SELECT EVENT_NAME, EVENT_DEFINITION FROM information_schema.EVENTS WHERE EVENT_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "e_lv",
+     "BEGIN lbl: LOOP LEAVE lbl; END LOOP lbl; END"
+    ]
+   ],
+   "columns": [
+    "EVENT_NAME",
+    "EVENT_DEFINITION"
+   ],
+   "row_count": -1,
+   "warnings": [],
+   "duration_ms": 1.05
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "leave-nested-same-name",
+   "sql": "CREATE PROCEDURE pl14() BEGIN l1: LOOP l1: LOOP LEAVE l1; END LOOP l1; END LOOP l1; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1309,
+   "message": "Redefining label l1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1309,
+     "Redefining label l1"
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "show-create-pl3",
+   "sql": "SHOW CREATE PROCEDURE pl3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "PROCEDURE pl3 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "PROCEDURE pl3 does not exist"
+    ]
+   ],
+   "duration_ms": 0.14
+  }
+ ]
+}

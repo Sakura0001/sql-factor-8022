@@ -1,0 +1,19 @@
+{
+  "label": "R3 MULTILINESTRING 基础形态：列元数据、两成员与单成员写入、属性读回、成员访问、类型与良构负例",
+  "session": ["CREATE DATABASE d", "USE d"],
+  "steps": [
+    {"label": "create_table", "sql": "CREATE TABLE mls_basic(id INT AUTO_INCREMENT PRIMARY KEY, g MULTILINESTRING) ENGINE=InnoDB", "expect_errno": 0},
+    {"label": "insert_two", "sql": "INSERT INTO mls_basic(g) VALUES (ST_GeomFromText('MULTILINESTRING((10 10,20 20),(15 15,30 15))'))", "expect_errno": 0},
+    {"label": "insert_one", "sql": "INSERT INTO mls_basic(g) VALUES (ST_GeomFromText('MULTILINESTRING((0 0,1 1))'))", "expect_errno": 0},
+    {"label": "metadata", "sql": "SELECT DATA_TYPE, COLUMN_TYPE, IS_NULLABLE, SRS_ID FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='mls_basic' AND COLUMN_NAME='g'", "expect_rows": [["multilinestring", "multilinestring", "YES", null]]},
+    {"label": "read_attrs", "sql": "SELECT id, ST_AsText(g), LENGTH(g), ST_SRID(g), ST_GeometryType(g), ST_Dimension(g), ST_NumGeometries(g), ST_NumPoints(g), ST_IsEmpty(g), ST_IsSimple(g), ST_IsValid(g) FROM mls_basic ORDER BY id", "expect_rows": [[1, "MULTILINESTRING((10 10,20 20),(15 15,30 15))", 95, 0, "MULTILINESTRING", 1, 2, null, 0, 0, 1], [2, "MULTILINESTRING((0 0,1 1))", 54, 0, "MULTILINESTRING", 1, 1, null, 0, 1, 1]]},
+    {"label": "wkb_type_prefix", "sql": "SELECT SUBSTRING(HEX(ST_AsWKB(g)),1,8) FROM mls_basic WHERE id=1", "expect_rows": [["01050000"]]},
+    {"label": "geometryn", "sql": "SELECT ST_AsText(ST_GeometryN(g,1)), ST_AsText(ST_GeometryN(g,2)), ST_AsText(ST_GeometryN(g,3)) FROM mls_basic WHERE id=1", "expect_rows": [["LINESTRING(10 10,20 20)", "LINESTRING(15 15,30 15)", null]]},
+    {"label": "reject_point", "sql": "INSERT INTO mls_basic(g) VALUES (ST_GeomFromText('POINT(1 1)'))", "expect_errno": 1416},
+    {"label": "reject_onepoint_member", "sql": "SELECT ST_AsText(ST_GeomFromText('MULTILINESTRING((0 0))'))", "expect_errno": 3037},
+    {"label": "reject_empty", "sql": "SELECT ST_AsText(ST_GeomFromText('MULTILINESTRING EMPTY'))", "expect_errno": 3037},
+    {"label": "reject_no_outer_paren", "sql": "SELECT ST_AsText(ST_GeomFromText('MULTILINESTRING(0 0,1 1)'))", "expect_errno": 3037},
+    {"label": "alias_ok", "sql": "SELECT ST_AsText(ST_MLineFromText('MULTILINESTRING((0 0,1 1))'))", "expect_rows": [["MULTILINESTRING((0 0,1 1))"]]},
+    {"label": "alias_missing", "sql": "SELECT ST_AsText(ST_MLineStringFromText('MULTILINESTRING((0 0,1 1))'))", "expect_errno": 1305}
+  ]
+}

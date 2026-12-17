@@ -1,0 +1,465 @@
+{
+ "id": "15.7-DROP-ROLE",
+ "name": "DROP ROLE",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.1.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/drop-role.html",
+   "topic": "DROP ROLE [IF EXISTS] role [, role] ...；需全局 DROP ROLE 或 CREATE USER 权限；read_only 时还需 CONNECTION_ADMIN/SUPER；8.0.16 起 CREATE USER 可删锁定/解锁账户，DROP ROLE 仅删锁定账户；mandatory_roles 中角色不可删除；全成或全回滚；IF EXISTS 给警告；删除后自动撤销已授予的角色"
+  },
+  {
+   "section": "8.2.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/using-roles.html",
+   "topic": "角色生命周期、mandatory_roles"
+  },
+  {
+   "section": "8.2.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/privilege-changes.html",
+   "topic": "被删角色的权限调整从下一条语句起在当前会话生效"
+  }
+ ],
+ "syntax": "DROP ROLE [IF EXISTS] role [, role] ...；role 为 'name' 或 'name'@'host'（省略 host 为 '%'）。",
+ "optional_items": [
+  {
+   "item": "IF EXISTS",
+   "meaning": "不存在时产生警告而不是错误",
+   "range": "8.0.22 实测 Note 3162",
+   "version": "8.0.22",
+   "source": "15.7.1.4"
+  },
+  {
+   "item": "role [, role] ...",
+   "meaning": "多角色删除；任一失败则整条回滚",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.1.4"
+  },
+  {
+   "item": "mandatory_roles 保护",
+   "meaning": "mandatory_roles 中角色不可 DROP ROLE/REVOKE",
+   "range": "8.0.22 实测报 3628",
+   "version": "8.0.22",
+   "source": "15.7.1.4"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DROP ROLE role",
+   "subject": "删除角色账户",
+   "preconditions": [
+    "角色存在",
+    "root/有权限账户"
+   ],
+   "setup": [
+    "CREATE ROLE 'r2'@'localhost'"
+   ],
+   "action": "DROP ROLE 'r2'@'localhost'",
+   "variations": [
+    {
+     "axis": "默认主机角色",
+     "replace": "DROP ROLE 'r1'（省略 @%）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "角色删除后 SHOW CREATE USER",
+     "replace": "报 1396",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "角色行是否消失",
+    "后续 SHOW CREATE USER/GRANT 报错"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      68,
+      69
+     ],
+     "proves": "DROP ROLE 'r2'@'localhost' 成功；再次删除报 1396"
+    },
+    {
+     "run": "work/evidence/G1/accounts4.json",
+     "seq": [
+      22,
+      51,
+      52
+     ],
+     "proves": "DROP ROLE 删除改名后的角色 rr2 与角色 ra 成功；IF EXISTS 对已删除角色给 Note 3162"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-DROP-ROLE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP ROLE [IF EXISTS] 不存在角色",
+   "subject": "存在性",
+   "preconditions": [
+    "角色不存在"
+   ],
+   "setup": [
+    "DROP ROLE 'r2'@'localhost'"
+   ],
+   "action": "DROP ROLE 'r2'@'localhost'",
+   "variations": [
+    {
+     "axis": "无 IF EXISTS",
+     "replace": "再次 DROP ROLE 报 1396",
+     "kind": "负例"
+    },
+    {
+     "axis": "IF EXISTS",
+     "replace": "DROP ROLE IF EXISTS 'r2'@'localhost' 成功 + Note 3162",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "1396 与 Note 3162"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      69,
+      70
+     ],
+     "proves": "无 IF EXISTS 报 1396；IF EXISTS 成功并返回 Note 3162"
+    },
+    {
+     "run": "work/evidence/G1/accounts4.json",
+     "seq": [
+      51,
+      52
+     ],
+     "proves": "DROP ROLE ra 后 DROP ROLE IF EXISTS ra 产生 Note 3162"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-DROP-ROLE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP ROLE 多角色原子性",
+   "subject": "部分失败回滚",
+   "preconditions": [
+    "rc 存在，nosuch 不存在"
+   ],
+   "setup": [
+    "CREATE ROLE 'rc'"
+   ],
+   "action": "DROP ROLE 'rc', 'nosuch'",
+   "variations": [
+    {
+     "axis": "失败后确认",
+     "replace": "SHOW CREATE USER 'rc'@'%' 仍存在，证明回滚",
+     "kind": "单因素"
+    },
+    {
+     "axis": "重试",
+     "replace": "DROP ROLE 'rc' 成功",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误码 1396",
+    "rc 是否残留"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      57,
+      58,
+      59
+     ],
+     "proves": "DROP ROLE 'rc','nosuch' 报 1396；rc 仍存在；随后单独 DROP ROLE rc 成功"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-DROP-ROLE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP ROLE 自动撤销已授予角色",
+   "subject": "角色删除对授权关系的影响",
+   "preconditions": [
+    "rb 已授予 p1b"
+   ],
+   "setup": [
+    "CREATE ROLE 'rb'",
+    "GRANT 'rb' TO 'p1b'@'localhost'"
+   ],
+   "action": "DROP ROLE 'rb'",
+   "variations": [
+    {
+     "axis": "删除后查授权",
+     "replace": "SHOW GRANTS FOR 'p1b'@'localhost' 不再包含 rb",
+     "kind": "单因素"
+    },
+    {
+     "axis": "mandatory 角色",
+     "replace": "mandatory_roles 中角色不可删（另分支）",
+     "kind": "版本边界"
+    }
+   ],
+   "observe": [
+    "SHOW GRANTS 中角色消失",
+    "错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      53,
+      54,
+      55
+     ],
+     "proves": "授予后 DROP ROLE rb；SHOW GRANTS 中仅剩 ra 授权，rb 被自动撤销"
+    }
+   ],
+   "unknown": [
+    "当前已连接会话的权限调整时机未用非 root 会话验证（文档：下一条语句起）"
+   ],
+   "branch_id": "15.7-DROP-ROLE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP ROLE mandatory_roles 保护",
+   "subject": "必须角色",
+   "preconditions": [
+    "SET GLOBAL mandatory_roles='ra'"
+   ],
+   "setup": [
+    "CREATE ROLE 'ra'",
+    "SET GLOBAL mandatory_roles='ra'"
+   ],
+   "action": "DROP ROLE 'ra'",
+   "variations": [
+    {
+     "axis": "REVOKE 角色",
+     "replace": "REVOKE 'ra' FROM 'p1b'@'localhost'（同样报 3628）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "移除 mandatory_roles 后",
+     "replace": "SET GLOBAL mandatory_roles='' 后 DROP ROLE 'ra' 成功",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误码 3628",
+    "去除 mandatory_roles 后可删"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      60,
+      61,
+      62,
+      63,
+      64
+     ],
+     "proves": "mandatory_roles 设为 ra 后 DROP ROLE ra 与 REVOKE ra 均报 3628；清空 mandatory_roles 后 DROP ROLE ra 成功"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-DROP-ROLE#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP ROLE 作用于普通解锁用户账户",
+   "subject": "权限差异（CREATE USER vs DROP ROLE）",
+   "preconditions": [
+    "du2 为普通解锁账户",
+    "执行者具备 CREATE USER 权限（root）"
+   ],
+   "setup": [
+    "CREATE USER 'du2'@'localhost' IDENTIFIED BY 'x'"
+   ],
+   "action": "DROP ROLE 'du2'@'localhost'",
+   "variations": [
+    {
+     "axis": "结果",
+     "replace": "root 有 CREATE USER 权限，DROP ROLE 删除解锁的普通账户成功；仅 DROP ROLE 权限时应只能删锁定账户（文档，未测）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "du2 是否被删除（SHOW CREATE USER 1396）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts4.json",
+     "seq": [
+      15,
+      16,
+      17
+     ],
+     "proves": "root 用 DROP ROLE 删除解锁的普通用户 du2 成功（SHOW CREATE USER 报 1396）"
+    }
+   ],
+   "unknown": [
+    "无 CREATE USER 权限的 DROP ROLE 账户行为未测"
+   ],
+   "branch_id": "15.7-DROP-ROLE#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP ROLE 权限与 read_only 环境",
+   "subject": "权限前提",
+   "preconditions": [
+    "需要全局 DROP ROLE 或 CREATE USER",
+    "read_only 时还需 CONNECTION_ADMIN/SUPER"
+   ],
+   "setup": [],
+   "action": "DROP ROLE 'permrole'",
+   "variations": [
+    {
+     "axis": "权限不足",
+     "replace": "未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "read_only",
+     "replace": "未执行",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "错误码"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 固定 root，权限/只读分支未测"
+   ],
+   "branch_id": "15.7-DROP-ROLE#B7",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "存在性",
+   "normal": [
+    "存在角色"
+   ],
+   "boundary": [
+    "IF EXISTS"
+   ],
+   "abnormal": [
+    "不存在且无 IF EXISTS（1396）"
+   ],
+   "note": "IF EXISTS 返回 Note 3162"
+  },
+  {
+   "axis": "数量",
+   "normal": [
+    "单个",
+    "多个"
+   ],
+   "boundary": [
+    "含不存在角色"
+   ],
+   "abnormal": [
+    "多角色部分不存在（整条回滚）"
+   ],
+   "note": "原子性已验证"
+  },
+  {
+   "axis": "角色状态",
+   "normal": [
+    "角色（默认锁定）"
+   ],
+   "boundary": [
+    "已解锁角色",
+    "被 mandatory_roles 引用"
+   ],
+   "abnormal": [
+    "mandatory 角色（3628）"
+   ],
+   "note": "普通解锁用户也可被 root 用 DROP ROLE 删除"
+  },
+  {
+   "axis": "授权关系",
+   "normal": [
+    "未授予任何账户",
+    "已授予用户/角色"
+   ],
+   "boundary": [
+    "角色授予角色"
+   ],
+   "abnormal": [
+    "被删角色的权限会话生效时机（未用非 root 会话测）"
+   ],
+   "note": "已授予关系自动撤销"
+  },
+  {
+   "axis": "权限环境",
+   "normal": [
+    "root"
+   ],
+   "boundary": [
+    "read_only=ON"
+   ],
+   "abnormal": [
+    "无 DROP ROLE/CREATE USER 权限（未测）"
+   ],
+   "note": "权限分支仅文档"
+  }
+ ],
+ "combinable": [
+  "可与 GRANT role TO、REVOKE role FROM、SET DEFAULT ROLE、SET ROLE、RENAME USER 组合",
+  "角色自动撤销后可 SHOW GRANTS 验证",
+  "与 mandatory_roles 变量交互"
+ ],
+ "exclusive": [
+  "mandatory_roles 中的角色不可删除或撤销（3628）",
+  "无 IF EXISTS 时不存在角色报错",
+  "有 DROP ROLE 权限但无 CREATE USER 时不能删解锁账户（文档）"
+ ],
+ "version_limits": [
+  "8.0.16 起 CREATE USER 权限可删除锁定/解锁账户；仅 DROP ROLE 权限者只能删锁定账户",
+  "8.0.22 实测 IF EXISTS 产生 Note 3162，多角色失败整条回滚，mandatory 角色报 3628",
+  "手册未提及 8.0.23+ 新语法；未发现需排除项"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/accounts.json",
+   "work/evidence/G1/accounts3.json",
+   "work/evidence/G1/accounts4.json"
+  ],
+  "notes": "已验证删除、IF EXISTS、原子性、自动撤销、mandatory_roles、对普通解锁用户的作用；权限/只读分支未测"
+ },
+ "omissions": [
+  "未用非 root 账户验证权限差异与 read_only",
+  "未验证当前会话权限在角色删除后的生效时机",
+  "未测试删除角色后其授予的其他角色链"
+ ],
+ "next": [
+  "用受限账户验证 DROP ROLE 权限边界",
+  "在 read_only=ON 实例上验证",
+  "测试多级角色链被删除后的权限变化"
+ ],
+ "notes_for_integrator": "①mandatory_roles 中的角色被 DROP ROLE/REVOKE 均报 3628，需先清空/调整 mandatory_roles；②角色与用户同账户表，root 有 CREATE USER 权限时 DROP ROLE 可删解锁的普通账户；③删除角色会自动撤销授权，SHOW GRANTS 立即可见。",
+ "card": {
+  "form": "DROP ROLE [IF EXISTS] role [, role] ...",
+  "aliases": "-",
+  "axes": "存在性=存在|不存在|IF EXISTS；数量=单个|多个|含不存在；角色状态=锁定角色|解锁角色|mandatory 角色；授权关系=未授予|已授予用户|已授予角色；权限环境=root|受限账户|read_only",
+  "variants": "把存在性由存在改为不存在并加/不加 IF EXISTS，观察 1396 与 Note 3162；把多个角色改为含不存在角色，观察整条回滚；把已授予角色删除，用 SHOW GRANTS 观察自动撤销；把角色加入 mandatory_roles 再删除，观察 3628；用 root 删除解锁普通用户，观察权限差异",
+  "check": "角色是否仍存在（SHOW CREATE USER）、SHOW GRANTS 中角色是否消失、错误 1396、Note 3162、3628、多角色失败后的残留状态",
+  "limits": "需 DROP ROLE 或 CREATE USER 权限；read_only 需 CONNECTION_ADMIN/SUPER；mandatory_roles 中角色不可删；仅 DROP ROLE 权限时只能删锁定账户"
+ }
+}

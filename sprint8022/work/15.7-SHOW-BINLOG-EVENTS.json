@@ -1,0 +1,433 @@
+{
+ "id": "15.7-SHOW-BINLOG-EVENTS",
+ "name": "SHOW BINLOG EVENTS",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.7.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-binlog-events.html",
+   "topic": "SHOW BINLOG EVENTS [IN 'log_name'] [FROM pos] [LIMIT [offset,] row_count]；省略 log_name 时显示第一个二进制日志；需要 REPLICATION SLAVE 权限；输出列 Log_name、Pos、Event_type、Server_id、End_log_pos、Info；LIMIT 语法同 SELECT；不带 LIMIT 可能非常耗时耗资源，手册建议改用 mysqlbinlog；压缩事务负载先整体打印 Transaction_payload_event 再展开；部分与用户/系统变量设置相关的事件不在输出中；不能用于 relay log（用 SHOW RELAYLOG EVENTS）"
+  },
+  {
+   "section": "15.7.7.32",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-relaylog-events.html",
+   "topic": "中继日志要用 SHOW RELAYLOG EVENTS，SHOW BINLOG EVENTS 不适用于 relay log"
+  },
+  {
+   "section": "15.4.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/binary-log.html",
+   "topic": "二进制日志的事件结构与位置（Pos / End_log_pos）含义"
+  }
+ ],
+ "syntax": "SHOW BINLOG EVENTS [IN 'log_name'] [FROM pos] [LIMIT [offset,] row_count]。日志名必须加引号；pos 为数字；LIMIT 与 SELECT 的 LIMIT 同语法（可写 offset,row_count）。语句返回 6 列：Log_name、Pos、Event_type、Server_id、End_log_pos、Info。需要 REPLICATION SLAVE 权限。",
+ "optional_items": [
+  {
+   "item": "IN 'log_name'",
+   "meaning": "指定要列出的二进制日志文件",
+   "range": "省略时显示第一个二进制日志；必须写成带引号的字符串，实测不加引号报 1064",
+   "version": "8.0.22",
+   "source": "15.7.7.2"
+  },
+  {
+   "item": "FROM pos",
+   "meaning": "从指定位置开始列事件",
+   "range": "数字位置；实测 FROM 0 在 log_bin=0 时返回 0 行且不报错",
+   "version": "8.0.22",
+   "source": "15.7.7.2"
+  },
+  {
+   "item": "LIMIT [offset,] row_count",
+   "meaning": "限制返回条数，语法同 SELECT",
+   "range": "LIMIT 1、LIMIT 1,2、LIMIT 0 均被接受；LIMIT -1 报 1064",
+   "version": "8.0.22",
+   "source": "15.7.7.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW BINLOG EVENTS",
+   "subject": "log_bin=0 的隔离实例（probe.py 默认 --skip-log-bin）",
+   "preconditions": [
+    "记录 @@log_bin、@@binlog_format、@@gtid_mode、@@server_id",
+    "root 具备 REPLICATION SLAVE"
+   ],
+   "setup": [
+    "SELECT VERSION(), @@log_bin, @@log_bin_basename, @@server_id, @@binlog_format, @@gtid_mode, CURRENT_USER()"
+   ],
+   "action": "SHOW BINLOG EVENTS",
+   "variations": [
+    {
+     "axis": "日志名",
+     "replace": "SHOW BINLOG EVENTS IN 'binlog.000001'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "SHOW BINLOG EVENTS FROM 4",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "SHOW BINLOG EVENTS FROM 0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限制",
+     "replace": "SHOW BINLOG EVENTS LIMIT 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限制",
+     "replace": "SHOW BINLOG EVENTS LIMIT 1,2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限制",
+     "replace": "SHOW BINLOG EVENTS LIMIT 0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组合",
+     "replace": "SHOW BINLOG EVENTS IN 'binlog.000001' FROM 4 LIMIT 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "日志名",
+     "replace": "SHOW BINLOG EVENTS IN 'nosuch.000001'",
+     "kind": "边界"
+    },
+    {
+     "axis": "日志名",
+     "replace": "SHOW BINLOG EVENTS IN binlog.000001（不加引号）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "限制",
+     "replace": "SHOW BINLOG EVENTS LIMIT -1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "子句",
+     "replace": "SHOW BINLOG EVENTS ORDER BY Pos / LIKE '%'",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "log_bin=0 时语句成功（errno 0）并返回 0 行，而不是像 SHOW BINARY LOGS 那样报 1381",
+    "输出列固定为 Log_name、Pos、Event_type、Server_id、End_log_pos、Info（6 列）",
+    "IN 不存在的日志名、FROM 0、LIMIT 0 在该环境下都返回 0 行且不报错",
+    "日志名不加引号、LIMIT 负数、ORDER BY、LIKE 都报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/binary-logs.json",
+     "seq": [
+      3,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "log_bin=0 下最小形式与 IN/FROM/LIMIT 各变体都返回 0 行、6 列、无错误；IN 不加引号与 LIMIT -1、ORDER BY、LIKE 报 1064；IN 不存在的文件名也返回 0 行"
+    }
+   ],
+   "unknown": [
+    "log_bin=0 时没有任何日志索引，因此“IN 不存在的日志名返回 0 行”不能推广到 log_bin=1 的环境"
+   ],
+   "branch_id": "15.7-SHOW-BINLOG-EVENTS#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "CALL d.p_be()（DEFINER='u4'@'localhost' 的 SQL SECURITY DEFINER 过程内执行 SHOW BINLOG EVENTS）",
+   "subject": "没有 REPLICATION SLAVE 权限的账号 u4",
+   "preconditions": [
+    "u4 只被授予 EXECUTE ON d.*",
+    "root 自身具备 REPLICATION SLAVE（见 information_schema.USER_PRIVILEGES）"
+   ],
+   "setup": [
+    "CREATE USER 'u4'@'localhost'",
+    "GRANT EXECUTE ON d.* TO 'u4'@'localhost'",
+    "CREATE DEFINER='u4'@'localhost' PROCEDURE d.p_be() SQL SECURITY DEFINER SHOW BINLOG EVENTS",
+    "CREATE DEFINER='u4'@'localhost' PROCEDURE d.p_rl() SQL SECURITY DEFINER SHOW RELAYLOG EVENTS"
+   ],
+   "action": "CALL d.p_be()",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "定义者换成 root 后 CALL（得到 0 行而不是 1227）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句",
+     "replace": "CALL d.p_rl()（SHOW RELAYLOG EVENTS，同为 REPLICATION SLAVE）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句",
+     "replace": "CALL d.p_ms()（SHOW MASTER STATUS，需要 SUPER 或 REPLICATION CLIENT）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "无权限报 1227 Access denied; you need (at least one of) the REPLICATION SLAVE privilege(s)",
+    "同一实例上 root 执行 SHOW BINLOG EVENTS 返回 0 行，证明权限检查先于内容检查",
+    "SHOW RELAYLOG EVENTS 对 u4 也报 1227，且文案同样是 REPLICATION SLAVE",
+    "SHOW MASTER STATUS 的 1227 文案是 SUPER/REPLICATION CLIENT，与本语句不同"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/binlog-priv.json",
+     "seq": [
+      10,
+      12,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "u4 执行 SHOW BINLOG EVENTS 与 SHOW RELAYLOG EVENTS 都报 1227（REPLICATION SLAVE），root 执行返回 0 行；SHOW MASTER STATUS 对 u4 报的是 SUPER/REPLICATION CLIENT"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-BINLOG-EVENTS#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "log_bin=1 的实例上 SHOW BINLOG EVENTS IN 'binlog.000001' FROM 4 LIMIT 10",
+   "subject": "真实二进制日志中的事件行",
+   "preconditions": [
+    "服务器以 --log-bin 启动",
+    "已执行若干 DDL/DML 以产生事件"
+   ],
+   "setup": [
+    "（本轮无法构造：probe.py 固定 --skip-log-bin）"
+   ],
+   "action": "SHOW BINLOG EVENTS IN 'binlog.000001' FROM 4 LIMIT 10",
+   "variations": [
+    {
+     "axis": "限制",
+     "replace": "去掉 LIMIT（手册警告可能极耗资源）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "FROM 一个超过文件末尾的位置",
+     "kind": "边界"
+    },
+    {
+     "axis": "日志名",
+     "replace": "IN 一个不存在的日志文件名",
+     "kind": "边界"
+    },
+    {
+     "axis": "环境",
+     "replace": "binlog_transaction_compression=ON 产生 Transaction_payload_event",
+     "kind": "单因素"
+    },
+    {
+     "axis": "环境",
+     "replace": "binlog_format 在 ROW 与 STATEMENT 之间切换后比较 Event_type",
+     "kind": "单因素"
+    },
+    {
+     "axis": "event 类型",
+     "replace": "binlog_format 为 STATEMENT 时观察 Query 事件；ROW 时观察 Table_map/Write_rows 等",
+     "kind": "单因素"
+    },
+    {
+     "axis": "内容覆盖",
+     "replace": "执行 SET 用户/系统变量语句后检查相应事件是否出现在输出中",
+     "kind": "边界"
+    },
+    {
+     "axis": "中继日志",
+     "replace": "对 relay log 文件执行 SHOW BINLOG EVENTS（手册称不支持）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "Event_type 取值（Format_desc、Query、Table_map、Write_rows 等）与 Server_id、End_log_pos 的对应关系",
+    "Pos 与 End_log_pos 差值即事件大小；LIMIT 的 offset,row_count 分页行为",
+    "压缩事务是否先整体打印 Transaction_payload_event 再展开",
+    "不存在的日志名或越界位置的错误码（手册未写，需实测）",
+    "手册提到与用户/系统变量设置相关的部分事件不会出现在输出里",
+    "Event_type 集合、Info 列随事件类型变化；Transaction_payload_event 先整体打印再展开",
+    "部分变量设置事件不出现在输出中（需与 mysqlbinlog 对照）；SHOW BINLOG EVENTS 不读 relay log"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未测原因：probe.py 的实例固定 --skip-log-bin，spec 没有传额外 mysqld 参数的键，无法产生二进制日志事件"
+   ],
+   "branch_id": "15.7-SHOW-BINLOG-EVENTS#B3",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "日志名",
+   "normal": [
+    "省略（第一个日志）",
+    "IN 'binlog.000001'"
+   ],
+   "boundary": [
+    "IN 不存在的文件名"
+   ],
+   "abnormal": [
+    "IN 不加引号（1064）"
+   ],
+   "note": "日志名必须是带引号字符串"
+  },
+  {
+   "axis": "位置",
+   "normal": [
+    "省略",
+    "FROM 4"
+   ],
+   "boundary": [
+    "FROM 0",
+    "FROM 超过文件末尾"
+   ],
+   "abnormal": [
+    "FROM 非数字"
+   ],
+   "note": "pos 与 End_log_pos 共同描述事件位置"
+  },
+  {
+   "axis": "限制",
+   "normal": [
+    "省略",
+    "LIMIT 1",
+    "LIMIT 1,2"
+   ],
+   "boundary": [
+    "LIMIT 0"
+   ],
+   "abnormal": [
+    "LIMIT -1（1064）"
+   ],
+   "note": "LIMIT 语法同 SELECT"
+  },
+  {
+   "axis": "权限",
+   "normal": [
+    "REPLICATION SLAVE"
+   ],
+   "boundary": [
+    "仅有 SUPER"
+   ],
+   "abnormal": [
+    "无权限（1227）"
+   ],
+   "note": "权限检查先于日志内容检查"
+  },
+  {
+   "axis": "实例环境",
+   "normal": [
+    "log_bin=1"
+   ],
+   "boundary": [
+    "binlog_transaction_compression=ON"
+   ],
+   "abnormal": [
+    "log_bin=0（返回 0 行，不报错）"
+   ],
+   "note": "与 SHOW BINARY LOGS 的 1381 行为不同"
+  },
+  {
+   "axis": "附加子句",
+   "normal": [
+    "无"
+   ],
+   "boundary": [
+    "-"
+   ],
+   "abnormal": [
+    "ORDER BY / LIKE / WHERE（1064）"
+   ],
+   "note": "只有 IN/FROM/LIMIT 三种子句"
+  },
+  {
+   "axis": "事件内容与格式",
+   "normal": [
+    "Format_desc",
+    "Query",
+    "Table_map",
+    "Write_rows/Update_rows/Delete_rows"
+   ],
+   "boundary": [
+    "Transaction_payload_event（binlog_transaction_compression=ON，8.0.20+）",
+    "Info 列格式随 Event_type 变化"
+   ],
+   "abnormal": [
+    "部分用户/系统变量设置相关事件不出现在输出中",
+    "用 SHOW BINLOG EVENTS 读 relay log（不支持）"
+   ],
+   "note": "手册 15.7.7.2；完整事件覆盖用 mysqlbinlog"
+  }
+ ],
+ "combinable": [
+  "与 SHOW BINARY LOGS 组合：先取日志文件名再 SHOW BINLOG EVENTS IN 'file'",
+  "与 SHOW RELAYLOG EVENTS 对照（同一套列，relay log 不能用本语句）",
+  "与 SHOW MASTER STATUS 组合核对当前写入位置",
+  "与 DEFINER 存储过程组合，在 probe.py 只能以 root 连接时验证权限分支",
+  "与 SHOW RELAYLOG EVENTS 对照（前者二进制日志，后者中继日志）",
+  "与 mysqlbinlog 输出对照完整事件集",
+  "与 SHOW BINARY LOGS 组合确定日志文件名再读事件"
+ ],
+ "exclusive": [
+  "不能用于 relay log；中继日志必须用 SHOW RELAYLOG EVENTS",
+  "没有 LIKE/WHERE/ORDER BY 过滤，要按事件类型筛选只能在客户端过滤或改用 mysqlbinlog",
+  "log_bin=0 时返回空结果集而不是错误，因此“0 行”不能证明语句语义正确",
+  "不适用于 relay log 文件（用 SHOW RELAYLOG EVENTS）",
+  "输出不保证包含全部事件（尤其是变量设置类事件）"
+ ],
+ "version_limits": [
+  "8.0.22 手册在 15.7.7.2 提到压缩事务负载（Transaction_payload_event）的打印方式，该能力随 binlog_transaction_compression（8.0.20 起）存在，8.0.22 可用但本轮未实测",
+  "8.0.22 手册明确部分与用户/系统变量设置相关的事件不出现在输出中，完整覆盖需用 mysqlbinlog",
+  "SHOW BINLOG EVENTS 不读取 relay log 文件；查看中继日志用 SHOW RELAYLOG EVENTS（手册 15.7.7.2）",
+  "压缩事务负载：Transaction_payload_event 先作为单个事件打印，再展开打印内部各事件（8.0.20+，8.0.22 可用但实例 --skip-log-bin 无法实测）",
+  "部分与用户/系统变量设置相关的事件不会出现在 SHOW BINLOG EVENTS 输出中，完整覆盖需 mysqlbinlog（手册）",
+  "无 LIMIT 时可能极耗资源，手册建议用 mysqlbinlog 落盘分析"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R4/binary-logs.json",
+   "work/evidence/R4/binlog-priv.json"
+  ],
+  "notes": "已实测：语法接受/拒绝矩阵（IN 引号、FROM、LIMIT 各种写法、ORDER BY/LIKE 的 1064）、log_bin=0 下返回 0 行 6 列、权限不足 1227 且先于内容检查。未实测：真实事件行、Event_type 取值、位置越界与不存在日志名的错误码、压缩事务负载。"
+ },
+ "omissions": [
+  "未展开：log_bin=1 下的事件内容、Event_type 与位置关系",
+  "未展开：binlog_transaction_compression=ON 时的 Transaction_payload_event",
+  "未展开：FROM 越界位置与不存在日志名的错误码"
+ ],
+ "next": [
+  "在可启动 --log-bin 的环境补测真实事件输出与错误码",
+  "补测压缩事务负载与 ROW/STATEMENT 格式下的 Event_type 差异"
+ ],
+ "notes_for_integrator": "手册页面已在 source/subpages.tsv（15.7.7.2）；提示：probe.py 无法打开 log_bin，复制类 SHOW 语句（SHOW BINARY LOGS / SHOW BINLOG EVENTS / SHOW RELAYLOG EVENTS / SHOW MASTER STATUS）本轮只能做语法与错误码验证。 G2 补充：SHOW BINLOG EVENTS 不用于 relay log、部分变量事件不显示、无 LIMIT 耗资源（手册 15.7.7.2）；仍受 --skip-log-bin 限制，未新增实测。",
+ "card": {
+  "form": "SHOW BINLOG EVENTS [IN 'log_name'] [FROM pos] [LIMIT [offset,] row_count]",
+  "aliases": "-",
+  "axes": "日志名=省略|IN 存在|IN 不存在|未加引号；位置=省略|FROM 4|FROM 0|越界；限制=省略|LIMIT 1|LIMIT 1,2|LIMIT 0|LIMIT -1；权限=REPLICATION SLAVE|无；环境=log_bin=1|log_bin=0",
+  "variants": "同一实例逐一增删 IN/FROM/LIMIT 观察 1064 与 0 行；日志名去掉引号对照；用受限账号执行对照 1227 与空结果",
+  "check": "核对 6 个输出列名与顺序、返回行数、Event_type 与 Pos/End_log_pos、错误码 1064/1227、是否在 log_bin=0 时仍成功",
+  "limits": "probe.py 实例固定 --skip-log-bin，真实事件行与压缩负载只能标候选；权限分支用 DEFINER 过程间接验证"
+ }
+}

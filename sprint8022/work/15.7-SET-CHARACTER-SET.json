@@ -1,0 +1,354 @@
+{
+ "id": "15.7-SET-CHARACTER-SET",
+ "name": "SET CHARACTER SET",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.6.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/set-character-set.html",
+   "topic": "SET {CHARACTER SET | CHARSET} {'charset_name' | DEFAULT}；把 character_set_client 与 character_set_results 设为指定字符集，把 character_set_connection 设为 character_set_database 的值；charset_name 可带引号或不带；DEFAULT 恢复默认映射；某些字符集不能作为客户端字符集"
+  },
+  {
+   "section": "12.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/charset-connection.html",
+   "topic": "连接字符集与排序规则、SET NAMES/SET CHARACTER SET 的差异"
+  },
+  {
+   "section": "10.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/charset-server.html",
+   "topic": "服务器字符集与 character_set_database"
+  }
+ ],
+ "syntax": "SET {CHARACTER SET | CHARSET} {'charset_name' | DEFAULT}；charset_name 可加引号可不加；CHARSET 是 CHARACTER SET 的别名。",
+ "optional_items": [
+  {
+   "item": "CHARACTER SET | CHARSET",
+   "meaning": "两种写法等价",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.6.2"
+  },
+  {
+   "item": "charset_name 加引号/不加引号",
+   "meaning": "两种写法等价",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.6.2"
+  },
+  {
+   "item": "DEFAULT",
+   "meaning": "恢复默认字符集映射（依赖服务器配置）",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.6.2"
+  },
+  {
+   "item": "仅影响会话变量",
+   "meaning": "修改 character_set_client、character_set_results、character_set_connection，不改全局变量",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.6.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SET CHARACTER SET charset / SET CHARSET charset",
+   "subject": "三个会话字符集变量的映射",
+   "preconditions": [
+    "当前库 d2 默认字符集 latin1"
+   ],
+   "setup": [
+    "CREATE DATABASE d2 CHARACTER SET latin1",
+    "USE d2"
+   ],
+   "action": "SET CHARACTER SET utf8mb4",
+   "variations": [
+    {
+     "axis": "字符集加引号",
+     "replace": "SET CHARACTER SET 'latin1'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "CHARSET 别名",
+     "replace": "SET CHARSET utf8mb4",
+     "kind": "单因素"
+    },
+    {
+     "axis": "结果",
+     "replace": "client=utf8mb4, connection=latin1（character_set_database）, results=utf8mb4",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SELECT @@character_set_client, @@character_set_connection, @@character_set_results, @@collation_connection",
+    "connection 取数据库默认字符集而不是指定字符集"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      32
+     ],
+     "proves": "SET CHARACTER SET/CHARSET 将 client 与 results 设为指定字符集、connection 设为 character_set_database（d2 的 latin1）；加引号与别名写法等价"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SET-CHARACTER-SET#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SET CHARACTER SET DEFAULT",
+   "subject": "恢复默认",
+   "preconditions": [
+    "当前库 d2 为 latin1，服务器默认 utf8mb4"
+   ],
+   "setup": [
+    "USE d2"
+   ],
+   "action": "SET CHARACTER SET DEFAULT",
+   "variations": [
+    {
+     "axis": "对照 SET NAMES DEFAULT",
+     "replace": "SET NAMES DEFAULT 会把 connection 也设为服务器默认字符集；SET CHARACTER SET DEFAULT 仍保留 connection=character_set_database",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "DEFAULT 后 client/results 回到服务器默认 (utf8mb4)，connection 仍为库默认 latin1"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      28,
+      29
+     ],
+     "proves": "SET CHARACTER SET DEFAULT 后 client/results 恢复 utf8mb4，connection 仍为 latin1（数据库默认）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SET-CHARACTER-SET#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SET CHARACTER SET 未知字符集",
+   "subject": "错误路径",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [],
+   "action": "SET CHARACTER SET nosuchcharset",
+   "variations": [
+    {
+     "axis": "未知字符集",
+     "replace": "报 1115 Unknown character set",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "错误码 1115"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      30
+     ],
+     "proves": "SET CHARACTER SET nosuchcharset 报 1115"
+    }
+   ],
+   "unknown": [
+    "不可作为客户端字符集的字符集（如 ucs2/utf16/utf32）错误未测"
+   ],
+   "branch_id": "15.7-SET-CHARACTER-SET#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "SET CHARACTER SET 与 SET NAMES 的差异",
+   "subject": "语句对比",
+   "preconditions": [
+    "当前库 d2 为 latin1"
+   ],
+   "setup": [
+    "USE d2"
+   ],
+   "action": "SET CHARACTER SET utf8mb4",
+   "variations": [
+    {
+     "axis": "SET NAMES utf8mb4",
+     "replace": "两者 client/results 相同，但 SET NAMES 把 connection 设为 utf8mb4，SET CHARACTER SET 设为库默认 latin1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "character_set_connection 与 collation_connection 差异"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      22,
+      23,
+      32
+     ],
+     "proves": "SET CHARACTER SET utf8mb4 使 connection 为 latin1；此前 SET NAMES utf8mb4 使 connection 为 utf8mb4（seq 8），证明差异"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SET-CHARACTER-SET#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "SET CHARACTER SET 禁止的客户端字符集与权限",
+   "subject": "限制",
+   "preconditions": [
+    "ucs2/utf16/utf32 等不能作为客户端字符集"
+   ],
+   "setup": [],
+   "action": "SET CHARACTER SET ucs2",
+   "variations": [
+    {
+     "axis": "ucs2/utf16/utf32",
+     "replace": "文档：报错",
+     "kind": "未执行"
+    },
+    {
+     "axis": "权限",
+     "replace": "会话级语句通常无需特殊权限；未执行非 root",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "错误码与变量变化"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "禁止的客户端字符集与权限分支未执行"
+   ],
+   "branch_id": "15.7-SET-CHARACTER-SET#B5",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "语句写法",
+   "normal": [
+    "SET CHARACTER SET",
+    "SET CHARSET"
+   ],
+   "boundary": [
+    "带引号字符集",
+    "不带引号字符集",
+    "DEFAULT"
+   ],
+   "abnormal": [
+    "未知字符集（1115）",
+    "不可作客户端字符集（未测）"
+   ],
+   "note": "两种写法等价"
+  },
+  {
+   "axis": "当前库字符集",
+   "normal": [
+    "utf8mb4 库",
+    "latin1 库"
+   ],
+   "boundary": [
+    "character_set_database 与 server 默认不同"
+   ],
+   "abnormal": [],
+   "note": "connection 取 character_set_database"
+  },
+  {
+   "axis": "变量效果",
+   "normal": [
+    "client=指定",
+    "results=指定",
+    "connection=库默认"
+   ],
+   "boundary": [
+    "collation_connection 随 connection 默认排序规则"
+   ],
+   "abnormal": [],
+   "note": "与 SET NAMES 的 connection 行为不同"
+  },
+  {
+   "axis": "DEFAULT",
+   "normal": [
+    "恢复服务器默认映射"
+   ],
+   "boundary": [
+    "库默认与服务器默认不同时 connection 保持库默认"
+   ],
+   "abnormal": [],
+   "note": "默认依赖服务器配置"
+  },
+  {
+   "axis": "权限与客户端字符集限制",
+   "normal": [
+    "root"
+   ],
+   "boundary": [
+    "ucs2/utf16/utf32 禁止"
+   ],
+   "abnormal": [
+    "权限不足（未测）"
+   ],
+   "note": "限制分支未测"
+  }
+ ],
+ "combinable": [
+  "与 SET NAMES、USE、CREATE DATABASE CHARACTER SET、SHOW VARIABLES LIKE 'character_set_%' 组合",
+  "与客户端连接字符集协商、mysql 客户端 --default-character-set 对照"
+ ],
+ "exclusive": [
+  "SET CHARACTER SET 只设 client/results 为由指定字符集，connection 由数据库默认决定",
+  "某些字符集不能用作客户端字符集",
+  "charset_name 不能为空"
+ ],
+ "version_limits": [
+  "8.0.22 实测：CHARACTER SET/CHARSET、带引号、DEFAULT、1115 错误均符合手册；无 8.0.23+ 新语法",
+  "character_set_database 在 8.0 默认 utf8mb4_0900_ai_ci（本实例）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/set_show.json"
+  ],
+  "notes": "已验证变量映射、别名、引号、DEFAULT、未知字符集、与 SET NAMES 的差异；未测不可作客户端字符集与权限"
+ },
+ "omissions": [
+  "未测 ucs2/utf16/utf32 等禁止的客户端字符集",
+  "未测非 root 权限",
+  "未测客户端实际收发编码（本实例 SQL 为 ASCII）"
+ ],
+ "next": [
+  "测试 SET CHARACTER SET ucs2/utf16/utf32 的错误码",
+  "用含多字节字符的查询验证客户端/结果编码",
+  "与 SET NAMES 在相同库下做完整变量对照"
+ ],
+ "notes_for_integrator": "①SET CHARACTER SET 的 character_set_connection 取 character_set_database，而 SET NAMES 取指定字符集——这是两者最关键差异（实测 d2 为 latin1 时 SET CHARACTER SET utf8mb4 的 connection 仍为 latin1）；②DEFAULT 恢复客户端/结果到服务器默认，但 connection 仍为库默认；③未知字符集报 1115。",
+ "card": {
+  "form": "SET {CHARACTER SET | CHARSET} {'charset_name' | DEFAULT}",
+  "aliases": "SET CHARSET",
+  "axes": "写法=CHARACTER SET|CHARSET|带引号|不带引号|DEFAULT；当前库字符集=latin1|utf8mb4；效果=client/results 指定|connection=库默认；错误=未知字符集 1115|禁止的客户端字符集；语句=SET CHARACTER SET|SET NAMES 对照",
+  "variants": "把字符集在 utf8mb4/latin1 间切换并对照三个变量；加引号或不加引号、用 CHARSET 别名；切换当前库默认字符集观察 connection 取值；用 DEFAULT 观察 client/results 与 connection 的恢复差异；改为未知字符集观察 1115",
+  "check": "@@character_set_client/connection/results、@@collation_connection、@@character_set_database、错误 1115",
+  "limits": "只改会话变量；connection 取 character_set_database；某些字符集不能作客户端字符集；charset_name 可带引号；与 SET NAMES 的 connection 行为不同"
+ }
+}

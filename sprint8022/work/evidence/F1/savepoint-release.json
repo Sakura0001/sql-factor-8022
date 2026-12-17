@@ -1,0 +1,936 @@
+{
+ "label": "F1 RELEASE SAVEPOINT 补测：不提交不回滚、事务结束后报错、重复释放、函数层级、释放较早保存点、隐式提交后、XA 事务内",
+ "run_id": "probe-20261215T103054Z-6fa3f4",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-djehzpy8/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.79
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE TABLE t(a INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.52
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE FUNCTION f1() RETURNS INT DETERMINISTIC BEGIN SAVEPOINT inner_sp; RETURN 1; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.15
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "开始事务",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "写 1",
+   "sql": "INSERT INTO t VALUES (1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 2.55
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "SAVEPOINT s1",
+   "sql": "SAVEPOINT s1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "写 2",
+   "sql": "INSERT INTO t VALUES (2)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "RELEASE SAVEPOINT s1",
+   "sql": "RELEASE SAVEPOINT s1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "数据未变(不提交不回滚)",
+   "sql": "SELECT a FROM t ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "warnings": [],
+   "duration_ms": 0.33,
+   "rows_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "继续写 3",
+   "sql": "INSERT INTO t VALUES (3)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "COMMIT",
+   "sql": "COMMIT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "提交后数据",
+   "sql": "SELECT a FROM t ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "warnings": [],
+   "duration_ms": 0.15,
+   "rows_ok": true
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "COMMIT 后 RELEASE s1",
+   "sql": "RELEASE SAVEPOINT s1",
+   "expect_errno": 1305,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "SAVEPOINT s1 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "SAVEPOINT s1 does not exist"
+    ]
+   ],
+   "duration_ms": 0.11,
+   "errno_ok": true
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "新事务",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "SAVEPOINT s2",
+   "sql": "SAVEPOINT s2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "RELEASE s2",
+   "sql": "RELEASE SAVEPOINT s2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "重复 RELEASE s2",
+   "sql": "RELEASE SAVEPOINT s2",
+   "expect_errno": 1305,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "SAVEPOINT s2 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "SAVEPOINT s2 does not exist"
+    ]
+   ],
+   "duration_ms": 0.07,
+   "errno_ok": true
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "ROLLBACK",
+   "sql": "ROLLBACK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "新事务2",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "SAVEPOINT sp",
+   "sql": "SAVEPOINT sp",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "完整 ROLLBACK",
+   "sql": "ROLLBACK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "回滚后 RELEASE sp",
+   "sql": "RELEASE SAVEPOINT sp",
+   "expect_errno": 1305,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "SAVEPOINT sp does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "SAVEPOINT sp does not exist"
+    ]
+   ],
+   "duration_ms": 0.1,
+   "errno_ok": true
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "无事务时 RELEASE 不存在的名字",
+   "sql": "RELEASE SAVEPOINT zz",
+   "expect_errno": 1305,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "SAVEPOINT zz does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "SAVEPOINT zz does not exist"
+    ]
+   ],
+   "duration_ms": 0.09,
+   "errno_ok": true
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "函数层级事务",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "外层保存点",
+   "sql": "SAVEPOINT outer_sp",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "调用函数",
+   "sql": "SELECT f1()",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "f1()"
+   ],
+   "warnings": [],
+   "duration_ms": 0.37,
+   "rows_ok": true
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "RELEASE 函数内保存点",
+   "sql": "RELEASE SAVEPOINT inner_sp",
+   "expect_errno": 1305,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "SAVEPOINT inner_sp does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "SAVEPOINT inner_sp does not exist"
+    ]
+   ],
+   "duration_ms": 0.09,
+   "errno_ok": true
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "RELEASE 外层保存点",
+   "sql": "RELEASE SAVEPOINT outer_sp",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "COMMIT",
+   "sql": "COMMIT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "释放较早保存点的事务",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "写 10",
+   "sql": "INSERT INTO t VALUES (10)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "SAVEPOINT a1",
+   "sql": "SAVEPOINT a1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "写 11",
+   "sql": "INSERT INTO t VALUES (11)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "SAVEPOINT a2",
+   "sql": "SAVEPOINT a2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "RELEASE 较早的 a1",
+   "sql": "RELEASE SAVEPOINT a1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "回滚到已释放的 a1",
+   "sql": "ROLLBACK TO SAVEPOINT a1",
+   "expect_errno": 1305,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "SAVEPOINT a1 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "SAVEPOINT a1 does not exist"
+    ]
+   ],
+   "duration_ms": 0.1,
+   "errno_ok": true
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "回滚到仍存在的 a2",
+   "sql": "ROLLBACK TO SAVEPOINT a2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "SAVEPOINT a2 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "SAVEPOINT a2 does not exist"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "10/11 状态",
+   "sql": "SELECT a FROM t WHERE a IN (10,11) ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     10
+    ],
+    [
+     11
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     10
+    ],
+    [
+     11
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "warnings": [],
+   "duration_ms": 0.24,
+   "rows_ok": true
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "ROLLBACK",
+   "sql": "ROLLBACK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "隐式提交事务",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "SAVEPOINT s3",
+   "sql": "SAVEPOINT s3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "DDL 隐式提交",
+   "sql": "CREATE TABLE t2(a INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 1.81
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "隐式提交后 RELEASE s3",
+   "sql": "RELEASE SAVEPOINT s3",
+   "expect_errno": 1305,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "SAVEPOINT s3 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "SAVEPOINT s3 does not exist"
+    ]
+   ],
+   "duration_ms": 0.09,
+   "errno_ok": true
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "XA 事务内保存点",
+   "sql": "XA START 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "写 20",
+   "sql": "INSERT INTO t VALUES (20)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "SAVEPOINT sx",
+   "sql": "SAVEPOINT sx",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "RELEASE sx",
+   "sql": "RELEASE SAVEPOINT sx",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "XA END",
+   "sql": "XA END 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.07
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "XA ROLLBACK",
+   "sql": "XA ROLLBACK 'x'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "行 20 不存在",
+   "sql": "SELECT COUNT(*) FROM t WHERE a=20",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     0
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.27,
+   "rows_ok": true
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "最终行数",
+   "sql": "SELECT COUNT(*) FROM t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "warnings": [],
+   "duration_ms": 0.33
+  }
+ ]
+}

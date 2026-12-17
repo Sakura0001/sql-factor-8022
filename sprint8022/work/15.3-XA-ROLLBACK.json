@@ -1,0 +1,598 @@
+{
+ "id": "15.3-XA-ROLLBACK",
+ "name": "XA ROLLBACK",
+ "category": "事务与锁",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.3.8.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/xa-statements.html",
+   "topic": "XA ROLLBACK xid 语法；xid 必须对应已存在的 XA 事务，否则报错"
+  },
+  {
+   "section": "15.3.8.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/xa-states.html",
+   "topic": "PREPARED 分支用 XA ROLLBACK 回滚并终止；IDLE 分支也可直接 XA ROLLBACK；8.0.28 及之前分支绑定发起连接"
+  },
+  {
+   "section": "15.3.8.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/xa-restrictions.html",
+   "topic": "XA 仅支持 InnoDB；非事务表写入无法回滚；XA ROLLBACK 在 binlog 中写第二段"
+  }
+ ],
+ "syntax": "XA ROLLBACK xid；xid 必须与 XA START/XA END/XA PREPARE 使用的 xid 一致；可回滚 IDLE 或 PREPARED 分支并终止该分支；回滚成功后分支不再出现在 XA RECOVER 中；ACTIVE 状态不能直接 XA ROLLBACK；非事务表写入不会被撤销",
+ "optional_items": [
+  {
+   "item": "xid",
+   "meaning": "gtrid [, bqual [, formatID ]]",
+   "range": "未知或已终止的 xid 报 1397 XAER_NOTA；ACTIVE 状态报 1399；持有其他 PREPARED 分支时报 1399",
+   "version": "8.0.22",
+   "source": "15.3.8.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "XA ROLLBACK 'y1'",
+   "subject": "c1 的 PREPARED 分支及其写入",
+   "preconditions": [
+    "分支处于 PREPARED 状态",
+    "d.t 为 InnoDB"
+   ],
+   "setup": [
+    "XA START 'y1'",
+    "INSERT INTO t VALUES (1)",
+    "XA END 'y1'",
+    "XA PREPARE 'y1'"
+   ],
+   "action": "XA ROLLBACK 'y1'",
+   "variations": [
+    {
+     "axis": "状态",
+     "replace": "IDLE 分支（XA END 之后直接 XA ROLLBACK）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "xid",
+     "replace": "三段 xid 与十六进制 gtrid",
+     "kind": "单因素"
+    },
+    {
+     "axis": "观察",
+     "replace": "回滚后 XA RECOVER 是否清空、行是否被撤销",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "回滚是否成功",
+    "写入是否被撤销",
+    "XA RECOVER 是否清空",
+    "IDLE 分支是否同样可回滚"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-recover2.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "PREPARED 分支 XA ROLLBACK 成功且写入被撤销"
+    },
+    {
+     "run": "work/evidence/F1/xa-states.json",
+     "seq": [
+      20,
+      21,
+      22,
+      24,
+      25,
+      26
+     ],
+     "proves": "PREPARED 分支回滚后 XA RECOVER 立即清空"
+    },
+    {
+     "run": "work/evidence/F1/xa-recover2.json",
+     "seq": [
+      13,
+      14,
+      16,
+      17,
+      18
+     ],
+     "proves": "IDLE 分支（XA END 之后）直接 XA ROLLBACK 成功且写入被撤销"
+    },
+    {
+     "run": "work/evidence/F1/xa-states.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "ACTIVE 下 XA ROLLBACK 报 1399，XA END 之后回滚成功且行不存在"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-XA-ROLLBACK#B1",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/xa-recover2.json",
+      "seq": 11
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "XA ROLLBACK 'y1'"
+    ]
+   }
+  },
+  {
+   "form": "XA ROLLBACK 的状态与 xid 错误",
+   "subject": "ACTIVE 分支、未知 xid、已终止 xid 与持有其他 PREPARED 分支",
+   "preconditions": [
+    "分支处于不同状态"
+   ],
+   "setup": [
+    "XA START 'x5'"
+   ],
+   "action": "XA ROLLBACK 'nope'",
+   "variations": [
+    {
+     "axis": "状态",
+     "replace": "ACTIVE 分支上执行 XA ROLLBACK",
+     "kind": "负例"
+    },
+    {
+     "axis": "标识",
+     "replace": "已回滚或已提交的 xid 再次 XA ROLLBACK",
+     "kind": "负例"
+    },
+    {
+     "axis": "会话状态",
+     "replace": "持有另一 PREPARED 分支时回滚其他分支",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "未知/已终止 xid 是否报 1397",
+    "ACTIVE 是否报 1399 及状态名",
+    "持有其他 PREPARED 分支时是否报 1399",
+    "失败后分支是否保持不变"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      44,
+      47,
+      51,
+      54,
+      56
+     ],
+     "proves": "未知 xid 的 XA ROLLBACK 报 1397；ACTIVE 下 XA ROLLBACK 报 1399；IDLE 下回滚成功后再次 XA PREPARE 报 1399（NON-EXISTING）"
+    },
+    {
+     "run": "work/evidence/F1/xa-kill.json",
+     "seq": [
+      17,
+      20,
+      21
+     ],
+     "proves": "分支提交后再次 XA ROLLBACK 同 xid 报 1397"
+    },
+    {
+     "run": "work/evidence/F1/xa-hex-xid.json",
+     "seq": [
+      12,
+      13,
+      16
+     ],
+     "proves": "持有 PREPARED 分支时回滚另一分支报 1399（PREPARED 状态），回滚自己的分支成功"
+    }
+   ],
+   "unknown": [
+    "xid 部分一致（缺 bqual/formatID）时的错误码未单独构造"
+   ],
+   "branch_id": "15.3-XA-ROLLBACK#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "XA ROLLBACK 与非事务表",
+   "subject": "XA 分支中的 MEMORY 表写入",
+   "preconditions": [
+    "d.m 为 MEMORY（非事务）引擎"
+   ],
+   "setup": [
+    "XA START 'xm'",
+    "INSERT INTO m VALUES (1)"
+   ],
+   "action": "XA ROLLBACK 'xm'",
+   "variations": [
+    {
+     "axis": "引擎",
+     "replace": "同一分支只写 InnoDB 表后 XA ROLLBACK（无告警且完全撤销）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "阶段",
+     "replace": "先 XA END 再 XA PREPARE 后 XA ROLLBACK",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "是否产生告警 1196",
+    "非事务表的行是否仍然存在",
+    "事务表的行是否被撤销"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      72,
+      73,
+      74,
+      75
+     ],
+     "proves": "XA 分支写 MEMORY 表后 XA ROLLBACK 产生告警 1196 且该行仍然存在"
+    },
+    {
+     "run": "work/evidence/F1/xa-recover2.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "只写 InnoDB 表时 XA ROLLBACK 无告警且写入被撤销"
+    }
+   ],
+   "unknown": [
+    "非事务表分支走到 XA PREPARE 之后的回滚未单独执行"
+   ],
+   "branch_id": "15.3-XA-ROLLBACK#B3",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/xa-basic.json",
+      "seq": 75
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "XA ROLLBACK 与非事务表；动作：XA ROLLBACK 'xm'"
+    ]
+   }
+  },
+  {
+   "form": "XA ROLLBACK 的 xid 形式",
+   "subject": "三段 xid、十六进制、位值与长 bqual 的回滚",
+   "preconditions": [
+    "分支处于 IDLE 或 PREPARED 状态"
+   ],
+   "setup": [
+    "XA START 'f1','b',4294967295",
+    "XA END 'f1','b',4294967295",
+    "XA PREPARE 'f1','b',4294967295"
+   ],
+   "action": "XA ROLLBACK 'f1','b',4294967295",
+   "variations": [
+    {
+     "axis": "xid",
+     "replace": "十六进制 gtrid X'7839' / X'7831'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "xid",
+     "replace": "位值 gtrid b'01111000'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "xid",
+     "replace": "64 字节 bqual",
+     "kind": "边界"
+    },
+    {
+     "axis": "xid",
+     "replace": "含非打印字节的 gtrid X'00'",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "回滚是否成功",
+    "XA RECOVER 是否清空",
+    "含非打印字节的 xid 是否需要 CONVERT XID 才能安全观察"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-formatid-max.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9
+     ],
+     "proves": "formatID=4294967295 的 PREPARED 分支可回滚且 XA RECOVER 清空"
+    },
+    {
+     "run": "work/evidence/F1/xa-xid-forms.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14,
+      17,
+      18,
+      19,
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "十六进制、位值与 64 字节 bqual 分支的回滚均成功且 XA RECOVER 清空"
+    },
+    {
+     "run": "work/evidence/F1/xa-basic.json",
+     "seq": [
+      68,
+      69,
+      70,
+      84,
+      85,
+      86,
+      87,
+      88
+     ],
+     "proves": "64 字节 gtrid 与十六进制 gtrid 分支可完成 END/PREPARE/ROLLBACK"
+    },
+    {
+     "run": "work/evidence/F1/xa-hex-xid.json",
+     "seq": [
+      10,
+      11,
+      12,
+      16,
+      17
+     ],
+     "proves": "含非打印字节的分支可回滚；其 XA RECOVER 原始输出在客户端解码失败，CONVERT XID 可正常列出"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-XA-ROLLBACK#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "跨连接 XA ROLLBACK",
+   "subject": "发起会话被 KILL 后由另一连接回滚",
+   "preconditions": [
+    "c2 准备分支并被 KILL",
+    "c1 无自有 XA 分支"
+   ],
+   "setup": [
+    "c2: XA START 'xk'",
+    "c2: INSERT INTO t VALUES (20)",
+    "c2: XA END 'xk'",
+    "c2: XA PREPARE 'xk'"
+   ],
+   "action": "XA ROLLBACK 'xk'",
+   "variations": [
+    {
+     "axis": "发起会话",
+     "replace": "发起会话存活时由另一连接回滚",
+     "kind": "候选"
+    },
+    {
+     "axis": "对照",
+     "replace": "跨连接 XA COMMIT（已验证）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "另一连接能否回滚已消失会话的 PREPARED 分支",
+    "行是否被撤销",
+    "XA RECOVER 是否清空"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/xa-kill.json",
+     "seq": [
+      14,
+      15,
+      17,
+      18,
+      20
+     ],
+     "proves": "对照：发起会话被 KILL 后另一连接的 XA COMMIT 成功并清空 XA RECOVER（回滚路径未直接执行）"
+    },
+    {
+     "run": "work/evidence/F2/xa-supp.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "c1 回滚自己的分支后，c2 的 PREPARED 分支 'gx','by',7 在 c2 存活时由 c1 执行 XA ROLLBACK 报 1397 XAER_NOTA: Unknown XID，证明发起会话存活时其他连接不可回滚"
+    },
+    {
+     "run": "work/evidence/F2/xa-supp3.json",
+     "seq": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "c1 提交自己的分支后 KILL 持有 'gx','by',7 的 c2；XA RECOVER 仍列出 gxby；c1 XA ROLLBACK 'gx','by',7 成功，RECOVER 清空，t 行数 1，证明发起会话消失后另一连接可回滚该 PREPARED 分支"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-XA-ROLLBACK#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "分支状态",
+   "normal": [
+    "PREPARED",
+    "IDLE"
+   ],
+   "boundary": [
+    "刚被其他会话准备",
+    "含非打印字节的 xid"
+   ],
+   "abnormal": [
+    "ACTIVE（1399）",
+    "未知 xid（1397）",
+    "已终止 xid（1397）",
+    "持有其他 PREPARED 分支（1399）"
+   ],
+   "note": "IDLE 与 PREPARED 都可回滚"
+  },
+  {
+   "axis": "xid 形式",
+   "normal": [
+    "单段",
+    "三段",
+    "十六进制",
+    "位值"
+   ],
+   "boundary": [
+    "64 字节 bqual/gtrid",
+    "formatID 上界",
+    "非打印字节"
+   ],
+   "abnormal": [
+    "xid 部分一致（未构造）"
+   ],
+   "note": "回滚后 XA RECOVER 清空"
+  },
+  {
+   "axis": "事务内容",
+   "normal": [
+    "InnoDB 写入",
+    "多行写入"
+   ],
+   "boundary": [
+    "含保存点的分支"
+   ],
+   "abnormal": [
+    "非事务表写入（1196 告警且不撤销）"
+   ],
+   "note": "非事务表写入立即生效"
+  },
+  {
+   "axis": "执行会话",
+   "normal": [
+    "发起会话回滚"
+   ],
+   "boundary": [
+    "发起会话被 KILL 后另一连接回滚（未测）"
+   ],
+   "abnormal": [
+    "发起会话存活时另一连接回滚（未测）"
+   ],
+   "note": "8.0.22 分支绑定发起连接"
+  },
+  {
+   "axis": "观察方式",
+   "normal": [
+    "XA RECOVER 是否清空",
+    "表行是否被撤销"
+   ],
+   "boundary": [
+    "XA RECOVER CONVERT XID"
+   ],
+   "abnormal": [
+    "原始 XA RECOVER 输出在客户端解码失败"
+   ],
+   "note": "回滚后分支终止"
+  }
+ ],
+ "combinable": [
+  "可与 XA START/XA END/XA PREPARE/XA COMMIT 组成完整状态机",
+  "可与 XA RECOVER 配合确认分支清理",
+  "可与 SAVEPOINT 组合（XA 事务内保存点可用）"
+ ],
+ "exclusive": [
+  "ACTIVE 状态不能直接 XA ROLLBACK",
+  "不能撤销非事务表写入",
+  "发起会话存活时其他连接不能操作其分支",
+  "回滚后不能再对该 xid 执行 XA PREPARE/COMMIT"
+ ],
+ "version_limits": [
+  "15.3.8.1 手册未标注 XA ROLLBACK 在 8.0.23 及之后有新增语法项；本条目按 8.0.22 实测",
+  "8.0.22 实测 IDLE 与 PREPARED 分支均可 XA ROLLBACK；ACTIVE 分支报 1399",
+  "8.0.22 实测持有 PREPARED 分支的会话回滚其他分支报 1399",
+  "8.0.28 及之前 PREPARED 分支绑定发起连接；8.0.29 起 detached XA 事务"
+ ],
+ "exclusions": [
+  {
+   "feature": "xa_detach_on_prepare 与 detached XA 事务",
+   "introduced": "8.0.29",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/xa-states.html",
+   "note": "8.0.22 无该变量（work/evidence/F1/_selfcheck.json seq 4 报 1193）"
+  },
+  {
+   "feature": "XA ROLLBACK 作为两阶段提交实现、对意外停止的 binlog 韧性",
+   "introduced": "8.0.30",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/xa-restrictions.html",
+   "note": "8.0.22 之前 XA ROLLBACK 中途意外停止可能导致实例与 binlog 不一致"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F1/xa-basic.json",
+   "work/evidence/F1/xa-states.json",
+   "work/evidence/F1/xa-recover2.json",
+   "work/evidence/F1/xa-kill.json",
+   "work/evidence/F1/xa-hex-xid.json",
+   "work/evidence/F1/xa-formatid-max.json",
+   "work/evidence/F1/xa-xid-forms.json",
+   "work/evidence/F2/xa-supp.json",
+   "work/evidence/F2/xa-supp3.json"
+  ],
+  "notes": "覆盖 PREPARED/IDLE 回滚、状态与 xid 错误、非事务表告警、多种 xid 形式；跨连接回滚留作候选"
+ },
+ "omissions": [
+  "未测：非事务表分支在 XA PREPARE 之后的回滚",
+  "未测：XA ROLLBACK 与 binlog 的关系"
+ ],
+ "next": [
+  "补非事务表分支 PREPARE 后的回滚",
+  "补开启 binlog 的实例上 XA ROLLBACK 的日志行为"
+ ],
+ "notes_for_integrator": "跨连接回滚已由 F2 补测：发起会话存活时另一连接 XA ROLLBACK 报 1397（xa-supp seq 24），KILL 发起会话后可回滚成功（xa-supp3 seq 19-26）；含非打印字节的 xid 在原始 XA RECOVER 输出中会触发 probe 客户端解码错误（run xa-hex-xid.json seq 14/17）",
+ "card": {
+  "form": "XA ROLLBACK xid",
+  "aliases": "-",
+  "axes": "分支状态=PREPARED|IDLE|ACTIVE|未知或已终止 xid|持有其他 PREPARED 分支；xid 形式=单段|三段|十六进制|位值|非打印字节|64 字节 bqual；事务内容=InnoDB 写入|含保存点|非事务表写入；执行会话=发起会话|另一连接（发起会话被 KILL）|另一连接（发起会话存活）；观察方式=XA RECOVER 是否清空|行是否被撤销|CONVERT XID",
+  "variants": "把分支状态由 PREPARED 改为 IDLE 与 ACTIVE，观察回滚是否成功与 1399；把 xid 改为未知、已终止与含非打印字节，观察 1397 与 CONVERT XID 的必要性；把事务内容改为非事务表写入，观察 1196 告警与行是否保留",
+  "check": "XA ROLLBACK 是否成功、行是否被撤销、XA RECOVER 是否清空、错误码 1397/1399 与状态名、是否产生告警 1196",
+  "limits": "可回滚 IDLE 与 PREPARED；ACTIVE 报 1399；未知或已终止 xid 报 1397；非事务表写入无法撤销（1196）；8.0.22 上发起会话存活时其他连接不能操作其分支"
+ }
+}

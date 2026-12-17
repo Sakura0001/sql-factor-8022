@@ -1,0 +1,75 @@
+{
+  "id": "q05",
+  "title": "子列宽度 8、父列宽度 4 的外键，交换父子角色后不能误命中",
+  "intent": "跨对象关系：子键与父键是两个不同绑定，组内条件必须落在同一绑定上（角色 + 宽度），不同组必须由两两不同的绑定满足。",
+  "hit": {
+    "args": [
+      "--entity-group", "child:subject:fac.T-type-binary.atom-object-role=lvl.T-type-binary.atom-object-role.child-key",
+      "--entity-group", "child:subject:fac.T-type-binary.atom-decl-length=lvl.T-type-binary.atom-decl-length.m8",
+      "--entity-group", "parent:subject:fac.T-type-binary.atom-object-role=lvl.T-type-binary.atom-object-role.parent-key",
+      "--entity-group", "parent:subject:fac.T-type-binary.atom-decl-length=lvl.T-type-binary.atom-decl-length.m4",
+      "--with-steps"
+    ],
+    "must_include": [
+      "cas.T-type-binary.idx-fk-child-wider.1090",
+      "cas.T-type-binary.idx-fk-child-wider-bytes.1908"
+    ],
+    "must_exclude": [
+      "cas.T-type-binary.idx-fk-on-stored-gencol.1912",
+      "cas.T-type-binary.idx-fk-stored-gencol-on-delete-cascade.1914",
+      "cas.T-type-binary.idx-fk-stored-gencol-on-update-cascade-rejected.1913",
+      "cas.T-type-binary.idx-fk-referencing-virtual-gencol-rejected.1915"
+    ],
+    "expect_empty": false,
+    "binding_sets": [
+      {
+        "name": "子键（宽度 8）",
+        "factors": [
+          ["fac.T-type-binary.atom-object-role", "lvl.T-type-binary.atom-object-role.child-key"],
+          ["fac.T-type-binary.atom-decl-length", "lvl.T-type-binary.atom-decl-length.m8"]
+        ]
+      },
+      {
+        "name": "父键（宽度 4）",
+        "factors": [
+          ["fac.T-type-binary.atom-object-role", "lvl.T-type-binary.atom-object-role.parent-key"],
+          ["fac.T-type-binary.atom-decl-length", "lvl.T-type-binary.atom-decl-length.m4"]
+        ]
+      }
+    ],
+    "binding_sets_distinct": true
+  },
+  "miss": {
+    "args": [
+      "--entity-group", "child:subject:fac.T-type-binary.atom-object-role=lvl.T-type-binary.atom-object-role.child-key",
+      "--entity-group", "child:subject:fac.T-type-binary.atom-decl-length=lvl.T-type-binary.atom-decl-length.m4",
+      "--entity-group", "parent:subject:fac.T-type-binary.atom-object-role=lvl.T-type-binary.atom-object-role.parent-key",
+      "--entity-group", "parent:subject:fac.T-type-binary.atom-decl-length=lvl.T-type-binary.atom-decl-length.m8"
+    ],
+    "must_exclude": [
+      "cas.T-type-binary.idx-fk-child-wider.1090",
+      "cas.T-type-binary.idx-fk-child-wider-bytes.1908"
+    ],
+    "expect_empty": false
+  },
+  "extra": [
+    {
+      "name": "不加分组时的整例共现（会误命中）",
+      "args": [
+        "--binding-cond", "subject:fac.T-type-binary.atom-object-role=lvl.T-type-binary.atom-object-role.child-key",
+        "--binding-cond", "subject:fac.T-type-binary.atom-decl-length=lvl.T-type-binary.atom-decl-length.m8",
+        "--binding-cond", "subject:fac.T-type-binary.atom-object-role=lvl.T-type-binary.atom-object-role.parent-key",
+        "--binding-cond", "subject:fac.T-type-binary.atom-decl-length=lvl.T-type-binary.atom-decl-length.m4"
+      ],
+      "must_include": [
+        "cas.T-type-binary.idx-fk-on-stored-gencol.1912",
+        "cas.T-type-binary.idx-fk-referencing-virtual-gencol-rejected.1915"
+      ],
+      "expect_empty": false
+    }
+  ],
+  "reverse": {"case_ids": ["cas.T-type-binary.idx-fk-child-wider.1090"]},
+  "exclusion_basis": "交换父子宽度后，查询只返回 cas.T-type-binary.idx-fk-referencing-virtual-gencol-rejected.1915（子列 BINARY(4)、父列 BINARY(8) 的生成列外键），不再包含 1090/1908；而整例共现（不分组）会把 1912/1913/1914/1915 一并误命中，说明必须按绑定分组并要求组间绑定互不相同。",
+  "cannot_conclude": "只能推出该外键在声明上被接受/拒绝以及该用例记录的字节行为；不能推出跨类型外键（idx-fk-cross-type*）的规则，也不能推出外键在 ON UPDATE/ON DELETE 级联下的通用行为，更不能由宽度关系推出因果（1919 任务要求对照充分才能写因果）。",
+  "notes": "命中用例的 matched_bindings 恰好是两个不同绑定：t.b（child-key, m8）与 p.b（parent-key, m4）。"
+}

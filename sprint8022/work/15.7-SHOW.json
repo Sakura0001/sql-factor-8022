@@ -1,0 +1,611 @@
+{
+ "id": "15.7-SHOW",
+ "name": "SHOW",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show.html",
+   "topic": "SHOW 语句总览：SHOW {BINARY|MASTER} LOGS、SHOW BINLOG EVENTS、SHOW {CHARACTER SET|CHARSET}、SHOW COLLATION、SHOW [FULL] COLUMNS、SHOW CREATE ...、SHOW DATABASES、SHOW ENGINE、SHOW [STORAGE] ENGINES、SHOW ERRORS、SHOW EVENTS、SHOW FUNCTION/PROCEDURE CODE/STATUS、SHOW GRANTS、SHOW INDEX、SHOW MASTER STATUS、SHOW OPEN TABLES、SHOW PLUGINS、SHOW PRIVILEGES、SHOW [FULL] PROCESSLIST、SHOW PROFILE/PROFILES、SHOW RELAYLOG EVENTS、SHOW {REPLICAS|SLAVE HOSTS}、SHOW {REPLICA|SLAVE} STATUS、SHOW [GLOBAL|SESSION] STATUS、SHOW TABLE STATUS、SHOW [FULL] TABLES、SHOW TRIGGERS、SHOW [GLOBAL|SESSION] VARIABLES、SHOW WARNINGS；like_or_where: LIKE 'pattern' | WHERE expr；结果中用户名/主机名用反引号引用"
+  },
+  {
+   "section": "28.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/extended-show.html",
+   "topic": "SHOW ... WHERE 扩展：可对输出列做一般条件过滤"
+  },
+  {
+   "section": "15.7.7.39",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-tables.html",
+   "topic": "SHOW TABLES 具体语法（已单独建条目）"
+  },
+  {
+   "section": "15.7.7.42",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-warnings.html",
+   "topic": "SHOW WARNINGS/ERRORS 与 SHOW COUNT(*) WARNINGS/ERRORS"
+  }
+ ],
+ "syntax": "SHOW 主题列表见手册 15.7.7；各主题语法见对应小节。通用过滤：如 LIke 'pattern' 或 WHERE expr；部分 SHOW（BINARY LOGS、BINLOG EVENTS、CREATE ...、ENGINE、GRANTS、INDEX、MASTER STATUS、PLUGINS、PRIVILEGES、PROCESSLIST、PROFILE/PROFILES、RELAYLOG EVENTS、REPLICAS、REPLICA STATUS、WARNINGS/ERRORS 等）不接受 LIKE/WHERE，或只接受 LIMIT/其他子句。别名：SHOW DATABASES | SHOW SCHEMAS；SHOW CHARACTER SET | SHOW CHARSET；SHOW [STORAGE] ENGINES；SHOW REPLICAS | SHOW SLAVE HOSTS（后者已弃用）；SHOW REPLICA STATUS | SHOW SLAVE STATUS（后者已弃用）；SHOW BINARY LOGS | SHOW MASTER LOGS。",
+ "optional_items": [
+  {
+   "item": "LIKE 'pattern'",
+   "meaning": "按事件/表/变量名等匹配，% 与 _ 通配",
+   "range": "仅部分 SHOW 支持；与 WHERE 互斥",
+   "version": "8.0.22",
+   "source": "15.7.7"
+  },
+  {
+   "item": "WHERE expr",
+   "meaning": "对输出列做一般条件过滤",
+   "range": "仅部分 SHOW 支持；列名随主题不同",
+   "version": "8.0.22",
+   "source": "28.8"
+  },
+  {
+   "item": "LIMIT [offset,] row_count",
+   "meaning": "部分 SHOW 支持（如 BINLOG EVENTS、ERRORS、WARNINGS、PROFILE）",
+   "range": "SHOW TABLES/DATABASES 等不支持",
+   "version": "8.0.22",
+   "source": "15.7.7"
+  },
+  {
+   "item": "[GLOBAL|SESSION]",
+   "meaning": "SHOW STATUS/VARIABLES 的范围限定",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.7"
+  },
+  {
+   "item": "[FULL]",
+   "meaning": "SHOW COLUMNS/TABLES/PROCESSLIST 等的扩展列",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.7"
+  },
+  {
+   "item": "[STORAGE] ENGINES",
+   "meaning": "SHOW ENGINES 可写 SHOW STORAGE ENGINES",
+   "range": "8.0.22 实测输出相同列",
+   "version": "8.0.22",
+   "source": "15.7.7.16"
+  },
+  {
+   "item": "COUNT(*) WARNINGS/ERRORS",
+   "meaning": "只返回条件计数结果集",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.7.42"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW <topic> [LIKE 'pattern' | WHERE expr]",
+   "subject": "过滤语法与互斥",
+   "preconditions": [
+    "隔离实例",
+    "库 d 含表 t"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "CREATE TABLE d.t(a INT, b VARCHAR(10), KEY ka(a))",
+    "USE d"
+   ],
+   "action": "SHOW TABLES LIKE 't%'",
+   "variations": [
+    {
+     "axis": "WHERE",
+     "replace": "SHOW TABLES WHERE Tables_in_d='t'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "LIKE+WHERE 同用",
+     "replace": "SHOW TABLES LIKE 't%' WHERE 1=1（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "LIKE NULL",
+     "replace": "SHOW TABLES LIKE NULL（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "列名",
+     "replace": "SHOW COLUMNS FROM t WHERE Field='a'；SHOW VARIABLES WHERE Variable_name='version'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "通配",
+     "replace": "SHOW CHARACTER SET LIKE 'utf8%'；SHOW COLLATION LIKE 'utf8mb4%'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "命中行集合",
+    "LIKE 与 WHERE 不能同用",
+    "输出列名依主题而定"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      115,
+      116,
+      120,
+      121,
+      122,
+      127,
+      128,
+      133,
+      134,
+      135,
+      144,
+      145,
+      177
+     ],
+     "proves": "SHOW TABLES/DATABASES/COLUMNS/CHARACTER SET/COLLATION/VARIABLES 的 LIKE 与 WHERE 均生效；LIKE+WHERE 同用与 LIKE NULL 报 1064"
+    }
+   ],
+   "unknown": [
+    "未逐一测试所有 SHOW 主题是否支持 LIKE/WHERE"
+   ],
+   "branch_id": "15.7-SHOW#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW 主题与别名",
+   "subject": "各 SHOW 主题可执行性",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "CREATE TABLE d.t(a INT, b VARCHAR(10), KEY ka(a))",
+    "USE d"
+   ],
+   "action": "SHOW DATABASES",
+   "variations": [
+    {
+     "axis": "别名",
+     "replace": "SHOW SCHEMAS、SHOW CHARSET、SHOW STORAGE ENGINES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表/列/索引",
+     "replace": "SHOW [FULL] TABLES、SHOW [FULL] COLUMNS、SHOW INDEX FROM d.t、SHOW CREATE TABLE d.t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态/变量",
+     "replace": "SHOW [GLOBAL|SESSION] STATUS、SHOW [GLOBAL|SESSION] VARIABLES、SHOW STATUS LIKE 'Uptime'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "复制",
+     "replace": "SHOW REPLICAS、SHOW SLAVE HOSTS、SHOW REPLICA STATUS、SHOW SLAVE STATUS、SHOW MASTER STATUS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "诊断",
+     "replace": "SHOW WARNINGS/ERRORS、SHOW COUNT(*) WARNINGS/ERRORS、SHOW PROCESSLIST/FULL PROCESSLIST",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "返回列与行",
+    "别名形式是否同结果",
+    "空结果 vs 报错"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      113,
+      114,
+      117,
+      118,
+      119,
+      124,
+      125,
+      126,
+      129,
+      130,
+      131,
+      132,
+      136,
+      137,
+      138,
+      139,
+      140,
+      141,
+      142,
+      143,
+      146,
+      147,
+      148,
+      149,
+      150,
+      151,
+      152,
+      153,
+      156,
+      157,
+      158,
+      159,
+      160,
+      161,
+      162,
+      163,
+      164,
+      165,
+      166,
+      167,
+      168,
+      169,
+      170,
+      171,
+      172,
+      173,
+      174,
+      175
+     ],
+     "proves": "SHOW 各主题在 8.0.22 均可执行；SCHEMAS/CHARSET/STORAGE ENGINES/REPLICAS 别名返回对应结果；多数主题无对象时返回空集（WARNINGS/ERRORS/EVENTS/TRIGGERS/复制状态等）"
+    }
+   ],
+   "unknown": [
+    "未逐一验证每个主题全部可选子句（引擎名、FOR CHANNEL、PROFILE types 等）"
+   ],
+   "branch_id": "15.7-SHOW#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW 不支持的子句与未知主题",
+   "subject": "语法边界",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "USE d"
+   ],
+   "action": "SHOW TABLES ORDER BY 1",
+   "variations": [
+    {
+     "axis": "LIMIT",
+     "replace": "SHOW TABLES LIMIT 1（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "未知主题",
+     "replace": "SHOW NOSUCHTOPIC（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "LIKE+WHERE",
+     "replace": "SHOW TABLES LIKE 't%' WHERE 1=1（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "LIKE NULL",
+     "replace": "SHOW TABLES LIKE NULL（1064）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "是否 1064 及错误位置"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      122,
+      123,
+      176,
+      177,
+      178
+     ],
+     "proves": "SHOW TABLES 的 ORDER BY/LIMIT、LIKE+WHERE、LIKE NULL 以及未知主题均报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW 弃用提示",
+   "subject": "已弃用主题的警告",
+   "preconditions": [
+    "MySQL 8.0.22"
+   ],
+   "setup": [],
+   "action": "SHOW PROFILES",
+   "variations": [
+    {
+     "axis": "SHOW PROFILE",
+     "replace": "返回 Warning 1287，建议改用 Performance Schema",
+     "kind": "单因素"
+    },
+    {
+     "axis": "SHOW SLAVE HOSTS",
+     "replace": "Warning 1287，建议 SHOW REPLICAS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "SHOW SLAVE STATUS",
+     "replace": "Warning 1287，建议 SHOW REPLICA STATUS",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "warning 1287 文本与结果集"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      164,
+      165,
+      167,
+      169
+     ],
+     "proves": "SHOW PROFILES/SHOW PROFILE、SHOW SLAVE HOSTS、SHOW SLAVE STATUS 在 8.0.22 产生 1287 弃用警告"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW 权限与运行环境",
+   "subject": "权限、binlog 与空结果",
+   "preconditions": [
+    "root 连接",
+    "binlog 未启用"
+   ],
+   "setup": [],
+   "action": "SHOW BINARY LOGS",
+   "variations": [
+    {
+     "axis": "binlog 未启用",
+     "replace": "SHOW BINARY LOGS 报 1381 You are not using binary logging",
+     "kind": "单因素"
+    },
+    {
+     "axis": "其他复制主题",
+     "replace": "SHOW MASTER STATUS / BINLOG EVENTS / RELAYLOG EVENTS 返回空集而不报错",
+     "kind": "单因素"
+    },
+    {
+     "axis": "无权限",
+     "replace": "文档：部分 SHOW 需要权限或只见自己会话；未用非 root 测试",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "1381 与空集的区别",
+    "PROCESSLIST 可见会话"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      150,
+      151,
+      170,
+      171,
+      172,
+      173
+     ],
+     "proves": "binlog 关闭时 SHOW BINARY LOGS 报 1381，而 SHOW MASTER STATUS/BINLOG EVENTS/RELAYLOG EVENTS 返回空集；SHOW PROCESSLIST 含 event_scheduler 与 root 自身"
+    }
+   ],
+   "unknown": [
+    "无权限用户的过滤行为（如只能看自己的 PROCESSLIST、SHOW DATABASES 仅可见库）未测"
+   ],
+   "branch_id": "15.7-SHOW#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW 输出中的引用与 WHERE 扩展",
+   "subject": "输出格式与过滤列",
+   "preconditions": [
+    "root 连接"
+   ],
+   "setup": [],
+   "action": "SHOW GRANTS",
+   "variations": [
+    {
+     "axis": "反引号引用",
+     "replace": "SHOW GRANTS 输出 `root`@`localhost`、`role1`@`%` 反引号形式",
+     "kind": "单因素"
+    },
+    {
+     "axis": "PROXY 行",
+     "replace": "GRANT PROXY ON ''@'' TO 'root'@'localhost' 使用单引号",
+     "kind": "单因素"
+    },
+    {
+     "axis": "WHERE 过滤",
+     "replace": "SHOW DATABASES WHERE `Database`='d'、SHOW VARIABLES WHERE Variable_name='version'、SHOW COLUMNS WHERE Field='a'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "输出文本引用形式",
+    "可用的过滤列名"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/set_show.json",
+     "seq": [
+      154,
+      155,
+      116,
+      128,
+      145
+     ],
+     "proves": "SHOW GRANTS 对账户名使用反引号（角色 PROXY 行例外用单引号）；SHOW DATABASES/COLUMNS/VARIABLES 的 WHERE 使用各主题输出列名过滤"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW 子主题专门条目",
+   "subject": "具体主题语法/语义",
+   "preconditions": [
+    "本条目为总览；每个主题在对应 work/15.7-SHOW-*.json 单独展开"
+   ],
+   "setup": [],
+   "action": "SHOW <topic> 具体行为",
+   "variations": [
+    {
+     "axis": "主题条目",
+     "replace": "SHOW TABLES、SHOW ENGINES、SHOW ERRORS、SHOW EVENTS 等各有独立条目与本批证据",
+     "kind": "对照"
+    }
+   ],
+   "observe": [
+    "具体主题的完整语法"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "本条目只覆盖 SHOW 总览与过滤/别名；每个主题的可选子句、环境与边界在各自条目展开"
+   ],
+   "branch_id": "15.7-SHOW#B7",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "主题类别",
+   "normal": [
+    "对象列表（DATABASES/TABLES/COLUMNS/INDEX）",
+    "状态与变量（STATUS/VARIABLES）",
+    "诊断（WARNINGS/ERRORS/PROCESSLIST）",
+    "复制（REPLICAS/REPLICA STATUS/MASTER STATUS）",
+    "创建与权限（CREATE.../GRANTS/PRIVILEGES）",
+    "引擎与插件（ENGINES/PLUGINS）"
+   ],
+   "boundary": [
+    "别名词（SCHEMAS/CHARSET/STORAGE ENGINES/SLAVE HOSTS）"
+   ],
+   "abnormal": [
+    "未知主题（1064）"
+   ],
+   "note": "多数主题可执行"
+  },
+  {
+   "axis": "过滤",
+   "normal": [
+    "无",
+    "LIKE 'pattern'",
+    "WHERE expr"
+   ],
+   "boundary": [
+    "通配 %/_",
+    "按输出列名过滤"
+   ],
+   "abnormal": [
+    "LIKE 与 WHERE 同用（1064）",
+    "LIKE NULL（1064）",
+    "不支持过滤的主题"
+   ],
+   "note": "LIKE/WHERE 仅部分主题支持"
+  },
+  {
+   "axis": "子句",
+   "normal": [
+    "[FULL]",
+    "[GLOBAL|SESSION]",
+    "[FROM db]",
+    "LIKE/WHERE"
+   ],
+   "boundary": [
+    "LIMIT（部分主题）",
+    "FOR CHANNEL（复制）"
+   ],
+   "abnormal": [
+    "ORDER BY（1064）",
+    "SHOW TABLES LIMIT（1064）"
+   ],
+   "note": "各主题支持的子句不同"
+  },
+  {
+   "axis": "运行环境",
+   "normal": [
+    "root",
+    "binlog 关闭"
+   ],
+   "boundary": [
+    "空结果集（WARNINGS/EVENTS/复制状态）"
+   ],
+   "abnormal": [
+    "SHOW BINARY LOGS 在 binlog 关闭时报 1381",
+    "无权限（未测）"
+   ],
+   "note": "空结果与错误要区分"
+  },
+  {
+   "axis": "版本/弃用",
+   "normal": [
+    "8.0.22 可用主题"
+   ],
+   "boundary": [
+    "SHOW SLAVE HOSTS/SLAVE STATUS/PROFILES 产生 1287 弃用警告"
+   ],
+   "abnormal": [],
+   "note": "SHOW SLAVE 系已弃用但 8.0.22 仍可用"
+  }
+ ],
+ "combinable": [
+  "每条 SHOW 主题可与 INFORMATION_SCHEMA/Performance Schema 对照",
+  "SHOW 语句可在存储程序、预处理、事务内执行",
+  "LIKE/WHERE 可与输出列表达式/用户变量组合（部分主题）",
+  "SHOW WARNINGS 通常紧随有条件的语句"
+ ],
+ "exclusive": [
+  "LIKE 与 WHERE 不能同时出现",
+  "不支持 ORDER BY 的 SHOW 主题不能加 ORDER BY",
+  "不同主题支持的子句不同（FULL/GLOBAL/SESSION/等）",
+  "SHOW 不是 SELECT 的完整替代（不能任意 JOIN/ORDER BY）"
+ ],
+ "version_limits": [
+  "8.0.22 实测：SHOW 总览中所有主题均有响应；SHOW SLAVE HOSTS/SLAVE STATUS、SHOW PROFILES/PROFILE 已弃用但可用（1287 警告）",
+  "手册滚动态可能包含 8.0.23+ 主题/子句；本批仅按 8.0.22 实例验证总览与常用主题",
+  "SHOW REPLICAS 名称自 8.0.22 起可用（与 SHOW SLAVE HOSTS 对应），实测两者均可用，SLAVE 形式报弃用"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/set_show.json"
+  ],
+  "notes": "总览覆盖过滤语法、别名、各主题可执行性、未知主题/不支持子句、弃用警告、binlog 关闭错误、GRANTS 输出引用；具体主题细节在其他条目展开"
+ },
+ "omissions": [
+  "未逐一验证每个主题的全部可选子句与权限要求",
+  "未验证无权限用户看到的过滤结果",
+  "未验证 WHERE 对更多主题的可用输出列",
+  "未验证 SHOW PROFILE types/FOR QUERY/OFFSET/LIMIT 等细节"
+ ],
+ "next": [
+  "为每个 SHOW 主题补专门条目与证据",
+  "用受限账户验证权限过滤",
+  "核对所有主题的 WHERE 支持与输出列名"
+ ],
+ "notes_for_integrator": "①SHOW 总览条目只负责公共语法与主题覆盖，细节应链接到各 SHOW 子条目；②8.0.22 中 SHOW SLAVE HOSTS/SLAVE STATUS 与 SHOW PROFILES/SHOW PROFILE 产生 1287 弃用警告但仍可用；③SHOW BINARY LOGS 在 binlog 关闭时报 1381，而 SHOW MASTER STATUS/BINLOG EVENTS 返回空集；④LIKE+WHERE、LIKE NULL、ORDER BY、SHOW TABLES LIMIT 均 1064。",
+ "card": {
+  "form": "SHOW <主题> [选项/子句]（主题见 15.7.7；过滤为 LIKE 'pattern' 或 WHERE expr；各主题另有 FULL/GLOBAL/SESSION/FROM/LIMIT 等）",
+  "aliases": "-",
+  "axes": "主题=对象|状态变量|诊断|复制|创建与权限|引擎插件；过滤=无|LIKE|WHERE|LIKE+WHERE；子句=FULL|GLOBAL|SESSION|FROM|LIMIT|ORDER BY；环境=root|binlog 关闭|无权限；版本=8.0.22|弃用主题",
+  "variants": "把过滤从无改为 LIKE 与 WHERE，观察命中与输出列；改为 LIKE+WHERE 或 LIKE NULL 观察 1064；切换主题观察结果集/空集/错误；使用别名（SCHEMAS/CHARSET/STORAGE ENGINES/REPLICAS）对照结果；在 binlog 关闭时执行 SHOW BINARY LOGS 观察 1381；执行 SHOW PROFILES/SLAVE 系列观察 1287",
+  "check": "各主题结果集列与行、空集 vs 错误、错误 1064/1381/1287、输出中的反引号引用",
+  "limits": "LIKE 与 WHERE 互斥；不同主题支持子句不同（不支持 ORDER BY 等）；部分主题在特定环境报错（SHOW BINARY LOGS 无 binlog）；SHOW SLAVE/PROFILES 已弃用但仍可用"
+ }
+}

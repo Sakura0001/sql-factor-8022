@@ -1,0 +1,28 @@
+{
+ "label": "R4 content DDL ALTER PROCEDURE: characteristics update ROUTINES metadata, body/params unchanged; missing 1305, no IF EXISTS, body/param alter 1064",
+ "connect": {"autocommit": true},
+ "steps": [
+  {"label": "session.create_db", "sql": "CREATE DATABASE r4ap", "expect_errno": 0},
+  {"label": "session.use", "sql": "USE r4ap", "expect_errno": 0},
+  {"label": "setup.proc", "sql": "CREATE PROCEDURE p(IN a INT) COMMENT 'old' SQL SECURITY DEFINER CONTAINS SQL SELECT a", "expect_errno": 0},
+  {"label": "pre.routines", "sql": "SELECT ROUTINE_NAME, ROUTINE_TYPE, ROUTINE_COMMENT, SECURITY_TYPE, SQL_DATA_ACCESS FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='r4ap' AND ROUTINE_NAME='p'", "expect_errno": 0, "expect_rows": [["p", "PROCEDURE", "old", "DEFINER", "CONTAINS SQL"]]},
+  {"label": "pre.call", "sql": "CALL p(7)", "expect_errno": 0, "expect_rows": [[7]]},
+  {"label": "action.comment", "sql": "ALTER PROCEDURE p COMMENT 'new'", "expect_errno": 0},
+  {"label": "post.comment", "sql": "SELECT ROUTINE_COMMENT FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='r4ap' AND ROUTINE_NAME='p'", "expect_errno": 0, "expect_rows": [["new"]]},
+  {"label": "action.security", "sql": "ALTER PROCEDURE p SQL SECURITY INVOKER", "expect_errno": 0},
+  {"label": "post.security", "sql": "SELECT SECURITY_TYPE FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='r4ap' AND ROUTINE_NAME='p'", "expect_errno": 0, "expect_rows": [["INVOKER"]]},
+  {"label": "action.access", "sql": "ALTER PROCEDURE p READS SQL DATA", "expect_errno": 0},
+  {"label": "post.access", "sql": "SELECT SQL_DATA_ACCESS FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='r4ap' AND ROUTINE_NAME='p'", "expect_errno": 0, "expect_rows": [["READS SQL DATA"]]},
+  {"label": "action.multi", "sql": "ALTER PROCEDURE p COMMENT 'multi' LANGUAGE SQL MODIFIES SQL DATA SQL SECURITY DEFINER", "expect_errno": 0},
+  {"label": "post.multi", "sql": "SELECT ROUTINE_COMMENT, SECURITY_TYPE, SQL_DATA_ACCESS, ROUTINE_BODY FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='r4ap' AND ROUTINE_NAME='p'", "expect_errno": 0, "expect_rows": [["multi", "DEFINER", "MODIFIES SQL DATA", "SQL"]]},
+  {"label": "post.call", "sql": "CALL p(9)", "expect_errno": 0, "expect_rows": [[9]]},
+  {"label": "negative.missing", "sql": "ALTER PROCEDURE nosuch COMMENT 'x'", "expect_errno": 1305},
+  {"label": "negative.if_exists", "sql": "ALTER PROCEDURE IF EXISTS p COMMENT 'x'", "expect_errno": 1064},
+  {"label": "post.after_if_exists", "sql": "SELECT ROUTINE_COMMENT FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='r4ap' AND ROUTINE_NAME='p'", "expect_errno": 0, "expect_rows": [["multi"]]},
+  {"label": "negative.change_body", "sql": "ALTER PROCEDURE p SELECT 2", "expect_errno": 1064},
+  {"label": "negative.change_param", "sql": "ALTER PROCEDURE p(a INT)", "expect_errno": 1064},
+  {"label": "post.after_syntax", "sql": "SELECT ROUTINE_COMMENT, SQL_DATA_ACCESS FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='r4ap' AND ROUTINE_NAME='p'", "expect_errno": 0, "expect_rows": [["multi", "MODIFIES SQL DATA"]]},
+  {"label": "post.call_after_errors", "sql": "CALL p(11)", "expect_errno": 0, "expect_rows": [[11]]},
+  {"label": "negative.missing_db", "sql": "ALTER PROCEDURE r4ap_nodb.p COMMENT 'x'", "expect_errno": 1305}
+ ]
+}

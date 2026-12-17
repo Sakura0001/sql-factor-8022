@@ -1,0 +1,659 @@
+{
+ "label": "BINLOG：实例关闭二进制日志时的语法与错误码验证（无法做真实事件回放）",
+ "run_id": "probe-20261216T010809Z-afcd99",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-58ue8hhf/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.73
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "环境",
+   "sql": "SELECT @@log_bin, @@log_bin_basename, @@log_bin_index, @@binlog_format, @@server_id, @@gtid_mode",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0,
+     null,
+     null,
+     "ROW",
+     1,
+     "OFF"
+    ]
+   ],
+   "columns": [
+    "@@log_bin",
+    "@@log_bin_basename",
+    "@@log_bin_index",
+    "@@binlog_format",
+    "@@server_id",
+    "@@gtid_mode"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "log_bin 只读",
+   "sql": "SET GLOBAL log_bin=1",
+   "expect_errno": 1238,
+   "expect_rows": null,
+   "errno": 1238,
+   "message": "Variable 'log_bin' is a read only variable",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1238,
+     "Variable 'log_bin' is a read only variable"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.23,
+   "errno_ok": true
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "log_bin 变量",
+   "sql": "SHOW VARIABLES LIKE 'log_bin%'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 5,
+   "rows": [
+    [
+     "log_bin",
+     "OFF"
+    ],
+    [
+     "log_bin_basename",
+     ""
+    ],
+    [
+     "log_bin_index",
+     ""
+    ],
+    [
+     "log_bin_trust_function_creators",
+     "OFF"
+    ],
+    [
+     "log_bin_use_v1_row_events",
+     "OFF"
+    ]
+   ],
+   "columns": [
+    "Variable_name",
+    "Value"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 2.19
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "SHOW BINLOG EVENTS 对照",
+   "sql": "SHOW BINLOG EVENTS",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "Log_name",
+    "Pos",
+    "Event_type",
+    "Server_id",
+    "End_log_pos",
+    "Info"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "min 短串",
+   "sql": "BINLOG 'AAAA'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1149,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1149,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "空串",
+   "sql": "BINLOG ''",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1149,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1149,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "非 base64",
+   "sql": "BINLOG 'not base64!!'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1575,
+   "message": "Decoding of base64 string failed",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1575,
+     "Decoding of base64 string failed"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "填充串",
+   "sql": "BINLOG 'AAAA='",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1575,
+   "message": "Decoding of base64 string failed",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1575,
+     "Decoding of base64 string failed"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "长零串",
+   "sql": "BINLOG 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=='",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1730,
+   "message": "Only Format_description_log_event and row events are allowed in BINLOG statements (but Unknown was provided)",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1730,
+     "Only Format_description_log_event and row events are allowed in BINLOG statements (but Unknown was provided)"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "hello base64",
+   "sql": "BINLOG 'aGVsbG8='",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1149,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1149,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "NULL",
+   "sql": "BINLOG NULL",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'NULL' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'NULL' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16,
+   "errno_ok": true
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "数字",
+   "sql": "BINLOG 123",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '123' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '123' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16,
+   "errno_ok": true
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "无参数",
+   "sql": "BINLOG",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16,
+   "errno_ok": true
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "多参数",
+   "sql": "BINLOG 'AAAA','BBBB'",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near ','BBBB'' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near ','BBBB'' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16,
+   "errno_ok": true
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "双引号串",
+   "sql": "BINLOG \"AAAA\"",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1149,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1149,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16,
+   "errno_ok": false
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "带换行的串",
+   "sql": "BINLOG 'AAAA\nBBBB'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1149,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1149,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "权限",
+   "sql": "SHOW GRANTS",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, RELOAD, SHUTDOWN, PROCESS, FILE, REFERENCES, INDEX, ALTER, SHOW DATABASES, SUPER, CREATE TEMPORARY TABLES, LOCK TABLES, EXECUTE, REPLICATION SLAVE, REPLICATION CLIENT, CREATE VIEW, SHOW VIEW, CREATE ROUTINE, ALTER ROUTINE, CREATE USER, EVENT, TRIGGER, CREATE TABLESPACE, CREATE ROLE, DROP ROLE ON *.* TO `root`@`localhost` WITH GRANT OPTION"
+    ],
+    [
+     "GRANT APPLICATION_PASSWORD_ADMIN,AUDIT_ADMIN,BACKUP_ADMIN,BINLOG_ADMIN,BINLOG_ENCRYPTION_ADMIN,CLONE_ADMIN,CONNECTION_ADMIN,ENCRYPTION_KEY_ADMIN,GROUP_REPLICATION_ADMIN,INNODB_REDO_LOG_ARCHIVE,INNODB_REDO_LOG_ENABLE,PERSIST_RO_VARIABLES_ADMIN,REPLICATION_APPLIER,REPLICATION_SLAVE_ADMIN,RESOURCE_GROUP_ADMIN,RESOURCE_GROUP_USER,ROLE_ADMIN,SERVICE_CONNECTION_ADMIN,SESSION_VARIABLES_ADMIN,SET_USER_ID,SHOW_ROUTINE,SYSTEM_USER,SYSTEM_VARIABLES_ADMIN,TABLE_ENCRYPTION_ADMIN,XA_RECOVER_ADMIN ON *.* TO `root`@`localhost` WITH GRANT OPTION"
+    ],
+    [
+     "GRANT PROXY ON ''@'' TO 'root'@'localhost' WITH GRANT OPTION"
+    ]
+   ],
+   "columns": [
+    "Grants for root@localhost"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "存储过程内",
+   "sql": "CREATE PROCEDURE p_binlog() BEGIN BINLOG 'AAAA'; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near ''AAAA'; END' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near ''AAAA'; END' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "预处理",
+   "sql": "PREPARE st FROM 'BINLOG ''AAAA'''",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "执行预处理",
+   "sql": "EXECUTE st",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1149,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1149,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "函数内",
+   "sql": "CREATE FUNCTION f_binlog() RETURNS INT BEGIN BINLOG 'AAAA'; RETURN 1; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near ''AAAA'; RETURN 1; END' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near ''AAAA'; RETURN 1; END' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "触发器内",
+   "sql": "CREATE TABLE t(a INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.59
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "建触发器",
+   "sql": "CREATE TRIGGER trg_binlog BEFORE INSERT ON t FOR EACH ROW BEGIN BINLOG 'AAAA'; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near ''AAAA'; END' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near ''AAAA'; END' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "确认 binlog 关闭",
+   "sql": "SELECT @@log_bin",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "@@log_bin"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "错误日志变量",
+   "sql": "SHOW VARIABLES LIKE 'binlog_error_action'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "binlog_error_action",
+     "ABORT_SERVER"
+    ]
+   ],
+   "columns": [
+    "Variable_name",
+    "Value"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.25
+  }
+ ]
+}

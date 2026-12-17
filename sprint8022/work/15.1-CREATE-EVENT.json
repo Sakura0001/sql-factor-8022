@@ -1,0 +1,875 @@
+{
+ "id": "15.1-CREATE-EVENT",
+ "name": "CREATE EVENT",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.1.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-event.html",
+   "topic": "语法骨架、ON SCHEDULE 的 AT/EVERY 与 STARTS/ENDS、interval 单位表、ON COMPLETION、状态三值、COMMENT、DO 主体、DEFINER、IF NOT EXISTS、过去时间的两种结果、调度表达式禁用存储函数与表引用、时区与 sql_mode 记录"
+  },
+  {
+   "section": "27.4.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/events-configuration.html",
+   "topic": "event_scheduler 的 ON/OFF/DISABLED 三值与默认 ON（该页不在 source/subpages.tsv，需补）"
+  },
+  {
+   "section": "28.3.14",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-events-table.html",
+   "topic": "EVENTS 表字段含义（该页不在 source/subpages.tsv，需补）"
+  },
+  {
+   "section": "11.2.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/identifier-length.html",
+   "topic": "事件名属 Stored Program 类标识符，上限 64 字符"
+  }
+ ],
+ "syntax": "CREATE [DEFINER = user] EVENT [IF NOT EXISTS] event_name ON SCHEDULE schedule [ON COMPLETION [NOT] PRESERVE] [ENABLE | DISABLE | DISABLE ON SLAVE] [COMMENT 'string'] DO event_body；schedule: {AT timestamp [+ INTERVAL interval] ... | EVERY interval [STARTS timestamp [+ INTERVAL interval] ...] [ENDS timestamp [+ INTERVAL interval] ...]}；interval: quantity {YEAR|QUARTER|MONTH|DAY|HOUR|MINUTE|WEEK|SECOND|YEAR_MONTH|DAY_HOUR|DAY_MINUTE|DAY_SECOND|HOUR_MINUTE|HOUR_SECOND|MINUTE_SECOND}；event_body 可为单条语句或 BEGIN ... END 复合语句",
+ "optional_items": [
+  {
+   "item": "DEFINER = user",
+   "meaning": "执行时用于权限检查的账户，可写 'user'@'host'、CURRENT_USER、CURRENT_USER()；省略时为创建者",
+   "range": "可选，位置在最前",
+   "version": "8.0.22",
+   "source": "15.1.13"
+  },
+  {
+   "item": "IF NOT EXISTS",
+   "meaning": "同名事件已存在时不报错、不改动已有定义，只产生 1537 Note 警告",
+   "range": "可选",
+   "version": "8.0.22",
+   "source": "15.1.13"
+  },
+  {
+   "item": "ON SCHEDULE AT timestamp [+ INTERVAL interval] ...",
+   "meaning": "一次性事件；可叠加多个 + INTERVAL 段",
+   "range": "必填其一",
+   "version": "8.0.22",
+   "source": "15.1.13"
+  },
+  {
+   "item": "ON SCHEDULE EVERY interval [STARTS ...] [ENDS ...]",
+   "meaning": "周期事件；STARTS/ENDS 可只给其一或都不给，EVERY 内不能再写 + INTERVAL",
+   "range": "必填其一",
+   "version": "8.0.22",
+   "source": "15.1.13"
+  },
+  {
+   "item": "interval 单位",
+   "meaning": "数量 + 单位；复合单位如 '6:15' HOUR_MINUTE；不允许微秒单位",
+   "range": "上表 14 种单位",
+   "version": "8.0.22",
+   "source": "15.1.13"
+  },
+  {
+   "item": "ON COMPLETION [NOT] PRESERVE",
+   "meaning": "事件过期后是否保留；默认 NOT PRESERVE（过期即删除）",
+   "range": "可选",
+   "version": "8.0.22",
+   "source": "15.1.13"
+  },
+  {
+   "item": "ENABLE | DISABLE | DISABLE ON SLAVE",
+   "meaning": "创建后的状态；默认 ENABLE；DISABLE ON SLAVE 表示复制来源创建、备库不执行",
+   "range": "三选一",
+   "version": "8.0.22",
+   "source": "15.1.13"
+  },
+  {
+   "item": "COMMENT 'string'",
+   "meaning": "事件注释；手册写最长 64 字符，B2 在 8.0.22 实测 65 字符也创建成功并完整保留",
+   "range": "字符串字面量；手册 64 字符，8.0.22 实测 65 可接受",
+   "version": "8.0.22",
+   "source": "15.1.13"
+  },
+  {
+   "item": "DO event_body",
+   "meaning": "事件执行的动作；可为单条语句或 BEGIN ... END；SELECT/SHOW 这类只返回结果集的语句在事件中无效果",
+   "range": "必填",
+   "version": "8.0.22",
+   "source": "15.1.13"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE EVENT e ON SCHEDULE AT CURRENT_TIMESTAMP + INTERVAL 1 HOUR DO <单条语句>",
+   "subject": "事件 e_min（一次性）",
+   "preconditions": [
+    "需要 EVENT 权限",
+    "记录 @@event_scheduler 与 @@time_zone（本轮会话时区 +00:00）",
+    "为保证定义检查确定性，先 SET GLOBAL event_scheduler=OFF"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE log_t(n INT)",
+    "SET GLOBAL event_scheduler=OFF"
+   ],
+   "action": "CREATE EVENT e_min ON SCHEDULE AT CURRENT_TIMESTAMP + INTERVAL 1 HOUR DO INSERT INTO log_t VALUES (1)",
+   "variations": [
+    {
+     "axis": "调度",
+     "replace": "ON SCHEDULE AT CURRENT_TIMESTAMP + INTERVAL 3 WEEK + INTERVAL 2 DAY",
+     "kind": "单因素（叠加多个 + INTERVAL）"
+    },
+    {
+     "axis": "调度",
+     "replace": "ON SCHEDULE AT '2027-01-01'（只给日期）",
+     "kind": "边界"
+    },
+    {
+     "axis": "主体",
+     "replace": "DO BEGIN ... END 复合语句",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE EVENT 的定义文本、DEFINER、time_zone、sql_mode",
+    "information_schema.EVENTS 的 EVENT_TYPE / EXECUTE_AT / STATUS / ON_COMPLETION / TIME_ZONE / SQL_MODE / DEFINER / EVENT_BODY",
+    "叠加多个 INTERVAL 后 EXECUTE_AT 的取值",
+    "只给日期时 EXECUTE_AT 是否补成当天 00:00:00"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-event.json",
+     "seq": [
+      7,
+      8,
+      9,
+      13,
+      35,
+      36
+     ],
+     "proves": "最小 AT 事件创建成功，SHOW CREATE EVENT 与 EVENTS 记录 ONE TIME、EXECUTE_AT、ENABLED、NOT PRESERVE、时区 +00:00 与创建时 sql_mode；叠加 INTERVAL 与只给日期两种写法都落到 EXECUTE_AT"
+    }
+   ],
+   "unknown": [
+    "手册要求 AT 的 timestamp 含日期与时间，实测只给日期也被接受并补成 00:00:00，是否属于文档未覆盖的宽松行为需主模型复核"
+   ],
+   "branch_id": "15.1-CREATE-EVENT#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "CREATE EVENT e ON SCHEDULE EVERY interval [STARTS ...] [ENDS ...] DO <语句>",
+   "subject": "e_every / e_se / e_s（周期事件）",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE EVENT e_se ON SCHEDULE EVERY 12 HOUR STARTS CURRENT_TIMESTAMP + INTERVAL 30 MINUTE ENDS CURRENT_TIMESTAMP + INTERVAL 4 WEEK DO INSERT INTO log_t VALUES (3)",
+   "variations": [
+    {
+     "axis": "区间",
+     "replace": "EVERY 1 DAY（无 STARTS/ENDS）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "区间",
+     "replace": "EVERY 2 WEEK STARTS CURRENT_TIMESTAMP + INTERVAL '6:15' HOUR_MINUTE（复合单位、只给 STARTS）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "区间",
+     "replace": "EVERY 5 SECOND",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "EVENTS 的 EVENT_TYPE=RECURRING、INTERVAL_VALUE、INTERVAL_FIELD、STARTS、ENDS",
+    "省略 STARTS 时 STARTS 是否等于创建时刻",
+    "复合单位 '6:15' HOUR_MINUTE 是否被正确换算"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-event.json",
+     "seq": [
+      10,
+      11,
+      12,
+      23
+     ],
+     "proves": "三种周期写法分别记录 INTERVAL_VALUE/INTERVAL_FIELD；e_se 同时有 STARTS 与 ENDS，e_s 的 STARTS 为创建时刻 +6:15，e_every 省略 STARTS 时 STARTS 等于创建时刻"
+    }
+   ],
+   "unknown": [
+    "ENDS 早于 STARTS 的非法组合未测",
+    "周期事件未在调度器开启状态下验证 ENDS 到期后的行为"
+   ],
+   "branch_id": "15.1-CREATE-EVENT#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "CREATE EVENT ... [ON COMPLETION [NOT] PRESERVE] [ENABLE|DISABLE|DISABLE ON SLAVE] [COMMENT '...']",
+   "subject": "e_pres / e_np / e_dis / e_en / e_dos / e_cmt",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE EVENT e_dos ON SCHEDULE EVERY 1 HOUR DISABLE ON SLAVE DO INSERT INTO log_t VALUES (10)",
+   "variations": [
+    {
+     "axis": "状态",
+     "replace": "DISABLE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "ENABLE（显式写出默认值）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "保留",
+     "replace": "ON COMPLETION PRESERVE 与 ON COMPLETION NOT PRESERVE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "注释",
+     "replace": "COMMENT 'clears sessions'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "EVENTS.STATUS 的取值（ENABLED / DISABLED / SLAVESIDE_DISABLED）",
+    "EVENTS.ON_COMPLETION 的取值",
+    "EVENTS.EVENT_COMMENT 是否落库",
+    "SHOW EVENTS 输出"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-event.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      23,
+      24
+     ],
+     "proves": "DISABLE 落 DISABLED、DISABLE ON SLAVE 落 SLAVESIDE_DISABLED、ENABLE 落 ENABLED；ON COMPLETION PRESERVE / NOT PRESERVE 分别落 PRESERVE / NOT PRESERVE；COMMENT 文本落 EVENT_COMMENT"
+    }
+   ],
+   "unknown": [
+    "DISABLE ON SLAVE 在真实复制拓扑中的行为未测（属外部环境）"
+   ],
+   "branch_id": "15.1-CREATE-EVENT#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "过去时间、重名、缺子句与非法调度表达式",
+   "subject": "e_past / e_past2 / e_min 重名 / e_bad / e_bad2 / e_us / e_fn / e_tbl / 65 字符事件名",
+   "preconditions": [
+    "同 B1",
+    "先建一个存储函数 f_now() 供调度表达式负例使用"
+   ],
+   "setup": [
+    "同 B1",
+    "CREATE FUNCTION f_now() RETURNS DATETIME DETERMINISTIC RETURN NOW()"
+   ],
+   "action": "CREATE EVENT e_past ON SCHEDULE AT '2006-02-10 23:59:00' DO INSERT INTO log_t VALUES (1)",
+   "variations": [
+    {
+     "axis": "时间",
+     "replace": "同一过去时间加 ON COMPLETION PRESERVE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "存在性",
+     "replace": "重名 CREATE EVENT e_min / 带 IF NOT EXISTS 重名 / 大小写不同的重名",
+     "kind": "负例（1537）"
+    },
+    {
+     "axis": "子句",
+     "replace": "缺 ON SCHEDULE 或缺 DO",
+     "kind": "负例（1064）"
+    },
+    {
+     "axis": "区间",
+     "replace": "EVERY 1 MICROSECOND",
+     "kind": "负例（1235）"
+    },
+    {
+     "axis": "调度表达式",
+     "replace": "ON SCHEDULE AT f_now() 与 AT (SELECT NOW() FROM log_t)",
+     "kind": "负例（1235）"
+    },
+    {
+     "axis": "名字长度",
+     "replace": "64 字符与 65 字符事件名",
+     "kind": "边界（65 报 1059）"
+    }
+   ],
+   "observe": [
+    "过去时间 + NOT PRESERVE 是否产生 1588 Note 且事件立即被删除",
+    "过去时间 + PRESERVE 的警告码与 STATUS",
+    "IF NOT EXISTS 重名后原定义是否保持不变",
+    "各负例的 errno",
+    "EVENTS 中是否残留失败的事件"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-event.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      25,
+      26,
+      27,
+      32,
+      33,
+      34,
+      38,
+      39,
+      40,
+      41,
+      42
+     ],
+     "proves": "过去时间 NOT PRESERVE 报 1588 且 EVENTS 中无该事件；加 PRESERVE 报 1544 且事件保留为 DISABLED；重名 1537、IF NOT EXISTS 只产生 Note 且 EXECUTE_AT 与定义不变；缺子句 1064；微秒单位与调度中用存储函数/子查询均 1235；65 字符名 1059；大小写不同仍判重名"
+    }
+   ],
+   "unknown": [
+    "IF NOT EXISTS 重名时手册只说“不报错并产生警告”，实测原定义未被覆盖这一点已记录；是否所有字段都不变未逐字段核对"
+   ],
+   "branch_id": "15.1-CREATE-EVENT#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "过去时间且非 PRESERVE 的 CREATE EVENT 立即被删除，EVENTS 无 e_past",
+     "重名事件报 1537（含大小写不同）",
+     "缺 ON SCHEDULE/DO 子句报 1064；EVERY 1 MICROSECOND 报 1235；调度用存储函数或子查询报 1235",
+     "65 字符事件名报 1059"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 28
+     },
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 32
+     },
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 33
+     },
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 34
+     },
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 38
+     },
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 39
+     },
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 41
+     },
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 42
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 29
+     },
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 32
+     },
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 33
+     },
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 34
+     },
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 38
+     },
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 39
+     },
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 41
+     },
+     {
+      "run": "work/evidence/B/create-event.json",
+      "seq": 42
+     }
+    ],
+    "basis": "B/create-event.json#28 目标 e_past 后 #29 读 EVENTS WHERE EVENT_NAME='e_past' 显式 [[0]]；#25/#42 显式 expect_errno=1537，#32/#33 显式 1064，#34/#38/#39 显式 1235，#41 显式 1059。所有判据都针对本分支的目标事件/错误语句。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DEFINER、主体引用不存在的表、调度器开关与实际触发",
+   "subject": "e_def / e_badtbl / e_body / e_fire 与 log_t 行数",
+   "preconditions": [
+    "同 B1",
+    "触发验证需要 SET GLOBAL event_scheduler=ON，并在验证后关回"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE DEFINER = CURRENT_USER EVENT e_def ON SCHEDULE EVERY 1 HOUR DO INSERT INTO log_t VALUES (11)",
+   "variations": [
+    {
+     "axis": "主体",
+     "replace": "DO INSERT INTO no_such_table VALUES (1)（主体引用不存在的表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "主体",
+     "replace": "DO BEGIN DECLARE v INTEGER DEFAULT 0; WHILE v < 2 DO ... END WHILE; END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "调度器",
+     "replace": "SET GLOBAL event_scheduler=ON 后创建 EVERY 1 SECOND 事件并等待",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "创建是否成功（主体不做校验）",
+    "调度器 OFF 时 log_t 行数是否保持 0",
+    "调度器 ON 后 log_t 行数与取值范围",
+    "EVENTS.LAST_EXECUTED 是否被填写"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-event.json",
+     "seq": [
+      21,
+      22,
+      20,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52
+     ],
+     "proves": "主体引用不存在的表也能创建成功；调度器 OFF 时 17 个事件定义存在但 log_t 为 0 行；开启调度器并等待 4 秒后 log_t 变为 7 行（含 EVERY 1 SECOND 事件写入的 100 与 e_body 写入的 0/1），LAST_EXECUTED 被填写"
+    },
+    {
+     "run": "work/evidence/R2/readback/event.json",
+     "seq": [
+      1,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "proves": "R2 读回复测：e_def/e_badtbl 创建、DEFINER 元数据与调度器 OFF 时 log_t"
+    }
+   ],
+   "unknown": [
+    "触发次数与调度器线程时序相关，本轮只记录一次运行的结果，不能作为稳定计数断言"
+   ],
+   "branch_id": "15.1-CREATE-EVENT#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CREATE DEFINER=CURRENT_USER EVENT e_def 创建成功，EVENTS 记 DEFINER=root@localhost、STATUS=ENABLED",
+     "主体引用不存在表的 e_badtbl 也创建成功（主体不校验）",
+     "event_scheduler=OFF 时 log_t 无行，EVENTS 中本运行 2 条事件定义"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/readback/event.json",
+      "seq": 1
+     },
+     {
+      "run": "work/evidence/R2/readback/event.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/readback/event.json",
+      "seq": 6
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/readback/event.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/readback/event.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/readback/event.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/readback/event.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/readback/event.json",
+      "seq": 9
+     }
+    ],
+    "basis": "R2/readback/event.json#5/#6 创建 e_def/e_badtbl 且显式 expect_errno=0；#7 读 EVENTS 两行含 DEFINER=root@localhost/ENABLED；#8 log_t 显式 [[0]]；#9 EVENTS 计数显式 [[2]]（#1 将调度器设为 OFF）。旧 #44 只统计 schema 内 17 条事件、无法定位 e_def，故补充对象级读回。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "会话时区与调度时间的换算",
+   "subject": "事件时间与 @@time_zone",
+   "preconditions": [
+    "需要可切换的会话时区"
+   ],
+   "setup": [
+    "SET SESSION time_zone='+08:00'",
+    "CREATE EVENT ... ON SCHEDULE AT ..."
+   ],
+   "action": "CREATE EVENT e_tz ON SCHEDULE AT CURRENT_TIMESTAMP + INTERVAL 1 HOUR DO INSERT INTO log_t VALUES (1)",
+   "variations": [
+    {
+     "axis": "时区",
+     "replace": "把会话时区改为 '+08:00' 后重建同名事件",
+     "kind": "单因素"
+    },
+    {
+     "axis": "时区",
+     "replace": "用带时区偏移的字面量",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "EVENTS.TIME_ZONE 与 EXECUTE_AT 的组合",
+    "SHOW CREATE EVENT 中的 time_zone 列",
+    "改时区后同一表达式是否得到不同的 UTC 时刻"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/generated-check-event.json",
+     "seq": [
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37
+     ],
+     "proves": "event_scheduler=OFF 后会话时区 +08:00 下创建 AT 事件 e_tz；SHOW CREATE EVENT 记录 time_zone 为 +08:00；INFORMATION_SCHEMA.EVENTS 的 EXECUTE_AT 显示该事件时区时间，切换会话 time_zone 到 +00:00 后 EXECUTE_AT 显示值不变。只观察到元数据展示，未直接读取内部 UTC 存储"
+    }
+   ],
+   "unknown": [
+    "仅观察到事件时区记录与 INFORMATION_SCHEMA.EVENTS/SHOW CREATE EVENT 的展示；内部 UTC 存储未直接读取",
+    "ONE TIME 事件的 STARTS 为 NULL，调度时间在 EXECUTE_AT；改换会话时区不改变其显示值"
+   ],
+   "branch_id": "15.1-CREATE-EVENT#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "CREATE EVENT ... COMMENT 'string'（长度 64/65 字符）",
+   "subject": "事件 e_c64、e_c65 的注释",
+   "preconditions": [
+    "event_scheduler=OFF（只验证定义）"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE EVENT e_c64 ON SCHEDULE AT CURRENT_TIMESTAMP + INTERVAL 1 DAY ON COMPLETION PRESERVE COMMENT 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc' DO SELECT 1",
+   "variations": [
+    {
+     "axis": "注释长度",
+     "replace": "COMMENT 给 65 个字符",
+     "kind": "边界（手册称上限 64，实测接受）"
+    },
+    {
+     "axis": "注释内容",
+     "replace": "COMMENT 含引号需转义",
+     "kind": "候选"
+    }
+   ],
+   "observe": [
+    "创建 errno 与 SHOW WARNINGS",
+    "INFORMATION_SCHEMA.EVENTS.EVENT_COMMENT 的字符长度",
+    "SHOW CREATE EVENT 文本是否截断"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/generated-check-event.json",
+     "seq": [
+      38,
+      39,
+      40,
+      41
+     ],
+     "proves": "64 字符注释事件 e_c64 与 65 字符注释事件 e_c65 均创建成功且无警告；EVENT_COMMENT 的 CHAR_LENGTH 分别为 64 与 65，SHOW CREATE EVENT e_c65 保留完整注释。手册写上限 64 字符，8.0.22 实测 65 字符未被拒绝或截断"
+    }
+   ],
+   "unknown": [
+    "更大长度（例如 256、1024）以及非 ASCII 多字节字符的计数方式未测；手册 64 字符上限与实测不一致需复核"
+   ],
+   "branch_id": "15.1-CREATE-EVENT#B7",
+   "citation": "observed"
+  },
+  {
+   "form": "CREATE EVENT ... ON SCHEDULE EVERY ... STARTS ... ENDS ...（ENDS 早于 STARTS）",
+   "subject": "非法起止区间的事件 e_badend",
+   "preconditions": [
+    "event_scheduler=OFF"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE EVENT e_badend ON SCHEDULE EVERY 1 DAY STARTS CURRENT_TIMESTAMP + INTERVAL 2 DAY ENDS CURRENT_TIMESTAMP + INTERVAL 1 DAY DO SELECT 1",
+   "variations": [
+    {
+     "axis": "起止",
+     "replace": "ENDS 晚于 STARTS",
+     "kind": "正常对照"
+    },
+    {
+     "axis": "起止",
+     "replace": "STARTS 与 ENDS 相等",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "语句 errno",
+    "事件是否落库"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/routines-events.json",
+     "seq": [
+      40
+     ],
+     "proves": "ENDS 早于 STARTS 时 CREATE EVENT 返回 1543（ENDS is either invalid or before STARTS），未创建事件"
+    }
+   ],
+   "unknown": [
+    "ENDS 等于 STARTS 的边界未测"
+   ],
+   "branch_id": "15.1-CREATE-EVENT#B8",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "调度类型",
+   "normal": [
+    "AT",
+    "EVERY"
+   ],
+   "boundary": [
+    "AT 叠加多个 + INTERVAL",
+    "AT 只给日期"
+   ],
+   "abnormal": [
+    "缺 ON SCHEDULE",
+    "EVERY 1 MICROSECOND"
+   ],
+   "note": "AT 与 EVERY 二选一，EVERY 内不允许 + INTERVAL"
+  },
+  {
+   "axis": "区间与起止",
+   "normal": [
+    "EVERY 1 DAY",
+    "STARTS",
+    "ENDS",
+    "STARTS+ENDS"
+   ],
+   "boundary": [
+    "复合单位 '6:15' HOUR_MINUTE",
+    "省略 STARTS"
+   ],
+   "abnormal": [
+    "ENDS 早于 STARTS（1543）",
+    "微秒单位"
+   ],
+   "note": "省略 STARTS 等价于 STARTS CURRENT_TIMESTAMP；B2 实测 ENDS 早于 STARTS 报 1543"
+  },
+  {
+   "axis": "完成策略",
+   "normal": [
+    "NOT PRESERVE（默认）",
+    "PRESERVE"
+   ],
+   "boundary": [
+    "过去时间 + PRESERVE"
+   ],
+   "abnormal": [
+    "过去时间 + NOT PRESERVE（1588 并立即删除）"
+   ],
+   "note": "过期后是否保留"
+  },
+  {
+   "axis": "状态",
+   "normal": [
+    "ENABLE",
+    "DISABLE"
+   ],
+   "boundary": [
+    "DISABLE ON SLAVE"
+   ],
+   "abnormal": [
+    "复制拓扑外的其他值不存在"
+   ],
+   "note": "EVENTS.STATUS 取 ENABLED / DISABLED / SLAVESIDE_DISABLED"
+  },
+  {
+   "axis": "主体",
+   "normal": [
+    "单条 DML",
+    "BEGIN ... END 复合语句",
+    "CALL 存储过程"
+   ],
+   "boundary": [
+    "引用不存在的表（创建仍成功）"
+   ],
+   "abnormal": [
+    "SELECT/SHOW 这类只返回结果集的语句无效果",
+    "DO 内含 ALTER EVENT（运行时才失败）"
+   ],
+   "note": "创建时不校验主体"
+  },
+  {
+   "axis": "存在性与命名",
+   "normal": [
+    "新名字",
+    "带 IF NOT EXISTS"
+   ],
+   "boundary": [
+    "64 字符事件名"
+   ],
+   "abnormal": [
+    "重名 1537",
+    "大小写不同仍重名",
+    "65 字符 1059"
+   ],
+   "note": "事件名不区分大小写"
+  },
+  {
+   "axis": "调度器",
+   "normal": [
+    "event_scheduler=ON",
+    "OFF"
+   ],
+   "boundary": [
+    "DISABLED（需启动参数）"
+   ],
+   "abnormal": [
+    "调度器未运行时定义仍可创建"
+   ],
+   "note": "定义成功不代表会被执行"
+  },
+  {
+   "axis": "注释长度",
+   "normal": [
+    "省略",
+    "短串",
+    "64 字符"
+   ],
+   "boundary": [
+    "65 字符（8.0.22 实测接受并完整保存，手册称上限 64）"
+   ],
+   "abnormal": [
+    "非字符串字面量候选"
+   ],
+   "note": "B2 实测与手册上限存在差异，需按目标实例复核"
+  }
+ ],
+ "combinable": [
+  "可与 ALTER EVENT、DROP EVENT、SHOW EVENTS 组合",
+  "可与存储过程/函数在 DO 主体中调用组合",
+  "可与 information_schema.EVENTS、SHOW CREATE EVENT 对照"
+ ],
+ "exclusive": [
+  "ON SCHEDULE 的 AT 与 EVERY 互斥",
+  "EVERY 内不能写 + INTERVAL",
+  "调度表达式中不允许存储函数、可加载函数与表引用（可用 SELECT FROM DUAL）",
+  "调度器关闭时事件只被定义不被执行"
+ ],
+ "version_limits": [
+  "手册未标注 8.0.23+ 专属语法项",
+  "event_scheduler 默认 ON（27.4.2）",
+  "事件按创建时的 sql_mode 执行",
+  "调度时间按创建会话的 time_zone 解释并换算为 UTC 保存",
+  "事件名上限 64 字符且不区分大小写",
+  "COMMENT 最长 64 字符"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/B/create-event.json",
+   "work/evidence/B2/generated-check-event.json",
+   "work/evidence/B2/routines-events.json"
+  ],
+  "notes": "覆盖 AT/EVERY/STARTS/ENDS、状态三值、保留策略、过去时间两种结果、重名与 IF NOT EXISTS、缺子句、微秒单位、调度表达式限制、名字长度，以及一次调度器开启后的实际触发；时区换算与 ENDS 早于 STARTS 未测 B2 新增：会话时区 +08:00 创建事件的元数据显示（observed）、COMMENT 64/65 字符均被接受、ENDS 早于 STARTS 报 1543。"
+ },
+ "omissions": [
+  "DISABLE ON SLAVE 在复制拓扑中的行为未测",
+  "内部 UTC 存储未直接读取",
+  "COMMENT 更大长度/多字节计数未测",
+  "DISABLE ON SLAVE 复制拓扑行为未测"
+ ],
+ "next": [
+  "复核 COMMENT 65 字符可被接受与手册 64 字符上限的差异",
+  "在复制拓扑中验证 DISABLE ON SLAVE",
+  "补 COMMENT 256/1024 与多字节边界"
+ ],
+ "notes_for_integrator": "manual 中 27.4.2、28.3.14、11.2.1 三页不在 source/subpages.tsv，需要补；实测发现 AT 只给日期会被接受并补 00:00:00，与手册“必须同时含日期与时间”的措辞不完全一致，请复核是否记为文档宽松项 B2 补充：COMMENT 65 字符在 8.0.22 创建成功且未截断，与手册“up to 64”不一致；ONE TIME 事件时间在 I_S.EVENTS.EXECUTE_AT，STARTS 为 NULL。",
+ "card": {
+  "form": "CREATE [DEFINER=user] EVENT [IF NOT EXISTS] e ON SCHEDULE {AT ts [+INTERVAL i]...|EVERY i [STARTS ts] [ENDS ts]} [ON COMPLETION [NOT] PRESERVE] [ENABLE|DISABLE|DISABLE ON SLAVE] [COMMENT 's'] DO 主体",
+  "aliases": "-",
+  "axes": "调度=AT|EVERY；区间=单单位|复合单位|叠加多段|微秒；起止=省略|STARTS|ENDS|两端；保留=PRESERVE|NOT PRESERVE；状态=ENABLE|DISABLE|DISABLE ON SLAVE；主体=单句|BEGIN…END|引用不存在的表；存在性=新建|重名|IF NOT EXISTS；调度器=ON|OFF；注释长度=省略|64 字符|65 字符；时区=会话 +00:00|会话 +08:00",
+  "variants": "同一未来时间分别用 AT 与 EVERY 1 DAY 对照 EVENTS 字段；固定周期改变 STARTS/ENDS 组合；把状态在 ENABLE/DISABLE/DISABLE ON SLAVE 间切换对照 STATUS；过去时间分别配 PRESERVE 与 NOT PRESERVE 对照警告码与事件是否被删除；把 COMMENT 从 64 改到 65 字符对照是否报错/截断；在 +08:00 会话创建事件后切换会话时区对照 EXECUTE_AT/TIME_ZONE；令 ENDS 早于 STARTS 对照 1543",
+  "check": "核对 SHOW CREATE EVENT、information_schema.EVENTS 的类型/时间/状态/保留/注释/时区/sql_mode、警告码、失败或过期后是否残留，以及调度器开启后的实际写入行数；新增核对 EVENT_COMMENT 长度、SHOW CREATE EVENT/EVENTS.EXECUTE_AT 的事件时区显示、ENDS 早于 STARTS 的错误码",
+  "limits": "调度表达式禁用存储函数与表引用；微秒单位不支持；事件名 64 字符且不区分大小写；定义成功不代表会被执行，触发次数依赖调度器状态；8.0.22 实测 COMMENT 65 字符也被接受并完整保存，与手册 64 字符上限不一致；ONE TIME 事件时间在 EVENTS.EXECUTE_AT；ENDS 早于 STARTS 报 1543"
+ }
+}

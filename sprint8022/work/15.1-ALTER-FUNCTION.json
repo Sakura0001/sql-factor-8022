@@ -1,0 +1,469 @@
+{
+ "id": "15.1-ALTER-FUNCTION",
+ "name": "ALTER FUNCTION",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.1.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/alter-function.html",
+   "topic": "ALTER FUNCTION 可改特征、不可改参数与函数体、所需权限"
+  }
+ ],
+ "syntax": "ALTER FUNCTION func_name [characteristic ...]；characteristic: COMMENT 'string' | LANGUAGE SQL | {CONTAINS SQL | NO SQL | READS SQL DATA | MODIFIES SQL DATA} | SQL SECURITY {DEFINER | INVOKER}。可写多个 characteristic；不能改参数列表、返回类型与函数体（必须 DROP 后重建）。需要该函数的 ALTER ROUTINE 权限；开启 binlog 时还可能需要 SUPER。",
+ "optional_items": [
+  {
+   "item": "COMMENT 'string'",
+   "meaning": "函数注释",
+   "range": "字符串；同语句重复时后者生效（实测）",
+   "version": "8.0.22",
+   "source": "15.1.4"
+  },
+  {
+   "item": "LANGUAGE SQL",
+   "meaning": "函数语言",
+   "range": "实际只有 SQL",
+   "version": "8.0.22",
+   "source": "15.1.4"
+  },
+  {
+   "item": "CONTAINS SQL | NO SQL | READS SQL DATA | MODIFIES SQL DATA",
+   "meaning": "数据访问特征",
+   "range": "四选一；写入 information_schema.ROUTINES.SQL_DATA_ACCESS",
+   "version": "8.0.22",
+   "source": "15.1.4"
+  },
+  {
+   "item": "SQL SECURITY {DEFINER | INVOKER}",
+   "meaning": "执行身份",
+   "range": "DEFINER / INVOKER；写入 ROUTINES.SECURITY_TYPE",
+   "version": "8.0.22",
+   "source": "15.1.4"
+  }
+ ],
+ "branches": [
+  {
+   "form": "ALTER FUNCTION f1 COMMENT 'c1'",
+   "subject": "存储函数 d.f1 的注释",
+   "preconditions": [
+    "f1 已存在",
+    "记录变更前 SHOW CREATE FUNCTION"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE FUNCTION f1() RETURNS INT DETERMINISTIC COMMENT 'c0' SQL SECURITY DEFINER RETURN 1"
+   ],
+   "action": "ALTER FUNCTION f1 COMMENT 'c1'",
+   "variations": [
+    {
+     "axis": "特征",
+     "replace": "ALTER FUNCTION f1 SQL SECURITY INVOKER",
+     "kind": "单因素"
+    },
+    {
+     "axis": "特征",
+     "replace": "ALTER FUNCTION f1 NO SQL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "特征",
+     "replace": "ALTER FUNCTION f1 COMMENT 'c2' LANGUAGE SQL READS SQL DATA SQL SECURITY DEFINER（多特征）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE FUNCTION 中特征行的变化",
+    "information_schema.ROUTINES 的 ROUTINE_COMMENT / SECURITY_TYPE / SQL_DATA_ACCESS（实测 c2 / DEFINER / READS SQL DATA）",
+    "函数体与返回值是否不变（实测 ROUTINE_DEFINITION 仍为 RETURN 1，SELECT f1() 仍返回 1）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-function-procedure.json",
+     "seq": [
+      3,
+      5,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      36
+     ],
+     "proves": "逐个与多个特征都能改；ROUTINES 与 SHOW CREATE FUNCTION 一致；函数体与调用结果不变"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-FUNCTION#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER FUNCTION f1 RETURN 2",
+   "subject": "试图通过 ALTER FUNCTION 改函数体/返回类型/参数",
+   "preconditions": [
+    "f1 已存在"
+   ],
+   "setup": [
+    "CREATE FUNCTION f1() RETURNS INT DETERMINISTIC RETURN 1"
+   ],
+   "action": "ALTER FUNCTION f1 RETURN 2",
+   "variations": [
+    {
+     "axis": "目标",
+     "replace": "ALTER FUNCTION f1 RETURNS INT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "目标",
+     "replace": "ALTER FUNCTION f1(x INT) RETURNS INT",
+     "kind": "单因素"
+    },
+    {
+     "axis": "DEFINER",
+     "replace": "ALTER DEFINER = CURRENT_USER FUNCTION f1 COMMENT 'c3'",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "三者均报 1064 语法错误（实测）",
+    "原定义是否保持不变（实测 ROUTINE_DEFINITION 仍为 RETURN 1）",
+    "ALTER FUNCTION 不支持 DEFINER 子句（实测 1064）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-function-procedure.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      32,
+      33
+     ],
+     "proves": "改函数体、返回类型、参数与 DEFINER 全部报 1064；原定义与 COMMENT 保持不变"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-FUNCTION#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER FUNCTION nosuch COMMENT 'x'",
+   "subject": "不存在的函数 / 类型不匹配 / 非法特征",
+   "preconditions": [
+    "d.nosuch 不存在",
+    "p1 是存储过程"
+   ],
+   "setup": [
+    "CREATE PROCEDURE p1(IN a INT) COMMENT 'p0' SELECT a"
+   ],
+   "action": "ALTER FUNCTION nosuch COMMENT 'x'",
+   "variations": [
+    {
+     "axis": "库限定",
+     "replace": "ALTER FUNCTION nodb.f1 COMMENT 'x'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象类型",
+     "replace": "ALTER FUNCTION p1 COMMENT 'x'（用 FUNCTION 改过程）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "非法特征",
+     "replace": "ALTER FUNCTION f1 SQL SECURITY OTHER / ALTER FUNCTION f1 READS SQL",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "未知函数报 1305 FUNCTION d.nosuch does not exist（实测）",
+    "指定不存在的库同样 1305（实测）",
+    "对存储过程用 ALTER FUNCTION 报 1305（实测）",
+    "非法特征值报 1064（实测）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-function-procedure.json",
+     "seq": [
+      19,
+      20,
+      28,
+      30,
+      31,
+      37
+     ],
+     "proves": "未知函数/未知库/类型不匹配均报 1305；非法 SQL SECURITY 与非法数据访问特征报 1064；不存在的可加载函数名同样报 1305"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-FUNCTION#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-function-procedure.json",
+      "seq": 19
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/C/alter-function-procedure.json",
+      "seq": 19
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER FUNCTION nosuch COMMENT 'x'"
+    ]
+   }
+  },
+  {
+   "form": "ALTER FUNCTION f1（不带任何 characteristic）",
+   "subject": "空特征列表",
+   "preconditions": [
+    "f1 已存在"
+   ],
+   "setup": [
+    "CREATE FUNCTION f1() RETURNS INT DETERMINISTIC COMMENT 'c0' RETURN 1"
+   ],
+   "action": "ALTER FUNCTION f1",
+   "variations": [
+    {
+     "axis": "重复特征",
+     "replace": "ALTER FUNCTION f1 COMMENT 'a' COMMENT 'b'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "空特征列表是否被接受（实测 errno=0，无错误）",
+    "重复 COMMENT 时最终取值（实测取后者 'b'）",
+    "定义是否被改动"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-function-procedure.json",
+     "seq": [
+      18,
+      34,
+      35
+     ],
+     "proves": "不带特征的 ALTER FUNCTION 返回成功且不报错；重复 COMMENT 时 ROUTINE_COMMENT 最终为 'b'"
+    }
+   ],
+   "unknown": [
+    "空特征列表是否产生隐式提交或写 binlog 未测"
+   ],
+   "branch_id": "15.1-ALTER-FUNCTION#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER FUNCTION f1 DETERMINISTIC",
+   "subject": "ALTER FUNCTION 可改特征与不可改定义",
+   "preconditions": [
+    "存储函数 f1() RETURNS INT DETERMINISTIC RETURN 1"
+   ],
+   "setup": [
+    "CREATE FUNCTION f1() RETURNS INT DETERMINISTIC RETURN 1"
+   ],
+   "action": "ALTER FUNCTION f1 DETERMINISTIC",
+   "variations": [
+    {
+     "axis": "特征",
+     "replace": "ALTER FUNCTION f1 COMMENT 'fc' LANGUAGE SQL SQL SECURITY INVOKER",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不可改特征",
+     "replace": "ALTER FUNCTION f1 DETERMINISTIC",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "不可改定义",
+     "replace": "ALTER FUNCTION f1 RETURNS INT DETERMINISTIC RETURN 2",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "重复特征",
+     "replace": "ALTER FUNCTION f1 CONTAINS SQL READS SQL DATA",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "ALTER FUNCTION f1 COMMENT 'fc' LANGUAGE SQL SQL SECURITY INVOKER 成功，information_schema.ROUTINES 的 SECURITY_TYPE 变为 INVOKER、ROUTINE_COMMENT 变为 fc",
+    "DETERMINISTIC 不在 ALTER FUNCTION 的 characteristic 列表内，写 ALTER FUNCTION f1 DETERMINISTIC 报 1064",
+    "改返回类型/函数体 ALTER FUNCTION f1 RETURNS INT ... RETURN 2 报 1064；之后 SELECT f1() 仍为 1，函数体未被改动",
+    "重复的数据访问特征 CONTAINS SQL READS SQL DATA 被接受，ROUTINES.SQL_DATA_ACCESS 记录最后一个 READS SQL DATA"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/ddl-object-gaps.json",
+     "seq": [
+      40,
+      41,
+      49,
+      50,
+      51,
+      52,
+      53
+     ],
+     "proves": "seq 49-50 证明特征修改成功且 metadata 反映 INVOKER/fc；seq 51 证明 DETERMINISTIC 报 1064；seq 52 证明改 RETURNS/函数体报 1064；seq 53 证明函数体与返回值保持不变"
+    },
+    {
+     "run": "work/evidence/C2/ddl-object-gaps2.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "seq 14-16 证明重复数据访问特征被接受且最后一个 READS SQL DATA 写入 ROUTINES；seq 17 证明 DROP FUNCTION IF EXISTS 已存在对象成功无告警"
+    }
+   ],
+   "unknown": [
+    "重复特征只保留最后值的行为与手册“每个特征至多一次”的表述需集成人复核",
+    "特征修改对复制 binlog 的影响未测"
+   ],
+   "branch_id": "15.1-ALTER-FUNCTION#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "特征类型",
+   "normal": [
+    "COMMENT",
+    "SQL SECURITY",
+    "数据访问特征",
+    "LANGUAGE SQL"
+   ],
+   "boundary": [
+    "多特征同时给出",
+    "同一特征重复"
+   ],
+   "abnormal": [
+    "非法特征值",
+    "空特征列表"
+   ],
+   "note": "重复 COMMENT 实测后者生效"
+  },
+  {
+   "axis": "数据访问",
+   "normal": [
+    "CONTAINS SQL",
+    "NO SQL",
+    "READS SQL DATA",
+    "MODIFIES SQL DATA"
+   ],
+   "boundary": [
+    "与 SQL SECURITY 同时改"
+   ],
+   "abnormal": [
+    "READS SQL（缺 DATA）"
+   ],
+   "note": "写入 ROUTINES.SQL_DATA_ACCESS"
+  },
+  {
+   "axis": "执行身份",
+   "normal": [
+    "DEFINER",
+    "INVOKER"
+   ],
+   "boundary": [
+    "从 DEFINER 切到 INVOKER"
+   ],
+   "abnormal": [
+    "SQL SECURITY OTHER"
+   ],
+   "note": "ALTER FUNCTION 不支持 DEFINER 子句"
+  },
+  {
+   "axis": "对象",
+   "normal": [
+    "存在的存储函数"
+   ],
+   "boundary": [
+    "同名存储过程",
+    "不存在的库"
+   ],
+   "abnormal": [
+    "不存在的函数",
+    "可加载函数名"
+   ],
+   "note": "类型不匹配与未知函数都报 1305"
+  },
+  {
+   "axis": "变更后状态",
+   "normal": [
+    "ROUTINES 与 SHOW CREATE FUNCTION 一致",
+    "函数体不变"
+   ],
+   "boundary": [
+    "函数仍可正常调用"
+   ],
+   "abnormal": [
+    "试图改参数/返回类型/函数体"
+   ],
+   "note": "改体必须 DROP 后重建"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE FUNCTION / DROP FUNCTION 组合观察生命周期",
+  "可与 information_schema.ROUTINES、SHOW CREATE FUNCTION、SELECT f() 对照",
+  "可与 binlog 开启时的 SUPER 权限要求组合"
+ ],
+ "exclusive": [
+  "不能改参数、返回类型与函数体",
+  "不支持 DEFINER 子句（与 ALTER EVENT 不同）",
+  "不适用于可加载函数（可加载函数用 DROP FUNCTION / CREATE FUNCTION 重建）"
+ ],
+ "version_limits": [
+  "8.0.22 中 ALTER FUNCTION 只能改特征，不能改参数或函数体",
+  "开启二进制日志时 ALTER FUNCTION 可能还需要 SUPER 权限",
+  "修改库默认字符集/排序规则后，想使用新默认值的存储例程必须删除重建",
+  "ALTER FUNCTION 的 characteristic 不含 DETERMINISTIC；8.0.22 实测写 DETERMINISTIC 报 1064",
+  "ALTER FUNCTION 不能修改参数、返回类型或函数体（1064）",
+  "重复 characteristic 8.0.22 接受并以最后一个值为准（ROUTINES 实测）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/C/alter-function-procedure.json",
+   "work/evidence/C2/ddl-object-gaps.json",
+   "work/evidence/C2/ddl-object-gaps2.json"
+  ],
+  "notes": "已实测全部四个 characteristic、多特征、重复特征、空特征列表、未知函数与非法特征；未测权限与 binlog 相关行为 C2 补充：特征修改 metadata、DETERMINISTIC/返回类型/函数体不可改（1064）、重复特征最后值生效。"
+ },
+ "omissions": [
+  "未展开：权限不足（缺 ALTER ROUTINE）时的报错",
+  "未展开：binlog 开启时的 SUPER 要求",
+  "未测 ALTER FUNCTION 的 DEFINER/权限及复制 binlog 语义",
+  "未测非法特征顺序的完整组合"
+ ],
+ "next": [
+  "用受限账号补测 ALTER ROUTINE 权限分支",
+  "用非 root 账号验证 ALTER ROUTINE 权限与 SYSTEM_USER 要求",
+  "复核重复 characteristic 的行为是否与手册一致"
+ ],
+ "notes_for_integrator": "- C2 确认 DETERMINISTIC 与改函数体在 8.0.22 报 1064；重复特征最后值生效。",
+ "card": {
+  "form": "ALTER FUNCTION db.f 特征列表",
+  "aliases": "-",
+  "axes": "数据访问=NO SQL|READS SQL DATA|MODIFIES SQL DATA|CONTAINS SQL；执行身份=DEFINER|INVOKER；特征数=单个|多个|重复|空；负例=未知函数|类型不匹配|非法特征值|改函数体",
+  "variants": "只更新 COMMENT 并核对 ROUTINES；改 SQL SECURITY 后尝试改返回类型作负例；同一语句给两个 COMMENT 观察最终取值",
+  "check": "比较 SHOW CREATE FUNCTION 和 information_schema.ROUTINES，拒绝后核实原定义与调用结果",
+  "limits": "仅存储函数，修改参数或函数体需 DROP 后重建；未知函数报 1305；不支持 DEFINER 子句"
+ }
+}

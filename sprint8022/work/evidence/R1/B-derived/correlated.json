@@ -1,0 +1,520 @@
+{
+ "label": "R1 B 复核：相关子查询 EXISTS/NOT EXISTS、WHERE/HAVING/UPDATE/DELETE 逐步观测与 optimizer_switch 显式断言",
+ "run_id": "probe-20261216T034914Z-d84482",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-_zsbfaz9/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.23
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "setup t1",
+   "sql": "CREATE TABLE t1(column1 INT, column2 INT, d INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 4.68
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "setup t1 rows",
+   "sql": "INSERT INTO t1 VALUES (5,6,1),(7,6,2),(9,7,3)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 3,
+   "duration_ms": 3.78
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "setup t2",
+   "sql": "CREATE TABLE t2(column1 INT, column2 INT, c INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.52
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "setup t2 rows",
+   "sql": "INSERT INTO t2 VALUES (5,7,1),(5,6,2),(7,7,3)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 3,
+   "duration_ms": 0.63
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "corr EXISTS",
+   "sql": "SELECT column1 FROM t1 WHERE EXISTS (SELECT 1 FROM t2 WHERE t2.column2 = t1.column2)",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     5
+    ],
+    [
+     7
+    ],
+    [
+     9
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     5
+    ],
+    [
+     7
+    ],
+    [
+     9
+    ]
+   ],
+   "columns": [
+    "column1"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.57,
+   "rows_ok": true
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "corr NOT EXISTS",
+   "sql": "SELECT column1 FROM t1 WHERE NOT EXISTS (SELECT 1 FROM t2 WHERE t2.column2 = t1.column2)",
+   "expect_errno": null,
+   "expect_rows": [],
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "column1"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.47,
+   "rows_ok": true
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "corr select count per row",
+   "sql": "SELECT (SELECT COUNT(*) FROM t2 WHERE t2.column2 = t1.column2) AS c, column2 FROM t1 ORDER BY column2",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     7
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1,
+     6
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     7
+    ]
+   ],
+   "columns": [
+    "c",
+    "column2"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.44,
+   "rows_ok": true
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "corr HAVING",
+   "sql": "SELECT column2, COUNT(*) FROM t1 GROUP BY column2 HAVING COUNT(*) > (SELECT COUNT(*) FROM t2 WHERE t2.column2 = t1.column2)",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     6,
+     2
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     6,
+     2
+    ]
+   ],
+   "columns": [
+    "column2",
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.44,
+   "rows_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "corr UPDATE SET",
+   "sql": "UPDATE t1 SET d = (SELECT COUNT(*) FROM t2 WHERE t2.column2 = t1.column2)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 0.56,
+   "errno_ok": true
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "corr after UPDATE",
+   "sql": "SELECT column1, column2, d FROM t1 ORDER BY column1",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     7,
+     6,
+     1
+    ],
+    [
+     9,
+     7,
+     2
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     7,
+     6,
+     1
+    ],
+    [
+     9,
+     7,
+     2
+    ]
+   ],
+   "columns": [
+    "column1",
+    "column2",
+    "d"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.27,
+   "rows_ok": true
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "corr DELETE",
+   "sql": "DELETE FROM t1 WHERE d > (SELECT COUNT(*) FROM t2 WHERE t2.column2 = 6)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.49,
+   "errno_ok": true
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "corr after DELETE",
+   "sql": "SELECT column1, column2, d FROM t1 ORDER BY column1",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     7,
+     6,
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     5,
+     6,
+     1
+    ],
+    [
+     7,
+     6,
+     1
+    ]
+   ],
+   "columns": [
+    "column1",
+    "column2",
+    "d"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.24,
+   "rows_ok": true
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "subquery_to_derived present",
+   "sql": "SELECT @@optimizer_switch LIKE '%subquery_to_derived%'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "@@optimizer_switch LIKE '%subquery_to_derived%'"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.25,
+   "rows_ok": true
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "subquery_to_derived off value",
+   "sql": "SELECT @@optimizer_switch LIKE '%subquery_to_derived=off%'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "@@optimizer_switch LIKE '%subquery_to_derived=off%'"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19,
+   "rows_ok": true
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "set subquery_to_derived",
+   "sql": "SET SESSION optimizer_switch='subquery_to_derived=on'",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.21,
+   "errno_ok": true
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "subquery_to_derived on value",
+   "sql": "SELECT @@optimizer_switch LIKE '%subquery_to_derived=on%'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "@@optimizer_switch LIKE '%subquery_to_derived=on%'"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21,
+   "rows_ok": true
+  }
+ ]
+}

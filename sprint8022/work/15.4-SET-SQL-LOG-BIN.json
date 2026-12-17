@@ -1,0 +1,426 @@
+{
+ "id": "15.4-SET-SQL-LOG-BIN",
+ "name": "SET SQL_LOG_BIN",
+ "category": "复制",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.4.1.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/set-sql-log-bin.html",
+   "topic": "SET sql_log_bin = {OFF|ON}；控制当前会话是否记录二进制日志（需 log_bin 启用才有实际效果）；默认 ON；会话级受限变量，需足以设置受限会话变量的权限（SYSTEM_VARIABLES_ADMIN 或 SUPER）；不能在事务或子查询中设置；设为 OFF 后不再分配新 GTID，重新开启后期间的 GTID 不会被记录；mysqldump 在 GTID 服务器导出时添加 SET @@SESSION.sql_log_bin=0"
+  },
+  {
+   "section": "7.1.9.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/system-variable-privileges.html",
+   "topic": "系统变量权限与受限会话变量"
+  },
+  {
+   "section": "7.4.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/binary-log.html",
+   "topic": "二进制日志"
+  }
+ ],
+ "syntax": "SET sql_log_bin = {OFF | ON}；8.0.22 实测也接受 0/1 与 DEFAULT，可用 SESSION/@@SESSION 等会话范围写法，不能 GLOBAL/PERSIST。",
+ "optional_items": [
+  {
+   "item": "OFF | ON",
+   "meaning": "关闭/开启当前会话的二进制日志记录",
+   "range": "8.0.22 实测 OFF/ON 可用，0/1 也可",
+   "version": "8.0.22",
+   "source": "15.4.1.3"
+  },
+  {
+   "item": "SESSION / @@SESSION / 省略修饰",
+   "meaning": "仅会话级；可写 SET SESSION/@@SESSION/直接赋值",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.4.1.3"
+  },
+  {
+   "item": "DEFAULT",
+   "meaning": "恢复默认值（8.0.22 实测恢复为 1/ON）",
+   "range": "手册未明示但 8.0.22 接受",
+   "version": "8.0.22",
+   "source": "15.4.1.3"
+  },
+  {
+   "item": "受限会话变量权限",
+   "meaning": "设置会话 sql_log_bin 需 SYSTEM_VARIABLES_ADMIN 或 SUPER",
+   "range": "未用受限账户测试",
+   "version": "8.0.22",
+   "source": "7.1.9.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SET sql_log_bin = OFF|ON",
+   "subject": "会话级二进制日志开关",
+   "preconditions": [
+    "log_bin 启用时才有实际记录效果",
+    "足够权限"
+   ],
+   "setup": [
+    "隔离实例（binlog 关闭）"
+   ],
+   "action": "SET sql_log_bin = OFF",
+   "variations": [
+    {
+     "axis": "数值写法",
+     "replace": "SET sql_log_bin = 0 后 SELECT @@sql_log_bin 为 0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "@@SESSION 写法",
+     "replace": "SET @@SESSION.sql_log_bin=ON 后为 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "SESSION 写法",
+     "replace": "SET SESSION sql_log_bin=OFF 后为 0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "DEFAULT",
+     "replace": "SET sql_log_bin=DEFAULT 后恢复为 1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SELECT @@sql_log_bin 为 1/0",
+    "DIRECT 值 ON 与 0/1 等价"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      103,
+      104
+     ],
+     "proves": "sql_log_bin 初始为 1；SET sql_log_bin=OFF/0、@@SESSION=ON、SESSION=OFF 均修改会话值；DEFAULT 恢复 1"
+    }
+   ],
+   "unknown": [
+    "本实例 binlog 关闭，未验证设置 OFF 后实际不写 binlog/GTID 的效果"
+   ],
+   "branch_id": "15.4-SET-SQL-LOG-BIN#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SET sql_log_bin 作用域限制",
+   "subject": "仅会话变量",
+   "preconditions": [
+    "sql_log_bin 无全局值"
+   ],
+   "setup": [],
+   "action": "SET GLOBAL sql_log_bin=ON",
+   "variations": [
+    {
+     "axis": "GLOBAL",
+     "replace": "报 1228（SESSION variable and can't be used with SET GLOBAL）",
+     "kind": "负例"
+    },
+    {
+     "axis": "PERSIST",
+     "replace": "SET PERSIST sql_log_bin=ON 同样报 1228",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "1228 错误"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      95,
+      96
+     ],
+     "proves": "SET GLOBAL sql_log_bin 与 SET PERSIST sql_log_bin 均报 1228"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.4-SET-SQL-LOG-BIN#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "事务内设置 sql_log_bin",
+   "subject": "事务上下文限制",
+   "preconditions": [
+    "START TRANSACTION 后",
+    "不在子查询中"
+   ],
+   "setup": [],
+   "action": "START TRANSACTION; SET sql_log_bin=OFF",
+   "variations": [
+    {
+     "axis": "事务内",
+     "replace": "报 1694 Cannot modify @@session.sql_log_bin inside a transaction",
+     "kind": "负例"
+    },
+    {
+     "axis": "ROLLBACK 后",
+     "replace": "SET sql_log_bin 恢复正常",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "1694 错误",
+    "回滚后可设置"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      97,
+      98,
+      99,
+      100,
+      103
+     ],
+     "proves": "事务内 SET sql_log_bin=OFF 报 1694；ROLLBACK 后重新设置成功"
+    }
+   ],
+   "unknown": [
+    "子查询/存储函数内设置未测"
+   ],
+   "branch_id": "15.4-SET-SQL-LOG-BIN#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "SET sql_log_bin 非法值",
+   "subject": "值类型",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [],
+   "action": "SET sql_log_bin=2",
+   "variations": [
+    {
+     "axis": "数值 2",
+     "replace": "报 1231 Variable can't be set to the value of '2'",
+     "kind": "负例"
+    },
+    {
+     "axis": "字符串 'foo'",
+     "replace": "报 1231",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "1231 错误"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/tools.json",
+     "seq": [
+      101,
+      102
+     ],
+     "proves": "SET sql_log_bin=2 与 ='foo' 均报 1231"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.4-SET-SQL-LOG-BIN#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "sql_log_bin 权限",
+   "subject": "受限会话变量权限",
+   "preconditions": [
+    "需要 SYSTEM_VARIABLES_ADMIN 或 SUPER"
+   ],
+   "setup": [],
+   "action": "SET sql_log_bin=OFF（无权限账户）",
+   "variations": [
+    {
+     "axis": "权限不足",
+     "replace": "未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "root",
+     "replace": "可设置（已实测）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "权限错误码"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 固定 root，权限不足场景未测"
+   ],
+   "branch_id": "15.4-SET-SQL-LOG-BIN#B5",
+   "citation": "candidate"
+  },
+  {
+   "form": "sql_log_bin 对 binlog/GTID 的实际影响",
+   "subject": "复制语义",
+   "preconditions": [
+    "log_bin=ON；可能 gtid_mode=ON"
+   ],
+   "setup": [],
+   "action": "SET sql_log_bin=OFF 后执行写入",
+   "variations": [
+    {
+     "axis": "binlog 启用",
+     "replace": "写入不进入当前会话的 binlog",
+     "kind": "未执行"
+    },
+    {
+     "axis": "GTID",
+     "replace": "OFF 期间不分配 GTID；恢复 ON 后期间事务 GTID 缺失",
+     "kind": "未执行"
+    },
+    {
+     "axis": "binlog 关闭",
+     "replace": "设置值仍变化但无实际日志效果（本批环境）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "binlog 事件与 GTID 是否出现",
+    "副本是否收到写入"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 实例未启用 binlog/GTID，实际日志与复制效果未验证"
+   ],
+   "branch_id": "15.4-SET-SQL-LOG-BIN#B6",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "赋值",
+   "normal": [
+    "OFF",
+    "ON"
+   ],
+   "boundary": [
+    "0",
+    "1",
+    "DEFAULT"
+   ],
+   "abnormal": [
+    "2（1231）",
+    "'foo'（1231）"
+   ],
+   "note": "ON/OFF 与 1/0 等价"
+  },
+  {
+   "axis": "作用域写法",
+   "normal": [
+    "省略",
+    "SESSION",
+    "@@SESSION"
+   ],
+   "boundary": [],
+   "abnormal": [
+    "GLOBAL（1228）",
+    "PERSIST（1228）"
+   ],
+   "note": "无全局值"
+  },
+  {
+   "axis": "上下文",
+   "normal": [
+    "事务外"
+   ],
+   "boundary": [
+    "事务内（1694）",
+    "ROLLBACK 后恢复"
+   ],
+   "abnormal": [
+    "子查询内（文档禁止，未测）"
+   ],
+   "note": "不能在事务/子查询中设置"
+  },
+  {
+   "axis": "binlog 环境",
+   "normal": [
+    "本实例 binlog 关闭"
+   ],
+   "boundary": [
+    "binlog 启用",
+    "GTID 启用"
+   ],
+   "abnormal": [
+    "mysqldump 导出时使用 SET @@SESSION.sql_log_bin=0"
+   ],
+   "note": "实际复制效果未测"
+  },
+  {
+   "axis": "权限",
+   "normal": [
+    "root"
+   ],
+   "boundary": [
+    "SYSTEM_VARIABLES_ADMIN/SUPER"
+   ],
+   "abnormal": [
+    "权限不足（未测）"
+   ],
+   "note": "受限会话变量"
+  }
+ ],
+ "combinable": [
+  "与 START TRANSACTION/ROLLBACK、mysqldump、log_bin、gtid_mode、mysqlbinlog 组合",
+  "与 SET 通用语句的作用域规则区分（sql_log_bin 不能 GLOBAL/PERSIST）"
+ ],
+ "exclusive": [
+  "sql_log_bin 只有会话值；不能 GLOBAL/PERSIST",
+  "不能在事务或子查询内设置",
+  "OFF 期间不分配 GTID，恢复后期间事务不补记",
+  "需受限会话变量权限"
+ ],
+ "version_limits": [
+  "8.0.22 实测：ON/OFF/0/1/DEFAULT、SESSION/@@SESSION/省略均可用；GLOBAL/PERSIST 报 1228；事务内 1694；非法值 1231",
+  "手册说明受 SYSTEM_VARIABLES_ADMIN/SUPER 权限约束",
+  "手册未列出 8.0.23+ 新语法；无排除项"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/tools.json"
+  ],
+  "notes": "已验证会话值开关、作用域限制、事务内限制、非法值与 DEFAULT；binlog/GTID 实际效果与权限未测"
+ },
+ "omissions": [
+  "未在启用 binlog/GTID 的实例验证不记录/不分配 GTID",
+  "未验证子查询内设置",
+  "未验证权限不足",
+  "未验证 mysqldump 恢复流程"
+ ],
+ "next": [
+  "在启用 binlog 的隔离实例对比设置前后 binlog 事件",
+  "开启 GTID 观察 OFF 期间 gtid_executed 缺失",
+  "用受限账户验证权限错误",
+  "测试子查询内 SET sql_log_bin"
+ ],
+ "notes_for_integrator": "①sql_log_bin 只有会话值，不能 GLOBAL/PERSIST（1228）；②事务内修改报 1694；非法值报 1231；DEFAULT 可用；③本实例 binlog 关闭，实际日志/GTID 效果未验证；④2022 版本无 8.0.23+ 变更。",
+ "card": {
+  "form": "SET sql_log_bin = {OFF | ON}（会话级；也接受 0/1/DEFAULT 与 SESSION/@@SESSION 写法）",
+  "aliases": "-",
+  "axes": "赋值=OFF|ON|0|1|DEFAULT|非法值；作用域写法=省略|SESSION|@@SESSION|GLOBAL|PERSIST；上下文=事务外|事务内|ROLLBACK 后；binlog 环境=关闭|启用|GTID 启用；权限=root|SYSTEM_VARIABLES_ADMIN",
+  "variants": "在 OFF/ON/0/1/DEFAULT 间切换并 SELECT @@sql_log_bin；改用 SESSION/@@SESSION 写法；尝试 GLOBAL/PERSIST 观察 1228；在事务内设置观察 1694；设非法值观察 1231；在启用 binlog/GTID 环境观察实际日志与 GTID 变化",
+  "check": "@@sql_log_bin 值、错误 1228/1694/1231、binlog 事件、gtid_executed、权限错误",
+  "limits": "仅会话级不能 GLOBAL/PERSIST；不能在事务/子查询内设置；OFF 期间不分配 GTID；需 SYSTEM_VARIABLES_ADMIN/SUPER；binlog 关闭时设置无实际日志效果"
+ }
+}

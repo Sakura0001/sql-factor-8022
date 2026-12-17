@@ -1,0 +1,431 @@
+{
+ "id": "15.7-SHOW-PLUGINS",
+ "name": "SHOW PLUGINS",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.7.7.25",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-plugins.html",
+   "topic": "SHOW PLUGINS 无子句；五个输出列 Name/Status/Type/Library/License 的含义；Status 取值 ACTIVE/INACTIVE/DISABLED/DELETING/DELETED；Library 为 NULL 表示内建、不能 UNINSTALL PLUGIN；INSTALL PLUGIN 注册的插件同时写入 mysql.plugin；与 information_schema.PLUGINS 对照"
+  },
+  {
+   "section": "28.3.22",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-plugins-table.html",
+   "topic": "information_schema.PLUGINS 的列（比 SHOW 多 PLUGIN_VERSION、PLUGIN_TYPE_VERSION、PLUGIN_AUTHOR、PLUGIN_DESCRIPTION、LOAD_OPTION 等）"
+  }
+ ],
+ "syntax": "SHOW PLUGINS。没有任何可选子句（不接受 LIKE、WHERE、FROM）。输出五列：Name（语句中引用插件用的名字）、Status（ACTIVE / INACTIVE / DISABLED / DELETING / DELETED）、Type（如 STORAGE ENGINE、INFORMATION_SCHEMA、AUTHENTICATION、AUDIT、FTPARSER、DAEMON）、Library（插件共享库文件名，位于 plugin_dir；NULL 表示编译进服务器、不能用 UNINSTALL PLUGIN 卸载）、License。",
+ "optional_items": [
+  {
+   "item": "（无可选子句）",
+   "meaning": "固定形式语句",
+   "range": "附加 LIKE / WHERE / FROM 均报 1064",
+   "version": "8.0.22",
+   "source": "15.7.7.25"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW PLUGINS（默认实例）",
+   "subject": "全新 8.0.22 实例上已加载的插件集合",
+   "preconditions": [
+    "隔离实例",
+    "未执行任何 INSTALL/UNINSTALL"
+   ],
+   "setup": [
+    "（无）"
+   ],
+   "action": "SHOW PLUGINS",
+   "variations": [
+    {
+     "axis": "语法",
+     "replace": "SHOW PLUGINS LIKE 'x'",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "SHOW PLUGINS WHERE Name='InnoDB'",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "SHOW PLUGINS FROM d",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT ... FROM information_schema.PLUGINS（行数与列数对照）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT * FROM mysql.plugin",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "输出列集合（实测 5 列 Name, Status, Type, Library, License）",
+    "行数与各类插件（实测 44 行：STORAGE ENGINE / INFORMATION SCHEMA / AUTHENTICATION / AUDIT / FTPARSER / DAEMON）",
+    "DISABLED 的例子（FEDERATED、mysqlx 为 DISABLED）",
+    "Library 列在未装任何插件时是否全为 NULL，mysql.plugin 是否为空",
+    "information_schema.PLUGINS 的行数是否与 SHOW 一致、列是否更多",
+    "附加子句的错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-plugins-privileges.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "SHOW PLUGINS 返回 44 行 5 列，含 FEDERATED 与 mysqlx 两行 Status='DISABLED'、ngram 行 Type='FTPARSER'、mysqlx 行 Type='DAEMON'；LIKE / WHERE / FROM 三种附加子句都报 1064；information_schema.PLUGINS 同样 44 行但列更多（含 PLUGIN_VERSION、PLUGIN_TYPE_VERSION、LOAD_OPTION）；LOAD_OPTION 显示 InnoDB=FORCE、FEDERATED=OFF、ngram=ON；未装插件时 mysql.plugin 为空"
+    },
+    {
+     "run": "work/evidence/R5/env-baseline.json",
+     "seq": [
+      9
+     ],
+     "proves": "独立基线运行中 SHOW PLUGINS 同样是 44 行、5 列"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-PLUGINS#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "INSTALL PLUGIN 之后 / UNINSTALL PLUGIN 之后的 SHOW PLUGINS",
+   "subject": "用 ha_example.so 装的 example 存储引擎、connection_control、mysql_no_login",
+   "preconditions": [
+    "plugin_dir 中存在 ha_example.so、connection_control.so、mysql_no_login.so"
+   ],
+   "setup": [
+    "INSTALL PLUGIN example SONAME 'ha_example.so'"
+   ],
+   "action": "SHOW PLUGINS",
+   "variations": [
+    {
+     "axis": "安装",
+     "replace": "重复 INSTALL PLUGIN example（已安装）",
+     "kind": "边界"
+    },
+    {
+     "axis": "安装",
+     "replace": "INSTALL PLUGIN example2 SONAME 'nosuch.so'（库不存在）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "安装",
+     "replace": "INSTALL PLUGIN nosuchplugin SONAME 'ha_example.so'（库中无该符号）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "卸载",
+     "replace": "UNINSTALL PLUGIN example（已安装）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "卸载",
+     "replace": "UNINSTALL PLUGIN example（未安装）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "卸载",
+     "replace": "UNINSTALL PLUGIN InnoDB / binlog（内建插件）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "多插件",
+     "replace": "再装 connection_control 与 mysql_no_login",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "新装插件是否出现在输出末尾（实测追加在最后一行）",
+    "Name 列的大小写是否与 INSTALL PLUGIN 用的名字一致（实测 example 显示为 EXAMPLE、connection_control 显示为 CONNECTION_CONTROL、mysql_no_login 保持小写）",
+    "Library 列是否为 SONAME，mysql.plugin 是否同步出现一行",
+    "重复安装 / 卸载未安装 / 卸载内建插件的错误码（实测 1125 / 1305 / 1619）",
+    "库不存在与符号不存在的错误码（实测 1126 / 1127）",
+    "卸载后行数是否回到 44、mysql.plugin 是否清空"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-plugins-privileges.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      35,
+      36,
+      37
+     ],
+     "proves": "INSTALL PLUGIN example SONAME 'ha_example.so' 后 SHOW PLUGINS 由 44 行变 45 行，新行在末尾且 Name='EXAMPLE'（大写）、Library='ha_example.so'，information_schema.PLUGINS 中 PLUGIN_NAME='EXAMPLE'、LOAD_OPTION='ON'，mysql.plugin 新增 ('example','ha_example.so')；重复安装报 1125；SONAME 不存在报 1126；库中无该符号报 1127；卸载后回到 44 行且 mysql.plugin 清空；卸载未安装插件报 1305；卸载 InnoDB 与 binlog 都报 1619 Built-in plugins cannot be deleted；connection_control 显示为 CONNECTION_CONTROL（Type=AUDIT），mysql_no_login 保持小写（Type=AUTHENTICATION）"
+    }
+   ],
+   "unknown": [
+    "Status 的 INACTIVE / DELETING / DELETED 三种取值本轮未能构造（需要插件加载失败或卸载过程中的并发观察）"
+   ],
+   "branch_id": "15.7-SHOW-PLUGINS#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "与 information_schema.PLUGINS / mysql.plugin 的对照",
+   "subject": "同一批插件的三种观测面",
+   "preconditions": [
+    "已装 example 插件"
+   ],
+   "setup": [
+    "INSTALL PLUGIN example SONAME 'ha_example.so'"
+   ],
+   "action": "SELECT PLUGIN_NAME, PLUGIN_STATUS, PLUGIN_TYPE, PLUGIN_LIBRARY, PLUGIN_LICENSE, LOAD_OPTION FROM information_schema.PLUGINS WHERE PLUGIN_NAME='example'",
+   "variations": [
+    {
+     "axis": "对照",
+     "replace": "SHOW COLUMNS FROM information_schema.PLUGINS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT * FROM mysql.plugin",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT @@plugin_dir",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "I_S.PLUGINS 的 PLUGIN_NAME 大小写与 SHOW PLUGINS 的 Name 是否一致（实测都是 EXAMPLE）",
+    "mysql.plugin 中记录的名字（实测小写 example）与 SHOW 的差异",
+    "I_S.PLUGINS 独有列（PLUGIN_VERSION、PLUGIN_TYPE_VERSION、LOAD_OPTION）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-plugins-privileges.json",
+     "seq": [
+      14,
+      15,
+      9,
+      21
+     ],
+     "proves": "I_S.PLUGINS 中该插件 PLUGIN_NAME='EXAMPLE'、PLUGIN_LIBRARY='ha_example.so'、LOAD_OPTION='ON'；mysql.plugin 记录为小写 ('example','ha_example.so')；I_S.PLUGINS 的列包含 PLUGIN_NAME/PLUGIN_VERSION/PLUGIN_STATUS/PLUGIN_TYPE/PLUGIN_TYPE_VERSION/PLUGIN_LIBRARY 等；卸载后 mysql.plugin 再次为空"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-PLUGINS#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "权限分支与插件状态分支",
+   "subject": "非 root 账户 / 异常状态插件",
+   "preconditions": [
+    "需要可切换账号的探针；INACTIVE/DELETING/DELETED 需要构造加载失败或并发卸载"
+   ],
+   "setup": [
+    "（本轮未执行）"
+   ],
+   "action": "SHOW PLUGINS",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "以普通账户执行",
+     "kind": "候选"
+    },
+    {
+     "axis": "状态",
+     "replace": "构造 DISABLED（--xxx=OFF 启动）或 INACTIVE 插件",
+     "kind": "候选"
+    }
+   ],
+   "observe": [
+    "普通账户是否可执行（手册未声明权限要求）",
+    "INACTIVE / DELETING / DELETED 的实际呈现"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "权限分支已由新增的verified分支覆盖；INACTIVE / DELETING / DELETED 状态仍未构造"
+   ],
+   "branch_id": "15.7-SHOW-PLUGINS#B4",
+   "citation": "candidate"
+  },
+  {
+   "form": "CALL d.w_plugins()（DEFINER='u_np2'@'localhost'，除过程 EXECUTE 外无任何权限）",
+   "subject": "无特殊权限账号执行 SHOW PLUGINS",
+   "preconditions": [
+    "u_np2 只有 GRANT EXECUTE ON PROCEDURE d.w_plugins",
+    "root 调用过程"
+   ],
+   "setup": [
+    "CREATE USER 'u_np2'@'localhost'",
+    "CREATE DEFINER='u_np2'@'localhost' PROCEDURE d.w_plugins() SQL SECURITY DEFINER SHOW PLUGINS",
+    "GRANT EXECUTE ON PROCEDURE d.w_plugins TO 'u_np2'@'localhost'"
+   ],
+   "action": "CALL d.w_plugins()",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "把过程体换成 SHOW PRIVILEGES（同为无权限要求）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "root 直接执行 SHOW PLUGINS",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "u_np2 无任何全局/插件权限，过程内 SHOW PLUGINS 仍返回 44 行、5 列",
+    "与 root 的输出一致，说明 SHOW PLUGINS 不要求 PROCESS 等权限（手册未声明权限要求）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch5.json",
+     "seq": [
+      39,
+      40,
+      41,
+      42
+     ],
+     "proves": "无权限 DEFINER 账号执行 SHOW PLUGINS 返回与 root 相同的 44 行 5 列"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-PLUGINS#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "语法",
+   "normal": [
+    "裸语句"
+   ],
+   "boundary": [
+    "无"
+   ],
+   "abnormal": [
+    "加 LIKE",
+    "加 WHERE",
+    "加 FROM"
+   ],
+   "note": "任何附加子句都报 1064"
+  },
+  {
+   "axis": "插件来源",
+   "normal": [
+    "内建（Library 为 NULL）",
+    "INSTALL PLUGIN 装载"
+   ],
+   "boundary": [
+    "同名重复安装",
+    "SONAME 不存在"
+   ],
+   "abnormal": [
+    "库中无该符号",
+    "卸载未安装插件",
+    "卸载内建插件"
+   ],
+   "note": "对应 1125/1126/1127/1305/1619"
+  },
+  {
+   "axis": "Status 取值",
+   "normal": [
+    "ACTIVE"
+   ],
+   "boundary": [
+    "DISABLED（FEDERATED、mysqlx）"
+   ],
+   "abnormal": [
+    "INACTIVE",
+    "DELETING",
+    "DELETED"
+   ],
+   "note": "后三种本轮未构造"
+  },
+  {
+   "axis": "观测面",
+   "normal": [
+    "SHOW PLUGINS",
+    "information_schema.PLUGINS",
+    "mysql.plugin"
+   ],
+   "boundary": [
+    "名字大小写差异"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "SHOW 与 I_S 用插件自报名字，mysql.plugin 记录 INSTALL 时用的名字"
+  }
+ ],
+ "combinable": [
+  "可与 INSTALL PLUGIN / UNINSTALL PLUGIN 组合观察行数与 Library 列",
+  "可与 information_schema.PLUGINS、mysql.plugin 对照",
+  "可与 SHOW ENGINES 对照（STORAGE ENGINE 类插件）"
+ ],
+ "exclusive": [
+  "不能带任何过滤子句",
+  "Library 为 NULL 的插件不能用 UNINSTALL PLUGIN 卸载"
+ ],
+ "version_limits": [
+  "8.0.22 实测输出 5 列，与滚动手册 15.7.7.25 的列说明一致，未见 8.0.23+ 新增列",
+  "本实例为 macOS 发行版，插件以 .so 形式提供（Linux 发行版为 .so、Windows 为 .dll），Library 列取值随平台不同",
+  "8.0.22 实测：无任何特殊权限的账号也能执行 SHOW PLUGINS 并返回全部 44 行（无权限过滤）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R5/show-plugins-privileges.json",
+   "work/evidence/R5/env-baseline.json",
+   "work/evidence/G2/g2-batch5.json"
+  ],
+  "notes": "已实测：5 列列集合、44 行基线、DISABLED 行、LIKE/WHERE/FROM 的 1064、INSTALL/UNINSTALL 对行数与 Library/mysql.plugin 的影响、五种错误码、名字大小写差异、I_S 对照。未实测：权限分支、INACTIVE/DELETING/DELETED 状态。手册与实测未发现分歧。 G5 新增：无权限账号可执行 SHOW PLUGINS（44 行）。"
+ },
+ "omissions": [
+  "仍未构造：需要插件加载失败或卸载并发观察",
+  "已实测（G5）：无权限账号返回完整 44 行，无权限过滤",
+  "插件卸载过程中的并发观察",
+  "component（INSTALL COMPONENT）与 SHOW PLUGINS 的关系"
+ ],
+ "next": [
+  "补一次用 --xxx=OFF 或故意损坏的 SONAME 构造 DISABLED/INACTIVE 的运行",
+  "补 INSTALL COMPONENT 后 SHOW PLUGINS 是否变化"
+ ],
+ "notes_for_integrator": "卡片原 axes 是“环境=默认|特性已启用；权限=具备|受限”，实测该语句没有权限与环境开关维度（不能带子句、root 可直接执行）；建议把维度改成“插件来源/Status/观测面”，并把“Name 大小写与 mysql.plugin 记录不一致”写进 limits。 G5 补充：SHOW PLUGINS 无权限要求，无权限账号可见全部 44 行。",
+ "card": {
+  "form": "SHOW PLUGINS",
+  "aliases": "-",
+  "axes": "插件来源=内建|INSTALL PLUGIN装载；状态=ACTIVE|DISABLED|INACTIVE；类型=STORAGE ENGINE|INFORMATION SCHEMA|AUTHENTICATION|AUDIT|FTPARSER|DAEMON；语法=裸语句|加LIKE|加WHERE|加FROM",
+  "variants": "在 INSTALL PLUGIN 前后各执行一次比较行数与 Library 列；对已安装插件重复 INSTALL 与对未安装插件 UNINSTALL 比较错误码；把 SHOW 输出与 information_schema.PLUGINS 和 mysql.plugin 对照",
+  "check": "记录 5 个输出列名、行数、Name/Status/Type/Library/License 取值与错误码（1064/1125/1126/1127/1305/1619）",
+  "limits": "无任何可选子句；Library 为 NULL 表示内建不可卸载；新装插件追加在输出末尾且 Name 用插件自报大小写，与 mysql.plugin 记录可能不同"
+ }
+}

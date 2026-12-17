@@ -1,0 +1,684 @@
+{
+ "id": "13-MEDIUMINT",
+ "name": "MEDIUMINT",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "13.1.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/numeric-type-syntax.html",
+   "topic": "整数类型语法 TINYINT[(M)] [UNSIGNED] [ZEROFILL]、BOOL/BOOLEAN=TINYINT(1)、M 为显示宽度上限 255、ZEROFILL 自动加 UNSIGNED、8.0.17 起显示宽度/ZEROFILL/浮点 UNSIGNED 弃用"
+  },
+  {
+   "section": "13.1.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/integer-types.html",
+   "topic": "各整数类型的存储字节数与有符号/无符号取值范围表"
+  },
+  {
+   "section": "13.1.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/numeric-type-attributes.html",
+   "topic": "显示宽度不约束取值范围、ZEROFILL 在表达式与 UNION 中被忽略、AUTO_INCREMENT 语义"
+  },
+  {
+   "section": "13.1.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/out-of-range-and-overflow.html",
+   "topic": "严格模式越界报错、非严格模式裁剪到端点并给警告、表达式溢出 1690、NO_UNSIGNED_SUBTRACTION"
+  },
+  {
+   "section": "13.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/data-type-defaults.html",
+   "topic": "DEFAULT 字面量与表达式默认值、SERIAL DEFAULT VALUE 别名"
+  },
+  {
+   "section": "13.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/storage-requirements.html",
+   "topic": "各整数类型的存储字节数"
+  },
+  {
+   "section": "13.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/other-vendor-data-types.html",
+   "topic": "其他厂商类型映射 INT1/INT2/INT3/INT4/INT8、MIDDLEINT、BOOL/BOOLEAN"
+  }
+ ],
+ "syntax": "MEDIUMINT[(M)] [UNSIGNED] [ZEROFILL]；等价写法 MEDIUMINT[(M)] [SIGNED]（无效果）；其他厂商映射 INT3、MIDDLEINT → MEDIUMINT。M 为显示宽度（1..255，省略=1），与取值范围无关；ZEROFILL 隐含 UNSIGNED。",
+ "optional_items": [
+  {
+   "item": "(M) 显示宽度",
+   "meaning": "结果集元数据的最小显示宽度",
+   "range": "1..255；省略为 1；0 被接受；256 报 1439",
+   "version": "8.0.17 起弃用；8.0.19 起输出不回显（ZEROFILL 除外）",
+   "source": "13.1.1 / 13.1.6 / 8.0.19 release notes"
+  },
+  {
+   "item": "UNSIGNED",
+   "meaning": "范围由 -8388608..8388607 平移为 0..16777215，存储仍为 3 字节",
+   "range": "整数类型可用",
+   "version": "8.0.22",
+   "source": "13.1.6"
+  },
+  {
+   "item": "ZEROFILL",
+   "meaning": "读取时 0 左补到显示宽度并自动加 UNSIGNED",
+   "range": "数值类型可用；表达式与 UNION 中忽略",
+   "version": "8.0.17 起弃用但可用",
+   "source": "13.1.1 / 13.1.6"
+  },
+  {
+   "item": "SIGNED",
+   "meaning": "显式有符号，无效果",
+   "range": "-",
+   "version": "8.0.22",
+   "source": "13.1.1"
+  },
+  {
+   "item": "ALTER TABLE ... MODIFY 改类型",
+   "meaning": "改 UNSIGNED/显示宽度时按新类型校验已有行",
+   "range": "严格模式下含越界行则整条 ALTER 失败",
+   "version": "8.0.22",
+   "source": "13.1.7 / 15.1.9"
+  }
+ ],
+ "branches": [
+  {
+   "form": "MEDIUMINT",
+   "subject": "表 t 的列 a（InnoDB，可空）",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(a MEDIUMINT) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t VALUES (-8388608),(8388607),(0),(NULL)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES (8388608)",
+     "kind": "越界负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO t VALUES (-8388609)",
+     "kind": "越界负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "MEDIUMINT NOT NULL",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "COLUMN_TYPE=mediumint 与 NUMERIC_PRECISION=7",
+    "读回 CAST(a AS CHAR)、HEX(a)、a IS NULL",
+    "越界 errno 1264 与是否写行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/mediumint.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+     ],
+     "proves": "MEDIUMINT 接受 -8388608/8388607/0/NULL，NUMERIC_PRECISION=7；8388608 与 -8388609 在严格模式报 1264；HEX(-8388608)=FFFFFFFFFF800000"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/int-rest.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "proves": "R2 复测：MEDIUMINT 元数据 mediumint/NUMERIC_PRECISION=7/可空；-8388608/8388607/0/NULL 写入并读回 CAST/HEX；8388608 与 -8388609 报 1264 且不写入（COUNT=4）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-MEDIUMINT#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "MEDIUMINT 元数据 mediumint/NUMERIC_PRECISION=7/可空；-8388608/8388607/0/NULL 写入并读回 CAST/HEX；8388608 与 -8388609 报 1264 且不写入（COUNT=4）"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/mediumint.json",
+      "seq": 5
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/int-rest.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R2/types-rest/int-rest.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R2/types-rest/int-rest.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/types-rest/int-rest.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/types-rest/int-rest.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/types-rest/int-rest.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/types-rest/int-rest.json",
+      "seq": 9
+     }
+    ],
+    "basis": "R2/types-rest/int-rest.json 第4步 expect_rows 证明元数据，第5-6步 expect 证明边界写入与读回，第7-9步 expect 证明越界 1264 且行数不变；旧 A/mediumint 第5步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "MEDIUMINT 越界在非严格模式",
+   "subject": "表 t 的列 a（sql_mode=''）",
+   "preconditions": [
+    "先执行 SET SESSION sql_mode=''",
+    "记录每步警告"
+   ],
+   "setup": [
+    "CREATE TABLE t(a MEDIUMINT) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t VALUES (8388608),(-8388609),(16777216)",
+   "variations": [
+    {
+     "axis": "语境",
+     "replace": "INSERT IGNORE 代替 SET sql_mode",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "写入 16777215（无符号上界）到有符号列",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "三条越界值分别裁剪到的端点",
+    "1264 警告条数",
+    "落库行数"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/mediumint.json",
+     "seq": [
+      9,
+      10,
+      11
+     ],
+     "proves": "非严格模式下 8388608→8388607、-8388609→-8388608、16777216→8388607，各给一条 1264 警告，语句成功写 3 行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-MEDIUMINT#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "MEDIUMINT UNSIGNED",
+   "subject": "表 u 的列 a",
+   "preconditions": [
+    "严格模式"
+   ],
+   "setup": [
+    "CREATE TABLE u(a MEDIUMINT UNSIGNED) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO u VALUES (0),(16777215)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO u VALUES (16777216)",
+     "kind": "越界负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO u VALUES (-1)",
+     "kind": "越界负例"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE TABLE 显示 unsigned",
+    "越界 errno 1264",
+    "读回 CAST 文本"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/mediumint.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "无符号列 0 与 16777215 写入并原样读回；16777216 报 1264"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/int-rest.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "R2 复测：MEDIUMINT UNSIGNED 元数据 mediumint unsigned、NUMERIC_PRECISION=7、NUMERIC_SCALE=0；0/16777215 写入并读回；16777216 报 1264"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-MEDIUMINT#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "MEDIUMINT UNSIGNED 元数据 mediumint unsigned、NUMERIC_PRECISION=7、NUMERIC_SCALE=0；0/16777215 写入并读回；16777216 报 1264"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/mediumint.json",
+      "seq": 14
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/int-rest.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/types-rest/int-rest.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/types-rest/int-rest.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/types-rest/int-rest.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/types-rest/int-rest.json",
+      "seq": 14
+     }
+    ],
+    "basis": "R2/types-rest/int-rest.json 第11步 expect_rows 证明 unsigned 元数据，第12-13步 expect 证明边界写入与读回，第14步 expect_errno=1264 证明上界越界；旧 A/mediumint 第14步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "INT3 / MIDDLEINT / MEDIUMINT(4) 别名对照",
+   "subject": "表 al 的列 a(INT3)、b(MIDDLEINT)、c(MEDIUMINT(4))",
+   "preconditions": [
+    "同一语句建三列"
+   ],
+   "setup": [
+    "CREATE TABLE al(a INT3, b MIDDLEINT, c MEDIUMINT(4)) ENGINE=InnoDB"
+   ],
+   "action": "SELECT column_name, COLUMN_TYPE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='al'",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "只写 INT3",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "MIDDLEINT UNSIGNED",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "三列的 COLUMN_TYPE 是否都是 mediumint",
+    "显示宽度 (4) 是否被回显",
+    "建表是否带 1681 弃用警告"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/mediumint.json",
+     "seq": [
+      17,
+      18
+     ],
+     "proves": "INT3、MIDDLEINT、MEDIUMINT(4) 三列的 COLUMN_TYPE 均为 mediumint（显示宽度未回显），建表带 1681 弃用警告"
+    }
+   ],
+   "unknown": [
+    "封存样例 samples/smoke-20261215T093454Z-4f5c39 的 seq 198-200、210-212 同样证明 INT3/MIDDLEINT 映射，本轮未重跑"
+   ],
+   "branch_id": "13-MEDIUMINT#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "ALTER TABLE t MODIFY a MEDIUMINT UNSIGNED",
+   "subject": "已有负值行的表 t（改列类型）",
+   "preconditions": [
+    "严格模式",
+    "表中已含 -8388608 等负值"
+   ],
+   "setup": [
+    "CREATE TABLE t(a MEDIUMINT) ENGINE=InnoDB",
+    "INSERT INTO t VALUES (-8388608),(8388607),(0),(NULL)"
+   ],
+   "action": "ALTER TABLE t MODIFY a MEDIUMINT UNSIGNED",
+   "variations": [
+    {
+     "axis": "数据",
+     "replace": "先删除负值行再执行同一 ALTER",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "在 sql_mode='' 下执行同一 ALTER",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "ALTER TABLE t MODIFY a MEDIUMINT(5)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ALTER 是否报错（1264）以及表定义是否保持不变",
+    "改列后原行值是否保值",
+    "SHOW CREATE TABLE 的列定义",
+    "修改前后 MIN/MAX"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/mediumint.json",
+     "seq": [
+      19,
+      20,
+      21,
+      22
+     ],
+     "proves": "含负值行时 ALTER 改 UNSIGNED 在严格模式报 1264，表定义与数据均未改变（SHOW CREATE TABLE 仍为 mediumint）"
+    },
+    {
+     "run": "work/evidence/A/numeric-extra.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "表中只有非负值（1、8388607）时同一 ALTER 成功，列变为 mediumint unsigned，原值保值读回"
+    }
+   ],
+   "unknown": [
+    "非严格模式下含负值行 ALTER 改 UNSIGNED 的行为未测（手册 13.1.7 称会裁剪并给警告）"
+   ],
+   "branch_id": "13-MEDIUMINT#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/A/mediumint.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/A/mediumint.json",
+      "seq": 21
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/A/mediumint.json",
+      "seq": 21
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER TABLE t MODIFY a MEDIUMINT UNSIGNED"
+    ]
+   }
+  },
+  {
+   "form": "MEDIUMINT(9) ZEROFILL",
+   "subject": "表 w 的列 a",
+   "preconditions": [
+    "记录 1681 弃用警告"
+   ],
+   "setup": [
+    "CREATE TABLE w(a MEDIUMINT(9) ZEROFILL) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO w VALUES (1),(8388607)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO w VALUES (-1)",
+     "kind": "负例"
+    },
+    {
+     "axis": "读回",
+     "replace": "SELECT a+0, CONCAT(a,'') FROM w",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "CAST(a AS CHAR) 是否补到 9 位",
+    "LENGTH(CAST(a AS CHAR)) 是否恒为 9",
+    "ZEROFILL 隐含 UNSIGNED 后写负值是否被拒"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/mediumint.json",
+     "seq": [
+      23,
+      24,
+      25
+     ],
+     "proves": "MEDIUMINT(9) ZEROFILL 列读回 000000001 与 008388607，长度均为 9；建表带 1681 警告"
+    }
+   ],
+   "unknown": [
+    "该列写负值未在本轮单独执行（同构的 TINYINT/SMALLINT ZEROFILL 列已测得 1264）"
+   ],
+   "branch_id": "13-MEDIUMINT#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "MEDIUMINT 有符号 → UNSIGNED 的 ALTER（严格 / 非严格）",
+   "subject": "表 alt_mediumint 的列 a（含 -1 与 5 两行）",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "先默认严格模式，再切 sql_mode=''"
+   ],
+   "setup": [
+    "CREATE TABLE alt_mediumint(a MEDIUMINT)",
+    "INSERT INTO alt_mediumint VALUES (-1),(5)"
+   ],
+   "action": "ALTER TABLE alt_mediumint MODIFY a MEDIUMINT UNSIGNED",
+   "variations": [
+    {
+     "axis": "语境",
+     "replace": "SET SESSION sql_mode='' 后重放",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类型",
+     "replace": "对 TINYINT/SMALLINT/INT/BIGINT 重复",
+     "kind": "跨类型对照"
+    },
+    {
+     "axis": "声明",
+     "replace": "MEDIUMINT(-1)",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "严格模式 ALTER 报 1264 且两行仍为 -1、5",
+    "非严格模式 ALTER 成功并给 1264 警告、-1→0",
+    "负显示宽度语法 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/numeric-deep.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "seq 25-26 建表写入 -1/5；seq 27 严格模式 ALTER 报 1264，seq 28 读回仍为 -1/5；seq 29 置 sql_mode=''，seq 30 ALTER 只给 Warning 1264，seq 31 读回 0/5；seq 6 负显示宽度 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-MEDIUMINT#B7",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "省略 M",
+    "M=4",
+    "M=9",
+    "UNSIGNED",
+    "SIGNED"
+   ],
+   "boundary": [
+    "M=0",
+    "M=255",
+    "ZEROFILL"
+   ],
+   "abnormal": [
+    "M=256",
+    "ZEROFILL 列写负值"
+   ],
+   "note": "M 不限制范围；8.0.22 仅 ZEROFILL 列回显宽度"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "-8388608",
+    "-1",
+    "0",
+    "1",
+    "8388607",
+    "NULL"
+   ],
+   "boundary": [
+    "8388608",
+    "-8388609",
+    "16777215",
+    "16777216",
+    "空串",
+    "小数"
+   ],
+   "abnormal": [
+    "'abc'",
+    "多字节数字（未测）"
+   ],
+   "note": "严格/非严格分别记录"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "CAST(a AS CHAR)",
+    "a IS NULL",
+    "COUNT(a)",
+    "ORDER BY a"
+   ],
+   "boundary": [
+    "HEX(a)",
+    "ZEROFILL 补零文本与 LENGTH"
+   ],
+   "abnormal": [
+    "表达式/UNION 中补零消失"
+   ],
+   "note": "以 CAST 文本为准"
+  },
+  {
+   "axis": "操作",
+   "normal": [
+    "INSERT",
+    "UPDATE"
+   ],
+   "boundary": [
+    "ALTER TABLE MODIFY 改 UNSIGNED/宽度",
+    "INSERT IGNORE"
+   ],
+   "abnormal": [
+    "含负值行时 ALTER 改 UNSIGNED"
+   ],
+   "note": "改列成功与保值分开判断"
+  }
+ ],
+ "combinable": [
+  "可与 PRIMARY KEY / UNIQUE / 索引、AUTO_INCREMENT、DEFAULT、CHECK、生成列组合",
+  "可与 UNSIGNED / ZEROFILL / SIGNED 组合",
+  "可作为分区键与外键列"
+ ],
+ "exclusive": [
+  "与 INT/SMALLINT 的范围端点不可互换",
+  "INT3/MIDDLEINT 建表后原类型名不保留",
+  "显示宽度不等于范围限制"
+ ],
+ "version_limits": [
+  "8.0.17 起显示宽度与 ZEROFILL 弃用但可用",
+  "8.0.19 起输出不回显整数显示宽度（ZEROFILL 除外）",
+  "13.9 的 INT3/MIDDLEINT 映射在 8.0.22 有效"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/A/mediumint.json",
+   "work/evidence/A/numeric-extra.json",
+   "work/evidence/A/numeric-deep.json"
+  ],
+  "notes": "覆盖范围端点、严格/非严格越界、无符号、别名映射、ALTER 改 UNSIGNED 的成功与失败两种情形、ZEROFILL 补零。手册与实测差异：13.1.x 未写 8.0.19 起不回显显示宽度（mediumint seq 18、22）。 深化：新增 numeric-deep 的 ALTER 有符号→UNSIGNED 证据（含非严格模式裁剪）。"
+ },
+ "omissions": [
+  "未测：LOAD DATA、ZEROFILL 列写负值（本类型未单独跑）"
+ ],
+ "next": [
+  "补测 MEDIUMINT 列作为分区键",
+  "补测 MEDIUMINT ZEROFILL 写负值与 LOAD DATA"
+ ],
+ "notes_for_integrator": "需要补 8.0.19 release notes 页面；ALTER 改类型分支与 15.1.9 ALTER TABLE 条目有交叉，集成时注意去重。 深化：新增 ALTER 分支证据；原 omissions 中的非严格 ALTER 已补。",
+ "card": {
+  "form": "MEDIUMINT[(M)] [UNSIGNED] [ZEROFILL]；映射 INT3|MIDDLEINT",
+  "aliases": "INT3|MIDDLEINT",
+  "axes": "声明=省略M|M=4|M=9|M=0|M=255|M=256|UNSIGNED|SIGNED|ZEROFILL；输入=-8388609|-8388608|-1|0|1|8388607|8388608|16777215|16777216|NULL|小数|字母串；读回=CAST AS CHAR|HEX|IS NULL|COUNT|ORDER BY|ZEROFILL补零；操作=INSERT|UPDATE|INSERT IGNORE|ALTER MODIFY",
+  "variants": "用 INT3 和 MIDDLEINT 各建一列后查看标准列名与显示宽度是否回显；把带负值的列改成 UNSIGNED 再检查 ALTER 是否被拒与表定义是否变化；同一 ALTER 在只有非负值的表上重做并核对保值；把声明改成 MEDIUMINT(9) ZEROFILL 对照补零长度与写负值；把含 -1 的 MEDIUMINT 列在严格/非严格模式下 ALTER 为 UNSIGNED 并读回",
+  "check": "记录转换前后 COLUMN_TYPE、最小值、最大值、警告与拒绝阶段，并区分 ALTER 失败与数据被裁剪",
+  "limits": "范围 -8388608..8388607 与 0..16777215，存储 3 字节；M 是显示宽度（上限 255），8.0.17 起弃用、8.0.19 起输出不回显；改列成功与保值分开判断，严格模式下含负值行 ALTER 改 UNSIGNED 报 1264；有符号列 ALTER 为 UNSIGNED 时严格模式报 1264 且原表不变、非严格模式把 -1 裁为 0；MEDIUMINT(-1) 报 1064"
+ }
+}

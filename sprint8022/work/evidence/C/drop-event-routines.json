@@ -1,0 +1,993 @@
+{
+ "label": "C-DROP-EVENT / DROP-PROCEDURE / DROP-FUNCTION(STORED) / DROP-FUNCTION(LOADABLE)：存在性、IF EXISTS 告警、类型不匹配、依赖对象",
+ "run_id": "probe-20261215T101326Z-7b465e",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-o9tf_nfm/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.68
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "SET @@global.event_scheduler=OFF",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "ev-create",
+   "sql": "CREATE EVENT e1 ON SCHEDULE EVERY 1 HOUR DO SELECT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "ev-create2",
+   "sql": "CREATE EVENT e2 ON SCHEDULE EVERY 1 HOUR DISABLE DO SELECT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "ev-is-before",
+   "sql": "SELECT EVENT_NAME, STATUS FROM information_schema.EVENTS WHERE EVENT_SCHEMA='d' ORDER BY EVENT_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     "e1",
+     "ENABLED"
+    ],
+    [
+     "e2",
+     "DISABLED"
+    ]
+   ],
+   "columns": [
+    "EVENT_NAME",
+    "STATUS"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.8
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "ev-drop",
+   "sql": "DROP EVENT e1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "ev-is-after",
+   "sql": "SELECT EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "e2"
+    ]
+   ],
+   "columns": [
+    "EVENT_NAME"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "ev-drop-missing",
+   "sql": "DROP EVENT nosuch",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1539,
+   "message": "Unknown event 'nosuch'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1539,
+     "Unknown event 'nosuch'"
+    ]
+   ],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "ev-drop-ife",
+   "sql": "DROP EVENT IF EXISTS nosuch",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Note",
+     1305,
+     "Event nosuch does not exist"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "ev-warn",
+   "sql": "SHOW WARNINGS",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "Note",
+     1305,
+     "Event nosuch does not exist"
+    ]
+   ],
+   "columns": [
+    "Level",
+    "Code",
+    "Message"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Note",
+     1305,
+     "Event nosuch does not exist"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "ev-drop-ife-existing",
+   "sql": "DROP EVENT IF EXISTS e2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "ev-is-final",
+   "sql": "SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "ev-drop-qualified",
+   "sql": "DROP EVENT d.nosuch",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1539,
+   "message": "Unknown event 'nosuch'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1539,
+     "Unknown event 'nosuch'"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "ev-drop-on-table",
+   "sql": "DROP EVENT t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1539,
+   "message": "Unknown event 't'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1539,
+     "Unknown event 't'"
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "proc-create",
+   "sql": "CREATE PROCEDURE p1(IN a INT) SELECT a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.04
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "fn-create",
+   "sql": "CREATE FUNCTION f1() RETURNS INT DETERMINISTIC RETURN 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "is-routines",
+   "sql": "SELECT ROUTINE_NAME, ROUTINE_TYPE FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='d' ORDER BY ROUTINE_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     "f1",
+     "FUNCTION"
+    ],
+    [
+     "p1",
+     "PROCEDURE"
+    ]
+   ],
+   "columns": [
+    "ROUTINE_NAME",
+    "ROUTINE_TYPE"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.59
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "proc-drop",
+   "sql": "DROP PROCEDURE p1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.47
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "proc-is-after",
+   "sql": "SELECT ROUTINE_NAME FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "f1"
+    ]
+   ],
+   "columns": [
+    "ROUTINE_NAME"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "fn-drop",
+   "sql": "DROP FUNCTION f1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "fn-is-after",
+   "sql": "SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "proc-drop-missing",
+   "sql": "DROP PROCEDURE nosuch",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "PROCEDURE d.nosuch does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "PROCEDURE d.nosuch does not exist"
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "proc-drop-ife",
+   "sql": "DROP PROCEDURE IF EXISTS nosuch",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Note",
+     1305,
+     "PROCEDURE d.nosuch does not exist"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "proc-warn",
+   "sql": "SHOW WARNINGS",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "Note",
+     1305,
+     "PROCEDURE d.nosuch does not exist"
+    ]
+   ],
+   "columns": [
+    "Level",
+    "Code",
+    "Message"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Note",
+     1305,
+     "PROCEDURE d.nosuch does not exist"
+    ]
+   ],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "proc-drop-fn",
+   "sql": "CREATE FUNCTION f2() RETURNS INT DETERMINISTIC RETURN 2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "proc-on-fn",
+   "sql": "DROP PROCEDURE f2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "PROCEDURE d.f2 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "PROCEDURE d.f2 does not exist"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "fn-on-proc",
+   "sql": "CREATE PROCEDURE p2() SELECT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "fn-drop-proc",
+   "sql": "DROP FUNCTION p2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "FUNCTION d.p2 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "FUNCTION d.p2 does not exist"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "is-routines-2",
+   "sql": "SELECT ROUTINE_NAME, ROUTINE_TYPE FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='d' ORDER BY ROUTINE_NAME",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     "f2",
+     "FUNCTION"
+    ],
+    [
+     "p2",
+     "PROCEDURE"
+    ]
+   ],
+   "columns": [
+    "ROUTINE_NAME",
+    "ROUTINE_TYPE"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "fn-drop-ife-existing",
+   "sql": "DROP FUNCTION IF EXISTS f2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.31
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "proc-drop-ife-existing",
+   "sql": "DROP PROCEDURE IF EXISTS p2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "is-routines-3",
+   "sql": "SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='d'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "drop-qualified-missing-db",
+   "sql": "DROP PROCEDURE nodb.p1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "PROCEDURE nodb.p1 does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "PROCEDURE nodb.p1 does not exist"
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "fn-in-view",
+   "sql": "CREATE FUNCTION f3() RETURNS INT DETERMINISTIC RETURN 3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "view-with-fn",
+   "sql": "CREATE VIEW v3 AS SELECT f3() AS x",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.43
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "drop-fn-used-by-view",
+   "sql": "DROP FUNCTION f3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.48
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "select-view",
+   "sql": "SELECT * FROM v3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1356,
+   "message": "View 'd.v3' references invalid table(s) or column(s) or function(s) or definer/invoker of view lack rights to use them",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1356,
+     "View 'd.v3' references invalid table(s) or column(s) or function(s) or definer/invoker of view lack rights to use them"
+    ]
+   ],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "show-view",
+   "sql": "SHOW CREATE VIEW v3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "v3",
+     "CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v3` AS select `f3`() AS `x`",
+     "utf8mb4",
+     "utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "View",
+    "Create View",
+    "character_set_client",
+    "collation_connection"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     1356,
+     "View 'd.v3' references invalid table(s) or column(s) or function(s) or definer/invoker of view lack rights to use them"
+    ]
+   ],
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "udf-drop",
+   "sql": "DROP FUNCTION nosuch_udf",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "FUNCTION d.nosuch_udf does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "FUNCTION d.nosuch_udf does not exist"
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "udf-drop-ife",
+   "sql": "DROP FUNCTION IF EXISTS nosuch_udf",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Note",
+     1305,
+     "FUNCTION d.nosuch_udf does not exist"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "udf-warn",
+   "sql": "SHOW WARNINGS",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "Note",
+     1305,
+     "FUNCTION d.nosuch_udf does not exist"
+    ]
+   ],
+   "columns": [
+    "Level",
+    "Code",
+    "Message"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Note",
+     1305,
+     "FUNCTION d.nosuch_udf does not exist"
+    ]
+   ],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "udf-table",
+   "sql": "SELECT COUNT(*) FROM mysql.func",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "udf-ps",
+   "sql": "SELECT COUNT(*) FROM performance_schema.user_defined_functions",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     5
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "auto-sp",
+   "sql": "SELECT @@automatic_sp_privileges",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "@@automatic_sp_privileges"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "drop-in-tx",
+   "sql": "CREATE PROCEDURE p3() SELECT 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "begin",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "drop-tx",
+   "sql": "DROP PROCEDURE p3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "rollback",
+   "sql": "ROLLBACK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.08
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "is-p3",
+   "sql": "SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='d' AND ROUTINE_NAME='p3'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.3
+  }
+ ]
+}

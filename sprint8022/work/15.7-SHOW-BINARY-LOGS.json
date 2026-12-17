@@ -1,0 +1,315 @@
+{
+ "id": "15.7-SHOW-BINARY-LOGS",
+ "name": "SHOW BINARY LOGS",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.7.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-binary-logs.html",
+   "topic": "SHOW BINARY LOGS / SHOW MASTER LOGS 列出服务器上的二进制日志文件；需要 REPLICATION CLIENT 权限（或已弃用的 SUPER）；输出列 Log_name、File_size、Encrypted；加密日志有 512 字节文件头且计入 File_size；binlog_encryption=ON 时 Encrypted 为 Yes，运行中切换加密不会加密或解密已有文件"
+  },
+  {
+   "section": "15.4.1.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/purge-binary-logs.html",
+   "topic": "SHOW BINARY LOGS 是 PURGE BINARY LOGS 流程里用来判断哪些日志可清理的前置步骤"
+  },
+  {
+   "section": "15.7.7.23",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-master-status.html",
+   "topic": "同属复制类 SHOW 语句，需要同类权限（REPLICATION CLIENT 或 SUPER）"
+  }
+ ],
+ "syntax": "SHOW {BINARY | MASTER} LOGS。该语句不接受 LIKE、WHERE、FROM、ORDER BY、LIMIT 等任何附加子句（实测 1064）。BINARY 与 MASTER 两种写法完全等价。语句返回二进制日志文件列表，输出列为 Log_name、File_size、Encrypted；需要 REPLICATION CLIENT 权限（或已弃用的 SUPER 权限）。",
+ "optional_items": [
+  {
+   "item": "BINARY | MASTER",
+   "meaning": "关键字二选一，语义相同",
+   "range": "SHOW MASTER LOGS 是 SHOW BINARY LOGS 的同义写法；实测两者在 log_bin=0 时都返回 1381",
+   "version": "8.0.22",
+   "source": "15.7.7.1"
+  },
+  {
+   "item": "LIKE 'pattern' / WHERE expr / FROM db",
+   "meaning": "该语句语法中不存在这些子句",
+   "range": "实测全部 1064（见 evidence binary-logs.json seq 6/7/8）",
+   "version": "8.0.22",
+   "source": "15.7.7.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW BINARY LOGS",
+   "subject": "log_bin=0（probe.py 默认 --skip-log-bin）的一次性实例",
+   "preconditions": [
+    "记录 @@log_bin、@@log_bin_basename、@@server_id、@@gtid_mode",
+    "当前用户 root 具备 REPLICATION CLIENT"
+   ],
+   "setup": [
+    "SELECT VERSION(), @@log_bin, @@log_bin_basename, @@server_id, @@binlog_format, @@gtid_mode"
+   ],
+   "action": "SHOW BINARY LOGS",
+   "variations": [
+    {
+     "axis": "别名",
+     "replace": "SHOW MASTER LOGS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "过滤",
+     "replace": "SHOW BINARY LOGS LIKE 'binlog%'",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "过滤",
+     "replace": "SHOW BINARY LOGS WHERE File_size > 0",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "限定",
+     "replace": "SHOW BINARY LOGS FROM d",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "log_bin=0 时该语句报 1381 You are not using binary logging，而不是返回空结果集",
+    "SHOW MASTER LOGS 报同样的 1381",
+    "带 LIKE / WHERE / FROM 的写法一律 1064，说明该语句没有过滤或库限定语法",
+    "对照 SHOW MASTER STATUS 在同一实例上返回 0 行（列 File/Position/Binlog_Do_DB/Binlog_Ignore_DB/Executed_Gtid_Set）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/binary-logs.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      23
+     ],
+     "proves": "log_bin=0 时 SHOW BINARY LOGS 与 SHOW MASTER LOGS 都报 1381；LIKE/WHERE/FROM 三种写法报 1064；SHOW MASTER STATUS 返回 0 行 5 列"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-BINARY-LOGS#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "CALL d.p_bl()（DEFINER='u4'@'localhost' 的 SQL SECURITY DEFINER 过程内执行 SHOW BINARY LOGS）",
+   "subject": "只有 USAGE 与 EXECUTE、没有 REPLICATION CLIENT/SUPER 的账号 u4",
+   "preconditions": [
+    "u4 已创建且只被授予 EXECUTE ON d.*",
+    "过程定义者为 u4，用它绕过 probe.py 只能以 root 连接的限制"
+   ],
+   "setup": [
+    "CREATE USER 'u4'@'localhost'",
+    "GRANT EXECUTE ON d.* TO 'u4'@'localhost'",
+    "CREATE DEFINER='u4'@'localhost' PROCEDURE d.p_bl() SQL SECURITY DEFINER SHOW BINARY LOGS"
+   ],
+   "action": "CALL d.p_bl()",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "把过程定义者换成 root（具备 REPLICATION CLIENT）后再次 CALL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句",
+     "replace": "把过程体换成 SHOW MASTER STATUS（同样需要 SUPER 或 REPLICATION CLIENT）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句",
+     "replace": "把过程体换成 SHOW BINLOG EVENTS（需要 REPLICATION SLAVE）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "无权限时报 1227 Access denied; you need (at least one of) the SUPER, REPLICATION CLIENT privilege(s)",
+    "权限检查发生在 log_bin 检查之前：root 在同一实例上得到 1381，而 u4 得到 1227",
+    "SHOW MASTER STATUS 同样 1227；SHOW BINLOG EVENTS 的 1227 文案只列 REPLICATION SLAVE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/binlog-priv.json",
+     "seq": [
+      9,
+      11,
+      12,
+      13,
+      15,
+      16
+     ],
+     "proves": "u4 执行 SHOW BINARY LOGS 报 1227 并点名 SUPER/REPLICATION CLIENT；root 同一实例报 1381；SHOW MASTER STATUS 对 u4 也报 1227；root 的 USER_PRIVILEGES 中确有 REPLICATION CLIENT 与 REPLICATION SLAVE"
+    }
+   ],
+   "unknown": [
+    "未测：只缺 REPLICATION CLIENT 但有 SUPER 的账号是否通过（手册称 SUPER 已弃用但仍可用）"
+   ],
+   "branch_id": "15.7-SHOW-BINARY-LOGS#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "log_bin=1 的实例上执行 SHOW BINARY LOGS",
+   "subject": "真正产生二进制日志文件的服务器",
+   "preconditions": [
+    "服务器以 --log-bin 启动",
+    "存在至少一个 binlog.000001"
+   ],
+   "setup": [
+    "（本轮无法构造：tools/probe.py 固定 --skip-log-bin 且不接受额外启动参数）"
+   ],
+   "action": "SHOW BINARY LOGS",
+   "variations": [
+    {
+     "axis": "环境",
+     "replace": "把 binlog_encryption 设为 ON 后重建日志，观察 Encrypted 列",
+     "kind": "单因素"
+    },
+    {
+     "axis": "环境",
+     "replace": "执行 FLUSH BINARY LOGS 后再执行一次，比较行数与 File_size",
+     "kind": "单因素"
+    },
+    {
+     "axis": "环境",
+     "replace": "PURGE BINARY LOGS TO 'binlog.000003' 之后再执行，比较剩余行",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "输出列是否确为 Log_name / File_size / Encrypted 三列",
+    "行数与日志文件个数一致；File_size 含加密文件头 512 字节",
+    "Encrypted 列取值 Yes/No 与 binlog_encryption 的对应关系",
+    "PURGE 之后被清理的文件不再出现"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未测原因：probe.py 的实例固定 --skip-log-bin，且 spec 没有传额外 mysqld 参数的键，无法在隔离实例上打开二进制日志"
+   ],
+   "branch_id": "15.7-SHOW-BINARY-LOGS#B3",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "实例环境",
+   "normal": [
+    "log_bin=1 且有多个日志文件"
+   ],
+   "boundary": [
+    "log_bin=1 但刚 FLUSH 后只有 1 个文件"
+   ],
+   "abnormal": [
+    "log_bin=0（1381）"
+   ],
+   "note": "决定语句是返回文件列表还是直接报错"
+  },
+  {
+   "axis": "权限",
+   "normal": [
+    "REPLICATION CLIENT"
+   ],
+   "boundary": [
+    "只有已弃用的 SUPER"
+   ],
+   "abnormal": [
+    "无相关权限（1227）"
+   ],
+   "note": "权限检查先于 log_bin 检查"
+  },
+  {
+   "axis": "关键字",
+   "normal": [
+    "BINARY",
+    "MASTER"
+   ],
+   "boundary": [
+    "两者混写不存在"
+   ],
+   "abnormal": [
+    "SHOW BINARY LOG（少写 S）"
+   ],
+   "note": "BINARY 与 MASTER 完全等价"
+  },
+  {
+   "axis": "附加子句",
+   "normal": [
+    "不带任何子句"
+   ],
+   "boundary": [
+    "-"
+   ],
+   "abnormal": [
+    "LIKE / WHERE / FROM / ORDER BY / LIMIT（1064）"
+   ],
+   "note": "该语句没有任何过滤语法"
+  },
+  {
+   "axis": "日志加密",
+   "normal": [
+    "binlog_encryption=OFF（Encrypted=No）"
+   ],
+   "boundary": [
+    "运行中切换 binlog_encryption"
+   ],
+   "abnormal": [
+    "Encrypted=Yes 时 File_size 含 512 字节文件头"
+   ],
+   "note": "只在本轮无法构造的 log_bin=1 环境有意义"
+  }
+ ],
+ "combinable": [
+  "与 PURGE BINARY LOGS 组合：先 SHOW BINARY LOGS 取得文件名再决定清理目标",
+  "与 SHOW MASTER STATUS、SHOW BINLOG EVENTS 组合观察同一套日志",
+  "与 SHOW BINARY LOGS 之后 SHOW WARNINGS 组合（正常返回时不产生诊断）",
+  "与 DEFINER 存储过程组合，用于在 probe.py 只能以 root 连接的前提下验证权限分支",
+  "与 SHOW MASTER STATUS、FLUSH BINARY LOGS、PURGE BINARY LOGS 组合观察文件列表变化（log_bin=1 环境）",
+  "与 SHOW BINLOG EVENTS 组合：先列文件再用 SHOW BINLOG EVENTS 读事件（需 log_bin=1）"
+ ],
+ "exclusive": [
+  "不能给 SHOW BINARY LOGS 加 LIKE/WHERE 过滤；要看某个日志必须用 SHOW BINLOG EVENTS IN 'file'",
+  "log_bin=0 时是错误 1381 而不是空结果集，不能把空结果当作“没有日志”",
+  "SHOW BINARY LOGS 不读 relay log，中继日志要用 SHOW RELAYLOG EVENTS",
+  "该语句没有 LIKE/WHERE/FROM/ORDER BY/LIMIT；权限错误（1227）先于 log_bin=0 的 1381 返回（已有证据）"
+ ],
+ "version_limits": [
+  "8.0.22 的 Encrypted 列与二进制日志加密自 8.0.14 起可用（手册未在 15.7.7.1 标版本，属已有能力）",
+  "8.0.22 手册称 SUPER 权限已弃用但仍可用于本语句；实测 1227 文案同时列出 SUPER 与 REPLICATION CLIENT",
+  "二进制日志加密自 8.0.14 起可用；运行中把 binlog_encryption 从 OFF 切到 ON 或反向不会加密/解密已有日志文件，Encrypted 列反映各文件实际状态（手册 15.7.7.1）",
+  "SHOW BINARY LOGS 是 PURGE BINARY LOGS 流程中用于确定可清理日志的语句；手册 15.7.7.1 未列任何 LIKE/WHERE/FROM 过滤语法"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R4/binary-logs.json",
+   "work/evidence/R4/binlog-priv.json"
+  ],
+  "notes": "已实测：log_bin=0 下的 1381、别名等价、LIKE/WHERE/FROM 的 1064、权限不足的 1227 与权限检查优先级。未实测：log_bin=1 时的真实输出列、行数、File_size 与 Encrypted 取值（probe.py 固定 --skip-log-bin）。"
+ },
+ "omissions": [
+  "未展开：log_bin=1 时的输出列与 Encrypted 语义",
+  "未展开：PURGE BINARY LOGS 前后行数变化",
+  "未展开：只有 SUPER 权限的账号是否被接受"
+ ],
+ "next": [
+  "在能启动 --log-bin 实例的环境补测输出列与 Encrypted 列",
+  "补测 PURGE BINARY LOGS TO 之后的行数变化"
+ ],
+ "notes_for_integrator": "手册页面 show-binary-logs.html 已在 source/subpages.tsv（15.7.7.1），无需补；本条提示：probe.py 不支持打开 log_bin，若后续要覆盖复制类 SHOW 语句的输出列，需要给 spec 增加传 mysqld 启动参数的键。 G2 补充：已有加密日志不会因运行时切换 binlog_encryption 而改变；SHOW BINARY LOGS 与 PURGE BINARY LOGS 流程联动（手册 15.7.7.1）。",
+ "card": {
+  "form": "SHOW {BINARY | MASTER} LOGS",
+  "aliases": "SHOW MASTER LOGS",
+  "axes": "环境=log_bin=1|log_bin=0；权限=REPLICATION CLIENT|仅 SUPER|无；关键字=BINARY|MASTER；子句=无|LIKE|WHERE|FROM",
+  "variants": "同一实例比较 BINARY 与 MASTER 两种写法；加 LIKE/WHERE/FROM 观察是否 1064；用受限账号执行比较 1227 与 1381 的优先级",
+  "check": "核对 1381 与 1227 错误码及文案、输出列 Log_name/File_size/Encrypted、行数与日志文件数、PURGE 前后差异",
+  "limits": "probe.py 实例固定 --skip-log-bin，真实输出列与 Encrypted 只能标候选；权限分支用 DEFINER 过程间接验证"
+ }
+}

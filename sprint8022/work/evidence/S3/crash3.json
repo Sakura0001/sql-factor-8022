@@ -1,0 +1,161 @@
+{
+ "label": "缺陷线索复核（隔离实例，复现步骤放最后）：三行 VALUES 作为标量子查询导致 mysqld 退出",
+ "run_id": "probe-20261215T104554Z-092a53",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-3p9xu13g/files",
+ "server_died": true,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.71
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "precheck",
+   "sql": "SELECT VERSION()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "8.0.22"
+    ]
+   ],
+   "columns": [
+    "VERSION()"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "control single row",
+   "sql": "SELECT (VALUES ROW(1))",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "(VALUES ROW(1))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.14,
+   "rows_ok": true
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "control derived three rows",
+   "sql": "SELECT (SELECT c0 FROM (VALUES ROW(1), ROW(2), ROW(3)) AS v(c0))",
+   "expect_errno": 1242,
+   "expect_rows": null,
+   "errno": 1242,
+   "message": "Subquery returns more than 1 row",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1242,
+     "Subquery returns more than 1 row"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.34,
+   "errno_ok": true
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "crash candidate three rows",
+   "sql": "SELECT (VALUES ROW(1), ROW(2), ROW(3))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 2013,
+   "message": "Lost connection to MySQL server during query",
+   "rows": null,
+   "columns": null,
+   "warnings": null,
+   "row_count": null,
+   "row_count_source": "unavailable",
+   "duration_ms": 18.66,
+   "server_died": true,
+   "server_log_tail": "2026-12-15T10:45:54.684930Z 0 [System] [MY-013169] [Server] /Users/yuyu/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64/bin/mysqld (mysqld 8.0.22) initializing of server in progress as process 39260\n2026-12-15T10:45:54.686048Z 0 [Warning] [MY-010159] [Server] Setting lower_case_table_names=2 because file system for /tmp/mysql8022-3p9xu13g/data/ is case insensitive\n2026-12-15T10:45:54.688699Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.\n2026-12-15T10:45:54.803121Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.\n2026-12-15T10:45:55.098843Z 5 [Warning] [MY-010453] [Server] root@localhost is created with an empty password ! Please consider switching off the --initialize-insecure option.\n2026-12-15T10:45:55.360346Z 0 [System] [MY-013172] [Server] Received SHUTDOWN from user <via user signal>. Shutting down mysqld (Version: 8.0.22).\n2026-12-15T10:45:56.253869Z 0 [System] [MY-010116] [Server] /Users/yuyu/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64/bin/mysqld (mysqld 8.0.22) starting as process 39273\n2026-12-15T10:45:56.255468Z 0 [Warning] [MY-010159] [Server] Setting lower_case_table_names=2 because file system for /tmp/mysql8022-3p9xu13g/data/ is case insensitive\n2026-12-15T10:45:56.258437Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.\n2026-12-15T10:45:56.319049Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.\n2026-12-15T10:45:56.383729Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.\n2026-12-15T10:45:56.383838Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.\n2026-12-15T10:45:56.384399Z 0 [Warning] [MY-011810] [Server] Insecure configuration for --pid-file: Location '/tmp' in the path is accessible to all OS users. Consider choosing a different directory.\n2026-12-15T10:45:56.389930Z 0 [System] [MY-010931] [Server] /Users/yuyu/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64/bin/mysqld: ready for connections. Version: '8.0.22'  socket: '/tmp/mysql8022-3p9xu13g/mysql.sock'  port: 0  MySQL Community Server - GPL.\n10:45:56 UTC - mysqld got signal 11 ;\nMost likely, you have hit a bug, but this error can also be caused by malfunctioning hardware.\nThread pointer: 0x7f9fe221b000\nAttempting backtrace. You can use the following information to find out\nwhere mysqld died. If you see no messages after this, something went\nterribly wrong...\nstack_bottom = 3121dcf48 thread_stack 0x46000\n0   mysqld                              0x000000010532359c my_print_stacktrace(unsigned char const*, unsigned long) + 60\n1   mysqld                              0x00000001046cfe79 handle_fatal_signal + 425\n2   libsystem_platform.dylib            0x00007ff80df2437d _sigtramp + 29\n3   libsystem_c.dylib                   0x00007ff80ddb6ad7 vsnprintf_l + 41\n4   mysqld                              0x0000000104266668 Item::send(Protocol*, String*) + 392\n5   mysqld                              0x00000001044f8d4a THD::send_result_set_row(mem_root_deque<Item*> const&) + 218\n6   mysqld                              0x000000010448107e Query_result_send::send_data(THD*, mem_root_deque<Item*> const&) + 46\n7   mysqld                              0x000000010463ab4f SELECT_LEX_UNIT::ExecuteIteratorQuery(THD*) + 943\n8   mysqld                              0x000000010463ae3f SELECT_LEX_UNIT::execute(THD*) + 47\n9   mysqld                              0x00000001045c5b6f Sql_cmd_dml::execute_inner(THD*) + 607\n10  mysqld                              0x00000001045c558e Sql_cmd_dml::execute(THD*) + 1310\n11  mysqld                              0x00000001045711dc mysql_execute_command(THD*, bool) + 4940\n12  mysqld                              0x000000010456e9bf mysql_parse(THD*, Parser_state*) + 1087\n13  mysqld                              0x000000010456c9ae dispatch_command(THD*, COM_DATA const*, enum_server_command) + 4046\n14  mysqld                              0x000000010456e224 do_command(THD*) + 420\n15  mysqld                              0x00000001046b76c4 handle_connection(void*) + 388\n16  mysqld                              0x00000001057bbb76 pfs_spawn_thread(void*) + 230\n17  libsystem_pthread.dylib             0x00007ff80df19e4d _pthread_start + 115\n18  libsystem_pthread.dylib             0x00007ff80df15857 thread_start + 15\n\nTrying to get some variables.\nSome pointers may be invalid and cause the dump to abort.\nQuery (7f9fe1c3b228): SELECT (VALUES ROW(1), ROW(2), ROW(3))\nConnection ID (thread ID): 8\nStatus: NOT_KILLED\n\nThe manual page at http://dev.mysql.com/doc/mysql/en/crashing.html contains\ninformation that should help you find out what is causing the crash."
+  },
+  {
+   "seq": 7,
+   "label": "SERVER_DIED",
+   "sql": null,
+   "detail": "mysqld exited during or right after step 6; remaining steps were not run"
+  }
+ ]
+}

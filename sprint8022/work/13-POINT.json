@@ -1,0 +1,1008 @@
+{
+ "id": "13-POINT",
+ "name": "POINT",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "13.4.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-type-overview.html",
+   "topic": "七种空间类型与 GEOMETRY/GEOMETRYCOLLECTION 的“任意类型”语义、列级 SRID 属性、SRID 约束与空间索引可用性的关系、InnoDB 支持笛卡尔与地理 SRS 而 MyISAM 只支持笛卡尔 SRS"
+  },
+  {
+   "section": "13.4.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/opengis-geometry-model.html",
+   "topic": "OpenGIS 几何模型：点、线、面与集合的层次结构"
+  },
+  {
+   "section": "13.4.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-data-formats.html",
+   "topic": "WKT 与 WKB 格式；内部存储格式为 4 字节 SRID 加 WKB；WKB 类型码 1..7"
+  },
+  {
+   "section": "13.4.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/geometry-well-formedness-validity.html",
+   "topic": "语法良构与几何有效的区别：良构检查会报错，几何无效值可存取，需用 ST_IsValid() 自行检查"
+  },
+  {
+   "section": "13.4.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-reference-systems.html",
+   "topic": "SRID 0 为默认的无单位笛卡尔平面；SRS 定义存放在 information_schema.ST_SPATIAL_REFERENCE_SYSTEMS"
+  },
+  {
+   "section": "13.4.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/populating-spatial-columns.html",
+   "topic": "用 ST_GeomFromText 与类型专用函数把 WKT 写入空间列，用 ST_GeomFromWKB 写入 WKB"
+  },
+  {
+   "section": "13.4.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/fetching-spatial-data.html",
+   "topic": "ST_AsText()/ST_AsBinary() 把内部格式转成 WKT/WKB"
+  },
+  {
+   "section": "13.4.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/creating-spatial-indexes.html",
+   "topic": "SPATIAL INDEX 要求列 NOT NULL；建议同时声明 SRID，否则优化器无法使用"
+  },
+  {
+   "section": "14.16.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-wkt-functions.html",
+   "topic": "WKT 构造函数、srid 与 options 参数、axis-order 选项（lat-long/long-lat/srid-defined）、NULL 参数返回 NULL"
+  },
+  {
+   "section": "14.16.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-wkb-functions.html",
+   "topic": "WKB 构造函数"
+  },
+  {
+   "section": "14.16.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-format-conversion-functions.html",
+   "topic": "ST_AsText/ST_AsWKT/ST_AsBinary/ST_AsWKB/ST_SwapXY 与 axis-order 选项；MULTIPOINT 输出带括号；GEOMETRYCOLLECTION EMPTY 标准写法"
+  },
+  {
+   "section": "14.16.7.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/gis-general-property-functions.html",
+   "topic": "ST_Dimension/ST_Envelope/ST_GeometryType/ST_IsEmpty/ST_IsSimple/ST_SRID/ST_IsValid"
+  },
+  {
+   "section": "13.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/data-type-defaults.html",
+   "topic": "GEOMETRY 只能使用表达式默认值，字面量默认值被拒"
+  },
+  {
+   "section": "14.16.12",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/spatial-aggregate-functions.html",
+   "topic": "ST_Collect() 空间聚合函数，滚动 8.0 手册标注 added in MySQL 8.0.24（8.0.22 报 1305）"
+  },
+  {
+   "section": "14.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/cast-functions.html",
+   "topic": "空间类型之间的 CAST/CONVERT 自 8.0.24 起支持；8.0.22 报 1064"
+  }
+ ],
+ "syntax": "POINT [SRID srid]。只接受单个点几何；写入其它几何类型报 1416。WKT 写法为 POINT(x y)（坐标间无逗号），SQL 函数 Point(x,y) 用逗号。读回用 ST_X()/ST_Y() 取坐标；地理 SRS 下用 ST_Longitude()/ST_Latitude()（非地理 SRS 报 3726）。不支持 POINT EMPTY 与带 Z/M 坐标的 WKT（均报 3037）。",
+ "optional_items": [
+  {
+   "item": "SRID n",
+   "meaning": "列级空间参考系统约束",
+   "range": "列只能存该 SRID 的值，不匹配报 3643；不存在的 SRID 报 3548；SRID 0 被接受",
+   "version": "8.0.22",
+   "source": "13.4.1"
+  },
+  {
+   "item": "NOT NULL",
+   "meaning": "列可空性，空间索引的前提",
+   "range": "写 NULL 到 NOT NULL 空间列报 3673（不是 1048）；SPATIAL INDEX 的列必须 NOT NULL，否则报 1252",
+   "version": "8.0.22",
+   "source": "13.4.10"
+  },
+  {
+   "item": "DEFAULT (expr)",
+   "meaning": "表达式默认值",
+   "range": "DEFAULT (ST_GeomFromText('POINT(1 1)')) 可用；字面量 DEFAULT 'POINT(1 1)' 报 1101",
+   "version": "8.0.13 起",
+   "source": "13.6"
+  },
+  {
+   "item": "SPATIAL INDEX",
+   "meaning": "R-tree 空间索引",
+   "range": "列必须 NOT NULL；给空间列写普通 KEY 也会被建成 SPATIAL；前缀索引报 1089；UNIQUE/PRIMARY 报 3728",
+   "version": "8.0.22",
+   "source": "13.4.10 / 15.1.15"
+  },
+  {
+   "item": "CHARACTER SET / COLLATE",
+   "meaning": "不适用",
+   "range": "空间列的 CHARACTER_SET_NAME 与 COLLATION_NAME 在 information_schema 中为 NULL",
+   "version": "8.0.22",
+   "source": "13.4.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "POINT",
+   "subject": "表 t_point 的列 g",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t_point(g POINT) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO t_point VALUES (ST_GeomFromText('POINT(1 2)')); SELECT ST_AsText(g), HEX(ST_AsWKB(g)), ST_SRID(g), ST_GeometryType(g), ST_Dimension(g) FROM t_point",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "Point(1,1) 与 ST_PointFromText('POINT(1 1)')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "ST_GeomFromWKB(X'0101000000000000000000F03F000000000000F0BF')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "LINESTRING / MULTIPOINT / POINT EMPTY / POINT(1 2 3)",
+     "kind": "负例"
+    },
+    {
+     "axis": "读回",
+     "replace": "ST_X()/ST_Y() 与 ST_Longitude()/ST_Latitude()",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "POINT(1 2) 读回 ST_AsText='POINT(1 2)'、ST_GeometryType='POINT'、ST_Dimension=0，WKB 为 21 字节小端",
+    "Point(1,1) 与 ST_PointFromText 结果一致；ST_GeomFromWKB 读回 'POINT(1 -1)'",
+    "写入 LINESTRING 或 MULTIPOINT 报 1416",
+    "POINT EMPTY 与 POINT(1 2 3) 都报 3037"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/spatial.json",
+     "seq": [
+      4,
+      15,
+      22,
+      31,
+      39,
+      40,
+      41,
+      42,
+      44,
+      46,
+      96,
+      101,
+      103,
+      104,
+      107
+     ],
+     "proves": "POINT 列元数据为 point；POINT(1 2) 读回 ST_AsText/ST_GeometryType/ST_Dimension 与 21 字节 WKB；Point(1,1) 与 ST_PointFromText 等价；ST_GeomFromWKB 读回 POINT(1 -1)；写入 LINESTRING 或 MULTIPOINT 报 1416；POINT EMPTY 与带 Z/M 坐标报 3037"
+    },
+    {
+     "run": "work/evidence/S1/spatial-extra.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      20,
+      28
+     ],
+     "proves": "SRID 0 下 ST_X/ST_Y 返回 1.0/2.0；SRID 4326 下 ST_Longitude/ST_Latitude 返回 2.0/1.0；非地理 SRS 调用 ST_Longitude 报 3726；ST_SwapXY 交换坐标"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/spatial-rest.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33
+     ],
+     "proves": "R2 复测：POINT(1 2) 写入成功，读回 ST_AsText='POINT(1 2)'、ST_SRID=0、ST_GeometryType='POINT'、ST_Dimension=0、WKB 为 21 字节小端；ST_PointFromText('POINT(1 1)') 与 Point(1,1) 都读回 'POINT(1 1)'；WKB 读回 'POINT(1 -1)'；写 LINESTRING/MULTIPOINT 报 1416；POINT EMPTY 与 POINT(1 2 3) 报 3037"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-POINT#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "POINT(1 2) 写入成功，读回 ST_AsText='POINT(1 2)'、ST_SRID=0、ST_GeometryType='POINT'、ST_Dimension=0、WKB 为 21 字节小端；ST_PointFromText('POINT(1 1)') 与 Point(1,1) 都读回 'POINT(1 1)'；WKB 读回 'POINT(1 -1)'；写 LINESTRING/MULTIPOINT 报 1416；POINT EMPTY 与 POINT(1 2 3) 报 3037"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/spatial.json",
+      "seq": 15
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 28
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 29
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 30
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 31
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 32
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 33
+     }
+    ],
+    "basis": "R2/types-rest/spatial-rest.json 第26-29步 expect 证明 POINT 写入、读回、WKB 与函数构造一致，第30-31步 expect_errno=1416 证明类型不匹配，第32-33步 expect_errno=3037 证明 EMPTY/3D 非法；旧 S1 第15步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "POINT SRID n 与 axis-order",
+   "subject": "表 t_srid 的列 p、表 ax 的列 g",
+   "preconditions": [
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE ax(g POINT SRID 4326) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO ax VALUES (ST_GeomFromText('POINT(10 20)',4326)); INSERT INTO ax VALUES (ST_GeomFromText('POINT(10 20)',4326,'axis-order=long-lat')); SELECT ST_AsText(g), ST_X(g), ST_Y(g), ST_Longitude(g), ST_Latitude(g) FROM ax",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "options 参数 axis-order=lat-long / long-lat / srid-defined",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "非法 options 值 axis-order=bad",
+     "kind": "负例"
+    },
+    {
+     "axis": "读回",
+     "replace": "ST_AsText(g,'axis-order=long-lat') 与 ST_AsWKB(g,'axis-order=long-lat')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "POINT SRID 4326 列写入 SRID 0 的值",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "默认 srid-defined 下 WKT 'POINT(10 20)' 读回 ST_AsText='POINT(10 20)'、ST_X=10、ST_Y=20、ST_Longitude=20、ST_Latitude=10",
+    "axis-order=long-lat 下同一 WKT 读回 'POINT(20 10)'、ST_X=20、ST_Y=10、ST_Longitude=10、ST_Latitude=20",
+    "ST_AsText/ST_AsWKB 的 options 参数同样会交换坐标",
+    "非法 options 值报 3559",
+    "SRID 不匹配报 3643"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/spatial-extra.json",
+     "seq": [
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      56,
+      57,
+      58
+     ],
+     "proves": "同一 WKT 在默认 srid-defined 与 axis-order=long-lat 下读回的 ST_AsText、ST_X/ST_Y、ST_Longitude/ST_Latitude 与 ST_AsWKB 字节全部互换；SRID 4326 列写入 SRID 0 的值报 3643"
+    },
+    {
+     "run": "work/evidence/S1/spatial.json",
+     "seq": [
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69
+     ],
+     "proves": "ST_GeomFromText 的 axis-order 三种取值与非法值（3559）；ST_AsText 带 options 参数会交换坐标；写入列后读回与函数层一致"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/spatial-rest.json",
+     "seq": [
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ],
+     "proves": "R2 复测：POINT SRID 4326 列写默认 axis-order 的 'POINT(10 20)' 读回 ST_AsText='POINT(10 20)'、ST_X=10、ST_Y=20、ST_Longitude=20、ST_Latitude=10；axis-order=long-lat 写入读回 'POINT(20 10)'、ST_X=20、ST_Y=10、ST_Longitude=10、ST_Latitude=20；ST_AsText/ST_AsWKB 的 axis-order 选项交换坐标；非法 axis-order 报 3559；SRID 不匹配报 3643"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-POINT#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "POINT SRID 4326 列写默认 axis-order 的 'POINT(10 20)' 读回 ST_AsText='POINT(10 20)'、ST_X=10、ST_Y=20、ST_Longitude=20、ST_Latitude=10；axis-order=long-lat 写入读回 'POINT(20 10)'、ST_X=20、ST_Y=10、ST_Longitude=10、ST_Latitude=20；ST_AsText/ST_AsWKB 的 axis-order 选项交换坐标；非法 axis-order 报 3559；SRID 不匹配报 3643"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/spatial-extra.json",
+      "seq": 45
+     },
+     {
+      "run": "work/evidence/S1/spatial-extra.json",
+      "seq": 46
+     },
+     {
+      "run": "work/evidence/S1/spatial-extra.json",
+      "seq": 47
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 34
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 35
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 36
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 37
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 38
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 39
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 40
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 41
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 42
+     }
+    ],
+    "basis": "R2/types-rest/spatial-rest.json 第35-37步 expect 证明两种 axis-order 写入与读回坐标，第38-39步 expect 证明 ST_AsText/ST_AsWKB 选项交换坐标，第40步 expect_errno=3559 证明非法选项，第41-42步 expect_errno=3643 证明 SRID 不匹配；旧 S1 第45-47步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "POINT 的空间索引与类型约束",
+   "subject": "表 ps/ls/t_point 的列 g",
+   "preconditions": [
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE ps(g POINT NOT NULL SRID 0, SPATIAL INDEX(g)) ENGINE=InnoDB",
+    "CREATE TABLE ls(g LINESTRING NOT NULL SRID 0, SPATIAL INDEX(g)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO ps VALUES (ST_GeomFromText('POINT(1 1)')); SELECT ST_AsText(g), ST_SRID(g) FROM ps",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "POINT NOT NULL SRID 0 + SPATIAL INDEX",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "向 LINESTRING 列写 POINT",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "SPATIAL INDEX(g(10)) 前缀 / UNIQUE KEY(g)",
+     "kind": "负例"
+    },
+    {
+     "axis": "读回",
+     "replace": "ST_AsText(g) 与字符串比较、ORDER BY g",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "POINT NOT NULL SRID 0 的空间索引可建可写",
+    "向 LINESTRING 列写 POINT 报 1416",
+    "空间索引前缀报 1089，UNIQUE KEY 报 3728",
+    "ST_AsText(g)='POINT(1 1)' 为真，ORDER BY g 可执行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S1/spatial-extra2.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      26,
+      33,
+      34,
+      41,
+      42
+     ],
+     "proves": "POINT NOT NULL SRID 0 加 SPATIAL INDEX 可建可写；向 LINESTRING 列写 POINT 报 1416；SPATIAL 前缀索引报 1089、UNIQUE KEY 报 3728；空间列字符集元数据为 NULL；SHOW CREATE TABLE 以 /*!80003 SRID 0 */ 保存 SRID；ST_AsText(g) 与字符串比较为真"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/spatial-rest.json",
+     "seq": [
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51
+     ],
+     "proves": "R2 复测：POINT NOT NULL SRID 0 的空间索引可建、可写并读回 'POINT(1 1)'/SRID 0；ST_AsText(g)='POINT(1 1)' 为真且 ORDER BY g 可执行；向 LINESTRING 列写 POINT 报 1416；空间索引前缀报 1089；UNIQUE KEY 报 3728"
+    }
+   ],
+   "unknown": [
+    "POINT 列在 MyISAM 上的空间索引未测"
+   ],
+   "branch_id": "13-POINT#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "POINT NOT NULL SRID 0 的空间索引可建、可写并读回 'POINT(1 1)'/SRID 0；ST_AsText(g)='POINT(1 1)' 为真且 ORDER BY g 可执行；向 LINESTRING 列写 POINT 报 1416；空间索引前缀报 1089；UNIQUE KEY 报 3728"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/spatial-extra2.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/S1/spatial-extra2.json",
+      "seq": 18
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 43
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 44
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 45
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 46
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 47
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 48
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 49
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 50
+     },
+     {
+      "run": "work/evidence/R2/types-rest/spatial-rest.json",
+      "seq": 51
+     }
+    ],
+    "basis": "R2/types-rest/spatial-rest.json 第43-47步 expect 证明 POINT 空间索引建表、写入、读回、等值比较与排序，第48-49步 expect 证明 LINESTRING 列写 POINT 报 1416，第50-51步 expect_errno=1089/3728 证明空间索引前缀与唯一键被拒；旧 S1 第17/18步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "POINT 的默认值、可空性与写入入口",
+   "subject": "表 gd/gn/gb 的列 g",
+   "preconditions": [
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE gd(g GEOMETRY DEFAULT (ST_GeomFromText('POINT(1 1)'))) ENGINE=InnoDB",
+    "CREATE TABLE gn(g GEOMETRY NOT NULL) ENGINE=InnoDB",
+    "CREATE TABLE gb(g GEOMETRY, b BLOB) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO gd () VALUES (); SELECT ST_AsText(g), ST_SRID(g) FROM gd",
+   "variations": [
+    {
+     "axis": "默认值",
+     "replace": "DEFAULT (ST_GeomFromText('POINT(1 1)')) 与字面量 DEFAULT 'POINT(1 1)'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "可空性",
+     "replace": "NOT NULL 空间列写 NULL",
+     "kind": "负例"
+    },
+    {
+     "axis": "输入",
+     "replace": "直接写 WKB 字节串或 WKT 字符串",
+     "kind": "负例"
+    },
+    {
+     "axis": "读回",
+     "replace": "HEX(g) 与 OCTET_LENGTH(g) 对比 ST_AsWKB",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "表达式默认值可建并写入 POINT(1 1)；字面量默认值报 1101",
+    "NOT NULL 空间列写 NULL 报 3673",
+    "直接写字节串或字符串报 1416",
+    "内部格式比 WKB 长 4 字节（SRID 前缀）"
+   ],
+   "status": "verified",
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/S1/spatial.json",
+      "seq": 119,
+      "role": "target",
+      "expected": "expect_errno=1048（旧预期把普通 NOT NULL 列的 1048 套用于空间列）",
+      "actual": "errno=3673；message=\"Column 'g' cannot be null\"",
+      "disposition": "expected_errno_corrected",
+      "basis": "原始第118步建 GEOMETRY NOT NULL 表 gn，第119步写 NULL 实际 errno=3673；旧 expected_errno=1048 与实测矛盾；分支 observe 原文“NOT NULL 空间列写 NULL 报 3673”正确。R1 复测对 POINT NOT NULL 列单独断言：第6步建表成功、第7步写 NULL 显式 expect_errno=3673 通过；同批复测第3-4步 GEOMETRY NOT NULL 列也为 3673。",
+      "recheck": {
+       "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+       "seq": [
+        6,
+        7
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "evidence": [
+    {
+     "run": "work/evidence/S1/spatial.json",
+     "seq": [
+      114,
+      115,
+      116,
+      117,
+      118,
+      119,
+      120,
+      123
+     ],
+     "proves": "表达式默认值生效（POINT(1 1)、SRID 0）；字面量默认值报 1101；NOT NULL 空间列写 NULL 报 3673；HEX(g) 为 4 字节 SRID 加 WKB，OCTET_LENGTH 25 对 ST_AsWKB 21"
+    },
+    {
+     "run": "work/evidence/S1/spatial-extra.json",
+     "seq": [
+      65,
+      66,
+      67,
+      68,
+      70,
+      71
+     ],
+     "proves": "直接写 WKB 字节串或 WKT 字符串到空间列报 1416；同一几何在 GEOMETRY 列与 BLOB 列的长度分别为 25 与 21"
+    },
+    {
+     "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+     "seq": [
+      6,
+      7
+     ],
+     "proves": "独立复测显式断言：POINT NOT NULL 列写 NULL 报 3673（expect_errno=3673），与原始第119步 GEOMETRY NOT NULL 列的 errno=3673 同类，旧 expect_errno=1048 已纠正。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-POINT#B4",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S1/spatial.json",
+      "seq": 119
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R1/B-types/spatial-notnull-srid.json",
+      "seq": 7
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "POINT 的默认值、可空性与写入入口；动作：INSERT INTO gd () VALUES (); SELECT ST_AsText(g), ST_SRID(g) FROM gd"
+    ]
+   }
+  },
+  {
+   "form": "POINT：8.0.22 可用的空间函数与 ST_Collect 缺失",
+   "subject": "无需表；函数存在性探测",
+   "preconditions": [
+    "8.0.22 隔离实例；滚动 8.0 手册在 14.16.12 标注 ST_Collect 为 8.0.24 新增"
+   ],
+   "setup": [],
+   "action": "SELECT ST_Validate(NULL)",
+   "variations": [
+    {
+     "axis": "函数",
+     "replace": "SELECT ST_Simplify(NULL,1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "函数",
+     "replace": "SELECT ST_Transform(NULL,3857)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "函数",
+     "replace": "SELECT ST_Collect(NULL)",
+     "kind": "负例"
+    },
+    {
+     "axis": "函数",
+     "replace": "SELECT ST_IsValid(NULL)、ST_Area(NULL)、ST_AsGeoJSON(NULL)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ST_Validate/ST_Simplify/ST_Transform 在 8.0.22 已存在（返回 NULL 或结果，不报 1305）",
+    "ST_Collect 在 8.0.22 不存在，报 1305 FUNCTION ... does not exist"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/spatial-deep.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7
+     ],
+     "proves": "seq 4 ST_Validate(NULL) 可用；seq 5 ST_Simplify(NULL,1) 可用；seq 6 ST_Collect(NULL) 报 1305（FUNCTION d.ST_Collect does not exist）；seq 7 ST_Transform(NULL,3857) 可用；seq 8-10 ST_IsValid/ST_Area/ST_AsGeoJSON 均可用"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-POINT#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "POINT：空间类型之间的 CAST 在 8.0.22 不支持（8.0.24 新增）",
+   "subject": "CAST 表达式；不同空间类型间转换",
+   "preconditions": [
+    "8.0.22 隔离实例；滚动手册 14.10 标注 spatial_type CAST 自 8.0.24 起支持"
+   ],
+   "setup": [],
+   "action": "SELECT CAST(ST_GeomFromText('POINT(1 1)') AS MULTIPOINT)",
+   "variations": [
+    {
+     "axis": "目标类型",
+     "replace": "换另一组空间类型（如 POINT→POINT、LINESTRING→POLYGON、MULTIPOINT→POINT）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "8.0.22 对所有空间类型 CAST 均报 1064 语法错误（CAST 尚不接受空间类型作为目标）",
+    "8.0.24 起才支持部分空间类型间转换"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/misc-deep.json",
+     "seq": [
+      42,
+      43
+     ],
+     "proves": "misc-deep seq 42-46：CAST(POINT AS MULTIPOINT/POINT)、CAST(LINESTRING AS POLYGON)、CAST(POLYGON AS MULTIPOLYGON)、CAST(MULTIPOINT AS POINT) 在 8.0.22 全部报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-POINT#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "POINT 的 MyISAM SRID 0 空间索引",
+   "subject": "MyISAM 表 my_point 的列 g（POINT NOT NULL SRID 0）",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "MyISAM 支持笛卡尔 SRID 0 的空间索引"
+   ],
+   "setup": [
+    "CREATE TABLE my_point(g POINT NOT NULL SRID 0, SPATIAL INDEX(g)) ENGINE=MyISAM"
+   ],
+   "action": "CREATE TABLE my_point(g POINT NOT NULL SRID 0, SPATIAL INDEX(g)) ENGINE=MyISAM",
+   "variations": [
+    {
+     "axis": "写入",
+     "replace": "INSERT INTO my_point VALUES (ST_GeomFromText('POINT(1 1)'))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "其他 7 种空间类型同样建 MyISAM SRID 0 空间索引",
+     "kind": "跨类型对照"
+    }
+   ],
+   "observe": [
+    "MyISAM 上 SRID 0 的 SPATIAL INDEX 可建",
+    "插入并可用 MBRContains 查询（POINT 表实测）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/spatial-deep.json",
+     "seq": [
+      27,
+      34,
+      35,
+      36
+     ],
+     "proves": "seq 27：POINT NOT NULL SRID 0 在 MyISAM 上建 SPATIAL INDEX 成功；seq 34 插入 POINT(1 1)；seq 35 MBRContains 查询命中；seq 36 EXPLAIN 显示该表被访问"
+    }
+   ],
+   "unknown": [
+    "MyISAM 空间索引可用；EXPLAIN 中单行表显示 system 属数据量导致，不代表索引不可用"
+   ],
+   "branch_id": "13-POINT#B7",
+   "citation": "observed"
+  },
+  {
+   "form": "POINT 的跨 SRID 函数报错与地理 SRS 度量",
+   "subject": "GEOMETRY/POINT 值在地理 SRS 4326 与笛卡尔 SRID 0 下的函数结果",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "函数两参数 SRID 必须相同"
+   ],
+   "setup": [
+    "无需建表；使用 ST_GeomFromText 生成 0 与 4326 值"
+   ],
+   "action": "SELECT ST_Distance(ST_GeomFromText('POINT(0 0)'), ST_GeomFromText('POINT(1 1)',4326))",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "改为两个 SRID 0 的点计算 ST_Distance",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "改为两个 SRID 4326 的 1° 间隔点",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "跨 SRID 二元函数报 3033",
+    "同一 SRID 4326 下 ST_Length/ST_Area/ST_Distance 使用地理度量（约米/平方米）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/spatial-deep.json",
+     "seq": [
+      19,
+      20,
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "seq 19-20：跨 SRID 的 ST_Distance/ST_Intersects 报 3033；seq 22-25：4326 下的 ST_Length/ST_Area/ST_IsValid/ST_Distance 使用地理度量"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-POINT#B8",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "POINT",
+    "POINT SRID 0",
+    "POINT SRID 4326",
+    "NOT NULL",
+    "SPATIAL INDEX"
+   ],
+   "boundary": [
+    "DEFAULT (expr)"
+   ],
+   "abnormal": [
+    "SPATIAL 前缀索引",
+    "UNIQUE KEY",
+    "字面量默认值"
+   ],
+   "note": "空间列不接受 CHARACTER SET/COLLATE"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "ST_GeomFromText('POINT(x y)')",
+    "Point(x,y)",
+    "ST_PointFromText",
+    "ST_GeomFromWKB",
+    "NULL"
+   ],
+   "boundary": [
+    "不同 SRID 的值",
+    "axis-order 选项"
+   ],
+   "abnormal": [
+    "LINESTRING/MULTIPOINT 写入",
+    "POINT EMPTY",
+    "带 Z/M 坐标",
+    "非法 WKT/WKB",
+    "直接写字节串或字符串"
+   ],
+   "note": "类型不匹配 1416，空几何与三维坐标 3037"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "ST_AsText",
+    "ST_AsWKB/HEX",
+    "ST_SRID",
+    "ST_GeometryType",
+    "ST_X/ST_Y"
+   ],
+   "boundary": [
+    "ST_Longitude/ST_Latitude",
+    "带 axis-order 的 ST_AsText/ST_AsWKB",
+    "直接读原始字节"
+   ],
+   "abnormal": [
+    "非地理 SRS 上调用 ST_Longitude"
+   ],
+   "note": "内部格式 = 4 字节 SRID + WKB"
+  },
+  {
+   "axis": "语境",
+   "normal": [
+    "InnoDB",
+    "严格模式",
+    "SPATIAL INDEX"
+   ],
+   "boundary": [
+    "SRID 受限列",
+    "生成列"
+   ],
+   "abnormal": [
+    "NOT NULL 列写 NULL",
+    "按空间列分区"
+   ],
+   "note": "NOT NULL 违例报 3673"
+  }
+ ],
+ "combinable": [
+  "可与 SRID 属性、NOT NULL、SPATIAL INDEX、表达式默认值、生成列组合",
+  "可与 GEOMETRY 列互相 ALTER（GEOMETRY 可存 POINT）",
+  "可与 BLOB 列并存分别存内部格式与 WKB"
+ ],
+ "exclusive": [
+  "POINT 只接受点几何，其它类型写入报 1416",
+  "POINT 不支持空几何与 Z/M 坐标",
+  "空间列的 NOT NULL 违例报 3673 而不是 1048"
+ ],
+ "version_limits": [
+  "8.0.22：POINT 列只接受点几何（1416），不支持 POINT EMPTY 与 Z/M 坐标（3037）",
+  "8.0.22：axis-order 选项可用（lat-long/long-lat/srid-defined），非法值报 3559",
+  "8.0.22：ST_Longitude/ST_Latitude 只对地理 SRS 有定义，非地理 SRS 报 3726",
+  "8.0.13 起只能使用表达式默认值",
+  "axis-order 选项（8.0.14 起）：8.0.22 已包含并实测可用，不作为排除项",
+  "8.0.22 实测 ST_Validate/ST_Simplify/ST_Transform 已存在；ST_Collect 为 8.0.24 新增（8.0.22 报 1305）；空间类型 CAST 为 8.0.24 新增（8.0.22 报 1064）",
+  "MyISAM 仅支持笛卡尔 SRS 的空间索引；InnoDB 支持笛卡尔与地理 SRID（13.4.1）"
+ ],
+ "exclusions": [
+  {
+   "feature": "CAST/CONVERT 在空间类型之间转换（8.0.24 起支持部分组合）",
+   "introduced": "8.0.24",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/cast-functions.html",
+   "note": "8.0.22 对所有空间类型 CAST 目标报 1064（misc-deep.json seq 42-46）"
+  },
+  {
+   "feature": "ST_Collect()（标量与聚合两种用法）",
+   "introduced": "8.0.24",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/spatial-aggregate-functions.html",
+   "note": "8.0.22 实测 1305（spatial-deep.json seq 6）；14.16.12 标注 added in MySQL 8.0.24"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S1/spatial.json",
+   "work/evidence/S1/spatial-extra.json",
+   "work/evidence/S1/spatial-extra2.json",
+   "work/evidence/A/spatial-deep.json",
+   "work/evidence/A/misc-deep.json"
+  ],
+  "notes": "已实测：WKT/WKB/SQL 函数三种写入入口、读回属性、类型不匹配 1416、空几何与三维坐标 3037、SRID 约束 3643、axis-order 三种取值与非法值 3559、ST_X/ST_Y 与 ST_Longitude/ST_Latitude 的差异（非地理 SRS 报 3726）、空间索引与前缀/唯一负例、默认值与可空性。手册 14.16.3 的“不良构几何返回 NULL”与实测 3037 不一致（与 13.4.4 的报错表述一致）。 深化：新增 spatial-deep/misc-deep：函数可用性、ST_Collect 缺失、空间类型 CAST 1064（8.0.24 新增）、MyISAM 空间索引、其他几何/索引行为。"
+ },
+ "omissions": [
+  "未测：options 参数与 srid 参数组合的完整矩阵"
+ ],
+ "next": [
+  "补测 srid/options 组合矩阵"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：13.4.2、13.4.3、13.4.4、13.4.5、13.4.7、13.4.8、13.4.10、14.16.3、14.16.4、14.16.6、14.16.7.1、13.6。 深化：新增 POINT 的版本边界与空间函数/索引分支；exclusions 补充 8.0.24 空间 CAST 与 ST_Collect。",
+ "card": {
+  "form": "POINT [SRID n]",
+  "aliases": "-",
+  "axes": "声明=POINT|POINT SRID 0|POINT SRID 4326|NOT NULL|SPATIAL INDEX|DEFAULT表达式；输入=ST_GeomFromText|Point函数|ST_PointFromText|ST_GeomFromWKB|NULL|axis-order选项|LINESTRING写入|POINT EMPTY|带Z坐标；读回=ST_AsText|ST_AsWKB与HEX|ST_SRID|ST_GeometryType|ST_X与ST_Y|ST_Longitude与ST_Latitude；语境=InnoDB|严格模式|空间索引|生成列|分区键",
+  "variants": "用 ST_GeomFromText、Point(x,y)、ST_PointFromText、ST_GeomFromWKB 四种入口写入同一点对照读回；把列 SRID 设为 4326 后分别用默认 srid-defined 与 axis-order=long-lat 写入同一 WKT，对照 ST_AsText/ST_X/ST_Y/ST_Longitude/ST_Latitude 与 WKB 字节；向 POINT 列写入 LINESTRING、MULTIPOINT、POINT EMPTY、POINT(1 2 3) 观察 1416 与 3037；把 SPATIAL INDEX 写成带前缀与 UNIQUE 形式对照 1089 与 3728；探测 ST_Validate/ST_Simplify/ST_Transform/ST_Collect 的存在性；对空间类型做 CAST 观察 1064；在 MyISAM 上建 SRID 0 空间索引并在 InnoDB 上建 SRID 4326 空间索引对照",
+  "check": "核对 COLUMN_TYPE 与 SRS_ID、ST_AsText/ST_SRID/ST_GeometryType/ST_Dimension、ST_X/ST_Y 与 ST_Longitude/ST_Latitude、HEX(ST_AsWKB(g)) 字节序、警告与错误码（1416/3037/3643/3559/3726/3673/1252/1089/3728/1101）",
+  "limits": "只接受点几何；不支持空几何与 Z/M 坐标；列级 SRID 使列成为 SRID 受限列；SPATIAL INDEX 要求 NOT NULL；只能写表达式默认值；ST_Longitude/ST_Latitude 仅对地理 SRS 有定义；8.0.22 已存在 ST_Validate/ST_Simplify/ST_Transform；ST_Collect 与空间类型 CAST 均为 8.0.24 新增（8.0.22 分别报 1305/1064）；MyISAM 仅支持 SRID 0 空间索引，地理 SRID 需 InnoDB"
+ }
+}

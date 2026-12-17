@@ -1,0 +1,793 @@
+{
+ "label": "R2 readback: foreign key dependency negatives, MyISAM ignore, foreign_key_checks and ALTER/drop constraint effects",
+ "run_id": "probe-20261216T045949Z-fefcf0",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-0hdv0jmo/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "create db",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.12
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "use d",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "create parent",
+   "sql": "CREATE TABLE parent(id INT NOT NULL PRIMARY KEY, name VARCHAR(20)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.92
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "insert parent",
+   "sql": "INSERT INTO parent VALUES (1,'a'),(2,'b')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 3.47
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "type mismatch",
+   "sql": "CREATE TABLE child10(id INT, parent_id BIGINT, FOREIGN KEY (parent_id) REFERENCES parent(id)) ENGINE=InnoDB",
+   "expect_errno": 3780,
+   "expect_rows": null,
+   "errno": 3780,
+   "message": "Referencing column 'parent_id' and referenced column 'id' in foreign key constraint 'child10_ibfk_1' are incompatible.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3780,
+     "Referencing column 'parent_id' and referenced column 'id' in foreign key constraint 'child10_ibfk_1' are incompatible."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.82,
+   "errno_ok": true
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "create latin1 parent",
+   "sql": "CREATE TABLE p_cs(id VARCHAR(10) CHARACTER SET latin1 PRIMARY KEY) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.18
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "charset mismatch",
+   "sql": "CREATE TABLE c_cs(id VARCHAR(10) CHARACTER SET utf8mb4, FOREIGN KEY (id) REFERENCES p_cs(id)) ENGINE=InnoDB",
+   "expect_errno": 3780,
+   "expect_rows": null,
+   "errno": 3780,
+   "message": "Referencing column 'id' and referenced column 'id' in foreign key constraint 'c_cs_ibfk_1' are incompatible.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3780,
+     "Referencing column 'id' and referenced column 'id' in foreign key constraint 'c_cs_ibfk_1' are incompatible."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.5,
+   "errno_ok": true
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "create noindex parent",
+   "sql": "CREATE TABLE p_noidx(id INT, v INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.64
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "parent missing index",
+   "sql": "CREATE TABLE c_noidx(id INT, parent_id INT, FOREIGN KEY (parent_id) REFERENCES p_noidx(id)) ENGINE=InnoDB",
+   "expect_errno": 1822,
+   "expect_rows": null,
+   "errno": 1822,
+   "message": "Failed to add the foreign key constraint. Missing index for constraint 'c_noidx_ibfk_1' in the referenced table 'p_noidx'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1822,
+     "Failed to add the foreign key constraint. Missing index for constraint 'c_noidx_ibfk_1' in the referenced table 'p_noidx'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.75,
+   "errno_ok": true
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "create composite parent",
+   "sql": "CREATE TABLE p_comp(a INT NOT NULL, b INT NOT NULL, PRIMARY KEY(a,b)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.16
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "column count mismatch",
+   "sql": "CREATE TABLE c_comp2(id INT, a INT, b INT, FOREIGN KEY (a) REFERENCES p_comp(a,b)) ENGINE=InnoDB",
+   "expect_errno": 1239,
+   "expect_rows": null,
+   "errno": 1239,
+   "message": "Incorrect foreign key definition for 'foreign key without name': Key reference and table reference don't match",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1239,
+     "Incorrect foreign key definition for 'foreign key without name': Key reference and table reference don't match"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.35,
+   "errno_ok": true
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "text foreign key",
+   "sql": "CREATE TABLE c_blob(id INT, t TEXT, FOREIGN KEY (t) REFERENCES parent(name)) ENGINE=InnoDB",
+   "expect_errno": 1170,
+   "expect_rows": null,
+   "errno": 1170,
+   "message": "BLOB/TEXT column 't' used in key specification without a key length",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1170,
+     "BLOB/TEXT column 't' used in key specification without a key length"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.33,
+   "errno_ok": true
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "virtual generated foreign key",
+   "sql": "CREATE TABLE c_vgen(id INT, v INT GENERATED ALWAYS AS (id+1) VIRTUAL, FOREIGN KEY (v) REFERENCES parent(id)) ENGINE=InnoDB",
+   "expect_errno": 3733,
+   "expect_rows": null,
+   "errno": 3733,
+   "message": "Foreign key 'c_vgen_ibfk_1' uses virtual column 'v' which is not supported.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3733,
+     "Foreign key 'c_vgen_ibfk_1' uses virtual column 'v' which is not supported."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.32,
+   "errno_ok": true
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "temporary table foreign key",
+   "sql": "CREATE TEMPORARY TABLE t_child(id INT, parent_id INT, FOREIGN KEY (parent_id) REFERENCES parent(id))",
+   "expect_errno": 1215,
+   "expect_rows": null,
+   "errno": 1215,
+   "message": "Cannot add foreign key constraint",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1215,
+     "Cannot add foreign key constraint"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.24,
+   "errno_ok": true
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "partitioned table foreign key",
+   "sql": "CREATE TABLE p_fk(id INT, parent_id INT, FOREIGN KEY (parent_id) REFERENCES parent(id)) PARTITION BY HASH(id) PARTITIONS 2",
+   "expect_errno": 1506,
+   "expect_rows": null,
+   "errno": 1506,
+   "message": "Foreign keys are not yet supported in conjunction with partitioning",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1506,
+     "Foreign keys are not yet supported in conjunction with partitioning"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.34,
+   "errno_ok": true
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "myisam foreign key",
+   "sql": "CREATE TABLE m_child(id INT, parent_id INT, FOREIGN KEY (parent_id) REFERENCES parent(id)) ENGINE=MyISAM",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.96,
+   "errno_ok": true
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "myisam no fk constraint",
+   "sql": "SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA='d' AND TABLE_NAME='m_child' AND REFERENCED_TABLE_NAME IS NOT NULL",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     0
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.64,
+   "rows_ok": true
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "myisam orphan insert",
+   "sql": "INSERT INTO m_child VALUES (1,999)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.08,
+   "errno_ok": true
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "set null on not null",
+   "sql": "CREATE TABLE child8(id INT, parent_id INT NOT NULL, FOREIGN KEY (parent_id) REFERENCES parent(id) ON DELETE SET NULL) ENGINE=InnoDB",
+   "expect_errno": 1830,
+   "expect_rows": null,
+   "errno": 1830,
+   "message": "Column 'parent_id' cannot be NOT NULL: needed in a foreign key constraint 'child8_ibfk_1' SET NULL",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1830,
+     "Column 'parent_id' cannot be NOT NULL: needed in a foreign key constraint 'child8_ibfk_1' SET NULL"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.28,
+   "errno_ok": true
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "set default child",
+   "sql": "CREATE TABLE child9(id INT, parent_id INT, FOREIGN KEY (parent_id) REFERENCES parent(id) ON DELETE SET DEFAULT) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.7,
+   "errno_ok": true
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "insert parent 30",
+   "sql": "INSERT INTO parent VALUES (30,'d')",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.42,
+   "errno_ok": true
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "insert child9",
+   "sql": "INSERT INTO child9 VALUES (1,30)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.43,
+   "errno_ok": true
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "delete parent 30 fails",
+   "sql": "DELETE FROM parent WHERE id=30",
+   "expect_errno": 1451,
+   "expect_rows": null,
+   "errno": 1451,
+   "message": "Cannot delete or update a parent row: a foreign key constraint fails (`d`.`child9`, CONSTRAINT `child9_ibfk_1` FOREIGN KEY (`parent_id`) REFERENCES `parent` (`id`))",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1451,
+     "Cannot delete or update a parent row: a foreign key constraint fails (`d`.`child9`, CONSTRAINT `child9_ibfk_1` FOREIGN KEY (`parent_id`) REFERENCES `parent` (`id`))"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.66,
+   "errno_ok": true
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "child9 still 30",
+   "sql": "SELECT parent_id FROM child9 WHERE id=1",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     30
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     30
+    ]
+   ],
+   "columns": [
+    "parent_id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.28,
+   "rows_ok": true
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "create child cascade",
+   "sql": "CREATE TABLE child(id INT, parent_id INT, INDEX par_ind (parent_id), FOREIGN KEY (parent_id) REFERENCES parent(id) ON DELETE CASCADE) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.13,
+   "errno_ok": true
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "insert child",
+   "sql": "INSERT INTO child VALUES (1,1)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.48,
+   "errno_ok": true
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "foreign_key_checks off",
+   "sql": "SET SESSION foreign_key_checks=0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "insert orphan",
+   "sql": "INSERT INTO child VALUES (99,999)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.22,
+   "errno_ok": true
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "foreign_key_checks on",
+   "sql": "SET SESSION foreign_key_checks=1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "orphan persists",
+   "sql": "SELECT COUNT(*) FROM child WHERE id=99",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.24,
+   "rows_ok": true
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "drop referenced parent",
+   "sql": "DROP TABLE parent",
+   "expect_errno": 3730,
+   "expect_rows": null,
+   "errno": 3730,
+   "message": "Cannot drop table 'parent' referenced by a foreign key constraint 'child9_ibfk_1' on table 'child9'.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3730,
+     "Cannot drop table 'parent' referenced by a foreign key constraint 'child9_ibfk_1' on table 'child9'."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.36,
+   "errno_ok": true
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "drop fk-dependent index",
+   "sql": "ALTER TABLE child DROP INDEX par_ind",
+   "expect_errno": 1553,
+   "expect_rows": null,
+   "errno": 1553,
+   "message": "Cannot drop index 'par_ind': needed in a foreign key constraint",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1553,
+     "Cannot drop index 'par_ind': needed in a foreign key constraint"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.28,
+   "errno_ok": true
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "create child3 fk_sym",
+   "sql": "CREATE TABLE child3(id INT, parent_id INT, CONSTRAINT fk_sym FOREIGN KEY (parent_id) REFERENCES parent(id)) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.08,
+   "errno_ok": true
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "drop foreign key fk_sym",
+   "sql": "ALTER TABLE child3 DROP FOREIGN KEY fk_sym",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.06,
+   "errno_ok": true
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "fk_sym metadata gone",
+   "sql": "SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA='d' AND CONSTRAINT_NAME='fk_sym'",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     0
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.58,
+   "rows_ok": true
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "convert child to myisam",
+   "sql": "ALTER TABLE child ENGINE=MyISAM",
+   "expect_errno": 3776,
+   "expect_rows": null,
+   "errno": 3776,
+   "message": "Cannot change table's storage engine because the table participates in a foreign key constraint.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3776,
+     "Cannot change table's storage engine because the table participates in a foreign key constraint."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.2,
+   "errno_ok": true
+  }
+ ]
+}

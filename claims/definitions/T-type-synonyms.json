@@ -1,0 +1,165 @@
+{
+  "package": "T-type-synonyms",
+  "claims": [
+    {
+      "claim_id": "clm.T-type-synonyms.alias-normalization",
+      "statement": "8.0.22 的类型同义词声明均被接受，并在 information_schema.COLUMNS 中归一化为：INTEGER→DATA_TYPE int、COLUMN_TYPE int；BOOL 与 BOOLEAN→tinyint / tinyint(1)；SERIAL→bigint / bigint unsigned，IS_NULLABLE 为 NO、EXTRA 为 auto_increment；REAL 与 DOUBLE PRECISION→double / double；DEC、FIXED 与 NUMERIC→decimal / decimal(10,0)；CHARACTER→char / char(1)；CHAR VARYING(10) 与 CHARACTER VARYING(10)→varchar / varchar(10)；NCHAR(10) 与 NATIONAL CHAR(10)→char / char(10) 且 CHARACTER_SET_NAME 为 utf8；NVARCHAR(10) 与 NATIONAL VARCHAR(10)→varchar / varchar(10) 且 CHARACTER_SET_NAME 为 utf8。",
+      "conditions": {
+        "declarations": "类型同义词"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "手册：各同义词的定义与归一化；步骤 s02 的行断言直接验证归一化结果。",
+      "conflict_basis": null,
+      "assertion_scope": "declaration",
+      "select": {
+        "scenario_id": "scn.T-type-synonyms.declaration"
+      },
+      "evidence": [
+        {
+          "select": {
+            "factors_in": {
+              "fac.T-type-synonyms.declaration": [
+                "lvl.T-type-synonyms.declaration.integer",
+                "lvl.T-type-synonyms.declaration.bool",
+                "lvl.T-type-synonyms.declaration.boolean",
+                "lvl.T-type-synonyms.declaration.serial",
+                "lvl.T-type-synonyms.declaration.real",
+                "lvl.T-type-synonyms.declaration.double-precision",
+                "lvl.T-type-synonyms.declaration.dec",
+                "lvl.T-type-synonyms.declaration.fixed",
+                "lvl.T-type-synonyms.declaration.numeric",
+                "lvl.T-type-synonyms.declaration.character",
+                "lvl.T-type-synonyms.declaration.char-varying",
+                "lvl.T-type-synonyms.declaration.character-varying",
+                "lvl.T-type-synonyms.declaration.nchar",
+                "lvl.T-type-synonyms.declaration.nvarchar",
+                "lvl.T-type-synonyms.declaration.national-char",
+                "lvl.T-type-synonyms.declaration.national-varchar"
+              ]
+            },
+            "scenario_id": "scn.T-type-synonyms.declaration"
+          },
+          "steps": [
+            {
+              "step": "s01",
+              "expect_phase": "define",
+              "sql_contains": "CREATE TABLE t (b "
+            },
+            {
+              "step": "s02",
+              "expect_phase": "observe",
+              "sql_contains": "information_schema.COLUMNS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "十六种同义词声明的建表语句被接受（s01），元数据行断言各自的 DATA_TYPE / COLUMN_TYPE / IS_NULLABLE / EXTRA / CHARACTER_SET_NAME（s02）"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-synonyms.serial-behaviour",
+      "statement": "SERIAL 列插入 NULL 两次后自增为 1、2；该列带有唯一索引（INDEX_NAME 为 b、NON_UNIQUE 为 0）。",
+      "conditions": {
+        "type": "SERIAL"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "SERIAL = BIGINT UNSIGNED NOT NULL AUTO_INCREMENT UNIQUE；步骤 s03 与 s04 的行断言直接验证自增取值与唯一索引。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_id": "scn.T-type-synonyms.special-serial-auto-increment"
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-synonyms.special-serial-auto-increment"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT b FROM t ORDER BY b",
+              "criterion_keys": [
+                "rows"
+              ]
+            },
+            {
+              "step": "s04",
+              "expect_phase": "observe",
+              "sql_contains": "information_schema.STATISTICS",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "两次插入 NULL 成功（s02）；回读行断言为 1、2（s03）；information_schema.STATISTICS 行断言 INDEX_NAME=b、NON_UNIQUE=0（s04）"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    },
+    {
+      "claim_id": "clm.T-type-synonyms.bool-range",
+      "statement": "BOOL（TINYINT(1)）不限制取值：写入 0、1、2、-1 后，SELECT b FROM t ORDER BY b 按 -1、0、1、2 的顺序原样回读。",
+      "conditions": {
+        "type": "BOOL"
+      },
+      "status": "verified",
+      "independent_criterion": true,
+      "criterion_note": "BOOL 只是 TINYINT(1) 的同义词，取值范围与 TINYINT 相同；步骤 s03 的行断言直接验证回读值。",
+      "conflict_basis": null,
+      "assertion_scope": "behavior",
+      "select": {
+        "scenario_id": "scn.T-type-synonyms.special-bool-values"
+      },
+      "evidence": [
+        {
+          "select": {
+            "scenario_id": "scn.T-type-synonyms.special-bool-values"
+          },
+          "steps": [
+            {
+              "step": "s02",
+              "expect_phase": "write",
+              "sql_contains": "INSERT INTO t VALUES"
+            },
+            {
+              "step": "s03",
+              "expect_phase": "read",
+              "sql_contains": "SELECT b FROM t ORDER BY b",
+              "criterion_keys": [
+                "rows"
+              ]
+            }
+          ],
+          "note": "四个值写入成功（s02）；回读行断言按 -1、0、1、2 排序返回（s03）"
+        }
+      ],
+      "notes": [],
+      "superseded_by": [],
+      "supersedes": [],
+      "historical": false,
+      "applicable_version": null,
+      "adjudication": null
+    }
+  ]
+}

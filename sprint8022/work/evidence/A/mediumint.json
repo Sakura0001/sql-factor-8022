@@ -1,0 +1,614 @@
+{
+ "label": "MEDIUMINT 声明/输入/读回/严格与非严格/别名 INT3 MIDDLEINT/ALTER 改 UNSIGNED",
+ "run_id": "probe-20261215T095919Z-ce053d",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-ya0rjwlr/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.44
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "create_min",
+   "sql": "CREATE TABLE t(a MEDIUMINT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.36
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "col_meta",
+   "sql": "SELECT COLUMN_TYPE, NUMERIC_PRECISION, IS_NULLABLE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='t'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "mediumint",
+     7,
+     "YES"
+    ]
+   ],
+   "columns": [
+    "COLUMN_TYPE",
+    "NUMERIC_PRECISION",
+    "IS_NULLABLE"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.44
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "ins_bounds",
+   "sql": "INSERT INTO t VALUES (-8388608),(8388607),(0),(NULL)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 2.66
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "ins_over_strict",
+   "sql": "INSERT INTO t VALUES (8388608)",
+   "expect_errno": 1264,
+   "expect_rows": null,
+   "errno": 1264,
+   "message": "Out of range value for column 'a' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1264,
+     "Out of range value for column 'a' at row 1"
+    ]
+   ],
+   "duration_ms": 0.2,
+   "errno_ok": true
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "ins_under_strict",
+   "sql": "INSERT INTO t VALUES (-8388609)",
+   "expect_errno": 1264,
+   "expect_rows": null,
+   "errno": 1264,
+   "message": "Out of range value for column 'a' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1264,
+     "Out of range value for column 'a' at row 1"
+    ]
+   ],
+   "duration_ms": 0.13,
+   "errno_ok": true
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "read",
+   "sql": "SELECT a, CAST(a AS CHAR) AS s, HEX(a) AS h, a IS NULL FROM t ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 4,
+   "rows": [
+    [
+     null,
+     null,
+     null,
+     1
+    ],
+    [
+     -8388608,
+     "-8388608",
+     "FFFFFFFFFF800000",
+     0
+    ],
+    [
+     0,
+     "0",
+     "0",
+     0
+    ],
+    [
+     8388607,
+     "8388607",
+     "7FFFFF",
+     0
+    ]
+   ],
+   "columns": [
+    "a",
+    "s",
+    "h",
+    "a IS NULL"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "nonstrict_on",
+   "sql": "SET SESSION sql_mode=''",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "ins_over_nonstrict",
+   "sql": "INSERT INTO t VALUES (8388608),(-8388609),(16777216)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     1264,
+     "Out of range value for column 'a' at row 1"
+    ],
+    [
+     "Warning",
+     1264,
+     "Out of range value for column 'a' at row 2"
+    ],
+    [
+     "Warning",
+     1264,
+     "Out of range value for column 'a' at row 3"
+    ]
+   ],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "read_nonstrict",
+   "sql": "SELECT a FROM t ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 7,
+   "rows": [
+    [
+     null
+    ],
+    [
+     -8388608
+    ],
+    [
+     -8388608
+    ],
+    [
+     0
+    ],
+    [
+     8388607
+    ],
+    [
+     8388607
+    ],
+    [
+     8388607
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "strict_on",
+   "sql": "SET SESSION sql_mode='STRICT_TRANS_TABLES'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     3135,
+     "'NO_ZERO_DATE', 'NO_ZERO_IN_DATE' and 'ERROR_FOR_DIVISION_BY_ZERO' sql modes should be used with strict mode. They will be merged with strict mode in a future release."
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "create_unsigned",
+   "sql": "CREATE TABLE u(a MEDIUMINT UNSIGNED) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.92
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "ins_unsigned",
+   "sql": "INSERT INTO u VALUES (0),(16777215)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.5
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "ins_unsigned_over",
+   "sql": "INSERT INTO u VALUES (16777216)",
+   "expect_errno": 1264,
+   "expect_rows": null,
+   "errno": 1264,
+   "message": "Out of range value for column 'a' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1264,
+     "Out of range value for column 'a' at row 1"
+    ]
+   ],
+   "duration_ms": 0.12,
+   "errno_ok": true
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "unsigned_read",
+   "sql": "SELECT a, CAST(a AS CHAR) FROM u ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     0,
+     "0"
+    ],
+    [
+     16777215,
+     "16777215"
+    ]
+   ],
+   "columns": [
+    "a",
+    "CAST(a AS CHAR)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "alias_create",
+   "sql": "CREATE TABLE al(a INT3, b MIDDLEINT, c MEDIUMINT(4)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     1681,
+     "Integer display width is deprecated and will be removed in a future release."
+    ]
+   ],
+   "duration_ms": 1.58
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "alias_meta",
+   "sql": "SELECT column_name, COLUMN_TYPE FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='al' ORDER BY ordinal_position",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 3,
+   "rows": [
+    [
+     "a",
+     "mediumint"
+    ],
+    [
+     "b",
+     "mediumint"
+    ],
+    [
+     "c",
+     "mediumint"
+    ]
+   ],
+   "columns": [
+    "COLUMN_NAME",
+    "COLUMN_TYPE"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.51
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "alter_to_unsigned",
+   "sql": "ALTER TABLE t MODIFY a MEDIUMINT UNSIGNED",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1264,
+   "message": "Out of range value for column 'a' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1264,
+     "Out of range value for column 'a' at row 1"
+    ]
+   ],
+   "duration_ms": 1.62
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "alter_read",
+   "sql": "SELECT a, CAST(a AS CHAR) FROM t ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 7,
+   "rows": [
+    [
+     null,
+     null
+    ],
+    [
+     -8388608,
+     "-8388608"
+    ],
+    [
+     -8388608,
+     "-8388608"
+    ],
+    [
+     0,
+     "0"
+    ],
+    [
+     8388607,
+     "8388607"
+    ],
+    [
+     8388607,
+     "8388607"
+    ],
+    [
+     8388607,
+     "8388607"
+    ]
+   ],
+   "columns": [
+    "a",
+    "CAST(a AS CHAR)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "alter_to_unsigned_neg",
+   "sql": "ALTER TABLE t MODIFY a MEDIUMINT UNSIGNED",
+   "expect_errno": 1264,
+   "expect_rows": null,
+   "errno": 1264,
+   "message": "Out of range value for column 'a' at row 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1264,
+     "Out of range value for column 'a' at row 1"
+    ]
+   ],
+   "duration_ms": 1.22,
+   "errno_ok": true
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "alter_meta",
+   "sql": "SHOW CREATE TABLE t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "t",
+     "CREATE TABLE `t` (\n  `a` mediumint DEFAULT NULL\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    ]
+   ],
+   "columns": [
+    "Table",
+    "Create Table"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "create_width",
+   "sql": "CREATE TABLE w(a MEDIUMINT(9) ZEROFILL) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     1681,
+     "The ZEROFILL attribute is deprecated and will be removed in a future release. Use the LPAD function to zero-pad numbers, or store the formatted numbers in a CHAR column."
+    ],
+    [
+     "Warning",
+     1681,
+     "Integer display width is deprecated and will be removed in a future release."
+    ]
+   ],
+   "duration_ms": 1.43
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "ins_w",
+   "sql": "INSERT INTO w VALUES (1),(8388607)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.43
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "read_w",
+   "sql": "SELECT a, CAST(a AS CHAR), LENGTH(CAST(a AS CHAR)) FROM w ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     "000000001",
+     9
+    ],
+    [
+     8388607,
+     "008388607",
+     9
+    ]
+   ],
+   "columns": [
+    "a",
+    "CAST(a AS CHAR)",
+    "LENGTH(CAST(a AS CHAR))"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.17
+  }
+ ]
+}

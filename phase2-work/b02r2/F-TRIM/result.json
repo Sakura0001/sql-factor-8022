@@ -1,0 +1,360 @@
+{
+  "task_id": "F-TRIM",
+  "wave": "B",
+  "status": "done",
+  "target": "8.0.22",
+  "dependencies": [
+    "S02"
+  ],
+  "sources": [
+    "phase2-work/b02r2/logs/clean-artifacts/output__p2__b02-negative.json",
+    "phase2-work/b02r2/logs/clean-artifacts/output__p2__b02r1-negative.json",
+    "phase2-work/b02r2/logs/clean-artifacts/output__p2__b02r2-boundary.json",
+    "phase2-work/b02r2/logs/clean-artifacts/output__p2__b02r2-checks.json",
+    "phase2-work/b02r2/logs/clean-artifacts/output__p2__b02r2-routes-negative.json",
+    "phase2-work/b02r2/logs/command-results.json",
+    "phase2-work/b02r2/logs/inspect-b02r2.json",
+    "phase2-work/b02r2/logs/preserved.json",
+    "phase2-work/candidate-b02r2/sprint8022/phase2/evidence/runs/p2-b02-functions-a.json",
+    "phase2-work/candidate-b02r2/sprint8022/phase2/evidence/runs/p2-b02-functions-b.json",
+    "phase2-work/candidate-b02r2/sprint8022/phase2/evidence/specs/p2-b02-functions.json",
+    "phase2-work/candidate-b02r2/sprint8022/phase2/evidence/specs/p2-b02r1-functions-criteria.json",
+    "phase2-work/candidate-b02r2/sprint8022/phase2/fact-bindings.json",
+    "phase2-work/candidate-b02r2/sprint8022/phase2/records.jsonl",
+    "sprint8022/work/13-BINARY.json",
+    "sprint8022/work/13-CHAR.json",
+    "sprint8022/work/13-VARBINARY.json",
+    "sprint8022/work/13-VARCHAR.json"
+  ],
+  "changes": [
+    "B02R2 离线小修：aliases/路由补齐；TRIM 文本与实测复用。",
+    "B02R1 返修 F-TRIM：表列改成 CONCAT 包装的真实表达式；补默认 TRIM(str) 签名与 VARBINARY 关联。"
+  ],
+  "evidence": {
+    "record_id": "P2-F-TRIM",
+    "citation": "behavior",
+    "citable": true,
+    "manual": {
+      "url": "https://dev.mysql.com/doc/refman/8.0/en/string-functions.html#function_trim",
+      "section": "14.8 String Functions and Operators: TRIM()",
+      "version": "8.0.22",
+      "note": "TRIM([{BOTH|LEADING|TRAILING} [remstr] FROM] str)；默认 TRIM(str) 移除两端空格；8.0.22 适用。"
+    },
+    "syntax": "TRIM([{BOTH|LEADING|TRAILING} [remstr] FROM] str)",
+    "objects": [
+      "VARCHAR(10)",
+      "VARBINARY(10)",
+      "string/binary literals"
+    ],
+    "inputs": [
+      "'  A  '",
+      "'xxAxx'",
+      "'xyAxy'",
+      "X'004100'",
+      "X'412000'",
+      "'   '"
+    ],
+    "facts": [
+      {
+        "fact_id": "P2-F-TRIM.default-explicit",
+        "statement": "TRIM('  A  ')='A'；TRIM(LEADING 'x' FROM 'xxAxx')='Axx'；TRIM(TRAILING 'x' FROM 'xxAxx')='xxA'；TRIM(BOTH 'xy' FROM 'xyAxy')='A'。默认移除两端空格，显式 BOTH/LEADING/TRAILING 可控。",
+        "conditions": {
+          "session": "SET NAMES utf8mb4",
+          "sql_mode": "STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION",
+          "inputs": "spaces, 'xxAxx', 'xyAxy'",
+          "target": "8.0.22",
+          "shared_steps": [
+            "setup.db",
+            "setup.use",
+            "setup.names",
+            "setup.sqlmode"
+          ]
+        },
+        "citation": "behavior",
+        "evidence": [
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-a.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175257Z-51c860",
+            "step_labels": [
+              "setup.db",
+              "setup.use",
+              "setup.names",
+              "setup.sqlmode",
+              "trim.basic"
+            ],
+            "seqs": [
+              1,
+              2,
+              3,
+              4,
+              16
+            ],
+            "criteria_path": "phase2/evidence/specs/p2-b02r1-functions-criteria.json",
+            "criteria_case": "P2-F-TRIM.default-explicit",
+            "role": "run-a"
+          },
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-b.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175300Z-488b56",
+            "step_labels": [
+              "setup.db",
+              "setup.use",
+              "setup.names",
+              "setup.sqlmode",
+              "trim.basic"
+            ],
+            "seqs": [
+              1,
+              2,
+              3,
+              4,
+              16
+            ],
+            "criteria_path": "phase2/evidence/specs/p2-b02r1-functions-criteria.json",
+            "criteria_case": "P2-F-TRIM.default-explicit",
+            "role": "run-b"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-F-TRIM.zero-bytes",
+        "statement": "TRIM 按原始字节处理移除串：HEX(TRIM(BOTH X'00' FROM X'004100'))='41'；HEX(TRIM(TRAILING X'00' FROM X'412000'))='4120'；HEX(TRIM(BOTH ' ' FROM '  A  '))='41'。",
+        "conditions": {
+          "session": "SET NAMES utf8mb4",
+          "sql_mode": "STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION",
+          "inputs": "X'004100', X'412000', spaces",
+          "target": "8.0.22",
+          "shared_steps": [
+            "setup.db",
+            "setup.use",
+            "setup.names",
+            "setup.sqlmode"
+          ]
+        },
+        "citation": "behavior",
+        "evidence": [
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-a.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175257Z-51c860",
+            "step_labels": [
+              "setup.db",
+              "setup.use",
+              "setup.names",
+              "setup.sqlmode",
+              "trim.zero"
+            ],
+            "seqs": [
+              1,
+              2,
+              3,
+              4,
+              17
+            ],
+            "criteria_path": "phase2/evidence/specs/p2-b02r1-functions-criteria.json",
+            "criteria_case": "P2-F-TRIM.zero-bytes",
+            "role": "run-a"
+          },
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-b.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175300Z-488b56",
+            "step_labels": [
+              "setup.db",
+              "setup.use",
+              "setup.names",
+              "setup.sqlmode",
+              "trim.zero"
+            ],
+            "seqs": [
+              1,
+              2,
+              3,
+              4,
+              17
+            ],
+            "criteria_path": "phase2/evidence/specs/p2-b02r1-functions-criteria.json",
+            "criteria_case": "P2-F-TRIM.zero-bytes",
+            "role": "run-b"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-F-TRIM.table-columns",
+        "statement": "表列 v VARCHAR(10)、b VARBINARY(10)：行 1 CONCAT('[',TRIM(v),']')='[A]'、CONCAT('[',TRIM(BOTH 'x' FROM v),']')='[  A  ]'、HEX(TRIM(BOTH X'00' FROM b))='41'/HEX(TRIM(TRAILING X'00' FROM b))='0041'；行 2 '[xxAxx]'、'[A]'、'4120'/'4120'；行 3 '[]'、'[   ]'、''/''。",
+        "conditions": {
+          "session": "SET NAMES utf8mb4",
+          "sql_mode": "STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION",
+          "table": "t_trim(id INT, v VARCHAR(10), b VARBINARY(10))",
+          "rows": "3 行",
+          "target": "8.0.22",
+          "shared_steps": [
+            "setup.db",
+            "setup.use",
+            "setup.names",
+            "setup.sqlmode"
+          ]
+        },
+        "citation": "behavior",
+        "evidence": [
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-a.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175257Z-51c860",
+            "step_labels": [
+              "setup.db",
+              "setup.use",
+              "setup.names",
+              "setup.sqlmode",
+              "trim.ddl",
+              "trim.seed",
+              "trim.table"
+            ],
+            "seqs": [
+              1,
+              2,
+              3,
+              4,
+              18,
+              19,
+              20
+            ],
+            "criteria_path": "phase2/evidence/specs/p2-b02r1-functions-criteria.json",
+            "criteria_case": "P2-F-TRIM.table-columns",
+            "role": "run-a"
+          },
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-b.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175300Z-488b56",
+            "step_labels": [
+              "setup.db",
+              "setup.use",
+              "setup.names",
+              "setup.sqlmode",
+              "trim.ddl",
+              "trim.seed",
+              "trim.table"
+            ],
+            "seqs": [
+              1,
+              2,
+              3,
+              4,
+              18,
+              19,
+              20
+            ],
+            "criteria_path": "phase2/evidence/specs/p2-b02r1-functions-criteria.json",
+            "criteria_case": "P2-F-TRIM.table-columns",
+            "role": "run-b"
+          }
+        ],
+        "citable": true
+      }
+    ],
+    "specs": [
+      "phase2/evidence/specs/p2-b02-functions.json"
+    ],
+    "criteria": [
+      "phase2/evidence/specs/p2-b02r1-functions-criteria.json"
+    ],
+    "runs": [
+      "phase2/evidence/runs/p2-b02-functions-a.json",
+      "phase2/evidence/runs/p2-b02-functions-b.json"
+    ],
+    "run_ids": {
+      "p2-b02-functions-a": "probe-20261216T175257Z-51c860",
+      "p2-b02-functions-b": "probe-20261216T175300Z-488b56"
+    }
+  },
+  "acceptance": {
+    "facts_checked": 3,
+    "at_least_3_facts": true,
+    "table_clause_fact_ids": [
+      "P2-F-TRIM.table-columns"
+    ],
+    "double_runs": {
+      "p2-b02-functions-a": "probe-20261216T175257Z-51c860",
+      "p2-b02-functions-b": "probe-20261216T175300Z-488b56"
+    },
+    "criteria_cases": {
+      "p2-b02r1-functions-criteria": 39
+    },
+    "aliases_fact_ids_complete": true,
+    "routes": "clean.check_routes 348/348",
+    "manual_version": "8.0.22",
+    "q_notes": []
+  },
+  "verification": [
+    {
+      "id": "clean.lookup.F-TRIM",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B lookup.py F-TRIM --proof",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"mysql\": \"8.0.22\", \"rule\": \"候选值与变化方向未逐项验证。基础样例 sample_steps 与深化证据 evidence 分开；evidence 只支持对应 SQL 在记录条件下的结果；未命中不代表不支持。字符集/排序规则按名查询来自实际 8.0.22 构建库存与 R5 逐字符集实测。\", \"count\": 1, \"offset\": 0, \"next\": null, \"excluded\": [], \"items\": [{\"id\": \"P2-F-TRIM\", \"name\": \"TRIM\", \"category\": \"函数\", \"aliases\": [\"TRIM\", \"F-TRIM\", \"P2-F-TRIM.default-explicit\", \"P2-F-TRIM.zero-bytes\", \"P2-F-TRIM.table-columns\"], \"kind\": \"function\", \"sample_seq\": [], \"alias_seq\": {}, \"phase2\": {\"schema\": \"p2-b02r2-record/1\", \"id\": \"P2-F-TRIM\", \"kind\": \"function\", \"name\": \"TRIM\", \"aliases\": [\"TRIM\", \"F-TRIM\", \"P2-F-TRIM.default-explicit\", \"P2-F-TRIM.zero-bytes\", \"P2-F-TRIM.table-columns\"], \"category\": \"函数\", \"target\": \"8.0.22\", \"build\": \"e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c\", \"citation\": \"behavior\", \"status\": \"verified\", \"citable\": true, \"manual\": {\"url\": \"https://dev.mysql.com/doc/refman/8.0/en/string-functions.html#function_trim\", \"section\": \"14.8 String Functions and Operators: TRIM()\", \"version\": \"8.0.22\", \"note\": \"TRIM([{BOTH|LEADING|TRAILING} [remstr] FROM] str)；默认 TRIM(str) 移除两端空格；8.0.22 适用。\"}, \"syntax\": \"TRIM([{BOTH|LEADING|TRAILING} [remstr] FROM] str)\", \"objects\": [\"VARCHAR(10)\", \"VARBIN"
+    },
+    {
+      "id": "clean.p2_b02r2_checks",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_b02r2_checks.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"status\": \"PASS\", \"records\": {\"total\": 54, \"b02\": 14, \"old\": 40}, \"facts\": {\"total\": 174, \"b02\": 53, \"old\": 121}, \"cards\": {\"F-HEX\": {\"record\": \"P2-F-HEX\", \"facts\": 4, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\", \"probe-20261216T194516Z-a4723f\", \"probe-20261216T194522Z-7a90a4\"]}, \"F-CONCAT\": {\"record\": \"P2-F-CONCAT\", \"facts\": 4, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\", \"probe-20261216T194516Z-a4723f\", \"probe-20261216T194522Z-7a90a4\"]}, \"F-TRIM\": {\"record\": \"P2-F-TRIM\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-CAST\": {\"record\": \"P2-F-CAST\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-COALESCE\": {\"record\": \"P2-F-COALESCE\", \"facts\": 4, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\", \"probe-20261216T194516Z-a4723f\", \"probe-20261216T194522Z-7a90a4\"]}, \"F-IFNULL\": {\"record\": \"P2-F-IFNULL\", \"facts\": 4, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\", \"probe-20261216T194516Z-a4723f\", \"probe-20261216T194522Z-7a90a4\"]}, \"F-ROUND\": {\"record\": \"P2-F-ROUND\", \"fact"
+    },
+    {
+      "id": "clean.check_routes",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B '/Users/yuyu/Documents/ChatGPT/sql因子/reviews/phase2-8022/B02R1/check_routes.py'",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"facts\": 174, \"queries\": 348, \"errors\": []}"
+    },
+    {
+      "id": "clean.p2_b02r1_negative",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_b02r1_negative.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "PASS: 11/11 B02R1 injections rejected"
+    },
+    {
+      "id": "clean.p2_b02_negative",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_b02_negative.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "PASS: 4/4 B02 injections rejected"
+    },
+    {
+      "id": "clean.b02r2_routes_negative",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B '/Users/yuyu/Documents/ChatGPT/sql因子/phase2-work/b02r2/tools/b02r2_routes_negative.py'",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"cases\": {\"missing-one\": {\"exit\": 1, \"hit_ids\": [\"P2-F-HEX.internal-zero\"], \"rejected\": true}, \"missing-six\": {\"exit\": 1, \"hit_ids\": [\"P2-F-COALESCE.raw-values\", \"P2-F-CONCAT.plain-text-probe\", \"P2-F-DATE_ADD.materialized-types\", \"P2-F-HEX.internal-zero\", \"P2-F-IFNULL.direct\", \"P2-F-ROUND.raw-values\"], \"rejected\": true}}}"
+    },
+    {
+      "id": "clean.p2_reverse_validation",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_reverse_validation.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"checked_steps\": 27443, \"branch_ref_mismatch_steps\": 0, \"factor_ref_mismatch_steps\": 0, \"binding_manifest_mismatches\": 0, \"missing_branch_steps\": 0, \"p2_records_checked\": 54, \"p2_record_errors\": 0, \"p2_claims_checked\": 87, \"p2_claim_errors\": 0, \"p2_binding_coverage_errors\": 0, \"p2_evidence_pairs\": 8, \"p2_evidence_steps\": 586, \"evidence_pair_mismatches\": 0, \"package_digest\": \"dfabda2e4bf00d8ae9a95bc12b9aaa483478751bd51cd5feea3dbe4bbb4efe79\"}"
+    },
+    {
+      "id": "clean.r6_audit",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/r6_audit.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"branches\": 1646, \"citation\": {\"observed\": 777, \"behavior\": 669, \"candidate\": 119, \"restricted\": 12, \"pending\": 69}, \"status\": {\"verified\": 1476, \"observed\": 51, \"candidate\": 119}, \"runs\": 636, \"steps\": 27443, \"registries\": {\"r1\": 108, \"r2\": 50, \"r3\": 26, \"r4\": 31, \"r5\": 2}, \"baseline_files\": 419, \"baseline_changed\": [], \"factor_citation\": {\"behavior\": 22, \"observed\": 19}, \"charsets\": 41, \"collations\": 272, \"reverse_steps_checked\": 27443, \"reverse_branch_ref_mismatches\": 0, \"reverse_factor_ref_mismatches\": 0, \"binding_manifest_mismatches\": 0, \"missing_branch_steps\": 0, \"p2_records_checked\": 54, \"p2_record_errors\": 0, \"p2_claims_checked\": 87, \"p2_claim_errors\": 0, \"p2_binding_coverage_errors\": 0, \"p2_evidence_pairs\": 8, \"p2_evidence_steps\": 586, \"evidence_pair_mismatches\": 0, \"validation_package_digest\": \"dfabda2e4bf00d8ae9a95bc12b9aaa483478751bd51cd5feea3dbe4bbb4efe79\", \"package_digest\": \"dfabda2e4bf00d8ae9a95bc12b9aaa483478751bd51cd5feea3dbe4bbb4efe79\"}"
+    }
+  ],
+  "untested_reasons": [
+    "默认 TRIM(str) 与 BOTH/LEADING/TRAILING、零字节已测；空移除串、多字节移除串、NULL、CHAR 补空格与未测字符集。"
+  ]
+}

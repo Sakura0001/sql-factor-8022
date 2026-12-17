@@ -1,0 +1,577 @@
+{
+ "id": "15.7-SHOW-PROFILES",
+ "name": "SHOW PROFILES",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.7.7.31",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-profiles.html",
+   "topic": "SHOW PROFILES 与 SHOW PROFILE 一起显示当前会话语句的资源使用；已弃用，建议改用 Performance Schema"
+  },
+  {
+   "section": "15.7.7.30",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-profile.html",
+   "topic": "profiling 会话变量（默认 0/OFF）与 profiling_history_size（默认 15、最大 100、设为 0 等于关闭）；所有语句都会被剖析（含语法错误语句），但 SHOW PROFILE 与 SHOW PROFILES 自身不出现；SHOW PROFILES 的 Query_ID 供 FOR QUERY n 使用"
+  }
+ ],
+ "syntax": "SHOW PROFILES。没有任何可选子句（不接受 LIKE / WHERE / LIMIT / ORDER BY）。列出当前会话最近被剖析的语句，三列：Query_ID、Duration（秒）、Query（语句文本）。列表长度由 profiling_history_size 决定（默认 15，上限 100，设为 0 等效关闭）；必须先把 profiling 设为 1 或 ON。该语句已弃用。",
+ "optional_items": [
+  {
+   "item": "（无可选子句）",
+   "meaning": "固定形式语句",
+   "range": "附加 LIKE / WHERE / LIMIT / ORDER BY 均报 1064",
+   "version": "8.0.22",
+   "source": "15.7.7.31"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SET profiling = 1; 执行若干语句; SHOW PROFILES",
+   "subject": "当前会话的剖析列表",
+   "preconditions": [
+    "隔离实例",
+    "profiling=1"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t (id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "SET profiling = 1",
+    "SELECT 1",
+    "CREATE TABLE t2 (id INT)",
+    "INSERT INTO t VALUES (1,1)",
+    "SET @x = 1",
+    "SELECT * FROM nosuchtable",
+    "SHOW PROFILING",
+    "DO SLEEP(0.01)"
+   ],
+   "action": "SHOW PROFILES",
+   "variations": [
+    {
+     "axis": "语句类型",
+     "replace": "SELECT / DDL / DML / SET / DO / 报错语句 / 语法错误语句",
+     "kind": "单因素"
+    },
+    {
+     "axis": "长度",
+     "replace": "212 字符与 112 字符的长语句（Query 列是否截断）",
+     "kind": "边界"
+    },
+    {
+     "axis": "换行",
+     "replace": "多行语句（Query 列是否保留换行）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "历史长度",
+     "replace": "profiling_history_size = 1 / 3 / 15 / 100 / 101 / 0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "开关",
+     "replace": "profiling = 0（默认）",
+     "kind": "边界"
+    },
+    {
+     "axis": "语法",
+     "replace": "LIKE / WHERE / LIMIT / ORDER BY 附加子句",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "history_size 即时截断",
+     "replace": "SET profiling_history_size=3 后执行 3 条语句再 SHOW PROFILES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "保留上限",
+     "replace": "SET profiling_history_size=100 后执行 105 条 DO 0 再 SHOW PROFILES",
+     "kind": "边界"
+    },
+    {
+     "axis": "Query 长度",
+     "replace": "执行 3000 字符字面量的 SELECT 后 SHOW PROFILES 查看 Query 列长度",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "输出列集合（实测 Query_ID, Duration, Query）与默认条数（15）",
+    "各类语句是否都进入列表（实测 1146 报错语句与 1064 语法错误语句 'SHOW PROFILING' 都在列表中）",
+    "SHOW PROFILE / SHOW PROFILES 自身是否不进入列表（实测不进入）",
+    "长语句的 Query 文本是否被截断（实测 212 字符完整保留）",
+    "多行语句是否保留换行（实测保留）",
+    "history_size 各取值下的条数（1→1 条、3→3 条、100→更多条、0→空、101→Warning 1292）",
+    "profiling=0 时是否为空结果集，以及关闭后旧条目是否仍可见",
+    "附加子句的错误码与弃用告警",
+    "history_size=3：旧的 Query_ID 1..3 被丢弃，只保留最新 3 条（本例 5、6、7）",
+    "history_size=100：执行 105 条 DO 0 后 SHOW PROFILES 恰好返回 100 行（Query_ID 14..113），确认最多保留 100 条",
+    "3000 字符的 SELECT 在 SHOW PROFILES 的 Query 列被截断为 300 字符（只保留前 300 个字符）",
+    "bookkeeping=false 会话中 Query_ID 从 1 开始；SET profiling=1 自身不出现在列表中"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-profiles.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      14,
+      15,
+      16,
+      17,
+      18,
+      20,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "profiling=1 后 SHOW PROFILES 返回 Query_ID/Duration/Query 三列；1146 报错语句（id 20）、1064 语法错误语句 SHOW PROFILING（id 24）、DO SLEEP（id 28）都在列表中，列表中没有 SHOW PROFILE / SHOW PROFILES 自身；LIKE / WHERE / LIMIT / ORDER BY 都报 1064 并同时带 Warning 1287；history_size=100 后列表增长到 23 条，history_size=1 只剩 1 条；SET profiling=0 后列表仍保留关闭前的条目（1 条）"
+    },
+    {
+     "run": "work/evidence/R5/show-profiles-longquery.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+     ],
+     "proves": "history_size=100 下 212 字符的 SELECT 1 AS aaa... 在 Query 列完整保留（长度 212），112 字符的语句同样完整；多行语句 SELECT\\n  3\\n  AS c 在 Query 列保留换行（长度 17）"
+    },
+    {
+     "run": "work/evidence/R5/show-profile.json",
+     "seq": [
+      6,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      48
+     ],
+     "proves": "profiling=0（默认）时 SHOW PROFILES 为空结果集并带 Warning 1287；history_size=0 时为空；history_size=3 只保留最近 3 条；history_size=101 成功但带 Warning 1292 Truncated incorrect profiling_history_size value"
+    },
+    {
+     "run": "work/evidence/G2/g2-profile.json",
+     "seq": [
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95,
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109,
+      110,
+      111,
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119,
+      120,
+      121,
+      122,
+      123,
+      124,
+      125,
+      126,
+      127,
+      128,
+      129,
+      130,
+      131,
+      132,
+      133,
+      134,
+      135
+     ],
+     "proves": "history_size=3 后仅保留最新 3 条（Query_ID 5/6/7）；history_size=100 执行 105 条 DO 0 后返回 100 行（Query_ID 14..113）"
+    },
+    {
+     "run": "work/evidence/G2/g2-profile.json",
+     "seq": [
+      136,
+      137
+     ],
+     "proves": "3000 字符字面量 SELECT 的 Query 列在 SHOW PROFILES 中被截断到 300 字符"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-PROFILES#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW PROFILES 与 SHOW PROFILE 的配合（Query_ID → FOR QUERY n）",
+   "subject": "列表中的 Query_ID 与 SHOW PROFILE FOR QUERY 的对应关系",
+   "preconditions": [
+    "profiling=1 且列表中有可用 Query_ID"
+   ],
+   "setup": [
+    "SET profiling = 1",
+    "SELECT COUNT(*) FROM t",
+    "SHOW PROFILES"
+   ],
+   "action": "SHOW PROFILES",
+   "variations": [
+    {
+     "axis": "编号",
+     "replace": "SHOW PROFILE FOR QUERY <列表中的真实 Query_ID>",
+     "kind": "单因素"
+    },
+    {
+     "axis": "编号",
+     "replace": "SHOW PROFILE FOR QUERY 0 / 1 / 999 / -1",
+     "kind": "边界"
+    },
+    {
+     "axis": "语句",
+     "replace": "SHOW PROFILE（不带 FOR QUERY，取最近一条）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "FOR QUERY 0",
+     "replace": "比较 SHOW PROFILE、FOR QUERY 0、FOR QUERY 3 与 SHOW PROFILES 的 Query_ID 列表",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "Query_ID 是否连续递增（实测从 1 起连续）",
+    "不存在的编号是否报错（实测空结果集）",
+    "FOR QUERY 0 的行为（实测有 11 行）",
+    "干净会话里 SHOW PROFILES 的 Query_ID 从 1 开始（SELECT 1/2/3 → 1/2/3）；FOR QUERY 0 的 Status/Duration 与 SHOW PROFILE（无 FOR）及 FOR QUERY 3 相同",
+    "FOR QUERY 0 并不对应列表中的真实条目，而是“最近一条被剖析的语句”"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-profile.json",
+     "seq": [
+      13,
+      15,
+      16,
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "SHOW PROFILES 给出的 Query_ID 连续递增（5..19）；SHOW PROFILE FOR QUERY 1/2/999 返回空结果集且 errno 0；FOR QUERY 0 返回 11 行；FOR QUERY -1 报 1064"
+    },
+    {
+     "run": "work/evidence/R5/show-profiles-longquery.json",
+     "seq": [
+      6,
+      8,
+      10
+     ],
+     "proves": "新会话中 Query_ID 从 1 开始连续递增（1..25）"
+    },
+    {
+     "run": "work/evidence/G2/g2-profile.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "SHOW PROFILE 与 FOR QUERY 0 均等同于最后一条 Query_ID 3 的剖析结果；FOR QUERY 4/999 为空"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-PROFILES#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "弃用告警与替代方案对照",
+   "subject": "8.0.22 中的弃用状态",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [
+    "（无）"
+   ],
+   "action": "SHOW PROFILES",
+   "variations": [
+    {
+     "axis": "告警",
+     "replace": "SHOW WARNINGS 查看告警",
+     "kind": "单因素"
+    },
+    {
+     "axis": "替代",
+     "replace": "SELECT ... FROM performance_schema.events_statements_history",
+     "kind": "单因素"
+    },
+    {
+     "axis": "变量",
+     "replace": "SELECT @@profiling, @@profiling_history_size（读变量也带告警）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "每次执行是否都带 Warning 1287（实测带，文案含 Please use Performance Schema instead）",
+    "读 @@profiling / @@profiling_history_size 是否也带 1287",
+    "performance_schema.events_statements_history 的行数（本轮为 10，与 profiling 列表不同源）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/show-profile.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      35,
+      44,
+      46
+     ],
+     "proves": "SHOW PROFILES / SHOW PROFILE 与读 @@profiling、@@profiling_history_size、SET 这两个变量都产生 Warning 1287 弃用告警；文案分别为 \"'SHOW PROFILES' is deprecated ... Please use Performance Schema instead\" 与 \"'@@profiling' is deprecated and will be removed in a future release.\""
+    },
+    {
+     "run": "work/evidence/R5/show-profiles.json",
+     "seq": [
+      12,
+      21
+     ],
+     "proves": "performance_schema.events_statements_history 当时有 10 行，与 SHOW PROFILES 列表不是同一数据源"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-PROFILES#B3",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "会话变量",
+   "normal": [
+    "profiling=1",
+    "history_size=15（默认）"
+   ],
+   "boundary": [
+    "history_size=1/3/100",
+    "profiling=0"
+   ],
+   "abnormal": [
+    "history_size=0",
+    "history_size=101（Warning 1292）"
+   ],
+   "note": "变量本身也已弃用"
+  },
+  {
+   "axis": "被剖析语句",
+   "normal": [
+    "SELECT",
+    "DDL",
+    "DML",
+    "SET",
+    "DO"
+   ],
+   "boundary": [
+    "多行语句",
+    "212 字符长语句"
+   ],
+   "abnormal": [
+    "1146 报错语句",
+    "1064 语法错误语句"
+   ],
+   "note": "报错语句也会被剖析；SHOW PROFILE/PROFILES 自身不会"
+  },
+  {
+   "axis": "输出",
+   "normal": [
+    "Query_ID/Duration/Query 三列"
+   ],
+   "boundary": [
+    "Query 列长文本不截断"
+   ],
+   "abnormal": [
+    "LIKE / WHERE / LIMIT / ORDER BY（1064）"
+   ],
+   "note": "无任何过滤子句"
+  },
+  {
+   "axis": "配合",
+   "normal": [
+    "SHOW PROFILE FOR QUERY <真实 ID>"
+   ],
+   "boundary": [
+    "FOR QUERY 0",
+    "不存在的 ID"
+   ],
+   "abnormal": [
+    "负数 ID（1064）"
+   ],
+   "note": "不存在的 ID 返回空结果集"
+  },
+  {
+   "axis": "Query 文本长度",
+   "normal": [
+    "短语句（<300 字符）",
+    "212 字符（R5）"
+   ],
+   "boundary": [
+    "3000 字符（截断为 300）",
+    "恰好 300 字符"
+   ],
+   "abnormal": [
+    "超出 300 字符的部分不可见"
+   ],
+   "note": "8.0.22 实测 Query 列最多保留 300 字符"
+  }
+ ],
+ "combinable": [
+  "与 SHOW PROFILE 组合（Query_ID → FOR QUERY n）",
+  "与 performance_schema.events_statements_* 对照（手册推荐的替代）",
+  "与 SHOW PROCESSLIST 的 State 值对照"
+ ],
+ "exclusive": [
+  "SHOW PROFILES 与 SHOW PROFILE 自身不进入剖析列表",
+  "没有过滤子句"
+ ],
+ "version_limits": [
+  "8.0.22 实测 SHOW PROFILES 可用但已弃用，每次执行产生 Warning 1287",
+  "8.0.22 实测 profiling_history_size 上限 100（101 被截断并告警 1292），默认值 15",
+  "手册未标注 8.0.23+ 的新增能力；Query 列实测不截断",
+  "8.0.22 实测（bookkeeping=false）：Query 列长文本最多保留 300 字符；history_size=100 时执行 105 条语句后恰好保留 100 条（Query_ID 14..113）；改小 history_size 后旧条目被立即丢弃",
+  "8.0.22 实测：干净会话中 SET profiling=1 自身不进列表、Query_ID 从 1 起；FOR QUERY 0 等价最近一条被剖析语句"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R5/show-profile.json",
+   "work/evidence/R5/show-profiles.json",
+   "work/evidence/R5/show-profiles-longquery.json",
+   "work/evidence/G2/g2-profile.json"
+  ],
+  "notes": "已实测：三列列集合与默认 15 条、Query_ID 连续递增、报错与语法错误语句被剖析、SHOW PROFILE/PROFILES 自身不被剖析、长语句与多行语句在 Query 列不截断、history_size 各边界、profiling=0 与关闭后旧条目、附加子句 1064、1287/1292 告警、与 events_statements_history 不同源。未实测：Query 列长度上限、history_size=100 的完整 100 条、权限（该语句无权限要求，未单独验证）。手册与实测未发现分歧。 G2-profile 新增：Query 列 300 字符截断、history_size=100 恰好保留 100 条、改小时立即截断、FOR QUERY 0 语义。"
+ },
+ "omissions": [
+  "已实测（G2-profile）：Query 列截断为 300 字符",
+  "已实测（G2-profile）：105 条语句后恰好保留 100 条",
+  "已实测（G2-profile）：改小后立即丢弃最旧条目，只保留最新 N 条"
+ ],
+ "next": [
+  "用循环执行 120 条语句验证 history_size=100 的保留条数",
+  "验证 Query 列在超长语句（如 1MB）下是否截断"
+ ],
+ "notes_for_integrator": "探针会在每个步骤后追加 GET DIAGNOSTICS / SHOW WARNINGS / SELECT @__probe_row_count 三条记账语句，它们会占据 SHOW PROFILES 的窗口；判断“列表内容”时必须用 history_size=100 并按 Query_ID 定位，否则会误判。已在 verification.notes 说明。 G2 补充：SHOW PROFILES 的 Query 列实测截断到 300 字符（关键边界）；history_size=100 保留 100 条已验证。",
+ "card": {
+  "form": "SHOW PROFILES",
+  "aliases": "-",
+  "axes": "会话变量=profiling开|profiling关|history_size边界；语句类型=SELECT|DDL|DML|SET|DO|报错语句；输出=三列|长文本|多行文本；语法=裸语句|加LIKE|加WHERE|加LIMIT",
+  "variants": "在 profiling 开与关两种状态下比较列表是否为空；改变 profiling_history_size 比较保留条数；执行报错语句与语法错误语句看是否进入列表；用超长与多行语句比较 Query 列文本",
+  "check": "记录 Query_ID/Duration/Query 三列、条数、Query_ID 是否连续、Query 文本长度与换行、错误码（1064）与告警（1287/1292）",
+  "limits": "已弃用（每次执行带 Warning 1287）；需 profiling=1；列表长度受 profiling_history_size 限制（默认 15、上限 100）；无任何过滤子句；SHOW PROFILE/PROFILES 自身不被剖析"
+ }
+}

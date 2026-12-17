@@ -1,0 +1,851 @@
+{
+ "id": "15.1-CREATE-TRIGGER",
+ "name": "CREATE TRIGGER",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 4,
+ "manual": [
+  {
+   "section": "15.1.22",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-trigger.html",
+   "topic": "语法骨架与 trigger_time/trigger_event/trigger_order；触发器关联的表必须是永久表，不能是临时表或视图；触发器名在库命名空间内唯一；IF NOT EXISTS 自 8.0.29 起；需要 TRIGGER 权限，DEFINER 决定激活时的权限上下文；基本列值检查发生在触发器激活之前，因此 BEFORE 触发器不能把不合适的值转成合法值；INSERT 触发器对 INSERT/LOAD DATA/REPLACE 激活，UPDATE 对 UPDATE，DELETE 对 DELETE/REPLACE，DROP TABLE 与 TRUNCATE TABLE 不激活 DELETE 触发器，删除分区也不激活；INSERT ... ON DUPLICATE KEY UPDATE 先激活 BEFORE INSERT，再按是否有重复键激活 AFTER INSERT 或 BEFORE/AFTER UPDATE；级联外键动作不激活触发器；同一事件与时机可有多个触发器，默认按创建顺序，可用 FOLLOWS/PRECEDES 指定；主体可为单条语句或 BEGIN…END；OLD/NEW 的可用范围；触发器不能用 NEW/OLD 引用生成列；创建时记录 sql_mode 并固定执行；DEFINER 的权限检查规则；LOCK TABLES 时触发器用到的表也会被锁"
+  }
+ ],
+ "syntax": "CREATE [DEFINER = user] TRIGGER [IF NOT EXISTS] trigger_name {BEFORE | AFTER} {INSERT | UPDATE | DELETE} ON tbl_name FOR EACH ROW [trigger_order] trigger_body；trigger_order: {FOLLOWS | PRECEDES} other_trigger_name",
+ "optional_items": [
+  {
+   "item": "DEFINER = user",
+   "meaning": "激活时的权限上下文；省略时为创建者",
+   "range": "'user'@'host' / CURRENT_USER / CURRENT_USER()",
+   "version": "8.0.22",
+   "source": "15.1.22"
+  },
+  {
+   "item": "IF NOT EXISTS",
+   "meaning": "同库同表同名触发器已存在时不报错",
+   "range": "8.0.22 不支持",
+   "version": "8.0.29 引入",
+   "source": "15.1.22"
+  },
+  {
+   "item": "trigger_time",
+   "meaning": "BEFORE 或 AFTER",
+   "range": "二选一，必填",
+   "version": "8.0.22",
+   "source": "15.1.22"
+  },
+  {
+   "item": "trigger_event",
+   "meaning": "INSERT / UPDATE / DELETE",
+   "range": "三选一，必填",
+   "version": "8.0.22",
+   "source": "15.1.22"
+  },
+  {
+   "item": "trigger_order",
+   "meaning": "FOLLOWS / PRECEDES 加同事件同时机的已有触发器名",
+   "range": "可选",
+   "version": "8.0.22",
+   "source": "15.1.22"
+  },
+  {
+   "item": "trigger_body",
+   "meaning": "单条语句或 BEGIN…END；不得返回结果集、不得含提交",
+   "range": "必填",
+   "version": "8.0.22",
+   "source": "15.1.22"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE TRIGGER trg BEFORE INSERT ON t FOR EACH ROW SET NEW.v = NEW.v + 1",
+   "subject": "表 d.t 上的触发器 trg_min",
+   "preconditions": [
+    "需要 TRIGGER 权限",
+    "记录 @@sql_mode 与 @@log_bin",
+    "日志表用自增列记录触发顺序"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT)",
+    "CREATE TABLE log_t(seq INT NOT NULL AUTO_INCREMENT PRIMARY KEY, n INT, tag VARCHAR(20))"
+   ],
+   "action": "CREATE TRIGGER trg_min BEFORE INSERT ON t FOR EACH ROW SET NEW.v = NEW.v + 1",
+   "variations": [
+    {
+     "axis": "时机",
+     "replace": "AFTER INSERT（记录日志）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行映像",
+     "replace": "AFTER 中给 NEW 赋值 / BEFORE INSERT 中读 OLD / BEFORE DELETE 中读 NEW",
+     "kind": "负例（1362 / 1363）"
+    },
+    {
+     "axis": "事件",
+     "replace": "BEFORE UPDATE 记录 OLD 与 NEW / BEFORE DELETE 记录 OLD",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "单行插入与多行插入",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "information_schema.TRIGGERS 的 EVENT_MANIPULATION / ACTION_TIMING / EVENT_OBJECT_TABLE / ACTION_STATEMENT / DEFINER / SQL_MODE / ACTION_ORIENTATION",
+    "SHOW CREATE TRIGGER 的定义与创建时间",
+    "触发后表中的持久值",
+    "日志表中的触发记录与顺序",
+    "行映像误用的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-trigger.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "BEFORE INSERT 的 NEW 赋值生效（v 由 10 变 11，多行插入每行都触发）；AFTER INSERT 记录日志；AFTER 中给 NEW 赋值报 1362、INSERT 触发器读 OLD 报 1363、DELETE 触发器读 NEW 报 1363；BEFORE UPDATE 能同时读到 OLD 与 NEW；BEFORE DELETE 记录 OLD"
+    }
+   ],
+   "unknown": [
+    "B2 已构造 BEFORE 触发器把 'abc' 写入 INT 列，语句报 1366 且未插入行"
+   ],
+   "branch_id": "15.1-CREATE-TRIGGER#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "BEFORE INSERT 触发器把 NEW.v 从 10 改为 11，插入后读回 [[1,11]]"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-trigger.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/B/create-trigger.json",
+      "seq": 9
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-trigger.json",
+      "seq": 10
+     }
+    ],
+    "basis": "B/create-trigger.json#6 创建目标 trg_min BEFORE INSERT ON t；#9 INSERT INTO t VALUES (1,10) 后 #10 读 id,v 显式 [[1,11]]。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "同一事件同时机的多个触发器与 FOLLOWS / PRECEDES",
+   "subject": "trg_min / trg_min2 / trg_min3 / trg_min4",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE TRIGGER trg_min2 BEFORE INSERT ON t FOR EACH ROW INSERT INTO log_t(n, tag) VALUES (NEW.id,'second')",
+   "variations": [
+    {
+     "axis": "次序",
+     "replace": "默认按创建顺序",
+     "kind": "单因素"
+    },
+    {
+     "axis": "次序",
+     "replace": "FOLLOWS trg_min2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "次序",
+     "replace": "PRECEDES trg_min",
+     "kind": "单因素"
+    },
+    {
+     "axis": "次序",
+     "replace": "FOLLOWS 不存在的触发器 / 事件时机不同的触发器",
+     "kind": "负例（3011）"
+    }
+   ],
+   "observe": [
+    "日志表 seq 的先后顺序",
+    "FOLLOWS/PRECEDES 是否改变激活顺序",
+    "引用不存在或不匹配触发器的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-trigger.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+     ],
+     "proves": "默认顺序下 second（seq3）先于 after insert（seq4）；FOLLOWS trg_min2 后 third（seq6）在 second（seq5）之后；PRECEDES trg_min 后 zeroth（seq8）在 second（seq9）、third（seq10）之前；FOLLOWS 不存在或事件时机不同的触发器都报 3011"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-CREATE-TRIGGER#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "命名、存在性与关联对象限制",
+   "subject": "trg_min 重名、临时表、视图、不存在的表",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1",
+    "CREATE TEMPORARY TABLE tt_trg(id INT)",
+    "CREATE VIEW v_t AS SELECT id FROM t"
+   ],
+   "action": "CREATE TRIGGER trg_min BEFORE INSERT ON t FOR EACH ROW SET NEW.v = 1",
+   "variations": [
+    {
+     "axis": "存在性",
+     "replace": "同表重名 / 另一张表同名",
+     "kind": "负例（1359）"
+    },
+    {
+     "axis": "版本",
+     "replace": "IF NOT EXISTS",
+     "kind": "负例（1064）"
+    },
+    {
+     "axis": "关联对象",
+     "replace": "临时表 / 视图 / 不存在的表",
+     "kind": "负例（1361 / 1347 / 1146）"
+    }
+   ],
+   "observe": [
+    "重名的 errno（触发器名在库内唯一）",
+    "IF NOT EXISTS 在 8.0.22 的 errno",
+    "关联对象不是永久基表时的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-trigger.json",
+     "seq": [
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48
+     ],
+     "proves": "同表重名与另一张表同名都报 1359（触发器名在库命名空间内唯一）；IF NOT EXISTS 报 1064；关联临时表报 1361、视图报 1347、不存在的表报 1146"
+    },
+    {
+     "run": "work/evidence/R2/ddl/create-trigger.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "R2 隔离实例最小复测：同名触发器（同表/另一表）报 1359；IF NOT EXISTS 报 1064；关联临时表 1361、视图 1347、不存在表 1146；TRIGGERS 期望行确认仅 trg_min 存在。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-CREATE-TRIGGER#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "CREATE TRIGGER trg_min ... 创建成功（expect_errno=0）",
+     "同表重名与另一张表重名触发器均报 1359",
+     "CREATE TRIGGER IF NOT EXISTS 在 8.0.22 报 1064",
+     "关联临时表报 1361、视图报 1347、不存在的表报 1146",
+     "information_schema.TRIGGERS 显式期望行确认 trg_min 存在且失败分支未创建触发器"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/ddl/create-trigger.json",
+      "seq": 5
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/ddl/create-trigger.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-trigger.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-trigger.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-trigger.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-trigger.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-trigger.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-trigger.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/ddl/create-trigger.json",
+      "seq": 14
+     }
+    ],
+    "basis": "R2 新运行 create-trigger 第 5 步即目标语句（重名 CREATE TRIGGER），显式 expect_errno=1359；4 显式 0 证明最小触发器建成，7/8/10/12/13 显式 errno，14 显式期望行确认最终触发器集合。",
+    "reviewed": "r2-highfreq-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "主体限制：复合语句、结果集、提交、自引用、生成列",
+   "subject": "trg_body / trg_rs / trg_commit / trg_self / trg_gen",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1",
+    "CREATE TABLE tg(a INT, g INT AS (a+1) VIRTUAL)"
+   ],
+   "action": "CREATE TRIGGER trg_body BEFORE INSERT ON t FOR EACH ROW BEGIN DECLARE x INT DEFAULT 0; IF NEW.v > 5 THEN SET x = 1; END IF; INSERT INTO log_t(n, tag) VALUES (x, 'compound'); END",
+   "variations": [
+    {
+     "axis": "主体",
+     "replace": "主体返回结果集",
+     "kind": "负例（1415）"
+    },
+    {
+     "axis": "主体",
+     "replace": "主体含 COMMIT",
+     "kind": "负例（1422）"
+    },
+    {
+     "axis": "主体",
+     "replace": "主体修改同一张表",
+     "kind": "负例（1442）"
+    },
+    {
+     "axis": "行映像",
+     "replace": "主体对生成列赋值",
+     "kind": "边界（创建成功、赋值被忽略）"
+    }
+   ],
+   "observe": [
+    "复合语句是否可执行",
+    "返回结果集与提交的 errno",
+    "修改同一张表的 errno",
+    "生成列赋值是否生效"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-trigger.json",
+     "seq": [
+      49,
+      50,
+      51,
+      52,
+      53,
+      60,
+      61,
+      62,
+      56,
+      57,
+      58,
+      59
+     ],
+     "proves": "复合语句主体可执行并写日志；返回结果集报 1415；含 COMMIT 报 1422；在触发器中修改同一张表报 1442；对生成列赋值的触发器可创建且插入成功，但赋值被忽略（g 仍为 a+1=6）"
+    }
+   ],
+   "unknown": [
+    "手册称触发器不能用 NEW/OLD 引用生成列，实测 8.0.22 可创建且赋值被静默忽略；该分歧需主模型复核（与 GENERATED COLUMN 条目一致）"
+   ],
+   "branch_id": "15.1-CREATE-TRIGGER#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "激活路径：TRUNCATE、REPLACE、ON DUPLICATE KEY UPDATE、DROP TABLE",
+   "subject": "t 上的触发器集合与 log_t",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1",
+    "INSERT INTO t VALUES (1,1),(2,1)"
+   ],
+   "action": "TRUNCATE TABLE t",
+   "variations": [
+    {
+     "axis": "语句",
+     "replace": "TRUNCATE TABLE（不激活 DELETE 触发器）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句",
+     "replace": "REPLACE INTO 已存在的行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句",
+     "replace": "INSERT ... ON DUPLICATE KEY UPDATE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句",
+     "replace": "DROP TABLE（触发器随之删除）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "TRUNCATE 后 DELETE 触发器是否被激活",
+    "REPLACE 是否同时激活 INSERT 与 DELETE 触发器",
+    "ON DUPLICATE KEY UPDATE 是否先激活 BEFORE INSERT 再激活 UPDATE 触发器",
+    "DROP TABLE 后触发器是否消失"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-trigger.json",
+     "seq": [
+      24,
+      25,
+      21,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72
+     ],
+     "proves": "TRUNCATE 不激活 BEFORE DELETE 触发器（日志计数不变）；REPLACE 已存在的行同时激活 BEFORE INSERT 与 BEFORE DELETE；ON DUPLICATE KEY UPDATE 先激活 BEFORE INSERT 触发器再激活 BEFORE UPDATE（记录 old->new 2->70）；DROP TABLE 后该表的触发器从 TRIGGERS 中消失"
+    },
+    {
+     "run": "work/evidence/R2/readback/trigger.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      12,
+      13,
+      14,
+      15,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "R2 读回复测：TRUNCATE/REPLACE/ON DUPLICATE KEY UPDATE/DROP TABLE 对触发器的激活影响"
+    }
+   ],
+   "unknown": [
+    "LOAD DATA 激活 INSERT 触发器已由 B2 验证；删除分区不激活 DELETE 触发器未测"
+   ],
+   "branch_id": "15.1-CREATE-TRIGGER#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "TRUNCATE TABLE t 不激活 BEFORE DELETE 触发器，log_t 中 delete 记录仍为 0",
+     "REPLACE 已存在行同时激活 BEFORE INSERT 与 BEFORE DELETE 触发器",
+     "INSERT ... ON DUPLICATE KEY UPDATE 先激活 BEFORE INSERT 触发器再激活 BEFORE UPDATE 触发器（update 10->70）",
+     "DROP TABLE 后该表触发器从 information_schema.TRIGGERS 消失"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R2/readback/trigger.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/readback/trigger.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/readback/trigger.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/readback/trigger.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/readback/trigger.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R2/readback/trigger.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/readback/trigger.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/readback/trigger.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R2/readback/trigger.json",
+      "seq": 22
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/readback/trigger.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/readback/trigger.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R2/readback/trigger.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R2/readback/trigger.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R2/readback/trigger.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R2/readback/trigger.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R2/readback/trigger.json",
+      "seq": 21
+     },
+     {
+      "run": "work/evidence/R2/readback/trigger.json",
+      "seq": 23
+     }
+    ],
+    "basis": "R2/readback/trigger.json#5-#7 建 trg_ins/trg_del/trg_upd，#9 TRUNCATE 后 #10 读 delete 记录显式 [[0]]；#13 REPLACE 后 #14/#15 读 delete/insert 记录显式 1/2；#17 ODKU 后 #18 v=70、#19/#20 读 insert/update 触发显式 2/1、#21 update 标签 10->70；#22 DROP TABLE 后 #23 触发器计数显式 [[0]]。旧 #72 读的是 DROP TABLE t2 的触发器，不能证明目标 TRUNCATE 路径，故补充新运行。",
+    "reviewed": "r2-readback-review",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DEFINER 与元数据",
+   "subject": "trg_def 与 information_schema.TRIGGERS",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE DEFINER = CURRENT_USER TRIGGER trg_def BEFORE INSERT ON t FOR EACH ROW SET NEW.v = NEW.v",
+   "variations": [
+    {
+     "axis": "身份",
+     "replace": "省略 DEFINER",
+     "kind": "单因素"
+    },
+    {
+     "axis": "元数据",
+     "replace": "查询 TRIGGERS 的各列",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "DEFINER 与 ACTION_TIMING / EVENT_MANIPULATION",
+    "SHOW CREATE TRIGGER 是否带 DEFINER",
+    "sql_mode 是否被记录"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-trigger.json",
+     "seq": [
+      54,
+      55,
+      7,
+      8,
+      73,
+      74
+     ],
+     "proves": "DEFINER = CURRENT_USER 落 root@localhost；TRIGGERS 记录时机、事件、关联表与动作语句；SHOW CREATE TRIGGER 带 DEFINER 与创建时 sql_mode"
+    }
+   ],
+   "unknown": [
+    "多用户下 DEFINER 的权限检查未测",
+    "LOCK TABLES 下触发器用表的加锁未测"
+   ],
+   "branch_id": "15.1-CREATE-TRIGGER#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "LOAD DATA 激活 INSERT 触发器与 BEFORE 触发器不能修正非法类型值",
+   "subject": "tload/tlog 的 tr_load 与 tbad/tr_bad",
+   "preconditions": [
+    "local_infile=1",
+    "文件 rows.csv 内容为 1、2 两行",
+    "记录 @@sql_mode"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE tload(a INT)",
+    "CREATE TABLE tlog(n INT)",
+    "CREATE TRIGGER tr_load AFTER INSERT ON tload FOR EACH ROW INSERT INTO tlog VALUES (NEW.a)"
+   ],
+   "action": "LOAD DATA LOCAL INFILE '@FILEDIR@/rows.csv' INTO TABLE tload",
+   "variations": [
+    {
+     "axis": "激活路径",
+     "replace": "关闭 local_infile 或改用 INSERT",
+     "kind": "对照候选"
+    },
+    {
+     "axis": "非法值",
+     "replace": "BEFORE INSERT 触发器 SET NEW.a='abc' 后 INSERT INTO tbad VALUES (1)",
+     "kind": "负例（1366）"
+    }
+   ],
+   "observe": [
+    "LOAD DATA 是否成功",
+    "tlog 中的行",
+    "非法值 INSERT 的 errno 与 tbad 行数"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/routines-events.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "LOAD DATA LOCAL INFILE 将两行写入 tload 后 tlog 得到 [1],[2]，证明 INSERT 触发器被激活；BEFORE 触发器对 INT 列赋 'abc' 可创建，但 INSERT 报 1366 且 tbad 行数为 0"
+    }
+   ],
+   "unknown": [
+    "LOAD DATA 的 IGNORE/LOCAL 差异与多行错误处理未测",
+    "触发器内部对类型不合法值是否在严格/非严格模式下有不同处理未测"
+   ],
+   "branch_id": "15.1-CREATE-TRIGGER#B7",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "时机",
+   "normal": [
+    "BEFORE",
+    "AFTER"
+   ],
+   "boundary": [
+    "BEFORE 中给 NEW 赋值"
+   ],
+   "abnormal": [
+    "AFTER 中给 NEW 赋值（1362）"
+   ],
+   "note": "基本列值检查在触发器激活之前"
+  },
+  {
+   "axis": "事件",
+   "normal": [
+    "INSERT",
+    "UPDATE",
+    "DELETE"
+   ],
+   "boundary": [
+    "REPLACE 同时激活 INSERT 与 DELETE",
+    "ON DUPLICATE KEY UPDATE 先 INSERT 后 UPDATE"
+   ],
+   "abnormal": [
+    "TRUNCATE 与 DROP TABLE 不激活 DELETE"
+   ],
+   "note": "事件代表表操作类型而非语句类型"
+  },
+  {
+   "axis": "行映像",
+   "normal": [
+    "NEW（INSERT/UPDATE）",
+    "OLD（UPDATE/DELETE）"
+   ],
+   "boundary": [
+    "生成列"
+   ],
+   "abnormal": [
+    "INSERT 读 OLD（1363）",
+    "DELETE 读 NEW（1363）"
+   ],
+   "note": "触发器不能用 NEW/OLD 引用生成列（实测赋值被忽略）"
+  },
+  {
+   "axis": "次序",
+   "normal": [
+    "默认创建顺序",
+    "FOLLOWS",
+    "PRECEDES"
+   ],
+   "boundary": [
+    "同一事件同时机多个触发器"
+   ],
+   "abnormal": [
+    "FOLLOWS 不存在或不匹配的触发器（3011）"
+   ],
+   "note": "用日志表自增列观察顺序"
+  },
+  {
+   "axis": "主体",
+   "normal": [
+    "单条语句",
+    "BEGIN…END",
+    "DECLARE/IF"
+   ],
+   "boundary": [
+    "修改同一张表（1442）"
+   ],
+   "abnormal": [
+    "返回结果集（1415）",
+    "含 COMMIT（1422）"
+   ],
+   "note": "不得产生提交"
+  },
+  {
+   "axis": "命名与对象",
+   "normal": [
+    "新名"
+   ],
+   "boundary": [
+    "同库另一张表同名"
+   ],
+   "abnormal": [
+    "重名（1359）",
+    "IF NOT EXISTS（8.0.22 报 1064）",
+    "临时表（1361）",
+    "视图（1347）",
+    "不存在的表（1146）"
+   ],
+   "note": "触发器名在库命名空间内唯一"
+  }
+ ],
+ "combinable": [
+  "可与存储过程、存储函数在触发体内调用",
+  "可与外键级联（级联不激活触发器）对照",
+  "可与 information_schema.TRIGGERS、SHOW CREATE TRIGGER、SHOW TRIGGERS 对照"
+ ],
+ "exclusive": [
+  "关联表必须是永久基表（不能是临时表或视图）",
+  "触发器名在库内唯一",
+  "不得返回结果集",
+  "不得含显式或隐式提交",
+  "不能在触发体内修改触发它的同一张表",
+  "级联外键动作不激活触发器"
+ ],
+ "version_limits": [
+  "IF NOT EXISTS 自 8.0.29 起支持，8.0.22 报 1064",
+  "创建时记录 sql_mode 并固定执行",
+  "DROP TABLE 会删除该表的触发器",
+  "手册未标注 8.0.23+ 专属语法项"
+ ],
+ "exclusions": [
+  {
+   "feature": "CREATE TRIGGER ... IF NOT EXISTS",
+   "introduced": "8.0.29",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/create-trigger.html",
+   "note": "手册写明自 8.0.29 起支持；实测 8.0.22 报 1064（run work/evidence/B/create-trigger.json，label if-not-exists-8.0.29）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/B/create-trigger.json",
+   "work/evidence/B2/routines-events.json"
+  ],
+  "notes": "覆盖时机、事件、行映像、多触发器次序、命名与关联对象、主体限制、激活路径与 DEFINER；实测发现触发器对生成列的赋值可创建但被忽略 B2 新增：LOAD DATA 激活 INSERT 触发器、BEFORE 触发器不能修正非法类型值（1366 且无行）。"
+ },
+ "omissions": [
+  "删除分区不激活 DELETE 触发器未测",
+  "多用户下 DEFINER 权限未测",
+  "LOCK TABLES 下触发器用表的加锁未测",
+  "BEFORE 触发器不能修正列类型不合法值的限制未构造"
+ ],
+ "next": [
+  "补删除分区不激活 DELETE 触发器",
+  "补多用户 DEFINER 权限",
+  "补 LOCK TABLES 下触发器用表加锁"
+ ],
+ "notes_for_integrator": "手册与实测分歧：15.1.22/15.1.20.8 称触发器不能用 NEW/OLD 引用生成列，实测 8.0.22 触发器可创建、赋值被静默忽略；本条目的触发顺序用日志表自增列记录，可直接引用 seq B2 补充：LOAD DATA LOCAL INFILE 会激活 AFTER INSERT 触发器；BEFORE 触发器赋非法类型值时 INSERT 1366 且无行。",
+ "card": {
+  "form": "CREATE [DEFINER=user] TRIGGER trg {BEFORE|AFTER} {INSERT|UPDATE|DELETE} ON t FOR EACH ROW [{FOLLOWS|PRECEDES} other_trg] 主体",
+  "aliases": "-",
+  "axes": "时机=BEFORE|AFTER；事件=INSERT|UPDATE|DELETE；行映像=NEW|OLD|生成列；操作=读取|赋值；目标=普通列|生成列；次序=默认|FOLLOWS|PRECEDES|引用不存在；主体=单句|BEGIN…END|返回结果集|含提交|修改同表；命名=新名|重名|IF NOT EXISTS；关联对象=基表|临时表|视图|不存在的表；激活路径补充=LOAD DATA|INSERT|BEFORE 非法类型赋值",
+  "variants": "同一输入比较 BEFORE 和 AFTER 的 NEW 赋值；对 UPDATE 记录 OLD 与 NEW；触发体读取普通列与生成列作对照；同一时机设置两触发器并用 FOLLOWS/PRECEDES 比较日志顺序；把激活语句在 TRUNCATE、REPLACE、ON DUPLICATE KEY UPDATE 与 DROP TABLE 间切换；LOAD DATA LOCAL INFILE 对照 AFTER INSERT 触发器日志；BEFORE INSERT 把 'abc' 赋给 INT 列对照 1366 与无行",
+  "check": "分别核验定义结果（TRIGGERS 与 SHOW CREATE TRIGGER）、触发次数、内部值、最终持久值、失败残留，并用日志表自增序号比较触发顺序；新增核对 LOAD DATA 后触发器日志行、BEFORE 非法类型值 INSERT 的错误码与行数",
+  "limits": "行映像受事件与时机限制；触发器名在库内唯一；不得返回结果集或含提交；不能关联临时表与视图；级联外键动作不激活触发器；8.0.22 不支持 IF NOT EXISTS；LOAD DATA 会激活 INSERT 触发器；BEFORE 触发器赋值非法类型值时语句报 1366 且不插入行"
+ }
+}

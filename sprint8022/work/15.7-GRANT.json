@@ -1,0 +1,692 @@
+{
+ "id": "15.7-GRANT",
+ "name": "GRANT",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.1.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/grant.html",
+   "topic": "GRANT priv_type [(column_list)] [, ...] ON [object_type] priv_level TO user_or_role [, ...] [WITH GRANT OPTION] [AS user [WITH ROLE DEFAULT|NONE|ALL|ALL EXCEPT role...|role...]]；GRANT PROXY ON user_or_role TO ... [WITH GRANT OPTION]；GRANT role [, role] ... TO user_or_role [, ...] [WITH ADMIN OPTION]；权限与角色不能在同一 GRANT 中混用，有 ON 授予权限，无 ON 授予角色；需 GRANT OPTION 权限；read_only 时还需 CONNECTION_ADMIN/SUPER"
+  },
+  {
+   "section": "8.2.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/using-roles.html",
+   "topic": "授予角色、WITH ADMIN OPTION、角色授予角色"
+  },
+  {
+   "section": "8.2.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/privileges-provided.html",
+   "topic": "静态权限与动态权限清单、priv_level 与 object_type"
+  }
+ ],
+ "syntax": "GRANT priv_type [(column_list)] [, priv_type [(column_list)]] ... ON [object_type] priv_level TO user_or_role [, user_or_role] ... [WITH GRANT OPTION] [AS user [WITH ROLE DEFAULT | NONE | ALL | ALL EXCEPT role [, role] ... | role [, role] ...]]；GRANT PROXY ON user_or_role TO user_or_role [, user_or_role] ... [WITH GRANT OPTION]；GRANT role [, role] ... TO user_or_role [, user_or_role] ... [WITH ADMIN OPTION]。object_type: TABLE|FUNCTION|PROCEDURE；priv_level: * | *.* | db_name.* | db_name.tbl_name | tbl_name | db_name.routine_name；user_or_role: user 或 role。",
+ "optional_items": [
+  {
+   "item": "object_type TABLE|FUNCTION|PROCEDURE",
+   "meaning": "限定对象类型；TABLE 可省略",
+   "range": "TABLE 可省略；FUNCTION/PROCEDURE 需与 routine_name 搭配",
+   "version": "8.0.22",
+   "source": "15.7.1.6"
+  },
+  {
+   "item": "priv_level",
+   "meaning": "全局 *.*、库 db.*、表 db.t、表 t、例程 db.routine",
+   "range": "列级权限需配合 column_list",
+   "version": "8.0.22",
+   "source": "15.7.1.6"
+  },
+  {
+   "item": "column_list",
+   "meaning": "列级权限 SELECT(col), UPDATE(col) 等",
+   "range": "必须与表级 priv_level 搭配",
+   "version": "8.0.22",
+   "source": "15.7.1.6"
+  },
+  {
+   "item": "WITH GRANT OPTION",
+   "meaning": "被授予者可把该权限再授予他人",
+   "range": "与角色授予的 WITH ADMIN OPTION 区分",
+   "version": "8.0.22",
+   "source": "15.7.1.6"
+  },
+  {
+   "item": "AS user [WITH ROLE ...]",
+   "meaning": "以另一授权用户身份授予全局权限并指定激活角色集",
+   "range": "8.0.22 实测仅支持全局权限，否则报 3835；WITH ROLE 必须跟在 AS 后（单独写报 1064）",
+   "version": "8.0.22",
+   "source": "15.7.1.6"
+  },
+  {
+   "item": "GRANT role ... [WITH ADMIN OPTION]",
+   "meaning": "授予角色及管理角色权限",
+   "range": "不含 ON 子句",
+   "version": "8.0.22",
+   "source": "15.7.1.6"
+  },
+  {
+   "item": "GRANT PROXY",
+   "meaning": "代理用户权限",
+   "range": "FROM 形式由 REVOKE PROXY 撤销",
+   "version": "8.0.22",
+   "source": "15.7.1.6"
+  },
+  {
+   "item": "ALL [PRIVILEGES] / USAGE",
+   "meaning": "授予全部静态+动态权限 / 仅授权而不加权限",
+   "range": "ALL 与 ALL PRIVILEGES 等价；USAGE 不改变权限",
+   "version": "8.0.22",
+   "source": "15.7.1.6"
+  },
+  {
+   "item": "动态权限",
+   "meaning": "如 BACKUP_ADMIN、SET_USER_ID 等，只能在全局级别授予",
+   "range": "8.0.22 实测 BACKUP_ADMIN 授予成功",
+   "version": "8.0.22",
+   "source": "8.2.3"
+  }
+ ],
+ "branches": [
+  {
+   "form": "GRANT priv_type ON priv_level TO user",
+   "subject": "各级权限授予",
+   "preconditions": [
+    "对象存在",
+    "root 或有 GRANT OPTION 的账户"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "CREATE TABLE d.t(a INT, b INT)",
+    "CREATE USER 'u1'@'localhost' IDENTIFIED BY 'x'"
+   ],
+   "action": "GRANT SELECT ON d.* TO 'u1'@'localhost'",
+   "variations": [
+    {
+     "axis": "表级",
+     "replace": "GRANT SELECT ON d.t TO 'pu'@'localhost'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列级",
+     "replace": "GRANT SELECT (a), UPDATE (b) ON d.t TO 'u1'@'localhost'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "全局",
+     "replace": "GRANT SELECT ON *.* TO 'u2'@'%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "全部",
+     "replace": "GRANT ALL PRIVILEGES ON d.* TO 'pu'@'localhost' / GRANT ALL ON d.*",
+     "kind": "单因素"
+    },
+    {
+     "axis": "USAGE",
+     "replace": "GRANT USAGE ON *.* TO 'pu'@'localhost'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "未知权限",
+     "replace": "GRANT FOO ON d.* TO 'pu'@'localhost'（3619）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "SHOW GRANTS 中的权限与范围",
+    "列级权限是否只列指定列",
+    "USAGE 是否不增加权限",
+    "错误码 3619"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      41,
+      42,
+      43,
+      44,
+      46,
+      47,
+      49
+     ],
+     "proves": "库级、列级、WITH GRANT OPTION、多目标、全局权限授予成功并在 SHOW GRANTS 中精确回显"
+    },
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      9,
+      10,
+      11,
+      13,
+      14,
+      15
+     ],
+     "proves": "ALL PRIVILEGES 与 ALL 等价、USAGE、表级权限均成功；未知权限 FOO 报 3619"
+    }
+   ],
+   "unknown": [
+    "FUNCTION/PROCEDURE 对象类型与例程级权限未执行（需先建存储程序）"
+   ],
+   "branch_id": "15.7-GRANT#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "GRANT ... WITH GRANT OPTION / 撤销后保留 USAGE",
+   "subject": "转授权与权限保留",
+   "preconditions": [
+    "账户存在"
+   ],
+   "setup": [
+    "CREATE USER 'u1'@'localhost' IDENTIFIED BY 'x'"
+   ],
+   "action": "GRANT SELECT ON d.* TO 'u1'@'localhost' WITH GRANT OPTION",
+   "variations": [
+    {
+     "axis": "撤销库级权限",
+     "replace": "REVOKE SELECT ON d.* FROM 'u1'@'localhost' 后 SHOW GRANTS 保留列级权限与 USAGE ON d.* WITH GRANT OPTION",
+     "kind": "单因素"
+    },
+    {
+     "axis": "撤销全部",
+     "replace": "REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'u1'@'localhost' 后仅 USAGE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW GRANTS 中 WITH GRANT OPTION 标记",
+    "REVOKE 后是否保留 USAGE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      43,
+      44,
+      50,
+      51,
+      58,
+      59
+     ],
+     "proves": "WITH GRANT OPTION 回显；REVOKE 库级后仅保留列级权限与 USAGE ON d.* WITH GRANT OPTION；REVOKE ALL PRIVILEGES, GRANT OPTION 后仅剩 USAGE ON *.*"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-GRANT#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "GRANT role [, role] TO user_or_role [WITH ADMIN OPTION]",
+   "subject": "角色授予",
+   "preconditions": [
+    "角色存在",
+    "用户/角色存在"
+   ],
+   "setup": [
+    "CREATE ROLE 'r1'",
+    "CREATE USER 'u2'@'%' IDENTIFIED BY 'x'"
+   ],
+   "action": "GRANT 'r1' TO 'u2'@'%' WITH ADMIN OPTION",
+   "variations": [
+    {
+     "axis": "无 ADMIN OPTION",
+     "replace": "GRANT 'r1' TO 'gu'@'localhost'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "角色授予角色",
+     "replace": "GRANT 'ra' TO 'rb'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多用户",
+     "replace": "GRANT 'ra' TO 'p1b'@'localhost', 'p2b'@'localhost'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "未知授权 ID",
+     "replace": "GRANT 'r1' TO 'nosuchuser'@'%'（3523）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "SHOW GRANTS 中的角色行与 WITH ADMIN OPTION",
+    "授予角色不需要 ON 子句"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      38,
+      45
+     ],
+     "proves": "GRANT 'r1' TO 'u2'@'%' WITH ADMIN OPTION 成功并在 SHOW GRANTS 回显 WITH ADMIN OPTION"
+    },
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      106
+     ],
+     "proves": "向不存在账户授予角色报 3523"
+    },
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      16,
+      24,
+      25,
+      26,
+      27,
+      42
+     ],
+     "proves": "角色授予用户、角色授予角色、角色撤销均成功；两个用户同时获得角色"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-GRANT#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "GRANT PROXY ON user_or_role TO user_or_role",
+   "subject": "代理权限",
+   "preconditions": [
+    "与普通权限语法不同，无 ON priv_level 的 priv_type"
+   ],
+   "setup": [
+    "CREATE USER 'u1'@'localhost'",
+    "CREATE USER 'u2'@'%'"
+   ],
+   "action": "GRANT PROXY ON 'u1'@'localhost' TO 'u2'@'%'",
+   "variations": [
+    {
+     "axis": "撤销",
+     "replace": "REVOKE PROXY ON 'u1'@'localhost' FROM 'u2'@'%' 后 SHOW GRANTS 中 PROXY 行消失",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW GRANTS 中的 GRANT PROXY ON ... 行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      48,
+      49
+     ],
+     "proves": "GRANT PROXY 成功并在 SHOW GRANTS 中显示"
+    },
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "GRANT PROXY 后可撤销，撤销后 SHOW GRANTS 中 PROXY 行消失"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-GRANT#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "GRANT ... AS user [WITH ROLE ...]",
+   "subject": "以另一授权身份授予及角色集",
+   "preconditions": [
+    "AS 用户具备相应权限",
+    "目标权限为全局权限（实测限制）",
+    "WITH ROLE 中的角色已授予 AS 用户"
+   ],
+   "setup": [
+    "GRANT 'ra' TO 'gu'@'localhost'",
+    "GRANT 'ra' TO 'root'@'localhost'"
+   ],
+   "action": "GRANT SELECT ON *.* TO 'gu'@'localhost' AS 'root'@'localhost' WITH ROLE 'ra'",
+   "variations": [
+    {
+     "axis": "非全局权限",
+     "replace": "GRANT SELECT ON d.t TO 'pu'@'localhost' AS 'root'@'localhost' WITH ROLE 'ra'（3835）",
+     "kind": "负例"
+    },
+    {
+     "axis": "WITH ROLE DEFAULT/NONE/ALL",
+     "replace": "GRANT ... ON *.* AS 'root'@'localhost' WITH ROLE DEFAULT / NONE / ALL 均成功",
+     "kind": "单因素"
+    },
+    {
+     "axis": "缺 AS",
+     "replace": "GRANT SELECT ON *.* TO 'gu'@'localhost' WITH ROLE 'ra'（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "AS 用户不存在",
+     "replace": "GRANT DROP ON *.* TO 'gu'@'localhost' AS 'nosuch'@'localhost'（3836，含 1449 警告）",
+     "kind": "负例"
+    },
+    {
+     "axis": "WITH ROLE 不存在或未授予",
+     "replace": "GRANT ... WITH ROLE 'nosuchrole'（3836）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "非全局权限 3835",
+    "WITH ROLE 只能跟在 AS 后",
+    "全局 AS 授权成功并积累权限"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22
+     ],
+     "proves": "AS 子句用于非全局权限均报 3835 'GRANT ... AS is currently supported only for global privileges'"
+    },
+    {
+     "run": "work/evidence/G1/accounts4.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36
+     ],
+     "proves": "全局 AS 授权成功；WITH ROLE DEFAULT/NONE/ALL 成功；AS 用户不存在或角色不存在报 3836；WITH ROLE 无 AS 报 1064"
+    }
+   ],
+   "unknown": [
+    "AS 授权后的实际权限生效来自哪个用户未做登录验证"
+   ],
+   "branch_id": "15.7-GRANT#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "GRANT ... TO user1, user2（多目标）",
+   "subject": "多账户目标",
+   "preconditions": [
+    "多个用户存在"
+   ],
+   "setup": [
+    "CREATE USER 'u1'@'localhost'",
+    "CREATE USER 'u2'@'%'"
+   ],
+   "action": "GRANT SELECT ON d.* TO 'u1'@'localhost', 'u2'@'%'",
+   "variations": [
+    {
+     "axis": "角色多目标",
+     "replace": "GRANT 'ra' TO 'p1b'@'localhost', 'p2b'@'localhost'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "含不存在用户",
+     "replace": "GRANT SELECT ON d.* TO 'u1'@'localhost', 'nosuch'@'%'（文档：整条回滚；未测）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "多用户 SHOW GRANTS 同时出现权限"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      46,
+      47,
+      49
+     ],
+     "proves": "多目标 GRANT SELECT ON d.* 成功，u1 与 u2 均获得权限"
+    },
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      42
+     ],
+     "proves": "两个用户同时获得角色 ra"
+    }
+   ],
+   "unknown": [
+    "多目标中含不存在用户是否原子回滚未执行"
+   ],
+   "branch_id": "15.7-GRANT#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "GRANT 动态权限与 ALL",
+   "subject": "动态权限与全部权限",
+   "preconditions": [
+    "MySQL 8.0.22"
+   ],
+   "setup": [
+    "CREATE USER 'pu'@'localhost'"
+   ],
+   "action": "GRANT BACKUP_ADMIN ON *.* TO 'pu'@'localhost'",
+   "variations": [
+    {
+     "axis": "全部全局",
+     "replace": "GRANT ALL PRIVILEGES ON *.* TO 'gu'@'localhost'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "全局撤销后",
+     "replace": "REVOKE ALL ON *.* FROM 'gu'@'localhost' 保留角色行",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW GRANTS 中动态权限名与静态权限清单"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      12,
+      15
+     ],
+     "proves": "动态权限 BACKUP_ADMIN 可授予并在 SHOW GRANTS 中显示"
+    },
+    {
+     "run": "work/evidence/G1/accounts4.json",
+     "seq": [
+      45,
+      46,
+      47,
+      48,
+      49
+     ],
+     "proves": "GRANT ALL PRIVILEGES ON *.* 后 SHOW GRANTS 列出静态+动态权限；REVOKE SELECT 与 REVOKE ALL ON *.* 按预期裁剪"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-GRANT#B7",
+   "citation": "observed"
+  },
+  {
+   "form": "GRANT 权限与角色不可混用 / 权限前提",
+   "subject": "语法与权限约束",
+   "preconditions": [
+    "需 GRANT OPTION 且拥有被授予权限",
+    "read_only 需 CONNECTION_ADMIN/SUPER"
+   ],
+   "setup": [],
+   "action": "GRANT SELECT ON d.* TO 'u1'@'localhost'（与 GRANT 'r1' TO ... 分属两种形式）",
+   "variations": [
+    {
+     "axis": "混用",
+     "replace": "同一句同时写权限与角色（语法不允许，未单独执行）",
+     "kind": "未执行"
+    },
+    {
+     "axis": "权限不足/read_only",
+     "replace": "probe 固定 root，未执行",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "错误码"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未构造权限不足、read_only、权限+角色混用语句"
+   ],
+   "branch_id": "15.7-GRANT#B8",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "权限级别",
+   "normal": [
+    "全局 *.*",
+    "库 d.*",
+    "表 d.t"
+   ],
+   "boundary": [
+    "列级 SELECT(a)",
+    "USAGE",
+    "ALL/ALL PRIVILEGES"
+   ],
+   "abnormal": [
+    "未知权限（3619）",
+    "非法 priv_level（文档 1064）"
+   ],
+   "note": "列级需 column_list"
+  },
+  {
+   "axis": "对象类型",
+   "normal": [
+    "TABLE（可省略）"
+   ],
+   "boundary": [
+    "FUNCTION",
+    "PROCEDURE"
+   ],
+   "abnormal": [
+    "例程不存在（未测）"
+   ],
+   "note": "例程级未实测"
+  },
+  {
+   "axis": "授予形式",
+   "normal": [
+    "权限（有 ON）",
+    "角色（无 ON）",
+    "PROXY"
+   ],
+   "boundary": [
+    "WITH GRANT OPTION",
+    "WITH ADMIN OPTION",
+    "AS 全局授权+WITH ROLE"
+   ],
+   "abnormal": [
+    "权限与角色混用",
+    "WITH ROLE 无 AS（1064）",
+    "AS 非全局（3835）",
+    "AS 用户/角色无效（3836）"
+   ],
+   "note": "AS 仅支持全局权限"
+  },
+  {
+   "axis": "目标",
+   "normal": [
+    "单用户",
+    "单角色",
+    "多用户"
+   ],
+   "boundary": [
+    "多角色",
+    "用户+角色分别授予"
+   ],
+   "abnormal": [
+    "目标不存在（role 3523 / SELECT 1141 类）"
+   ],
+   "note": "多目标原子性未测"
+  },
+  {
+   "axis": "版本与权限环境",
+   "normal": [
+    "8.0.22 支持 GRANT ... AS/WITH ROLE、动态权限"
+   ],
+   "boundary": [
+    "read_only=ON"
+   ],
+   "abnormal": [
+    "无 GRANT OPTION 权限（未测）"
+   ],
+   "note": "AS/WITH ROLE 在 8.0.22 可用；grants 手册无 IF EXISTS"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE USER/CREATE ROLE、REVOKE、SHOW GRANTS、SET ROLE、SET DEFAULT ROLE 组合",
+  "与 mysql.user/db/tables_priv/columns_priv 表对照",
+  "与 orphan DEFINER/SET_USER_ID 权限交互"
+ ],
+ "exclusive": [
+  "同一 GRANT 不能混合授予权限与角色",
+  "WITH ROLE 只能跟在 AS user 之后",
+  "AS 子句仅支持全局权限（3835）",
+  "GRANT 没有 IF EXISTS/IGNORE UNKNOWN USER 选项"
+ ],
+ "version_limits": [
+  "8.0.22 实测支持 GRANT ... AS user [WITH ROLE DEFAULT|NONE|ALL|role]（仅全局权限）与动态权限；AS 仅全局权限的限制为 8.0.22 实测",
+  "8.0.22 手册未给 GRANT 增加 IF EXISTS/IGNORE UNKNOWN USER（那是 8.0.30 的 REVOKE 扩展）",
+  "8.0.22 起 orphan DEFINER 账户的创建/删除/改名受 SET_USER_ID 保护，不影响 GRANT 语法"
+ ],
+ "exclusions": [
+  {
+   "feature": "GRANT IF EXISTS / IGNORE UNKNOWN USER",
+   "introduced": "8.0.30",
+   "source": "grant.html",
+   "note": "手册 GRANT 页无此选项；8.0.30 的扩展只加在 REVOKE"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/accounts.json",
+   "work/evidence/G1/accounts3.json",
+   "work/evidence/G1/accounts4.json"
+  ],
+  "notes": "覆盖各级权限、WITH GRANT OPTION、角色/ADMIN OPTION、PROXY、AS/WITH ROLE 限制、多目标、动态权限、未知权限；例程级权限、权限不足、read_only 未测"
+ },
+ "omissions": [
+  "未建存储例程验证 FUNCTION/PROCEDURE 对象类型与例程级权限",
+  "未用非 root 账户验证 GRANT OPTION/权限不足",
+  "未验证 read_only=ON 场景",
+  "未验证多目标含不存在用户时的原子回滚"
+ ],
+ "next": [
+  "创建存储过程/函数后验证 GRANT EXECUTE ON PROCEDURE/FUNCTION",
+  "用受限账户验证权限不足与 GRANT OPTION",
+  "测试多目标部分失败的原子性"
+ ],
+ "notes_for_integrator": "①8.0.22 支持 GRANT ... AS user [WITH ROLE ...]，但仅全局权限，非全局报 3835，WITH ROLE 必须跟在 AS 后，AS 用户/角色无效报 3836；②角色授予没有 ON 子句，权限授予有 ON，同一句不能混用；③WITH GRANT OPTION 与角色 WITH ADMIN OPTION 语义不同；④8.0.30 的 REVOKE IF EXISTS/IGNORE UNKNOWN USER 不适用于 8.0.22。",
+ "card": {
+  "form": "GRANT priv_type [(column_list)] ... ON [object_type] priv_level TO user_or_role ... [WITH GRANT OPTION] [AS user [WITH ROLE ...]]；GRANT PROXY ON ...；GRANT role ... TO ... [WITH ADMIN OPTION]",
+  "aliases": "-",
+  "axes": "权限级别=全局|库|表|列|例程；形式=权限|角色|PROXY|AS+WITH ROLE；修饰=WITH GRANT OPTION|WITH ADMIN OPTION|无；目标=单用户|单角色|多用户|多目标；对象类型=TABLE|FUNCTION|PROCEDURE；权限种类=静态|动态|ALL|USAGE",
+  "variants": "把权限在全局/库/表/列之间移动，观察 SHOW GRANTS 与错误 3619；把 WITH GRANT OPTION 改为角色 WITH ADMIN OPTION，观察回显；把权限授予改为角色授予（去掉 ON），观察形式互斥；把 AS 用于非全局权限观察 3835、缺 AS 的 WITH ROLE 观察 1064；授予动态权限 BACKUP_ADMIN 观察回显",
+  "check": "SHOW GRANTS 中的权限/范围/角色/PROXY/ADMIN OPTION、错误 1064/3619/3523/3835/3836",
+  "limits": "权限与角色不能混合；AS 仅全局权限；WITH ROLE 必须跟在 AS 后；需 GRANT OPTION 与自身具备被授予权限；read_only 需 CONNECTION_ADMIN/SUPER；无 IF EXISTS"
+ }
+}

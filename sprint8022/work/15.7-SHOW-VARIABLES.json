@@ -1,0 +1,814 @@
+{
+ "id": "15.7-SHOW-VARIABLES",
+ "name": "SHOW VARIABLES",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.7.41",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-variables.html",
+   "topic": "SHOW [GLOBAL | SESSION] VARIABLES [LIKE 'pattern' | WHERE expr]；默认 SESSION，LOCAL 是 SESSION 同义词；无会话值的变量显示全局值；GLOBAL 值用于初始化新连接；不需要任何权限；长值可能受版本相关的显示宽度限制，手册建议用 SELECT 读超长值"
+  },
+  {
+   "section": "7.1.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/server-system-variables.html",
+   "topic": "系统变量作用域（GLOBAL/SESSION/BOTH）与只读变量"
+  },
+  {
+   "section": "7.1.9.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/structured-system-variables.html",
+   "topic": "key cache 结构化变量 default.key_buffer_size / name.key_buffer_size 的写法"
+  }
+ ],
+ "syntax": "SHOW [GLOBAL | SESSION | LOCAL] VARIABLES [LIKE 'pattern' | WHERE expr]；省略作用域时等同 SESSION；LIKE 与 WHERE 二选一；不支持 ORDER BY / LIMIT；输出两列 Variable_name 与 Value；8.0.22 实测全量输出 575 行，与 performance_schema.session_variables 行数一致",
+ "optional_items": [
+  {
+   "item": "GLOBAL",
+   "meaning": "显示全局值（新连接的初始值）",
+   "range": "8.0.22 实测：仅全局作用域的变量（如 max_connections）在 SESSION 下也显示全局值",
+   "version": "8.0.22",
+   "source": "15.7.7.41"
+  },
+  {
+   "item": "SESSION / LOCAL",
+   "meaning": "显示当前连接生效的值；无会话值时回退到全局值",
+   "range": "LOCAL 为 SESSION 同义词",
+   "version": "8.0.22",
+   "source": "15.7.7.41"
+  },
+  {
+   "item": "LIKE 'pattern'",
+   "meaning": "按变量名匹配，% 与 _ 为通配",
+   "range": "8.0.22 实测：变量名匹配不区分大小写；未知变量返回空集而不是错误",
+   "version": "8.0.22",
+   "source": "15.7.7.41"
+  },
+  {
+   "item": "WHERE expr",
+   "meaning": "对 Variable_name / Value 两列过滤",
+   "range": "8.0.22 实测：Value 可与数字比较；未知列报 1054",
+   "version": "8.0.22",
+   "source": "28.8"
+  },
+  {
+   "item": "显示宽度限制",
+   "meaning": "手册称超长值可能显示不全，建议改用 SELECT",
+   "range": "8.0.22 实测：363 字符的 sql_mode 在 SHOW 与 SELECT 中长度一致，未观察到截断",
+   "version": "8.0.22",
+   "source": "15.7.7.41"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW VARIABLES",
+   "subject": "当前会话的全部系统变量",
+   "preconditions": [
+    "root 连接",
+    "无额外过滤"
+   ],
+   "setup": [],
+   "action": "SHOW VARIABLES",
+   "variations": [
+    {
+     "axis": "作用域",
+     "replace": "SHOW GLOBAL VARIABLES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "作用域",
+     "replace": "SHOW SESSION VARIABLES / SHOW LOCAL VARIABLES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT COUNT(*) FROM performance_schema.session_variables / global_variables",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "输出列名 Variable_name/Value",
+    "行数",
+    "与 performance_schema 行数是否一致",
+    "两列取值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-variables.json",
+     "seq": [
+      3,
+      4,
+      5
+     ],
+     "proves": "SHOW VARIABLES 返回 575 行、列为 Variable_name/Value；performance_schema.session_variables 为 575 行、global_variables 为 553 行"
+    },
+    {
+     "run": "work/evidence/R6/show-variables2.json",
+     "seq": [
+      37,
+      38,
+      39
+     ],
+     "proves": "全量名称表与 SHOW VARIABLES 输出可对照；GLOBAL 全量同样返回两列"
+    }
+   ],
+   "unknown": [
+    "SHOW VARIABLES 与 performance_schema.session_variables 的名称集合是否完全一致未逐行比对（仅比对行数）"
+   ],
+   "branch_id": "15.7-SHOW-VARIABLES#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW [GLOBAL|SESSION|LOCAL] VARIABLES LIKE '模式'",
+   "subject": "变量名匹配",
+   "preconditions": [
+    "默认实例变量集合"
+   ],
+   "setup": [],
+   "action": "SHOW VARIABLES LIKE 'max_join_size'",
+   "variations": [
+    {
+     "axis": "作用域",
+     "replace": "SHOW GLOBAL / SESSION / LOCAL VARIABLES LIKE 'max_join_size'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW VARIABLES LIKE '%size%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW VARIABLES LIKE 'max_connection_'（_ 通配）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW VARIABLES LIKE 'max\\_connections'（转义）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW VARIABLES LIKE 'max_connect_error_' 与 'max_connect_error\\_'（通配与转义对照）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW VARIABLES LIKE 'MAX_CONNECTIONS'（大写）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW VARIABLES LIKE 'nosuchvar%'（空集）",
+     "kind": "边界"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW VARIABLES LIKE ''（空串）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "命中行数与变量名",
+    "大小写敏感性",
+    "通配与转义差异",
+    "未知变量是否报错"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-variables.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "四种作用域写法对同一变量返回同一行；'%size%' 命中多个；'max_connection_' 与转义写法都命中 max_connections；大写模式命中；未知变量与空串返回空集而非错误"
+    },
+    {
+     "run": "work/evidence/R6/show-variables2.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "'max_connect_error_' 命中 max_connect_errors，而 'max_connect_error\\_' 返回空集，说明 _ 是通配、\\_ 才是字面下划线；'Sort_Buffer_Size' 大小写混合模式同样命中"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-VARIABLES#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW VARIABLES WHERE 条件",
+   "subject": "Variable_name 与 Value 两列",
+   "preconditions": [
+    "默认实例"
+   ],
+   "setup": [],
+   "action": "SHOW VARIABLES WHERE Variable_name = 'autocommit'",
+   "variations": [
+    {
+     "axis": "比较",
+     "replace": "SHOW VARIABLES WHERE Variable_name = 'AUTOCOMMIT'（大写）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "比较",
+     "replace": "SHOW VARIABLES WHERE Variable_name LIKE 'max_conn%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "比较",
+     "replace": "SHOW VARIABLES WHERE Variable_name='max_connections' AND Value > 100",
+     "kind": "单因素"
+    },
+    {
+     "axis": "比较",
+     "replace": "SHOW VARIABLES WHERE Variable_name IN ('autocommit','sort_buffer_size')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "比较",
+     "replace": "SHOW VARIABLES WHERE Variable_name='sql_mode' AND Value LIKE '%STRICT%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列",
+     "replace": "SHOW VARIABLES WHERE nosuch = 1",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "命中行",
+    "变量名比较是否区分大小写",
+    "Value 与数字比较的行为",
+    "未知列错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-variables.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "等值/大写/LIKE 均命中；Value > 100 的数字比较生效（max_connections=151 命中）；未知列报 1054"
+    },
+    {
+     "run": "work/evidence/R6/show-variables2.json",
+     "seq": [
+      31,
+      32
+     ],
+     "proves": "WHERE 支持 IN 列表与对 Value 的 LIKE 过滤"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-VARIABLES#B3",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/R6/show-variables.json",
+      "seq": 17
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "SHOW VARIABLES WHERE 条件；动作：SHOW VARIABLES WHERE Variable_name = 'autocommit'"
+    ]
+   }
+  },
+  {
+   "form": "会话值与全局值分歧",
+   "subject": "同时具备两种作用域的变量（autocommit、sort_buffer_size）与仅全局的变量（max_connections）",
+   "preconditions": [
+    "c1、c2 两个连接",
+    "c2 已 USE d"
+   ],
+   "setup": [
+    "SET GLOBAL sort_buffer_size=524288"
+   ],
+   "action": "SHOW SESSION VARIABLES LIKE 'sort_buffer_size'",
+   "variations": [
+    {
+     "axis": "作用域",
+     "replace": "SHOW GLOBAL VARIABLES LIKE 'sort_buffer_size'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "作用域",
+     "replace": "SHOW VARIABLES LIKE 'sort_buffer_size'（省略作用域）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "变量",
+     "replace": "SET SESSION autocommit=0 后对比 SESSION 与 GLOBAL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "变量",
+     "replace": "仅全局变量 max_connections（改 GLOBAL 后 SESSION 读数随之变化）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "连接",
+     "replace": "KILL 掉 c2 后由 probe 重连，观察新连接是否取新的全局值",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "performance_schema.session_variables / global_variables 读数",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SESSION 与 GLOBAL 是否分歧",
+    "省略作用域时取哪一个",
+    "仅全局变量在 SESSION 下的读数",
+    "新连接是否继承新的全局值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-variables.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "SET SESSION autocommit=0 后 SESSION 显示 OFF、GLOBAL 显示 ON，省略作用域等同 SESSION；仅全局变量 max_connections 改 GLOBAL 后 SESSION 读数也变为 152"
+    },
+    {
+     "run": "work/evidence/R6/show-variables2.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22
+     ],
+     "proves": "SET GLOBAL sort_buffer_size=524288 后 c1/c2 旧会话仍是 262144；c2 被 KILL 重连后（client_note 记录重连、连接 id 由 9 变 10）会话值变为 524288；改会话值后 SESSION/GLOBAL 与 performance_schema 读数一致"
+    }
+   ],
+   "unknown": [
+    "probe 的重连会重放最后一次 USE，新连接初始化的其他细节未逐一核对"
+   ],
+   "branch_id": "15.7-SHOW-VARIABLES#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "超长值与只读/全局唯一变量",
+   "subject": "sql_mode 长值、version、innodb_buffer_pool_size",
+   "preconditions": [
+    "会话可设置长 sql_mode"
+   ],
+   "setup": [
+    "SET SESSION sql_mode=<19 个模式，约 363 字符>"
+   ],
+   "action": "SHOW SESSION VARIABLES LIKE 'sql_mode'",
+   "variations": [
+    {
+     "axis": "对照",
+     "replace": "SELECT @@SESSION.sql_mode, CHAR_LENGTH(@@SESSION.sql_mode)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT CHAR_LENGTH(VARIABLE_VALUE) FROM performance_schema.session_variables WHERE VARIABLE_NAME='sql_mode'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "变量",
+     "replace": "SHOW SESSION / GLOBAL VARIABLES LIKE 'version'（只读）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "变量",
+     "replace": "SHOW SESSION VARIABLES LIKE 'innodb_buffer_pool_size'（仅全局）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "变量",
+     "replace": "SHOW VARIABLES LIKE 'warning_count' / 'error_count'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "超长值",
+     "replace": "SET GLOBAL init_connect=REPEAT('x',500) 后 SHOW GLOBAL VARIABLES LIKE 'init_connect'",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "SHOW 与 SELECT 的值长度是否一致（是否截断）",
+    "只读与仅全局变量的显示",
+    "会话级诊断计数变量",
+    "500 字符的 init_connect 在 SHOW GLOBAL VARIABLES 中完整显示（Value 长度 500），未观察到 363 字符截断"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-variables.json",
+     "seq": [
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "只读变量 version 在 SESSION 与 GLOBAL 下都显示 8.0.22；363 字符的 sql_mode 在 SHOW 与 SELECT 中长度一致（未观察到手册所述的显示宽度截断）"
+    },
+    {
+     "run": "work/evidence/R6/show-variables2.json",
+     "seq": [
+      23,
+      24,
+      25,
+      26,
+      33,
+      34,
+      35,
+      36
+     ],
+     "proves": "仅全局变量 innodb_buffer_pool_size 在 SESSION 与 GLOBAL 下读数相同；warning_count/error_count 可被 SHOW VARIABLES 读到；performance_schema 中 sql_mode 的 VARIABLE_VALUE 长度同为 363"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch7.json",
+     "seq": [
+      36,
+      37,
+      38
+     ],
+     "proves": "init_connect 设 500 字符后 SHOW GLOBAL VARIABLES LIKE 'init_connect' 返回完整 500 字符值，无截断"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-VARIABLES#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "结构化 key cache 变量",
+   "subject": "SET GLOBAL kc1.key_buffer_size 创建的命名 key cache",
+   "preconditions": [
+    "root 权限"
+   ],
+   "setup": [
+    "SET GLOBAL kc1.key_buffer_size=131072"
+   ],
+   "action": "SHOW VARIABLES LIKE 'kc1%'",
+   "variations": [
+    {
+     "axis": "对照",
+     "replace": "SELECT COUNT(*) FROM performance_schema.global_variables WHERE VARIABLE_NAME LIKE 'kc1%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "变量",
+     "replace": "SHOW VARIABLES LIKE 'key_buffer_size'（默认 cache）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "写法",
+     "replace": "SET GLOBAL default.key_buffer_size=...（默认实例名）",
+     "kind": "候选"
+    },
+    {
+     "axis": "默认实例名",
+     "replace": "SET GLOBAL default.key_buffer_size=131072 后 SHOW GLOBAL VARIABLES LIKE 'key_buffer_size'",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "命名 key cache 的组件变量是否出现在 SHOW VARIABLES",
+    "默认 key_buffer_size 是否仍可见",
+    "结构化写法是否产生弃用警告",
+    "default.key_buffer_size 显式默认实例名写法被接受，产生 Warning 1287（syntax is deprecated）；key_buffer_size 变为 131072"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-variables.json",
+     "seq": [
+      40,
+      41,
+      42,
+      43
+     ],
+     "proves": "创建 kc1 后 SHOW VARIABLES LIKE 'kc1%' 返回空集，performance_schema.global_variables 中也没有 kc1%；默认 key_buffer_size 仍显示 8388608；SET GLOBAL kc1.key_buffer_size 产生弃用警告 1287"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch7.json",
+     "seq": [
+      39,
+      40
+     ],
+     "proves": "SET GLOBAL default.key_buffer_size=131072 成功并产生 1287 弃用警告；SHOW 的 key_buffer_size=131072"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-VARIABLES#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "不支持的子句与未知变量",
+   "subject": "语法与错误边界",
+   "preconditions": [
+    "默认实例"
+   ],
+   "setup": [],
+   "action": "SHOW VARIABLES LIMIT 1",
+   "variations": [
+    {
+     "axis": "子句",
+     "replace": "SHOW VARIABLES ORDER BY Variable_name",
+     "kind": "负例"
+    },
+    {
+     "axis": "子句",
+     "replace": "SHOW VARIABLES LIKE 'a%' WHERE 1=1",
+     "kind": "负例"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT @@nosuchvar（未知变量的另一种读法）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "是否 1064",
+    "未知变量在 SHOW 与 SELECT 下的差别"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-variables.json",
+     "seq": [
+      22,
+      23,
+      24,
+      44
+     ],
+     "proves": "LIMIT、ORDER BY、LIKE+WHERE 同用均为 1064；SELECT @@nosuchvar 报 1193，而 SHOW VARIABLES LIKE 'nosuchvar%' 只是空集"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-VARIABLES#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R6/show-variables.json",
+      "seq": 22
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R6/show-variables.json",
+      "seq": 22
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "不支持的子句与未知变量；动作：SHOW VARIABLES LIMIT 1"
+    ]
+   }
+  },
+  {
+   "form": "CALL 包装过程（DEFINER 为无任何权限的账号）执行 SHOW VARIABLES",
+   "subject": "SHOW VARIABLES 的权限要求",
+   "preconditions": [
+    "u_none 仅持有包装过程的 EXECUTE，无任何系统变量权限",
+    "root 调用过程（probe 只能以 root 连接）"
+   ],
+   "setup": [
+    "CREATE USER 'u_none'@'localhost'",
+    "CREATE DEFINER='u_none'@'localhost' PROCEDURE d.w_vars_none() SQL SECURITY DEFINER SHOW VARIABLES",
+    "GRANT EXECUTE ON PROCEDURE d.w_vars_none TO 'u_none'@'localhost'"
+   ],
+   "action": "CALL d.w_vars_none()",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "root 直接执行 SHOW VARIABLES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "同一账号执行 SHOW GLOBAL VARIABLES",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "无任何权限的 u_none 执行 SHOW VARIABLES 返回 575 行、2 列，与 root 的 SHOW VARIABLES 行数一致",
+    "说明 SHOW VARIABLES 不需要任何权限，只需能连接（手册描述一致）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch7.json",
+     "seq": [
+      20,
+      32,
+      33,
+      34,
+      35
+     ],
+     "proves": "无权限 DEFINER 账号与 root 的 SHOW VARIABLES 都返回 575 行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-VARIABLES#B8",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "作用域",
+   "normal": [
+    "省略（=SESSION）",
+    "SESSION",
+    "LOCAL",
+    "GLOBAL"
+   ],
+   "boundary": [
+    "仅全局变量在 SESSION 下的回退显示",
+    "只读变量"
+   ],
+   "abnormal": [
+    "未知作用域关键字（1064）"
+   ],
+   "note": "GLOBAL 值用于初始化新连接"
+  },
+  {
+   "axis": "过滤",
+   "normal": [
+    "省略",
+    "LIKE",
+    "WHERE"
+   ],
+   "boundary": [
+    "LIKE 空串",
+    "LIKE 空集",
+    "WHERE 恒假"
+   ],
+   "abnormal": [
+    "LIKE 与 WHERE 同用（1064）",
+    "ORDER BY / LIMIT（1064）",
+    "未知列（1054）"
+   ],
+   "note": "LIKE/WHERE 互斥"
+  },
+  {
+   "axis": "模式",
+   "normal": [
+    "精确变量名",
+    "%size%",
+    "前缀 %"
+   ],
+   "boundary": [
+    "_ 通配",
+    "\\_ 转义",
+    "大小写混合"
+   ],
+   "abnormal": [
+    "未知变量名（空集）"
+   ],
+   "note": "变量名匹配不区分大小写"
+  },
+  {
+   "axis": "变量类型",
+   "normal": [
+    "双作用域变量",
+    "仅全局变量",
+    "只读变量"
+   ],
+   "boundary": [
+    "会话级诊断计数变量",
+    "结构化 key cache 组件"
+   ],
+   "abnormal": [
+    "已弃用的 sql_mode 成员（3090 警告）"
+   ],
+   "note": "命名 key cache 的组件变量不出现在 SHOW VARIABLES"
+  },
+  {
+   "axis": "取值与长度",
+   "normal": [
+    "短值",
+    "数值",
+    "ON/OFF"
+   ],
+   "boundary": [
+    "363 字符长值",
+    "Value 与数字比较"
+   ],
+   "abnormal": [
+    "手册所述显示宽度截断（8.0.22 未观察到）"
+   ],
+   "note": "超长值建议用 SELECT 读取"
+  },
+  {
+   "axis": "连接与时序",
+   "normal": [
+    "单连接读数",
+    "改会话值后读数",
+    "改全局值后读数"
+   ],
+   "boundary": [
+    "旧连接保持旧会话值",
+    "新连接取新全局值"
+   ],
+   "abnormal": [
+    "连接被 KILL 后重连"
+   ],
+   "note": "probe 重连会重放最后一次 USE"
+  }
+ ],
+ "combinable": [
+  "可与 SET SESSION / SET GLOBAL 组合观察分歧",
+  "可与 performance_schema.session_variables / global_variables 对照",
+  "可与 SELECT @@var 对照长值与未知变量",
+  "可在存储过程、预处理语句与事务内执行"
+ ],
+ "exclusive": [
+  "LIKE 与 WHERE 不能同时出现",
+  "不支持 ORDER BY 与 LIMIT",
+  "命名 key cache 的结构化组件变量不会出现在输出中",
+  "不需要任何权限（手册条款；root 连接无法验证权限差异）"
+ ],
+ "version_limits": [
+  "15.7.7.41 手册页未标注 8.0.23 及之后的新增语法；本条目按 8.0.22 实测",
+  "8.0.22 实测：SHOW VARIABLES 全量 575 行，与 performance_schema.session_variables 行数相同；global_variables 为 553 行",
+  "8.0.22 实测：363 字符的变量值在 SHOW VARIABLES 中未被截断（手册称存在版本相关的显示宽度限制）",
+  "8.0.22 实测：SET GLOBAL <name>.key_buffer_size 结构化写法产生弃用警告 1287",
+  "8.0.22 实测：500 字符的 init_connect 在 SHOW GLOBAL VARIABLES 中完整显示，未观察到 363 字符截断",
+  "8.0.22 实测：SET GLOBAL default.key_buffer_size 显式默认实例名写法可用并产生 Warning 1287 弃用警告",
+  "8.0.22 实测：SHOW VARIABLES 不需要任何权限（无权限 DEFINER 账号返回 575 行，与 root 相同）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R6/show-variables.json",
+   "work/evidence/R6/show-variables2.json",
+   "work/evidence/G2/g2-batch7.json"
+  ],
+  "notes": "覆盖全量输出与行数、四种作用域写法、LIKE（含通配/转义/大小写）、WHERE（含 Value 数值比较）、会话与全局分歧、新连接取全局值、长值、只读与仅全局变量、结构化 key cache 变量、语法负例；权限分支未测 G7 新增：SHOW VARIABLES 无权限可读（575 行）；500 字符值未截断；default.key_buffer_size 写法可用（1287）。"
+ },
+ "omissions": [
+  "已实测（G7）：无权限 DEFINER 账号返回 575 行，与 root 一致",
+  "已实测（G7）：500 字符 init_connect 完整显示，未截断",
+  "已实测（G7）：可用并产生 1287 弃用警告",
+  "未逐行比对 SHOW VARIABLES 与 performance_schema.session_variables 的名称集合"
+ ],
+ "next": [
+  "用受限账号验证无需权限即可执行",
+  "构造更长变量值复核显示宽度限制",
+  "逐行比对 SHOW VARIABLES 与 performance_schema 的名称与取值"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：7.1.9.5 Structured System Variables → structured-system-variables.html；probe 的连接重连（KILL 后 client_note）是验证“新连接取全局值”的可用手段，其它条目可复用 G7 补充：权限、超长值、default.key_buffer_size 写法已实测。",
+ "card": {
+  "form": "SHOW [GLOBAL|SESSION|LOCAL] VARIABLES [LIKE '模式' | WHERE 条件]",
+  "aliases": "-",
+  "axes": "作用域=省略|SESSION|LOCAL|GLOBAL；过滤=省略|LIKE|WHERE；模式=精确|%|_|转义下划线|大小写|空集；变量=双作用域|仅全局|只读|诊断计数|结构化 key cache；取值=短值|数值|长值；连接=旧连接|新连接",
+  "variants": "把作用域由省略改为 SESSION/LOCAL/GLOBAL，对比双作用域变量与仅全局变量的读数；把过滤改为 LIKE 与 WHERE，对比通配、转义、大小写与未知列错误；先改会话值再改全局值并 KILL 旧连接，对比旧连接与新连接的会话值",
+  "check": "输出列名 Variable_name/Value、行数、SESSION 与 GLOBAL 是否分歧、新连接是否取全局值、LIKE 通配与转义差异、未知变量是空集还是 1193、长值是否被截断、错误码 1054/1064",
+  "limits": "默认作用域为 SESSION；LIKE 与 WHERE 互斥；不支持 ORDER BY/LIMIT；未知变量名返回空集；命名 key cache 组件变量不出现；长值可能受显示宽度限制（8.0.22 实测 363 字符未截断）；不需要权限"
+ }
+}

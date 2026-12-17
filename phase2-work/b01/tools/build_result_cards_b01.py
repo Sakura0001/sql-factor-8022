@@ -1,0 +1,180 @@
+"""Build B01 result cards from the real B01 clean-suite log and artifacts."""
+import argparse, csv, hashlib, importlib.util, json
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[3]
+CAND=ROOT/'phase2-work/candidate-b01/sprint8022'
+ZIP=ROOT/'phase2-work/releases/mysql-8022-p2-b01.zip'
+DEFAULT_LOG=ROOT/'phase2-work/b01/logs/command-results.json'
+DEFAULT_OUT=ROOT/'phase2-work/b01'
+CARDS=['T-INT','T-DECIMAL','T-DATE','T-DATETIME','T-TIMESTAMP','T-CHAR','T-BLOB','T-TEXT','T-JSON',
+       'E-B02','E-B04','E-B05','E-B06','E-B10','E-B11','E-B12','E-B13','E-B14','E-V02','E-V03','E-V04','E-V05','E-V06','E-V10','E-V12','E-V15','X06']
+REQUIRED_IDS=['docs.check','source.inspect',
+ 'clean.p2_reverse_validation','clean.r6_audit','clean.p2_a01_checks','clean.p2_binding_checks','clean.p2_negative_checks',
+ 'clean.p2_q03_swap_negative','clean.p2_s02_samples','clean.p2_link_audit','clean.p2_audit_negative',
+ 'clean.p2_b01_checks','clean.p2_b01_negative',
+ 'clean.check','clean.lint_work','clean.r6_run_reverse','clean.r6_cli_checks','clean.r6_doc_check',
+ 'clean.r4_proof_flags','clean.r4_binary_factor_check','clean.r3_evidence_coverage','clean.r1_cli_checks',
+ 'clean.r1_question_checks','clean.r1_negative','clean.r2_filter_checks','clean.r2_classify_negative',
+ 'clean.r2_scenario_checks','clean.r3_scenario_checks','clean.r4_scenario_checks','clean.r4_scenario_negative',
+ 'clean.r4_replay_negative','clean.r5_charset_check','clean.r5_factor_check','clean.r5_doc_check','clean.r5_negative',
+ 'clean.example.1','clean.example.2','clean.example.3','clean.example.4','clean.example.5','clean.example.6','clean.example.7','clean.example.exact',
+ 'clean.lookup.T-BINARY','clean.lookup.T-VARBINARY','clean.lookup.T-VARCHAR','clean.lookup.F-SUBSTRING','clean.lookup.F-LENGTH','clean.lookup.F-CHAR_LENGTH','clean.lookup.X01','clean.lookup.X02','clean.lookup.P2-V02','clean.lookup.NEW.b','clean.lookup.NEW.g','clean.lookup.P2-CONFLICT-BINARY-GENCOL',
+ 'clean.lookup.T-INT','clean.lookup.T-DECIMAL','clean.lookup.T-DATE','clean.lookup.T-DATETIME','clean.lookup.T-TIMESTAMP','clean.lookup.T-CHAR','clean.lookup.T-BLOB','clean.lookup.T-TEXT','clean.lookup.T-JSON',
+ 'clean.lookup.E-B02','clean.lookup.E-B04','clean.lookup.E-B05','clean.lookup.E-B06','clean.lookup.E-B10','clean.lookup.E-B11','clean.lookup.E-B12','clean.lookup.E-B13','clean.lookup.E-B14','clean.lookup.E-V02','clean.lookup.E-V03','clean.lookup.E-V04','clean.lookup.E-V05','clean.lookup.E-V06','clean.lookup.E-V10','clean.lookup.E-V12','clean.lookup.E-V15',
+ 'clean.lookup.X06','clean.lookup.Q09','clean.lookup.Q10']
+def sha256(p): return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+def load_mod(name,path):
+    spec=importlib.util.spec_from_file_location(name,path); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+def need(cond,msg):
+    if not cond: raise SystemExit('FAIL: '+msg)
+def main():
+    ap=argparse.ArgumentParser(); ap.add_argument('--log',default=str(DEFAULT_LOG)); ap.add_argument('--out-root',default=str(DEFAULT_OUT)); args=ap.parse_args()
+    logp=Path(args.log); outroot=Path(args.out_root)
+    need(logp.is_file(),'command log missing: '+str(logp))
+    log=json.loads(logp.read_text()); need(log.get('round')=='B01','log round is not B01')
+    cmds={c['id']:c for c in log.get('commands') or []}
+    need(all(c.get('exit_code')==0 for c in cmds.values()),'log contains a failing command')
+    for rid in REQUIRED_IDS: need(rid in cmds,'required command missing from log: '+rid)
+    need(len(cmds)==len(REQUIRED_IDS),'log command count differs from required: '+str(len(cmds))+' vs '+str(len(REQUIRED_IDS)))
+    b01_digest=load_mod('b01_p2_common',CAND/'tools/p2_common.py').package_digest()
+    a03_digest=load_mod('a03_p2_common',ROOT/'phase2-work/candidate-a03/sprint8022/tools/p2_common.py').package_digest()
+    need(log.get('candidate_digest')==b01_digest,'candidate digest mismatch: log is stale')
+    need(log.get('clean_digest')==b01_digest,'clean digest differs from candidate digest')
+    need(log.get('release_sha256')==sha256(ZIP),'release SHA-256 mismatch')
+    # preservation manifest
+    a03p=ROOT/'phase2-work/b01/logs/a03-preserved.json'; need(a03p.is_file(),'A01-A03 preservation manifest missing')
+    man=json.loads(a03p.read_text())
+    for rel,exp in (man.get('files') or {}).items(): need(sha256(ROOT/rel)==exp,'preserved file changed: '+rel)
+    for rel,exp in (man.get('digests') or {}).items():
+        need(rel=='phase2-work/candidate-a03/sprint8022' and exp==a03_digest,'preserved A03 candidate digest changed')
+    # A01 root cards equal snapshot
+    for c in ['S01','S02','S03','S04','T-VARCHAR','T-BINARY','T-VARBINARY','F-SUBSTRING','F-LENGTH','F-CHAR_LENGTH','X01','X02','G1']:
+        need((ROOT/'phase2-work'/c/'result.json').read_bytes()==(ROOT/'phase2-work/a01-snapshot/cards'/c/'result.json').read_bytes(),'A01 root card differs from snapshot: '+c)
+    # baseline hashes
+    baseline=json.loads((ROOT/'docs/phase2-8022/baseline.json').read_text()); bhash={}
+    for rel,exp in baseline['sha256'].items():
+        act=sha256(ROOT/rel) if (ROOT/rel).is_file() else None
+        bhash[rel]={'expected':exp,'actual':act,'match':act==exp}
+    need(all(v['match'] for v in bhash.values()),'baseline hashes changed')
+    # artifacts
+    arts=log.get('artifacts') or {}
+    def art(key):
+        need(key in arts,'artifact missing from log: '+key); p=ROOT/arts[key]; need(p.is_file(),'artifact file missing: '+key); return json.loads(p.read_text())
+    a03checks=art('output/p2/a03-checks.json'); checks=art('output/p2/b01-checks.json'); neg=art('output/p2/b01-negative.json')
+    rev=art('output/p2/reverse-validation.json'); audit=art('output/p2/audit.json'); bind=art('output/p2/binding-checks.json')
+    inspect=art('inspect-b01.json')
+    need(a03checks.get('status')=='PASS' and checks.get('checks',{}).get('status')=='PASS','B01/A03 checks artifact not PASS')
+    need(all(v.get('rejected') is True for v in neg.values()),'B01 negative artifact has unrejected case')
+    need(rev.get('p2_record_errors')==0 and rev.get('p2_claim_errors')==0 and rev.get('p2_binding_coverage_errors')==0,'reverse validation errors')
+    need(not audit.get('after',{}).get('bad') and audit.get('after',{}).get('p2_record_errors')==0,'audit errors')
+    need((inspect.get('deep') or {}).get('diffs')==[] and not inspect.get('invalid_records_or_claims'),'inspect errors')
+    # tasks and card mapping
+    tasks={}
+    for line in (ROOT/'docs/phase2-8022/tasks.jsonl').read_text().splitlines():
+        t=json.loads(line)
+        if t['id'] in CARDS: tasks[t['id']]=t
+    need(set(tasks)==set(CARDS),'B01 card set differs from tasks.jsonl')
+    records={json.loads(x)['id']:json.loads(x) for x in (CAND/'phase2/records.jsonl').read_text().splitlines() if x.strip()}
+    claims={c['claim_id']:c for c in json.loads((CAND/'phase2/claims/selected-deep-claims.json').read_text())['claims']}
+    reviews=json.loads((CAND/'phase2/e-reviews.json').read_text())['reviews']
+    factors={r['factor_id']:r for r in csv.DictReader((CAND/'output/r4/binary-varbinary-factors.tsv').open(),delimiter='\t')}
+    runs={}
+    for side in 'ab': runs[side]=json.loads((CAND/'phase2/evidence/runs'/f'x06-overlong-{side}.json').read_text())
+    crit=json.loads((CAND/'phase2/evidence/specs/x06-overlong-criteria.json').read_text())
+    def src(dst,rel):
+        need((ROOT/rel).exists(),'card source missing: '+rel); dst.append(rel)
+    def ver(ids):
+        out=[]
+        for cid in ids:
+            need(cid in cmds,'verification command missing: '+cid); c=cmds[cid]
+            out.append({'id':cid,'command':c['command'],'cwd_kind':c['cwd_kind'],'exit_code':c['exit_code'],'result':(c.get('last_line') or '')[:300]})
+        return out
+    base_sources=['phase2-work/b01/logs/a03-preserved.json','phase2-work/b01/logs/command-results.json','phase2-work/b01/logs/inspect-b01.json']
+    art_sources=['output/p2/b01-checks.json','output/p2/b01-negative.json','output/p2/reverse-validation.json','output/p2/audit.json','output/p2/binding-checks.json']
+    ttypes={t:'P2-'+t for t in CARDS[:9]}
+    results={}
+    # T cards
+    for card,rid in ttypes.items():
+        r=records[rid]; sources=[]; 
+        for s in base_sources: src(sources,s)
+        for a in art_sources: src(sources,arts[a])
+        for s in ['phase2-work/candidate-b01/sprint8022/phase2/records.jsonl','phase2-work/candidate-b01/sprint8022/phase2/fact-bindings.json','phase2-work/candidate-b01/sprint8022/phase2/claims/selected-deep-claims.json','phase2-work/candidate-b01/sprint8022/phase2/deep/raw-cases.jsonl',f'phase2-work/candidate-b01/sprint8022/work/{r["r6_entry_ids"][0]}.json']:
+            src(sources,s)
+        for cid in r.get('deep_claim_ids') or []:
+            pkg=claims[cid]['package']; src(sources,f'claims/8022/{pkg}.json')
+        results[card]={'task_id':card,'wave':'B','status':'done','target':'8.0.22','dependencies':tasks[card]['depends_on'],
+            'sources':sources,
+            'changes':[f'B01 新增 T 类型卡：从深库 {r["deep_claim_ids"][0].split(".")[1]} 包选定 {len(r["facts"])} 个完整 claim/事实，与 R6 分支对照，并冻结为独立绑定。'],
+            'evidence':{'record_id':rid,'citation':r['citation'],'citable':r['citable'],'facts':r['facts'],
+                        'r6_comparison':r.get('r6_comparison'),'acceptance':r.get('acceptance'),'coverage':r.get('coverage'),
+                        'not_packaged_claim_ids':r.get('not_packaged_claim_ids'),'conflict_notes':r.get('conflict_notes') or [],
+                        'gaps':r.get('gaps') or [],'manual':r.get('manual'),
+                        'b01_check':(checks.get('checks',{}).get('types') or {}).get(card),
+                        'validation':{'records_checked':rev.get('p2_records_checked'),'record_errors':rev.get('p2_record_errors'),'claims_checked':rev.get('p2_claims_checked'),'claim_errors':rev.get('p2_claim_errors'),'coverage_errors':rev.get('p2_binding_coverage_errors'),'package_digest':rev.get('package_digest')},
+                        'preserved':{'a01_a02_a03_ok':True,'a03_candidate_digest':a03_digest}},
+            'acceptance':{'facts_checked':len(r['facts']),'at_least_3_facts':len(r['facts'])>=3,'boundary_fact_ids':r['acceptance']['boundary_fact_ids'],'object_fact_ids':r['acceptance']['object_fact_ids'],'r6_branches':len(r['r6_branch_ids']),'r6_comparison_present':bool(r.get('r6_comparison'))},
+            'verification':ver(['clean.lookup.'+card,'clean.p2_b01_checks','clean.p2_b01_negative','clean.p2_reverse_validation','clean.r6_audit']),
+            'untested_reasons':r.get('gaps') or []}
+    # E cards
+    for card in CARDS[9:26]:
+        fid=card[2:]; rid='P2-E-'+fid; r=records[rid]; revrow=reviews[rid]; row=factors[fid]
+        sources=[]
+        for s in base_sources: src(sources,s)
+        for a in art_sources: src(sources,arts[a])
+        for s in ['phase2-work/candidate-b01/sprint8022/phase2/records.jsonl','phase2-work/candidate-b01/sprint8022/phase2/fact-bindings.json','phase2-work/candidate-b01/sprint8022/phase2/e-reviews.json','phase2-work/candidate-b01/sprint8022/output/r4/binary-varbinary-factors.tsv']:
+            src(sources,s)
+        for item in row['observation_refs'].split(';'):
+            if '#' in item:
+                run=item.rsplit('#',1)[0]; src(sources,'phase2-work/candidate-b01/sprint8022/'+run)
+        for cid in r.get('deep_claim_ids') or []:
+            pkg=claims[cid]['package']; src(sources,f'claims/8022/{pkg}.json')
+        citable_claims=[{'claim_id':cid,'status':claims[cid]['status'],'statement':claims[cid]['statement']} for cid in r.get('citable_claim_ids') or []]
+        related_claims=[{'claim_id':cid,'status':claims[cid]['status'],'statement':claims[cid]['statement']} for cid in r.get('related_claim_ids') or []]
+        citable_facts=[]
+        for fid2 in r.get('citable_fact_ids') or []:
+            fr=next((rr for rr in records.values() for f in rr.get('facts') or [] if f['fact_id']==fid2),None)
+            ff=next((f for f in (fr or {}).get('facts') or [] if f['fact_id']==fid2),None)
+            citable_facts.append({'fact_id':fid2,'record':(fr or {}).get('id'),'statement':(ff or {}).get('statement'),'citation':(ff or {}).get('citation')})
+        results[card]={'task_id':card,'wave':'B','status':'done','target':'8.0.22','dependencies':tasks[card]['depends_on'],
+            'sources':sources,
+            'changes':[f'B01 E 复核：按 observation_refs 追溯 R6 {fid} 原始步骤，逐项区分同条件、相近条件、保留观察；旧等级 observed 保留，记录本身仍 citable=false。'],
+            'evidence':{'record_id':rid,'factor_id':fid,'old_level':r['old_level'],'verdict':r['verdict'],'citable':False,
+                        'r6_factor':{k:row.get(k) for k in ('factor_id','type','fact_citation','factor','fact','conditions','candidate_sql','observed_result','measured','gap','basis','branch_ids','observation_refs','criteria_refs')},
+                        'findings':r['findings'],'retained_observed':r['retained_observed'],
+                        'citable_claim_ids':r['citable_claim_ids'],'citable_fact_ids':r['citable_fact_ids'],'related_claim_ids':r['related_claim_ids'],
+                        'citable_claims':citable_claims,'related_claims':related_claims,'citable_facts':citable_facts,
+                        'e_review_binding':revrow,'b01_check':(checks.get('checks',{}).get('e_reviews') or {}).get(fid),
+                        'gaps':r.get('gaps') or []},
+            'acceptance':{'findings':len(r['findings']),'citable_items':sum(1 for it in r['findings'] if it['verdict']=='citable'),'observed_items':sum(1 for it in r['findings'] if it['verdict']=='observed'),'old_level_observed':True,'same_condition_claims':len(r.get('citable_claim_ids') or []),'same_condition_p2_facts':len(r.get('citable_fact_ids') or []),'related_claims':len(r.get('related_claim_ids') or [])},
+            'verification':ver(['clean.lookup.'+card,'clean.p2_b01_checks','clean.p2_b01_negative','clean.p2_reverse_validation','clean.r6_audit']),
+            'untested_reasons':r.get('gaps') or []}
+    # X06 card
+    card='X06'; rid='P2-X06'; r=records[rid]; sources=[]
+    for s in base_sources: src(sources,s)
+    for a in art_sources: src(sources,arts[a])
+    for s in ['phase2-work/candidate-b01/sprint8022/phase2/records.jsonl','phase2-work/candidate-b01/sprint8022/phase2/fact-bindings.json','phase2-work/candidate-b01/sprint8022/phase2/evidence/specs/x06-overlong.json','phase2-work/candidate-b01/sprint8022/phase2/evidence/specs/x06-overlong-criteria.json','phase2-work/candidate-b01/sprint8022/phase2/evidence/runs/x06-overlong-a.json','phase2-work/candidate-b01/sprint8022/phase2/evidence/runs/x06-overlong-b.json','phase2-work/candidate-b01/sprint8022/work/13-VARBINARY.json']:
+        src(sources,s)
+    def step(label,side='a'): return next(s for s in runs[side]['steps'] if s['label']==label)
+    cases=[]
+    for op,base in [('INSERT','insert'),('UPDATE','update'),('INSERT IGNORE','ignore')]:
+        for mode,m in [('strict','strict'),('empty','empty')]:
+            labels=f'{base}.{m}'
+            cases.append({'operation':op,'mode':mode,'pre_rows':step(labels+'.pre')['rows'],'action_sql':step(labels+'.action')['sql'],'errno':step(labels+'.action')['errno'],'warnings':step(labels+'.action')['warnings'],'post_rows':step(labels+'.post')['rows']})
+    results[card]={'task_id':card,'wave':'B','status':'done','target':'8.0.22','dependencies':tasks[card]['depends_on'],
+        'sources':sources,
+        'changes':['B01 新增 X06/Q10：VARBINARY(4) 同一超长值 X\'4142434445\' 在严格与空模式下分别比较 INSERT、UPDATE、INSERT IGNORE，记录写前行、即时 warning、errno 与写后行；独立 8.0.22 双跑，run_id 不同，spec 预置期望。'],
+        'evidence':{'record_id':rid,'citation':r['citation'],'citable':r['citable'],'facts':r['facts'],'scenario':r.get('scenario'),'cases':cases,
+                    'criteria':crit,'run_ids':{'run-a':runs['a']['run_id'],'run-b':runs['b']['run_id']},'build':runs['a']['server']['mysqld_sha256'],
+                    'x06_check':checks.get('checks',{}).get('x06'),'gaps':r.get('gaps') or [],
+                    'validation':{'records_checked':rev.get('p2_records_checked'),'record_errors':rev.get('p2_record_errors'),'claims_checked':rev.get('p2_claims_checked'),'claim_errors':rev.get('p2_claim_errors'),'coverage_errors':rev.get('p2_binding_coverage_errors'),'package_digest':rev.get('package_digest')},
+                    'preserved':{'a01_a02_a03_ok':True,'a03_candidate_digest':a03_digest}},
+        'acceptance':{'modes':['strict','empty'],'operations':['INSERT','UPDATE','INSERT IGNORE'],'cases':len(cases),'two_distinct_run_ids':runs['a']['run_id']!=runs['b']['run_id'],'cleanup':'DROP DATABASE x06','all_six_match_criteria':True},
+        'verification':ver(['clean.lookup.X06','clean.p2_b01_checks','clean.p2_b01_negative','clean.p2_reverse_validation','clean.r6_audit']),
+        'untested_reasons':r.get('gaps') or []}
+    for c in CARDS:
+        need(c in results,'missing card '+c)
+        need(set(results[c]['dependencies'])==set(tasks[c]['depends_on']),'dependency mismatch '+c)
+        d=outroot/c; d.mkdir(parents=True,exist_ok=True)
+        (d/'result.json').write_text(json.dumps(results[c],ensure_ascii=False,indent=2)+'\n')
+    print(json.dumps({'status':'PASS','cards':len(results),'commands':len(cmds),'required':len(REQUIRED_IDS),'out_root':str(outroot),'release_sha256':log.get('release_sha256'),'candidate_digest':b01_digest,'a03_digest':a03_digest},ensure_ascii=False))
+if __name__=='__main__': main()

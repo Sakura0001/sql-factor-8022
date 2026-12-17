@@ -1,0 +1,23 @@
+{
+ "label": "R2 DML rest: 15.2-HANDLER#B2 implicit index read, #B5 OPEN AS alias",
+ "session": ["CREATE DATABASE d", "USE d"],
+ "steps": [
+  {"label": "create-t", "sql": "CREATE TABLE t(id INT PRIMARY KEY, a INT, b INT, KEY idx_ab(a,b)) ENGINE=InnoDB"},
+  {"label": "seed-t", "sql": "INSERT INTO t VALUES (1,10,100),(2,20,200),(3,20,300),(4,30,400)"},
+  {"label": "b5-open-as-h", "sql": "HANDLER t OPEN AS h", "expect_errno": 0},
+  {"label": "b5-read-via-alias", "sql": "HANDLER h READ FIRST", "expect_rows": [[1, 10, 100]]},
+  {"label": "b5-read-via-table-name", "sql": "HANDLER t READ FIRST", "expect_errno": 1109},
+  {"label": "b5-close-h", "sql": "HANDLER h CLOSE", "expect_errno": 0},
+  {"label": "b5-open-db-qualified", "sql": "HANDLER d.t OPEN", "expect_errno": 0},
+  {"label": "b5-read-unqualified", "sql": "HANDLER t READ FIRST", "expect_rows": [[1, 10, 100]]},
+  {"label": "b5-read-db-qualified", "sql": "HANDLER d.t READ FIRST", "expect_errno": 1064},
+  {"label": "b5-close-t", "sql": "HANDLER t CLOSE", "expect_errno": 0},
+  {"label": "b2-open-t", "sql": "HANDLER t OPEN", "expect_errno": 0},
+  {"label": "b2-target-index-eq-full", "sql": "HANDLER t READ idx_ab = (20,200)", "expect_rows": [[2, 20, 200]]},
+  {"label": "b2-index-eq-prefix", "sql": "HANDLER t READ idx_ab = (20)", "expect_rows": [[2, 20, 200]]},
+  {"label": "b2-index-ge", "sql": "HANDLER t READ idx_ab >= (20,200)", "expect_rows": [[2, 20, 200]]},
+  {"label": "b2-index-gt-where-limit", "sql": "HANDLER t READ idx_ab > (10) WHERE b >= 300 LIMIT 2", "expect_rows": [[3, 20, 300], [4, 30, 400]]},
+  {"label": "b2-primary-eq", "sql": "HANDLER t READ `PRIMARY` = (2)", "expect_rows": [[2, 20, 200]]},
+  {"label": "b2-close-t", "sql": "HANDLER t CLOSE", "expect_errno": 0}
+ ]
+}

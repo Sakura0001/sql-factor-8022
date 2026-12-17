@@ -1,0 +1,27 @@
+{
+ "label": "R4 SUBQUERIES 变化：IN/NULL、行子查询、量化比较与 1241/1235（总览条目，与具体子条目同义判据交叉引用）",
+ "session": [
+  "CREATE DATABASE r4dml_sub_var",
+  "USE r4dml_sub_var"
+ ],
+ "steps": [
+  {"label": "create_t1", "sql": "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "insert_t1", "sql": "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')", "expect_errno": 0},
+  {"label": "create_t2", "sql": "CREATE TABLE t2(k INT PRIMARY KEY, w INT) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "insert_t2", "sql": "INSERT INTO t2 VALUES (1,100),(2,200),(3,300)", "expect_errno": 0},
+  {"label": "create_t5", "sql": "CREATE TABLE t5(z INT) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "insert_t5", "sql": "INSERT INTO t5 VALUES (1),(2)", "expect_errno": 0},
+  {"label": "create_t3", "sql": "CREATE TABLE t3(x INT, y INT) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "insert_t3", "sql": "INSERT INTO t3 VALUES (1,10),(2,20)", "expect_errno": 0},
+  {"label": "create_tnull", "sql": "CREATE TABLE tnull(z INT) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "insert_tnull", "sql": "INSERT INTO tnull VALUES (1),(NULL)", "expect_errno": 0},
+  {"label": "in_basic", "sql": "SELECT id FROM t1 WHERE id IN (SELECT z FROM t5) ORDER BY id", "expect_rows": [[1], [2]]},
+  {"label": "in_null", "sql": "SELECT id FROM t1 WHERE id IN (SELECT z FROM tnull) ORDER BY id", "expect_rows": [[1]]},
+  {"label": "row_equality", "sql": "SELECT id FROM t1 WHERE (id,v) = (SELECT x,y FROM t3 WHERE x=2)", "expect_rows": [[2]]},
+  {"label": "row_in", "sql": "SELECT id FROM t1 WHERE (id,v) IN (SELECT x,y FROM t3) ORDER BY id", "expect_rows": [[1], [2]]},
+  {"label": "quantified_any", "sql": "SELECT id FROM t1 WHERE id > ANY (SELECT z FROM t5) ORDER BY id", "expect_rows": [[2], [3], [4]]},
+  {"label": "quantified_all", "sql": "SELECT id FROM t1 WHERE id > ALL (SELECT z FROM t5) ORDER BY id", "expect_rows": [[3], [4]]},
+  {"label": "in_multi_column_bad", "sql": "SELECT id FROM t1 WHERE id IN (SELECT k,w FROM t2)", "expect_errno": 1241},
+  {"label": "in_limit_bad", "sql": "SELECT id FROM t1 WHERE id IN (SELECT z FROM t5 ORDER BY z LIMIT 1)", "expect_errno": 1235}
+ ]
+}

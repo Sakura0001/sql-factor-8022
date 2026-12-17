@@ -1,0 +1,403 @@
+{
+ "label": "C-ALTER-DATABASE 补充：无默认库、READ ONLY=DEFAULT 的取值、只读库内的临时表、ENCRYPTION 与权限检查",
+ "run_id": "probe-20261215T095915Z-26053e",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-jh8bsnpe/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "no-default-db",
+   "sql": "ALTER DATABASE DEFAULT CHARACTER SET utf8mb4",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1046,
+   "message": "No database selected",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1046,
+     "No database selected"
+    ]
+   ],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "use-d3",
+   "sql": "USE d3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "default-db-ok",
+   "sql": "ALTER DATABASE DEFAULT COLLATE utf8mb4_bin",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.52
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "default-db-show",
+   "sql": "SHOW CREATE DATABASE d3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "d3",
+     "CREATE DATABASE `d3` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin */ /*!80016 DEFAULT ENCRYPTION='N' */"
+    ]
+   ],
+   "columns": [
+    "Database",
+    "Create Database"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "ro1",
+   "sql": "ALTER DATABASE d3 READ ONLY = 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "ro-default-from-1",
+   "sql": "ALTER DATABASE d3 READ ONLY = DEFAULT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "ro-state-after-default",
+   "sql": "SELECT SCHEMA_NAME, OPTIONS FROM information_schema.SCHEMATA_EXTENSIONS WHERE SCHEMA_NAME='d3'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "d3",
+     ""
+    ]
+   ],
+   "columns": [
+    "SCHEMA_NAME",
+    "OPTIONS"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.73
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "ro0",
+   "sql": "ALTER DATABASE d3 READ ONLY = 0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "ro-state-after-0",
+   "sql": "SELECT SCHEMA_NAME, OPTIONS FROM information_schema.SCHEMATA_EXTENSIONS WHERE SCHEMA_NAME='d3'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "d3",
+     ""
+    ]
+   ],
+   "columns": [
+    "SCHEMA_NAME",
+    "OPTIONS"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "ro1-again",
+   "sql": "ALTER DATABASE d3 READ ONLY = 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "tmp-table-in-ro",
+   "sql": "CREATE TEMPORARY TABLE d3.tt(a INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "tmp-insert",
+   "sql": "INSERT INTO d3.tt VALUES (1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "tmp-select",
+   "sql": "SELECT COUNT(*) FROM d3.tt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "tmp-drop",
+   "sql": "DROP TEMPORARY TABLE d3.tt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "ro-two-same",
+   "sql": "ALTER DATABASE d3 READ ONLY = 1 READ ONLY = 1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "ro-state-final",
+   "sql": "SELECT SCHEMA_NAME, OPTIONS FROM information_schema.SCHEMATA_EXTENSIONS WHERE SCHEMA_NAME='d3'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "d3",
+     "READ ONLY=1"
+    ]
+   ],
+   "columns": [
+    "SCHEMA_NAME",
+    "OPTIONS"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "enc-priv-var",
+   "sql": "SELECT @@table_encryption_privilege_check, @@default_table_encryption",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0,
+     0
+    ]
+   ],
+   "columns": [
+    "@@table_encryption_privilege_check",
+    "@@default_table_encryption"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.1
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "enc-n",
+   "sql": "ALTER DATABASE d3 READ ONLY = 0 DEFAULT ENCRYPTION = 'N'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "no-options",
+   "sql": "ALTER DATABASE d3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1"
+    ]
+   ],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "show-final",
+   "sql": "SHOW CREATE DATABASE d3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "d3",
+     "CREATE DATABASE `d3` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin */ /*!80016 DEFAULT ENCRYPTION='N' */"
+    ]
+   ],
+   "columns": [
+    "Database",
+    "Create Database"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.09
+  }
+ ]
+}

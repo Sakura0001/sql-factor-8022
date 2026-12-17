@@ -1,0 +1,1895 @@
+{
+ "label": "E2 CALL/DO/HANDLER/IMPORT TABLE 深化：多结果集 extra_results、EXIT/CONTINUE 处理器参数回传、嵌套例程局部变量、触发器 NEW 实参、DO 空表达式/存储函数/触发器/RELEASE_LOCK 两连接/警告、HANDLER <=/<、LIMIT 0、MyISAM/TEMPORARY、重复 OPEN、FLUSH TABLES 与另一连接 DDL 失效、LOAD XML LOCAL 开启 local_infile、IMPORT TABLE 文件不存在/模式/空值/非字面量负例（secure_file_priv 指向私有目录）",
+ "run_id": "probe-20261216T025250Z-d65172",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ],
+   "c2": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-99ls4xg4/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "SET SESSION innodb_lock_wait_timeout=2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.55
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.67
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 4,
+   "conn": "c2",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 5,
+   "conn": "c2",
+   "label": "session",
+   "sql": "SET SESSION lock_wait_timeout=2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "create_p_multi",
+   "sql": "CREATE PROCEDURE p_multi() BEGIN SELECT 1 AS a; SELECT 2 AS b, 3 AS c; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.61
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "call_multi_resultsets",
+   "sql": "CALL p_multi()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "extra_results": [
+    {
+     "rows": [
+      [
+       2,
+       3
+      ]
+     ],
+     "columns": [
+      "b",
+      "c"
+     ],
+     "affected": 1
+    },
+    {
+     "rows": null,
+     "columns": [],
+     "affected": 0
+    }
+   ],
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.44
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "create_p_exit",
+   "sql": "CREATE PROCEDURE p_exit(OUT x INT) BEGIN DECLARE EXIT HANDLER FOR SQLEXCEPTION SET x=99; SET x=1; SIGNAL SQLSTATE '45000'; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.43
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "",
+   "sql": "SET @e=0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "call_exit_handler_param",
+   "sql": "CALL p_exit(@e)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.43
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "row_e",
+   "sql": "SELECT @e",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     99
+    ]
+   ],
+   "columns": [
+    "@e"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "create_p_cont",
+   "sql": "CREATE PROCEDURE p_cont(OUT x INT) BEGIN DECLARE CONTINUE HANDLER FOR SQLEXCEPTION SET x=77; SET x=1; SIGNAL SQLSTATE '45000'; SET x=2; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.43
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "",
+   "sql": "SET @c=0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "call_continue_handler_param",
+   "sql": "CALL p_cont(@c)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "row_c",
+   "sql": "SELECT @c",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "@c"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "create_p_inner",
+   "sql": "CREATE PROCEDURE p_inner(INOUT a INT) BEGIN SET a=a+1; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "create_p_outer",
+   "sql": "CREATE PROCEDURE p_outer(OUT o INT) BEGIN DECLARE v INT DEFAULT 5; CALL p_inner(v); SET o=v; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "call_nested_routine_var",
+   "sql": "CALL p_outer(@o)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "row_o",
+   "sql": "SELECT @o",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     6
+    ]
+   ],
+   "columns": [
+    "@o"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "create_trig",
+   "sql": "CREATE TABLE trig(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 8.77
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "create_p_set",
+   "sql": "CREATE PROCEDURE p_set(INOUT a INT) BEGIN SET a=a+1; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.52
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "create_trig_bi",
+   "sql": "CREATE TRIGGER tr_bi BEFORE INSERT ON trig FOR EACH ROW CALL p_set(NEW.v)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 4.12
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "insert_trig_new_arg",
+   "sql": "INSERT INTO trig VALUES (1,10)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.71
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "rows_trig",
+   "sql": "SELECT * FROM trig",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     11
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "do_empty",
+   "sql": "DO",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "create_fdo",
+   "sql": "CREATE FUNCTION fdo() RETURNS INT DETERMINISTIC BEGIN DO 1+1; RETURN 42; END",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.37
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "select_fdo",
+   "sql": "SELECT fdo()",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     42
+    ]
+   ],
+   "columns": [
+    "fdo()"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "create_dt",
+   "sql": "CREATE TABLE dt(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.85
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "create_dt_trigger",
+   "sql": "CREATE TRIGGER dt_bd BEFORE INSERT ON dt FOR EACH ROW DO 1+1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.88
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "insert_dt_trigger",
+   "sql": "INSERT INTO dt VALUES (1,1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.08
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "rows_dt",
+   "sql": "SELECT * FROM dt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     1
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.33
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "get_lock",
+   "sql": "SELECT GET_LOCK('e2lock',0)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "GET_LOCK('e2lock',0)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "do_release_lock",
+   "sql": "DO RELEASE_LOCK('e2lock')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 34,
+   "conn": "c2",
+   "label": "row_free_lock",
+   "sql": "SELECT IS_FREE_LOCK('e2lock')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "IS_FREE_LOCK('e2lock')"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "do_warning",
+   "sql": "DO 1/0, CAST('x' AS UNSIGNED)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 2,
+   "warnings": [
+    [
+     "Warning",
+     1365,
+     "Division by 0"
+    ],
+    [
+     "Warning",
+     1292,
+     "Truncated incorrect INTEGER value: 'x'"
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "create_ht",
+   "sql": "CREATE TABLE ht(id INT PRIMARY KEY, v INT, k INT, KEY ik(k)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.6
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "insert_ht",
+   "sql": "INSERT INTO ht VALUES (1,10,2),(2,20,2),(3,30,3),(4,40,4)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 4,
+   "duration_ms": 0.79
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "handler_open_alias",
+   "sql": "HANDLER ht OPEN AS h",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "handler_read_first",
+   "sql": "HANDLER h READ `PRIMARY` FIRST",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     10,
+     2
+    ]
+   ],
+   "columns": [
+    "id",
+    "v",
+    "k"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "handler_read_next",
+   "sql": "HANDLER h READ `PRIMARY` NEXT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2,
+     20,
+     2
+    ]
+   ],
+   "columns": [
+    "id",
+    "v",
+    "k"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "handler_le",
+   "sql": "HANDLER h READ ik <= (2)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2,
+     20,
+     2
+    ]
+   ],
+   "columns": [
+    "id",
+    "v",
+    "k"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "handler_lt",
+   "sql": "HANDLER h READ ik < (2)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "id",
+    "v",
+    "k"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "handler_eq_multi",
+   "sql": "HANDLER h READ ik = (2)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     10,
+     2
+    ]
+   ],
+   "columns": [
+    "id",
+    "v",
+    "k"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "handler_prev_after_eq",
+   "sql": "HANDLER h READ `PRIMARY` PREV",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     4,
+     40,
+     4
+    ]
+   ],
+   "columns": [
+    "id",
+    "v",
+    "k"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "handler_last",
+   "sql": "HANDLER h READ `PRIMARY` LAST",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     4,
+     40,
+     4
+    ]
+   ],
+   "columns": [
+    "id",
+    "v",
+    "k"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "handler_limit_zero",
+   "sql": "HANDLER h READ `PRIMARY` FIRST LIMIT 0",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "id",
+    "v",
+    "k"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "handler_close_alias",
+   "sql": "HANDLER h CLOSE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "handler_close_unopened",
+   "sql": "HANDLER ht CLOSE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1109,
+   "message": "Unknown table 'ht' in HANDLER",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1109,
+     "Unknown table 'ht' in HANDLER"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "handler_open_h1",
+   "sql": "HANDLER ht OPEN AS h1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "handler_open_h2",
+   "sql": "HANDLER ht OPEN AS h2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "handler_h1_first",
+   "sql": "HANDLER h1 READ `PRIMARY` FIRST",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     10,
+     2
+    ]
+   ],
+   "columns": [
+    "id",
+    "v",
+    "k"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "handler_h2_last",
+   "sql": "HANDLER h2 READ `PRIMARY` LAST",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     4,
+     40,
+     4
+    ]
+   ],
+   "columns": [
+    "id",
+    "v",
+    "k"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 53,
+   "conn": "c1",
+   "label": "handler_close_h1",
+   "sql": "HANDLER h1 CLOSE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 54,
+   "conn": "c1",
+   "label": "handler_close_h2",
+   "sql": "HANDLER h2 CLOSE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 55,
+   "conn": "c1",
+   "label": "create_hmi",
+   "sql": "CREATE TABLE hmi(id INT PRIMARY KEY, v INT) ENGINE=MyISAM",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 5.49
+  },
+  {
+   "seq": 56,
+   "conn": "c1",
+   "label": "insert_hmi",
+   "sql": "INSERT INTO hmi VALUES (1,10),(2,20)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 0.83
+  },
+  {
+   "seq": 57,
+   "conn": "c1",
+   "label": "handler_myisam_open",
+   "sql": "HANDLER hmi OPEN",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 58,
+   "conn": "c1",
+   "label": "handler_myisam_first",
+   "sql": "HANDLER hmi READ `PRIMARY` FIRST",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     10
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 59,
+   "conn": "c1",
+   "label": "handler_myisam_next",
+   "sql": "HANDLER hmi READ `PRIMARY` NEXT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2,
+     20
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 60,
+   "conn": "c1",
+   "label": "handler_myisam_close",
+   "sql": "HANDLER hmi CLOSE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 61,
+   "conn": "c1",
+   "label": "create_htmp",
+   "sql": "CREATE TEMPORARY TABLE htmp(id INT, v INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.38
+  },
+  {
+   "seq": 62,
+   "conn": "c1",
+   "label": "insert_htmp",
+   "sql": "INSERT INTO htmp VALUES (1,10),(2,20)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 0.24
+  },
+  {
+   "seq": 63,
+   "conn": "c1",
+   "label": "handler_temp_open",
+   "sql": "HANDLER htmp OPEN",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 64,
+   "conn": "c1",
+   "label": "handler_temp_first",
+   "sql": "HANDLER htmp READ FIRST",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     10
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 65,
+   "conn": "c1",
+   "label": "handler_temp_close",
+   "sql": "HANDLER htmp CLOSE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 66,
+   "conn": "c1",
+   "label": "handler_open_for_flush",
+   "sql": "HANDLER ht OPEN AS h3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 67,
+   "conn": "c1",
+   "label": "handler_h3_first",
+   "sql": "HANDLER h3 READ `PRIMARY` FIRST",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     10,
+     2
+    ]
+   ],
+   "columns": [
+    "id",
+    "v",
+    "k"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 68,
+   "conn": "c1",
+   "label": "flush_tables_with_handler",
+   "sql": "FLUSH TABLES ht WITH READ LOCK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 669.22
+  },
+  {
+   "seq": 69,
+   "conn": "c1",
+   "label": "handler_after_flush",
+   "sql": "HANDLER h3 READ `PRIMARY` NEXT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1192,
+   "message": "Can't execute the given command because you have active locked tables or an active transaction",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1192,
+     "Can't execute the given command because you have active locked tables or an active transaction"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.57
+  },
+  {
+   "seq": 70,
+   "conn": "c1",
+   "label": "unlock_after_flush",
+   "sql": "UNLOCK TABLES",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.65
+  },
+  {
+   "seq": 71,
+   "conn": "c1",
+   "label": "handler_open_for_other_ddl",
+   "sql": "HANDLER ht OPEN AS h4",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 72,
+   "conn": "c1",
+   "label": "handler_h4_first",
+   "sql": "HANDLER h4 READ `PRIMARY` FIRST",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     10,
+     2
+    ]
+   ],
+   "columns": [
+    "id",
+    "v",
+    "k"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.46
+  },
+  {
+   "seq": 73,
+   "conn": "c2",
+   "label": "alter_other_conn",
+   "sql": "ALTER TABLE ht ADD COLUMN extra INT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1205,
+   "message": "Lock wait timeout exceeded; try restarting transaction",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1205,
+     "Lock wait timeout exceeded; try restarting transaction"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 2007.65
+  },
+  {
+   "seq": 74,
+   "conn": "c1",
+   "label": "handler_after_other_ddl",
+   "sql": "HANDLER h4 READ `PRIMARY` NEXT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2,
+     20,
+     2
+    ]
+   ],
+   "columns": [
+    "id",
+    "v",
+    "k"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.54
+  },
+  {
+   "seq": 75,
+   "conn": "c1",
+   "label": "handler_close_h4",
+   "sql": "HANDLER h4 CLOSE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 76,
+   "conn": "c1",
+   "label": "rows_ht_cols",
+   "sql": "SHOW COLUMNS FROM ht",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "id",
+     "int",
+     "NO",
+     "PRI",
+     null,
+     ""
+    ],
+    [
+     "v",
+     "int",
+     "YES",
+     "",
+     null,
+     ""
+    ],
+    [
+     "k",
+     "int",
+     "YES",
+     "MUL",
+     null,
+     ""
+    ]
+   ],
+   "columns": [
+    "Field",
+    "Type",
+    "Null",
+    "Key",
+    "Default",
+    "Extra"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 4.89
+  },
+  {
+   "seq": 77,
+   "conn": "c1",
+   "label": "enable_local_infile",
+   "sql": "SET GLOBAL local_infile=ON",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 78,
+   "conn": "c1",
+   "label": "create_xl",
+   "sql": "CREATE TABLE xl(id INT PRIMARY KEY, s VARCHAR(20), v INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 4.73
+  },
+  {
+   "seq": 79,
+   "conn": "c1",
+   "label": "loadxml_local_on",
+   "sql": "LOAD XML LOCAL INFILE '/tmp/mysql8022-99ls4xg4/files/one.xml' INTO TABLE xl ROWS IDENTIFIED BY '<row>'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.77
+  },
+  {
+   "seq": 80,
+   "conn": "c1",
+   "label": "rows_xl",
+   "sql": "SELECT * FROM xl ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     "a",
+     1
+    ]
+   ],
+   "columns": [
+    "id",
+    "s",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.49
+  },
+  {
+   "seq": 81,
+   "conn": "c1",
+   "label": "import_nonexistent",
+   "sql": "IMPORT TABLE FROM '/tmp/mysql8022-99ls4xg4/files/nope.sdi'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3608,
+   "message": "No SDI files matched the pattern 'nope.sdi'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3608,
+     "No SDI files matched the pattern 'nope.sdi'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.99
+  },
+  {
+   "seq": 82,
+   "conn": "c1",
+   "label": "import_pattern_none",
+   "sql": "IMPORT TABLE FROM '/tmp/mysql8022-99ls4xg4/files/*.sdi'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3608,
+   "message": "No SDI files matched the pattern '*.sdi'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3608,
+     "No SDI files matched the pattern '*.sdi'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.44
+  },
+  {
+   "seq": 83,
+   "conn": "c1",
+   "label": "import_empty_string",
+   "sql": "IMPORT TABLE FROM ''",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1290,
+   "message": "The MySQL server is running with the --secure-file-priv='/private/tmp/mysql8022-99ls4xg4/files/' option so it cannot execute this statement",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1290,
+     "The MySQL server is running with the --secure-file-priv='/private/tmp/mysql8022-99ls4xg4/files/' option so it cannot execute this statement"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.45
+  },
+  {
+   "seq": 84,
+   "conn": "c1",
+   "label": "import_missing_list",
+   "sql": "IMPORT TABLE FROM",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 85,
+   "conn": "c1",
+   "label": "import_no_comma",
+   "sql": "IMPORT TABLE FROM '/tmp/mysql8022-99ls4xg4/files/a.sdi' '/tmp/mysql8022-99ls4xg4/files/b.sdi'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near ''/tmp/mysql8022-99ls4xg4/files/b.sdi'' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near ''/tmp/mysql8022-99ls4xg4/files/b.sdi'' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 86,
+   "conn": "c1",
+   "label": "import_non_literal",
+   "sql": "IMPORT TABLE FROM CONCAT('/tmp/mysql8022-99ls4xg4/files','/a.sdi')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'CONCAT('/tmp/mysql8022-99ls4xg4/files','/a.sdi')' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'CONCAT('/tmp/mysql8022-99ls4xg4/files','/a.sdi')' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.37
+  }
+ ]
+}

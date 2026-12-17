@@ -1,0 +1,327 @@
+{
+ "id": "15.1-ALTER-LOGFILE-GROUP",
+ "name": "ALTER LOGFILE GROUP",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.1.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/alter-logfile-group.html",
+   "topic": "向已有日志文件组添加 UNDO 文件的语法、INITIAL_SIZE 取值与 NDB 限制"
+  },
+  {
+   "section": "15.1.16",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-logfile-group.html",
+   "topic": "CREATE LOGFILE GROUP 的前置对象与 UNDO 文件初始大小"
+  },
+  {
+   "section": "25.6.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/mysql-cluster-disk-data.html",
+   "topic": "NDB Cluster Disk Data 对象与 UNDO 日志文件"
+  },
+  {
+   "section": "28.3.15",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-files-table.html",
+   "topic": "通过 INFORMATION_SCHEMA.FILES 验证 UNDO 文件在每个数据节点的创建"
+  }
+ ],
+ "syntax": "ALTER LOGFILE GROUP logfile_group ADD UNDOFILE 'file_name' [INITIAL_SIZE [=] size] [WAIT] ENGINE [=] engine_name。一条语句有且只有一个 ADD UNDOFILE 子句；当前没有 DROP UNDOFILE 子句。ENGINE 为必填，目前只接受 NDBCLUSTER 与 NDB（等价）。",
+ "optional_items": [
+  {
+   "item": "ADD UNDOFILE 'file_name'",
+   "meaning": "向日志文件组添加一个 UNDO 文件",
+   "range": "必填且只能一个；文件名在 Disk Data 对象命名空间内必须唯一",
+   "version": "8.0.22",
+   "source": "15.1.6"
+  },
+  {
+   "item": "INITIAL_SIZE [=] size",
+   "meaning": "UNDO 文件初始大小（字节）",
+   "range": "省略时默认 134217728（128MB）；最小 1048576（1MB）；32 位系统上限 4294967296（4GB）；可带 M/G 后缀",
+   "version": "8.0.22",
+   "source": "15.1.6"
+  },
+  {
+   "item": "WAIT",
+   "meaning": "解析但被忽略",
+   "range": "当前无效果",
+   "version": "8.0.22",
+   "source": "15.1.6"
+  },
+  {
+   "item": "ENGINE [=] engine_name",
+   "meaning": "日志文件组所用存储引擎",
+   "range": "必填；只接受 NDBCLUSTER / NDB",
+   "version": "8.0.22",
+   "source": "15.1.6"
+  },
+  {
+   "item": "INFORMATION_SCHEMA.FILES 验证",
+   "meaning": "查询 LOGFILE_GROUP_NAME 对应的 UNDO 文件",
+   "range": "NDB 上每个数据节点各一行；INITIAL_SIZE 默认 134217728 字节（128MB），最小 1048576（1MB），32 位系统上限 4294967296（4GB）",
+   "version": "8.0.22",
+   "source": "15.1.6"
+  }
+ ],
+ "branches": [
+  {
+   "form": "ALTER LOGFILE GROUP lg_3 ADD UNDOFILE 'undo_10.dat' INITIAL_SIZE=32M ENGINE=NDBCLUSTER",
+   "subject": "已存在的 NDB 日志文件组 lg_3",
+   "preconditions": [
+    "NDB Cluster 环境",
+    "lg_3 已通过 CREATE LOGFILE GROUP 创建",
+    "执行者有相应权限"
+   ],
+   "setup": [
+    "CREATE LOGFILE GROUP lg_3 ADD UNDOFILE 'undo_1.dat' INITIAL_SIZE=16M ENGINE=NDBCLUSTER"
+   ],
+   "action": "ALTER LOGFILE GROUP lg_3 ADD UNDOFILE 'undo_10.dat' INITIAL_SIZE=32M ENGINE=NDBCLUSTER",
+   "variations": [
+    {
+     "axis": "大小",
+     "replace": "省略 INITIAL_SIZE（默认 128MB）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "引擎写法",
+     "replace": "ENGINE = NDB",
+     "kind": "单因素"
+    },
+    {
+     "axis": "WAIT",
+     "replace": "加上 WAIT 关键字",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "information_schema.FILES 中每个数据节点各出现一条该 UNDO 文件记录（FILE_NAME / LOGFILE_GROUP_NUMBER / EXTRA=CLUSTER_NODE=n）",
+    "文件初始大小是否按 INITIAL_SIZE",
+    "WAIT 是否被忽略"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "依赖 NDB Cluster，隔离实例无 NDB 引擎，按分工只做文档整理"
+   ],
+   "branch_id": "15.1-ALTER-LOGFILE-GROUP#B1",
+   "citation": "candidate"
+  },
+  {
+   "form": "ALTER LOGFILE GROUP lg_3 ADD UNDOFILE 'undo_10.dat' INITIAL_SIZE=1048575 ENGINE=NDBCLUSTER",
+   "subject": "INITIAL_SIZE 边界",
+   "preconditions": [
+    "NDB Cluster 环境",
+    "lg_3 存在"
+   ],
+   "setup": [
+    "CREATE LOGFILE GROUP lg_3 ... ENGINE=NDBCLUSTER"
+   ],
+   "action": "ALTER LOGFILE GROUP lg_3 ADD UNDOFILE 'u.dat' INITIAL_SIZE=1048575 ENGINE=NDBCLUSTER",
+   "variations": [
+    {
+     "axis": "大小",
+     "replace": "INITIAL_SIZE=1048576（最小合法值）",
+     "kind": "边界"
+    },
+    {
+     "axis": "大小",
+     "replace": "INITIAL_SIZE=1M / 4G / 4294967297（32 位上限之上）",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "小于 1MB 是否被拒及错误码",
+    "恰好 1MB 是否成功",
+    "32 位系统上超过 4GB 的报错",
+    "带 M/G 后缀是否被正确换算"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未实测，依赖 NDB Cluster"
+   ],
+   "branch_id": "15.1-ALTER-LOGFILE-GROUP#B2",
+   "citation": "candidate"
+  },
+  {
+   "form": "ALTER LOGFILE GROUP nosuch ADD UNDOFILE 'u.dat' ENGINE=NDBCLUSTER",
+   "subject": "不存在的日志文件组 / 非法引擎 / 重复文件名",
+   "preconditions": [
+    "无 NDB 环境时引擎不可用"
+   ],
+   "setup": [
+    "（无）"
+   ],
+   "action": "ALTER LOGFILE GROUP nosuch ADD UNDOFILE 'u.dat' ENGINE=NDBCLUSTER",
+   "variations": [
+    {
+     "axis": "引擎",
+     "replace": "ENGINE=InnoDB（非 NDB 引擎）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "子句",
+     "replace": "省略 ENGINE 子句",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "子句",
+     "replace": "写两个 ADD UNDOFILE 子句",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "命名",
+     "replace": "UNDO 文件名与已有表空间或数据文件同名",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "不存在的日志文件组的错误码",
+    "非 NDB 引擎或缺 ENGINE 的报错",
+    "两个 ADD UNDOFILE 是否被语法拒绝",
+    "同名冲突的报错（手册：所有 Disk Data 对象共享同一命名空间）"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未实测；无 NDB 时错误码可能来自引擎不可用而非语义检查，需在真实 NDB 环境复核"
+   ],
+   "branch_id": "15.1-ALTER-LOGFILE-GROUP#B3",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "INITIAL_SIZE",
+   "normal": [
+    "省略（128MB）",
+    "32M",
+    "1G"
+   ],
+   "boundary": [
+    "1048576（最小）",
+    "4294967296（32 位上限）"
+   ],
+   "abnormal": [
+    "1048575",
+    "负数",
+    "非数字"
+   ],
+   "note": "字节为单位，可带 M/G 后缀"
+  },
+  {
+   "axis": "ENGINE",
+   "normal": [
+    "NDBCLUSTER",
+    "NDB"
+   ],
+   "boundary": [
+    "大小写混写"
+   ],
+   "abnormal": [
+    "InnoDB",
+    "省略 ENGINE",
+    "未知引擎名"
+   ],
+   "note": "必填且只接受 NDB"
+  },
+  {
+   "axis": "子句",
+   "normal": [
+    "单个 ADD UNDOFILE"
+   ],
+   "boundary": [
+    "带 WAIT"
+   ],
+   "abnormal": [
+    "两个 ADD UNDOFILE",
+    "DROP UNDOFILE（不支持）"
+   ],
+   "note": "WAIT 解析后被忽略"
+  },
+  {
+   "axis": "对象",
+   "normal": [
+    "已存在的日志文件组"
+   ],
+   "boundary": [
+    "同名的其它 Disk Data 对象"
+   ],
+   "abnormal": [
+    "不存在的日志文件组"
+   ],
+   "note": "Disk Data 对象共享命名空间"
+  },
+  {
+   "axis": "变更后状态",
+   "normal": [
+    "FILES 视图每个数据节点一条记录"
+   ],
+   "boundary": [
+    "多节点记录数与节点数一致"
+   ],
+   "abnormal": [
+    "部分节点创建失败"
+   ],
+   "note": "需在多节点 NDB 上观察"
+  },
+  {
+   "axis": "验证方式",
+   "normal": [
+    "INFORMATION_SCHEMA.FILES 查询 LOGFILE_GROUP_NAME",
+    "检查 EXTRA 中的 CLUSTER_NODE"
+   ],
+   "boundary": [
+    "默认 128MB 与显式 1MB/32M/G",
+    "32 位系统 4GB 上限"
+   ],
+   "abnormal": [
+    "非 NDB 引擎调用无意义的 ENGINE",
+    "重复 UNDO 文件名与其它 Disk Data 对象冲突"
+   ],
+   "note": "UNDO 文件在 NDB 数据节点创建；隔离实例无 NDB，未执行"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE LOGFILE GROUP / DROP LOGFILE GROUP 组合观察生命周期",
+  "可与 information_schema.FILES 对照",
+  "可与 NDB Disk Data 表空间组合"
+ ],
+ "exclusive": [
+  "只能用于 NDB Cluster Disk Data；不支持 DROP UNDOFILE",
+  "一条语句只能有一个 ADD UNDOFILE 子句",
+  "ENGINE 只接受 NDBCLUSTER / NDB"
+ ],
+ "version_limits": [
+  "8.0.22 中该语句仅对 NDB Cluster Disk Data 有意义",
+  "WAIT 关键字解析后被忽略，当前无效果",
+  "32 位系统 INITIAL_SIZE 上限 4GB，最小 1MB，默认 128MB",
+  "所有 NDB Disk Data 对象共享同一命名空间，名称必须全局唯一"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "candidate",
+  "runs": [],
+  "notes": "本条依赖 NDB Cluster，隔离实例无 NDB 引擎，按分工只做文档整理，未执行任何语句"
+ },
+ "omissions": [
+  "未实测任何分支",
+  "未展开：多节点下 UNDO 文件创建失败的部分成功行为",
+  "未在实际 NDB Cluster 中执行与观察",
+  "未验证 UNDO_BUFFER_SIZE 与 SharedGlobalMemory 的关系"
+ ],
+ "next": [
+  "在 NDB Cluster 测试环境中验证 INITIAL_SIZE 边界与命名冲突",
+  "在 NDB 环境中用 INFORMATION_SCHEMA.FILES 验证每个数据节点的 UNDO 文件行"
+ ],
+ "notes_for_integrator": "- 本轮补充 FILES 表验证路径与 1MB/4GB/128MB 边界，仍为 candidate（无 NDB）。",
+ "card": {
+  "form": "ALTER LOGFILE GROUP lg ADD UNDOFILE 'f' [INITIAL_SIZE [=] size] [WAIT] ENGINE [=] NDBCLUSTER",
+  "aliases": "-",
+  "axes": "大小=省略|32M|1G|1048576|4294967296；引擎=NDBCLUSTER|NDB|其它；子句=单个 ADD UNDOFILE|带 WAIT|两个 ADD UNDOFILE；对象=已存在日志文件组|不存在的组|同名 Disk Data 对象",
+  "variants": "省略与显式给出 INITIAL_SIZE 对照 FILES 中的文件大小；ENGINE 写 NDB 与 NDBCLUSTER 对照；写两个 ADD UNDOFILE 或省略 ENGINE 作负例",
+  "check": "查询 information_schema.FILES 的 FILE_NAME、LOGFILE_GROUP_NUMBER、EXTRA 与节点数",
+  "limits": "仅 NDB Cluster Disk Data；无 DROP UNDOFILE；INITIAL_SIZE 最小 1MB、32 位上限 4GB、默认 128MB"
+ }
+}

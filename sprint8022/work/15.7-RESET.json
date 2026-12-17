@@ -1,0 +1,353 @@
+{
+ "id": "15.7-RESET",
+ "name": "RESET",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.8.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/reset.html",
+   "topic": "RESET reset_option [, reset_option] ...；reset_option: MASTER | REPLICA | SLAVE；需 RELOAD 权限；清除各种服务器运行状态；MASTER 删除二进制日志索引/日志并新建；REPLICA 使副本忘记源二进制日志位置并重置 relay log（8.0.22 起用 RESET REPLICA 代替 RESET SLAVE）；RESET 是 FLUSH 的更强形式；RESET 导致隐式提交；RESET PERSIST 是独立语句"
+  },
+  {
+   "section": "15.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/replication.html",
+   "topic": "复制语句与 RESET REPLICA/SLAVE 语义"
+  },
+  {
+   "section": "15.7.8.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/reset-persist.html",
+   "topic": "RESET PERSIST 独立条目"
+  }
+ ],
+ "syntax": "RESET reset_option [, reset_option] ...；reset_option: MASTER | REPLICA | SLAVE。RESET PERSIST 为单独语句，不在本语法内。",
+ "optional_items": [
+  {
+   "item": "MASTER",
+   "meaning": "删除二进制日志并重置索引，新建二进制日志",
+   "range": "8.0.22 实测在 binlog 关闭实例上返回成功",
+   "version": "8.0.22",
+   "source": "15.7.8.6"
+  },
+  {
+   "item": "REPLICA",
+   "meaning": "使副本忘记复制位置并重置 relay log",
+   "range": "8.0.22 实测成功（无复制配置）",
+   "version": "8.0.22",
+   "source": "15.7.8.6"
+  },
+  {
+   "item": "SLAVE",
+   "meaning": "RESET REPLICA 的旧名；8.0.22 起建议用 RESET REPLICA",
+   "range": "8.0.22 实测可用并产生 1287 弃用警告；RESET SLAVE ALL 也接受",
+   "version": "8.0.22",
+   "source": "15.7.8.6"
+  },
+  {
+   "item": "多选项逗号列表",
+   "meaning": "一次 RESET 多个选项",
+   "range": "8.0.22 实测 RESET REPLICA, SLAVE 成功",
+   "version": "8.0.22",
+   "source": "15.7.8.6"
+  }
+ ],
+ "branches": [
+  {
+   "form": "RESET MASTER",
+   "subject": "清除二进制日志",
+   "preconditions": [
+    "RELOAD 权限",
+    "replication source 或普通实例"
+   ],
+   "setup": [
+    "隔离实例（binlog 未启用）"
+   ],
+   "action": "RESET MASTER",
+   "variations": [
+    {
+     "axis": "binlog 未启用",
+     "replace": "8.0.22 实测仍返回成功（无实际日志可删）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "binlog 启用",
+     "replace": "需在启用 binlog 实例观察日志文件与索引删除/新建；未执行",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "语句成功",
+    "SHOW BINARY LOGS/MASTER STATUS 在无 binlog 时另报 1381 或空"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/admin.json",
+     "seq": [
+      117
+     ],
+     "proves": "binlog 未启用的隔离实例上 RESET MASTER 返回成功（无日志可删）；未在启用 binlog 环境验证实际效果"
+    }
+   ],
+   "unknown": [
+    "binlog 启用时的实际删除/重建行为未验证",
+    "与 RESET BINARY LOGS AND GTIDS（8.0.??）区分未涉及"
+   ],
+   "branch_id": "15.7-RESET#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "RESET REPLICA / RESET SLAVE",
+   "subject": "重置副本复制状态",
+   "preconditions": [
+    "RELOAD 权限"
+   ],
+   "setup": [
+    "隔离实例无复制配置"
+   ],
+   "action": "RESET REPLICA",
+   "variations": [
+    {
+     "axis": "RESET SLAVE",
+     "replace": "旧名，8.0.22 可用并报 1287 弃用警告",
+     "kind": "单因素"
+    },
+    {
+     "axis": "RESET SLAVE ALL",
+     "replace": "接受并报 1287 弃用警告",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多选项",
+     "replace": "RESET REPLICA, SLAVE 成功",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "语句成功；警告 1287 提示用 RESET REPLICA",
+    "无复制配置时仍成功"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/admin.json",
+     "seq": [
+      115,
+      116,
+      120,
+      121
+     ],
+     "proves": "RESET REPLICA 成功；RESET SLAVE 与 RESET SLAVE ALL 成功并产生 1287 弃用警告；RESET REPLICA, SLAVE 成功"
+    }
+   ],
+   "unknown": [
+    "未在真实主从环境验证复制位置/relay log 重置效果"
+   ],
+   "branch_id": "15.7-RESET#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "RESET 非法选项 / 移除的选项",
+   "subject": "语法边界",
+   "preconditions": [
+    "MySQL 8.0.22"
+   ],
+   "setup": [],
+   "action": "RESET",
+   "variations": [
+    {
+     "axis": "无选项",
+     "replace": "RESET 报 1064",
+     "kind": "负例"
+    },
+    {
+     "axis": "QUERY CACHE",
+     "replace": "RESET QUERY CACHE 报 1064（8.0 已移除 Query Cache）",
+     "kind": "版本边界"
+    },
+    {
+     "axis": "未知选项",
+     "replace": "RESET NOSUCH 报 1064",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/admin.json",
+     "seq": [
+      118,
+      119,
+      122
+     ],
+     "proves": "RESET 无选项、RESET QUERY CACHE、RESET NOSUCH 均报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-RESET#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "RESET 权限与隐式提交/实际复制效果",
+   "subject": "权限与环境",
+   "preconditions": [
+    "需 RELOAD 权限；RESET 隐式提交；RESET MASTER 删除 binlog；RESET REPLICA 重置 relay log"
+   ],
+   "setup": [],
+   "action": "RESET（真实复制/事务场景）",
+   "variations": [
+    {
+     "axis": "隐式提交",
+     "replace": "文档：RESET 导致隐式提交",
+     "kind": "未单独执行"
+    },
+    {
+     "axis": "权限不足",
+     "replace": "未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "真实复制",
+     "replace": "未在 master-replica 环境执行",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "事务是否提交",
+    "binlog/relay log 文件变化",
+    "权限错误"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 无复制配置且固定 root，真实复制效果、权限与隐式提交未测"
+   ],
+   "branch_id": "15.7-RESET#B4",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "reset_option",
+   "normal": [
+    "MASTER",
+    "REPLICA"
+   ],
+   "boundary": [
+    "SLAVE（弃用名）",
+    "SLAVE ALL",
+    "多选项逗号列表"
+   ],
+   "abnormal": [
+    "无选项（1064）",
+    "未知选项（1064）",
+    "QUERY CACHE（1064，已移除）"
+   ],
+   "note": "SLAVE 系 8.0.22 仍可用但有 1287 警告"
+  },
+  {
+   "axis": "环境",
+   "normal": [
+    "无复制配置",
+    "binlog 关闭"
+   ],
+   "boundary": [
+    "binlog 启用",
+    "真实主从"
+   ],
+   "abnormal": [
+    "权限不足（未测）"
+   ],
+   "note": "本批仅无复制/binlog 关闭环境"
+  },
+  {
+   "axis": "效果",
+   "normal": [
+    "语句成功返回 OK"
+   ],
+   "boundary": [
+    "RESET MASTER 在无 binlog 时仍返回成功"
+   ],
+   "abnormal": [
+    "实际日志/复制状态变化（未测）"
+   ],
+   "note": "实际清除效果未观察"
+  },
+  {
+   "axis": "事务",
+   "normal": [
+    "无事务"
+   ],
+   "boundary": [
+    "RESET 隐式提交（文档）"
+   ],
+   "abnormal": [],
+   "note": "未测隐式提交"
+  },
+  {
+   "axis": "version",
+   "normal": [
+    "8.0.22 语法"
+   ],
+   "boundary": [
+    "8.0.22 起推荐 RESET REPLICA 代替 RESET SLAVE"
+   ],
+   "abnormal": [
+    "RESET QUERY CACHE（8.0 已移除）"
+   ],
+   "note": "SLAVE 弃用仍可用"
+  }
+ ],
+ "combinable": [
+  "与 RESET PERSIST（独立语句）、FLUSH、SHOW BINARY LOGS、SHOW REPLICA STATUS、START/STOP REPLICA 组合",
+  "与 binlog/GTID/relay log 配置交互"
+ ],
+ "exclusive": [
+  "reset_option 只能是 MASTER/REPLICA/SLAVE",
+  "RESET PERSIST 是独立语法（不能写成 RESET PERSIST 之外的组合）",
+  "需 RELOAD 权限",
+  "RESET 导致隐式提交"
+ ],
+ "version_limits": [
+  "8.0.22 实测 RESET REPLICA/SLAVE/MASTER 与多选项可用；RESET SLAVE 产生 1287 弃用警告（8.0.22 起推荐 RESET REPLICA）",
+  "RESET QUERY CACHE 在 8.0 已移除（1064）",
+  "手册未提到 8.0.23+ 对本语句的新语法；无其他排除项"
+ ],
+ "exclusions": [
+  {
+   "feature": "RESET QUERY CACHE（Query Cache）",
+   "introduced": "8.0.0 已移除（不存在于 8.0）",
+   "source": "reset.html",
+   "note": "8.0.22 实测 RESET QUERY CACHE 报 1064"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/admin.json"
+  ],
+  "notes": "已验证 RESET MASTER/REPLICA/SLAVE/多选项成功、RESET SLAVE 弃用警告、无选项/QUERY CACHE/未知选项 1064；实际复制/binlog 清除效果、权限、隐式提交未测"
+ },
+ "omissions": [
+  "未在启用 binlog 的实例验证 RESET MASTER 实际删除/新建日志",
+  "未在真实主从环境验证 RESET REPLICA/SLAVE 的复制位置与 relay log 重置",
+  "未验证权限不足与隐式提交"
+ ],
+ "next": [
+  "在启用 binlog 的隔离实例执行 RESET MASTER 并观察 SHOW BINARY LOGS",
+  "搭建最小主从验证 RESET REPLICA/SLAVE 效果",
+  "用受限账户验证 RELOAD 权限"
+ ],
+ "notes_for_integrator": "①RESET MASTER 在 binlog 关闭的 8.0.22 实例上仍返回成功（无日志可删），不要据此判断 binlog 效果；②RESET SLAVE/ALL 在 8.0.22 仍可用但产生 1287 弃用警告，应优先写 RESET REPLICA；③RESET QUERY CACHE 1064；④RESET PERSIST 为独立语句不在本条目；⑤probe 无复制/binlog 环境，实际效果待补。",
+ "card": {
+  "form": "RESET reset_option [, reset_option] ...（reset_option: MASTER | REPLICA | SLAVE）",
+  "aliases": "-",
+  "axes": "reset_option=MASTER|REPLICA|SLAVE|多选项；环境=无复制|binlog 关闭|binlog 启用|真实主从；选项=合法|无选项|未知|QUERY CACHE 移除；权限与事务=root|RELOAD 权限|隐式提交",
+  "variants": "把 reset_option 在 MASTER/REPLICA/SLAVE 间切换，观察成功与 1287 弃用警告；用 RESET REPLICA, SLAVE 多选项；执行 RESET 无选项/未知选项/RESET QUERY CACHE 观察 1064；在启用 binlog 或主从环境观察实际日志/复制状态变化",
+  "check": "语句成功/错误 1064、警告 1287、SHOW BINARY LOGS/REPLICA STATUS、binlog/relay log 文件变化、事务隐式提交",
+  "limits": "需 RELOAD 权限；reset_option 仅 MASTER/REPLICA/SLAVE；RESET SLAVE 已弃用但仍可用；RESET 隐式提交；RESET QUERY CACHE 在 8.0 不存在；RESET PERSIST 是独立语句"
+ }
+}

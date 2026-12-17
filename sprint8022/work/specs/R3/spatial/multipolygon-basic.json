@@ -1,0 +1,19 @@
+{
+  "label": "R3 MULTIPOLYGON 基础形态：列元数据、两成员/单成员/带孔写入、属性与面属性读回、类型与良构负例",
+  "session": ["CREATE DATABASE d", "USE d"],
+  "steps": [
+    {"label": "create_table", "sql": "CREATE TABLE mpoly_basic(id INT AUTO_INCREMENT PRIMARY KEY, g MULTIPOLYGON) ENGINE=InnoDB", "expect_errno": 0},
+    {"label": "insert_two_disjoint", "sql": "INSERT INTO mpoly_basic(g) VALUES (ST_GeomFromText('MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0)),((20 20,22 20,22 22,20 22,20 20)))'))", "expect_errno": 0},
+    {"label": "insert_one_triangle", "sql": "INSERT INTO mpoly_basic(g) VALUES (ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 0)))'))", "expect_errno": 0},
+    {"label": "insert_one_with_hole", "sql": "INSERT INTO mpoly_basic(g) VALUES (ST_GeomFromText('MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0),(2 2,4 2,4 4,2 4,2 2)))'))", "expect_errno": 0},
+    {"label": "metadata", "sql": "SELECT DATA_TYPE, COLUMN_TYPE, IS_NULLABLE, SRS_ID FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='d' AND TABLE_NAME='mpoly_basic' AND COLUMN_NAME='g'", "expect_rows": [["multipolygon", "multipolygon", "YES", null]]},
+    {"label": "read_attrs", "sql": "SELECT id, ST_AsText(g), LENGTH(g), ST_SRID(g), ST_GeometryType(g), ST_Dimension(g), ST_NumGeometries(g), ST_IsEmpty(g), ST_IsSimple(g), ST_IsValid(g), ST_Area(g) FROM mpoly_basic ORDER BY id", "expect_rows": [[1, "MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0)),((20 20,22 20,22 22,20 22,20 20)))", 199, 0, "MULTIPOLYGON", 2, 2, 0, 1, 1, 104.0], [2, "MULTIPOLYGON(((0 0,1 0,1 1,0 0)))", 90, 0, "MULTIPOLYGON", 2, 1, 0, 1, 1, 0.5], [3, "MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0),(2 2,4 2,4 4,2 4,2 2)))", 190, 0, "MULTIPOLYGON", 2, 1, 0, 1, 1, 96.0]]},
+    {"label": "wkb_type_prefix", "sql": "SELECT SUBSTRING(HEX(ST_AsWKB(g)),1,8) FROM mpoly_basic WHERE id=2", "expect_rows": [["01060000"]]},
+    {"label": "geometryn", "sql": "SELECT ST_AsText(ST_GeometryN(g,1)), ST_AsText(ST_GeometryN(g,2)), ST_AsText(ST_GeometryN(g,3)) FROM mpoly_basic WHERE id=1", "expect_rows": [["POLYGON((0 0,10 0,10 10,0 10,0 0))", "POLYGON((20 20,22 20,22 22,20 22,20 20))", null]]},
+    {"label": "member_ring_props", "sql": "SELECT ST_AsText(ST_ExteriorRing(ST_GeometryN(g,1))), ST_NumInteriorRings(ST_GeometryN(g,1)) FROM mpoly_basic WHERE id=3", "expect_rows": [["LINESTRING(0 0,10 0,10 10,0 10,0 0)", 1]]},
+    {"label": "reject_polygon", "sql": "INSERT INTO mpoly_basic(g) VALUES (ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))'))", "expect_errno": 1416},
+    {"label": "reject_empty", "sql": "SELECT ST_AsText(ST_GeomFromText('MULTIPOLYGON EMPTY'))", "expect_errno": 3037},
+    {"label": "reject_three_point_ring", "sql": "SELECT ST_AsText(ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1)))'))", "expect_errno": 3037},
+    {"label": "reject_wrong_type_fn", "sql": "SELECT ST_AsText(ST_MPolyFromText('POLYGON((0 0,1 0,1 1,0 0))'))", "expect_errno": 3516}
+  ]
+}

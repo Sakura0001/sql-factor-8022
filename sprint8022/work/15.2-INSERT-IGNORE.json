@@ -1,0 +1,968 @@
+{
+ "id": "15.2-INSERT-IGNORE",
+ "name": "INSERT IGNORE",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.2.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/insert.html",
+   "topic": "IGNORE 修饰符把可忽略错误降级为警告：唯一键冲突丢弃该行、数据转换改为取最近合法值、分区不匹配静默丢弃、不可忽略错误仍报错"
+  },
+  {
+   "section": "15.2.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/insert.html",
+   "topic": "IGNORE 与 ON DUPLICATE KEY UPDATE 同用时在多唯一键表上可能与预期不同（示例见 15.2.7.2）"
+  }
+ ],
+ "syntax": "INSERT IGNORE [INTO] tbl_name [PARTITION (...)] [(cols)] {VALUES|VALUE} (...) | VALUES ROW(...) | SET ... | SELECT ... | TABLE ... [ON DUPLICATE KEY UPDATE ...] ；IGNORE 只是修饰符，位置在 INSERT 之后、INTO 之前。",
+ "optional_items": [
+  {
+   "item": "IGNORE",
+   "meaning": "把可忽略错误降级为警告",
+   "range": "解析阶段错误与部分执行期错误不可忽略",
+   "version": "8.0.22",
+   "source": "15.2.7"
+  },
+  {
+   "item": "与 ON DUPLICATE KEY UPDATE 组合",
+   "meaning": "更新分支再冲突时降级为警告并继续",
+   "range": "多唯一键表上结果可能与预期不同",
+   "version": "8.0.22",
+   "source": "15.2.7.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "INSERT IGNORE INTO u VALUES (1,99)",
+   "subject": "u(id INT PRIMARY KEY, v INT, UNIQUE KEY uk(v)) 的冲突行",
+   "preconditions": [
+    "u 已有 (1,10),(2,20)",
+    "严格模式默认开启"
+   ],
+   "setup": [
+    "CREATE TABLE u(id INT PRIMARY KEY, v INT, UNIQUE KEY uk(v)) ENGINE=InnoDB",
+    "INSERT INTO u VALUES (1,10),(2,20)"
+   ],
+   "action": "INSERT IGNORE INTO u VALUES (1,99)",
+   "variations": [
+    {
+     "axis": "行数",
+     "replace": "INSERT IGNORE INTO u VALUES (1,99),(3,30)（冲突行与正常行混合）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "冲突键",
+     "replace": "INSERT IGNORE INTO u VALUES (1,20)（主键与唯一键同时冲突）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "冲突键",
+     "replace": "INSERT IGNORE INTO u VALUES (9,20)（仅唯一键冲突）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "去掉 IGNORE 执行同一语句",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected（冲突行 0、混合行只计成功行）",
+    "警告码与文本（1062）",
+    "表内行是否保持不变",
+    "多个唯一键同时冲突时报告哪个键"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-ignore.json",
+     "seq": [
+      12,
+      13
+     ],
+     "proves": "单行主键冲突 affected=0、给 1062 警告、u 保持 (1,10),(2,20)"
+    },
+    {
+     "run": "work/evidence/E/insert-ignore.json",
+     "seq": [
+      14,
+      15
+     ],
+     "proves": "混合两行时 affected=1，只有 (3,30) 写入"
+    },
+    {
+     "run": "work/evidence/E/insert-ignore.json",
+     "seq": [
+      16,
+      17,
+      18
+     ],
+     "proves": "主键与唯一键同时冲突只报 PRIMARY 的 1062 警告；仅唯一键冲突报 uk 的 1062 警告，两者 affected 都是 0"
+    },
+    {
+     "run": "work/evidence/E/insert-basic.json",
+     "seq": [
+      46
+     ],
+     "proves": "对照：去掉 IGNORE 的同一冲突报 1062 错误"
+    },
+    {
+     "run": "work/evidence/R2/dml-rest/r2-insert-ignore.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "proves": "R2 新运行：INSERT IGNORE 跳过主键冲突行，读回保持两行；混合行只写非冲突行；无 IGNORE 报 1062"
+    }
+   ],
+   "unknown": [
+    "多个唯一键同时冲突时的键选择顺序未做多组验证"
+   ],
+   "branch_id": "15.2-INSERT-IGNORE#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "INSERT IGNORE INTO u VALUES (1,99) 遇主键冲突不报错，表保持 (1,10),(2,20)",
+     "混合两行 (1,99),(3,30) 只写入 (3,30)；去掉 IGNORE 同一冲突报 1062"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-ignore.json",
+      "seq": 12
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-ignore.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-ignore.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-ignore.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-ignore.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-ignore.json",
+      "seq": 9
+     }
+    ],
+    "basis": "R2 新运行 r2-insert-ignore.json：seq5 目标 INSERT IGNORE 显式 expect_errno=0；seq6 读回 expect_rows=[[1,10],[2,20]]；seq7/8 混合行只写 (3,30)；seq9 对照无 IGNORE 显式 expect_errno=1062。旧 E/insert-ignore 第12-18步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "INSERT IGNORE INTO nn VALUES (1, NULL)",
+   "subject": "nn(id INT NOT NULL, v INT NOT NULL) 与 t 的转换列",
+   "preconditions": [
+    "严格模式默认开启；IGNORE 把转换类错误降级为警告"
+   ],
+   "setup": [
+    "CREATE TABLE nn(id INT NOT NULL, v INT NOT NULL) ENGINE=InnoDB",
+    "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, v INT NOT NULL DEFAULT 7, s VARCHAR(10) DEFAULT 'x') ENGINE=InnoDB",
+    "CREATE TABLE dt(d DATE) ENGINE=InnoDB"
+   ],
+   "action": "INSERT IGNORE INTO nn VALUES (1, NULL)",
+   "variations": [
+    {
+     "axis": "行数",
+     "replace": "INSERT IGNORE INTO nn VALUES (2, NULL),(3, NULL)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT IGNORE INTO t(v) VALUES (99999999999999999999)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT IGNORE INTO t(s) VALUES (REPEAT('a', 20))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT IGNORE INTO t(v) VALUES ('10.34 a')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT IGNORE INTO dt VALUES ('2021-02-30')",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "写入的值（隐式默认值/截断/最近端点/零值）",
+    "警告码（1048/1264/1265）",
+    "affected 是否仍计入该行",
+    "对照无 IGNORE 时是否报错"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-ignore.json",
+     "seq": [
+      19,
+      20,
+      21
+     ],
+     "proves": "严格模式下加 IGNORE 后单行与多行 NULL 入 NOT NULL 都写入 v=0 并给 1048 警告（无 IGNORE 时是 1048 错误）"
+    },
+    {
+     "run": "work/evidence/E/insert-ignore.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "越界截到 2147483647、超长截到 10 字符、'10.34 a' 存 10，各带 1264/1265 警告，affected 仍为 1"
+    },
+    {
+     "run": "work/evidence/E/insert-ignore.json",
+     "seq": [
+      26,
+      27
+     ],
+     "proves": "非法日期写入 0000-00-00 并给 1264 警告"
+    },
+    {
+     "run": "work/evidence/E2/insert-extra.json",
+     "seq": [
+      52,
+      53,
+      54
+     ],
+     "proves": "非严格模式下 INSERT IGNORE 写 NULL 入 NOT NULL：单行与多行均只给 1048 警告，两行写入隐式默认值 0"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "R1 显式断言：IGNORE 将 NULL 入 NOT NULL 写 0 并成功；无 IGNORE 同句报 1048"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-IGNORE#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-ignore.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/E2/insert-extra.json",
+      "seq": 52
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+      "seq": 10
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+      "seq": 10
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT IGNORE INTO nn VALUES (1, NULL)"
+    ]
+   }
+  },
+  {
+   "form": "INSERT IGNORE INTO pt PARTITION (p0) VALUES (5,5)",
+   "subject": "分区表 pt 的不匹配行",
+   "preconditions": [
+    "pt 按 RANGE(id) 分区：p0 <3，p1 <6"
+   ],
+   "setup": [
+    "CREATE TABLE pt(id INT, v INT) ENGINE=InnoDB PARTITION BY RANGE(id) (PARTITION p0 VALUES LESS THAN (3), PARTITION p1 VALUES LESS THAN (6))"
+   ],
+   "action": "INSERT IGNORE INTO pt PARTITION (p0) VALUES (5,5)",
+   "variations": [
+    {
+     "axis": "行数",
+     "replace": "INSERT IGNORE INTO pt PARTITION (p0) VALUES (5,5),(1,1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "去掉 IGNORE 执行同一语句",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "不匹配行是否被丢弃",
+    "匹配行是否写入",
+    "警告码（1748）",
+    "affected"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-ignore.json",
+     "seq": [
+      28,
+      29,
+      30
+     ],
+     "proves": "单行不匹配时 affected=0 并给 1748 警告；混合两行时只写入匹配的 (1,1)，affected=1"
+    },
+    {
+     "run": "work/evidence/E/insert-basic.json",
+     "seq": [
+      39
+     ],
+     "proves": "对照：去掉 IGNORE 时不匹配分区报 1748 错误"
+    },
+    {
+     "run": "work/evidence/R2/dml-rest/r2-insert-ignore.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "R2 新运行：INSERT IGNORE 跳过不匹配分区的行，混合行仅写匹配行；无 IGNORE 报 1748"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-IGNORE#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "INSERT IGNORE INTO pt PARTITION (p0) VALUES (5,5) 行不匹配分区时不报错且不写入，读回为空",
+     "混合 (5,5),(1,1) 只写入 (1,1)；去掉 IGNORE 同语句报 1748"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-ignore.json",
+      "seq": 28
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-ignore.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-ignore.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-ignore.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-ignore.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-insert-ignore.json",
+      "seq": 15
+     }
+    ],
+    "basis": "R2 新运行 r2-insert-ignore.json：seq11 目标 INSERT IGNORE PARTITION 显式 expect_errno=0；seq12 读回 expect_rows=[]；seq13/14 混合行只写 (1,1)；seq15 对照无 IGNORE 显式 expect_errno=1748。旧 E/insert-ignore 第28-30步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "INSERT IGNORE <不可忽略的错误>",
+   "subject": "解析阶段与部分执行期错误",
+   "preconditions": [
+    "IGNORE 不覆盖语法、未知列、列数不符、生成列显式值等错误"
+   ],
+   "setup": [
+    "CREATE TABLE g(id INT PRIMARY KEY, v INT, gc INT AS (v*2) STORED) ENGINE=InnoDB"
+   ],
+   "action": "INSERT IGNORE INTO g(id,v,gc) VALUES (3,7,99)",
+   "variations": [
+    {
+     "axis": "错误类型",
+     "replace": "INSERT IGNORE INTO t(nosuch) VALUES (1)",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "错误类型",
+     "replace": "INSERT IGNORE INTO t(v) VALUES (1,2)",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "错误类型",
+     "replace": "INSERT IGNORE INTO t SET",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "errno 是否仍为错误（3105/1054/1136/1064）",
+    "是否有警告替代错误"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-ignore.json",
+     "seq": [
+      31,
+      32,
+      33,
+      34
+     ],
+     "proves": "加 IGNORE 后生成列显式值仍报 3105、未知列 1054、列数不符 1136、空 SET 1064，均为错误而非警告"
+    }
+   ],
+   "unknown": [
+    "死锁、锁等待超时是否可被 IGNORE 降级未测（外键约束失败已实测可降级，见新增外键分支）"
+   ],
+   "branch_id": "15.2-INSERT-IGNORE#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-ignore.json",
+      "seq": 31
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/E/insert-ignore.json",
+      "seq": 31
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT IGNORE <不可忽略的错误>；动作：INSERT IGNORE INTO g(id,v,gc) VALUES (3,7,99)"
+    ]
+   }
+  },
+  {
+   "form": "INSERT IGNORE INTO ai(k) VALUES (1)（唯一键冲突与自增）",
+   "subject": "ai(id INT PRIMARY KEY AUTO_INCREMENT, k INT UNIQUE) 的自增计数",
+   "preconditions": [
+    "ai 已有 (1,1)"
+   ],
+   "setup": [
+    "CREATE TABLE ai(id INT PRIMARY KEY AUTO_INCREMENT, k INT, UNIQUE KEY uk(k)) ENGINE=InnoDB",
+    "INSERT INTO ai(k) VALUES (1)"
+   ],
+   "action": "INSERT IGNORE INTO ai(k) VALUES (1)",
+   "variations": [
+    {
+     "axis": "后续",
+     "replace": "INSERT INTO ai(k) VALUES (2) 观察新 id",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "被忽略行的 affected",
+    "警告 1062",
+    "下一次成功插入得到的 id 是否跳号"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/insert-ignore.json",
+     "seq": [
+      35,
+      36,
+      37
+     ],
+     "proves": "被 IGNORE 丢弃的冲突行 affected=0 并给 1062 警告，但自增计数已消耗，下一次插入得到 id=3（表为 (1,1),(3,2)）"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "R1 显式断言：IGNORE 丢弃唯一键冲突行后下一次插入得到 id=3，表为 (1,1),(3,2)"
+    }
+   ],
+   "unknown": [
+    "自增消耗是否受 innodb_autoinc_lock_mode 影响未测"
+   ],
+   "branch_id": "15.2-INSERT-IGNORE#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E/insert-ignore.json",
+      "seq": 35
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+      "seq": 15
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+      "seq": 15
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT IGNORE INTO ai(k) VALUES (1)（唯一键冲突与自增）"
+    ]
+   }
+  },
+  {
+   "form": "INSERT IGNORE INTO pt PARTITION (p0) VALUES (1,1),(5,5)",
+   "subject": "IGNORE 与多行分区不匹配/多行 NOT NULL 降级",
+   "preconditions": [
+    "pt 按 RANGE(id) 分区，p0 id<2，p1 id<10",
+    "严格模式"
+   ],
+   "setup": [
+    "CREATE TABLE pt(id INT PRIMARY KEY, v INT) ENGINE=InnoDB PARTITION BY RANGE(id) (PARTITION p0 VALUES LESS THAN (2), PARTITION p1 VALUES LESS THAN (10))"
+   ],
+   "action": "INSERT IGNORE INTO pt PARTITION (p0) VALUES (1,1),(5,5)",
+   "variations": [
+    {
+     "axis": "修饰",
+     "replace": "去掉 IGNORE 重复语句",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SET SESSION sql_mode='' 后 INSERT IGNORE INTO nn VALUES (2,NULL),(3,NULL)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno、affected、warning 1748",
+    "只写入匹配分区的行",
+    "整句是否原子失败"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/insert-extra.json",
+     "seq": [
+      46,
+      47,
+      48,
+      49
+     ],
+     "proves": "不带 IGNORE 时多行分区不匹配整句 1748 且表为空；加 IGNORE 后 1748 降为警告并插入匹配的 (1,1) 一行"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+     "seq": [
+      19,
+      20,
+      21
+     ],
+     "proves": "R1 显式断言：IGNORE 下分区不匹配行被丢弃，匹配行 (1,1) 写入；无 IGNORE 的 (5,5) 报 1748"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-IGNORE#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/insert-extra.json",
+      "seq": 48
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+      "seq": 19
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+      "seq": 19
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT IGNORE INTO pt PARTITION (p0) VALUES (1,1),(5,5)"
+    ]
+   }
+  },
+  {
+   "form": "INSERT IGNORE INTO chi VALUES (1,99)（外键约束失败）",
+   "subject": "IGNORE 对外键约束失败的降级行为",
+   "preconditions": [
+    "par(id) 有 id=1；chi.pid 外键引用 par(id)，无 ON DELETE 动作影响",
+    "严格模式"
+   ],
+   "setup": [
+    "CREATE TABLE par(id INT PRIMARY KEY) ENGINE=InnoDB",
+    "CREATE TABLE chi(id INT PRIMARY KEY, pid INT, CONSTRAINT fk_chi FOREIGN KEY (pid) REFERENCES par(id)) ENGINE=InnoDB",
+    "INSERT INTO par VALUES (1)"
+   ],
+   "action": "INSERT IGNORE INTO chi VALUES (1,99)",
+   "variations": [
+    {
+     "axis": "修饰",
+     "replace": "去掉 IGNORE 重复同语句",
+     "kind": "单因素"
+    },
+    {
+     "axis": "父键",
+     "replace": "改为存在的 pid=1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno 与 affected",
+    "SHOW WARNINGS 是否出现 1452",
+    "是否写入行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/insert-extra.json",
+     "seq": [
+      59
+     ],
+     "proves": "INSERT IGNORE 违反外键时 errno=0、affected=0、warning 1452，行被跳过而非整句失败"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+     "seq": [
+      22,
+      23
+     ],
+     "proves": "R1 显式断言：IGNORE 下外键失败行被跳过，chi 保持 0 行"
+    }
+   ],
+   "unknown": [
+    "死锁与锁等待超时是否同样可降级未测"
+   ],
+   "branch_id": "15.2-INSERT-IGNORE#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/insert-extra.json",
+      "seq": 59
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+      "seq": 22
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+      "seq": 22
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT IGNORE INTO chi VALUES (1,99)（外键约束失败）"
+    ]
+   }
+  },
+  {
+   "form": "INSERT IGNORE INTO d2 VALUES (1,10),(1,20),(2,30)（同句重复键）",
+   "subject": "IGNORE 对同一语句内重复键的处理",
+   "preconditions": [
+    "d2(id INT PRIMARY KEY, v INT)"
+   ],
+   "setup": [
+    "CREATE TABLE d2(id INT PRIMARY KEY, v INT)"
+   ],
+   "action": "INSERT IGNORE INTO d2 VALUES (1,10),(1,20),(2,30)",
+   "variations": [
+    {
+     "axis": "冲突行位置",
+     "replace": "INSERT IGNORE INTO d2 VALUES (1,10),(2,20),(1,30)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "去掉 IGNORE",
+     "replace": "INSERT INTO d2 VALUES (1,10),(1,20)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected 是否只计成功行",
+    "1062 警告条数",
+    "SELECT id,v FROM d2 ORDER BY id"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+     "seq": [
+      24,
+      25
+     ],
+     "proves": "R1 显式断言：IGNORE 保留第一条 (1,10)，跳过冲突 (1,20)，继续写入 (2,30)"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-IGNORE#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+      "seq": 24
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+      "seq": 24
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT IGNORE INTO d2 VALUES (1,10),(1,20),(2,30)（同句重复键）"
+    ]
+   }
+  },
+  {
+   "form": "INSERT IGNORE INTO t(v) VALUES ('abc')",
+   "subject": "IGNORE 下非法数值的降级",
+   "preconditions": [
+    "t(id INT PRIMARY KEY AUTO_INCREMENT, v INT NOT NULL DEFAULT 7)",
+    "严格模式"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, v INT NOT NULL DEFAULT 7, s VARCHAR(10) DEFAULT 'x')"
+   ],
+   "action": "INSERT IGNORE INTO t(v) VALUES ('abc')",
+   "variations": [
+    {
+     "axis": "去掉 IGNORE",
+     "replace": "INSERT INTO t(v) VALUES ('abc')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "合法值",
+     "replace": "INSERT IGNORE INTO t(v) VALUES (5)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno 是否为 0",
+    "1366 警告",
+    "SELECT v FROM t 的实际写入值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+     "seq": [
+      26,
+      27
+     ],
+     "proves": "R1 显式断言：IGNORE 下 'abc' 写入 INT 列降级为 0 且语句成功"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-INSERT-IGNORE#B9",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+      "seq": 26
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-insert-ignore.json",
+      "seq": 26
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "INSERT IGNORE INTO t(v) VALUES ('abc')"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "冲突",
+   "normal": [
+    "主键冲突",
+    "唯一键冲突",
+    "无冲突"
+   ],
+   "boundary": [
+    "主键与唯一键同时冲突",
+    "多唯一键表"
+   ],
+   "abnormal": [
+    "冲突行与正常行混合"
+   ],
+   "note": "冲突行 affected=0，给 1062 警告"
+  },
+  {
+   "axis": "位置",
+   "normal": [
+    "首行",
+    "中间",
+    "末行"
+   ],
+   "boundary": [
+    "全部行冲突"
+   ],
+   "abnormal": [
+    "多行值个数不一致"
+   ],
+   "note": "混合行只计成功行"
+  },
+  {
+   "axis": "转换",
+   "normal": [
+    "NULL 入 NOT NULL",
+    "越界",
+    "超长",
+    "尾部非数字",
+    "非法日期"
+   ],
+   "boundary": [
+    "严格模式下加 IGNORE"
+   ],
+   "abnormal": [
+    "生成列显式值"
+   ],
+   "note": "转换类错误降级为警告并写入最近合法值"
+  },
+  {
+   "axis": "分区",
+   "normal": [
+    "省略",
+    "匹配"
+   ],
+   "boundary": [
+    "混合匹配与不匹配"
+   ],
+   "abnormal": [
+    "全部不匹配"
+   ],
+   "note": "不匹配行丢弃并给 1748 警告"
+  },
+  {
+   "axis": "模式",
+   "normal": [
+    "严格",
+    "非严格"
+   ],
+   "boundary": [
+    "严格 + IGNORE"
+   ],
+   "abnormal": [
+    "IGNORE 期待覆盖语法错误"
+   ],
+   "note": "IGNORE 在严格模式下把 1048 等错误降级为警告"
+  },
+  {
+   "axis": "自增",
+   "normal": [
+    "成功插入"
+   ],
+   "boundary": [
+    "被忽略的冲突行"
+   ],
+   "abnormal": [
+    "回滚后"
+   ],
+   "note": "被忽略行仍消耗自增值"
+  }
+ ],
+ "combinable": [
+  "可与 PARTITION、VALUES ROW()、SET、SELECT、TABLE、ON DUPLICATE KEY UPDATE 组合",
+  "可与严格/非严格 sql_mode 组合"
+ ],
+ "exclusive": [
+  "不能覆盖解析阶段错误（1064/1054/1136）与生成列显式值（3105）"
+ ],
+ "version_limits": [
+  "refman/8.0 的 insert.html 未标注 8.0.23 及之后新增的 IGNORE 语义",
+  "IGNORE 与 ON DUPLICATE KEY UPDATE 在多唯一键表上的组合行为见 15.2.7.2",
+  "8.0.22 实测 INSERT IGNORE 可将外键约束失败（1452）与多行分区不匹配（1748）降为警告并跳过/过滤行，但 1064/1054/1136/3105 等语法/结构错误不被忽略（E2 insert-extra seq 19-34,46-49,59）",
+  "非严格模式下 INSERT IGNORE 写 NULL 入 NOT NULL 仅给 1048 警告并写入隐式默认值 0（E2 insert-extra seq 52-54）"
+ ],
+ "exclusions": [
+  {
+   "feature": "不可见列 INVISIBLE",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-23.html",
+   "note": "8.0.22 无 INVISIBLE 列语法（1064）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/E/insert-ignore.json",
+   "work/evidence/E/insert-basic.json",
+   "work/evidence/E2/insert-extra.json",
+   "work/evidence/R1/E-dml/r1-insert-ignore.json"
+  ],
+  "notes": "覆盖唯一键冲突（单行/混合/双键）、转换类降级、分区不匹配、不可忽略错误、自增消耗；非严格模式下的 IGNORE、死锁/锁等待/外键是否可忽略未测；E2 新增覆盖非严格模式 IGNORE、多行分区不匹配降级、外键失败降级 1452（insert-extra seq 46-49,52-54,59）"
+ },
+ "omissions": [
+  "未测：死锁、锁等待超时能否被 IGNORE 降级",
+  "未测：IGNORE 与 ON DUPLICATE KEY UPDATE 在多唯一键表上的组合（ODKU 条目已测手册示例）"
+ ],
+ "next": [
+  "补锁类错误（死锁/锁等待超时）与 IGNORE 的两连接负例",
+  "补 IGNORE + ODKU 多唯一键的既有证据合并"
+ ],
+ "notes_for_integrator": "被 IGNORE 丢弃的冲突行仍消耗自增值（insert-ignore.json seq 35-37），这是容易漏掉的观察点，建议写进卡片。 E2 关键发现：INSERT IGNORE 在 8.0.22 可把外键约束失败(1452)降为警告并跳过行，亦可把多行分区不匹配(1748)降为警告；死锁/锁等待类错误仍待测。",
+ "card": {
+  "form": "INSERT IGNORE [INTO] t [PARTITION (p)] [(cols)] {VALUES (...)|VALUES ROW(...)|SET ...|SELECT ...|TABLE ...} [ON DUPLICATE KEY UPDATE ...]",
+  "aliases": "-",
+  "axes": "冲突=主键|唯一键|双键同时|无冲突；位置=首行|中间|末行|全部行；转换=NULL入NOT NULL|越界|超长|尾部非数字|非法日期；分区=省略|匹配|不匹配|混合；模式=严格|非严格；错误类型=可忽略|语法|未知列|列数不符|生成列；错误类=主键/唯一键|非空|分区不匹配|外键失败|不可降级(1064/1136/3105)",
+  "variants": "在两条合法行之间插入重复键；把重复键改成超长值或越界值；相同初始数据去掉 IGNORE 对照；给分区表指定不匹配分区并加 IGNORE；用被忽略的冲突行后紧接一次正常插入观察自增是否跳号；在多行分区语句中触发 1748 并切换 IGNORE；用子表外键失败验证 1452 被降级；在非严格模式下插入 NULL 入 NOT NULL",
+  "check": "对照 affected、被跳过行、被转换后的值、警告码与错误码、最终行集与自增计数；核对 1748/1452 是否降为警告、被跳过行与整句原子性",
+  "limits": "不能把所有错误都视为可忽略（1064/1054/1136/3105 仍报错）；冲突行 affected=0 但仍消耗自增值；转换类错误在严格模式下也被降级为警告；固定事务引擎与会话模式；8.0.22 实测外键 1452 与分区 1748 可被 IGNORE 降级，但 1064/1054/1136/3105 仍报错；死锁/锁等待未测"
+ }
+}

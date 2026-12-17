@@ -1,0 +1,403 @@
+{
+ "id": "15.7-SHOW-ERRORS",
+ "name": "SHOW ERRORS",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.7.17",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-errors.html",
+   "topic": "SHOW ERRORS [LIMIT [offset,] row_count]；SHOW COUNT(*) ERRORS；只显示 errors 不含 warnings/notes；LIMIT 语法同 SELECT；SHOW WARNINGS 的类似规则；受 max_error_count 限制；error_count 可超过 max_error_count"
+  },
+  {
+   "section": "15.7.7.42",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-warnings.html",
+   "topic": "SHOW WARNINGS 与 SHOW COUNT(*) WARNINGS；诊断区条件；error_count/warning_count"
+  },
+  {
+   "section": "15.2.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/select.html",
+   "topic": "LIMIT 语法"
+  }
+ ],
+ "syntax": "SHOW ERRORS [LIMIT [offset,] row_count]；SHOW COUNT(*) ERRORS。无 LIKE/WHERE。",
+ "optional_items": [
+  {
+   "item": "LIMIT [offset,] row_count",
+   "meaning": "限制返回的条件条数；语法同 SELECT",
+   "range": "8.0.22 实测 LIMIT 1、LIMIT 0,1、LIMIT 0 可用；负数/负 LIMIT 报 1064",
+   "version": "8.0.22",
+   "source": "15.7.7.17"
+  },
+  {
+   "item": "SHOW COUNT(*) ERRORS",
+   "meaning": "返回一个整数结果集表示错误数",
+   "range": "错误后为 1，仅警告时为 0",
+   "version": "8.0.22",
+   "source": "15.7.7.17"
+  },
+  {
+   "item": "max_error_count 限制",
+   "meaning": "SHOW ERRORS 显示条数受 max_error_count 限制，而 error_count 可更大",
+   "range": "未构造超过 max_error_count 的条件",
+   "version": "8.0.22",
+   "source": "15.7.7.17"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW ERRORS（错误后）",
+   "subject": "错误语句后的诊断区",
+   "preconditions": [
+    "前一条语句产生错误",
+    "不执行其他语句以免覆盖诊断区"
+   ],
+   "setup": [
+    "CREATE TABLE d.t(a INT)"
+   ],
+   "action": "CREATE TABLE d.t(a INT)（报 1050）后 SHOW ERRORS",
+   "variations": [
+    {
+     "axis": "SHOW WARNINGS 对照",
+     "replace": "同一错误下 SHOW WARNINGS 也列出 Error 1050",
+     "kind": "单因素"
+    },
+    {
+     "axis": "COUNT(*) ERRORS",
+     "replace": "SHOW COUNT(*) ERRORS 返回 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "LIMIT",
+     "replace": "SHOW ERRORS LIMIT 1 与 LIMIT 0,1 返回同一条错误",
+     "kind": "单因素"
+    },
+    {
+     "axis": "LIMIT 0",
+     "replace": "SHOW ERRORS LIMIT 0 返回空集",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW ERRORS 行：Error / 1050 / Table 't' already exists",
+    "SHOW COUNT(*) ERRORS=1",
+    "LIMIT 行为"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/showerrors.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      20
+     ],
+     "proves": "错误 1050 后 SHOW ERRORS 显示该错误行；SHOW COUNT(*) ERRORS=1；LIMIT 1 与 LIMIT 0,1 返回同一行；SHOW WARNINGS 同样显示；LIMIT 0 返回空集"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-ERRORS#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW ERRORS（仅警告后）",
+   "subject": "警告不计入 ERRORS",
+   "preconditions": [
+    "前一条语句只产生 warning/note",
+    "诊断区保留"
+   ],
+   "setup": [],
+   "action": "SELECT 1/0（产生 Warning 1365）后 SHOW ERRORS",
+   "variations": [
+    {
+     "axis": "SHOW WARNINGS",
+     "replace": "显示 Warning 1365 Division by 0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "COUNT(*) ERRORS",
+     "replace": "返回 0",
+     "kind": "单因素"
+    },
+    {
+     "axis": "COUNT(*) WARNINGS",
+     "replace": "返回 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "两条警告",
+     "replace": "SELECT CAST('abc' AS UNSIGNED), 1/0 产生 1292 与 1365 两条",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW ERRORS 为空集",
+    "SHOW WARNINGS 显示警告",
+    "COUNT ERRORS=0、COUNT WARNINGS=1/2",
+    "LIMIT 5 返回两条警告"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/showerrors.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "SELECT 1/0 后 SHOW ERRORS 为空、SHOW WARNINGS 显示 1365、COUNT ERRORS=0、COUNT WARNINGS=1；两条警告时 WARNINGS LIMIT 1 / 0,1 / 5 与 COUNT WARNINGS=2"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-ERRORS#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW ERRORS 的 LIMIT 与不支持的子句",
+   "subject": "语法边界",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [],
+   "action": "SHOW ERRORS LIMIT -1",
+   "variations": [
+    {
+     "axis": "负数",
+     "replace": "LIMIT -1 报 1064",
+     "kind": "负例"
+    },
+    {
+     "axis": "WHERE",
+     "replace": "SHOW ERRORS WHERE 1=1 报 1064",
+     "kind": "负例"
+    },
+    {
+     "axis": "LIKE",
+     "replace": "SHOW ERRORS LIKE 'x' 报 1064",
+     "kind": "负例"
+    },
+    {
+     "axis": "单数",
+     "replace": "SHOW ERROR 与 SHOW COUNT(*) ERROR 报 1064",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "是否 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/showerrors.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "SHOW ERRORS 的 LIMIT -1、WHERE、LIKE 以及 SHOW ERROR 单数形式均报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-ERRORS#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "error_count / warning_count 变量",
+   "subject": "计数与诊断区",
+   "preconditions": [
+    "诊断区有上一语句的条件"
+   ],
+   "setup": [],
+   "action": "SELECT @@error_count, @@warning_count",
+   "variations": [
+    {
+     "axis": "错误后",
+     "replace": "SHOW COUNT(*) ERRORS 与 @@error_count 应一致",
+     "kind": "单因素"
+    },
+    {
+     "axis": "max_error_count",
+     "replace": "文档：error_count 可大于 max_error_count",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "变量值与 SHOW COUNT 一致"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/showerrors.json",
+     "seq": [
+      26
+     ],
+     "proves": "在一条语法错误语句后 SELECT @@error_count, @@warning_count 返回 [1,1]（与上一语句的条件一致）；未系统对比 max_error_count 行为"
+    }
+   ],
+   "unknown": [
+    "未在 bookkeeping 关闭下逐一验证 @@error_count 与 SHOW COUNT 的一致性；max_error_count 上限未测"
+   ],
+   "branch_id": "15.7-SHOW-ERRORS#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW ERRORS 对存储程序/预处理/客户端",
+   "subject": "诊断区来源与限制",
+   "preconditions": [
+    "存储过程、预处理语句、客户端多语句等上下文"
+   ],
+   "setup": [],
+   "action": "SHOW ERRORS（存储程序内）",
+   "variations": [
+    {
+     "axis": "存储程序",
+     "replace": "文档：诊断区在存储程序内受条件处理影响；未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "预处理",
+     "replace": "未执行",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "条件来源与显示条数"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未在存储程序/预处理中验证诊断区语义"
+   ],
+   "branch_id": "15.7-SHOW-ERRORS#B5",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "条件来源",
+   "normal": [
+    "错误（1050 等）",
+    "警告（1365 等）"
+   ],
+   "boundary": [
+    "多条警告（1292+1365）",
+    "note"
+   ],
+   "abnormal": [
+    "语法错误语句之后无有效诊断（未测）"
+   ],
+   "note": "ERRORS 只显示 errors"
+  },
+  {
+   "axis": "诊断区保留",
+   "normal": [
+    "紧邻语句之后执行"
+   ],
+   "boundary": [
+    "SHOW COUNT 与 SHOW WARNINGS 读取"
+   ],
+   "abnormal": [
+    "中间插入其他语句会改变诊断区（实测 probe 自动 SHOW WARNINGS 会干扰）"
+   ],
+   "note": "需关闭自动 bookkeeping 才可链式观察"
+  },
+  {
+   "axis": "LIMIT",
+   "normal": [
+    "省略",
+    "LIMIT 1",
+    "LIMIT 0,1"
+   ],
+   "boundary": [
+    "LIMIT 0",
+    "LIMIT 5 超过条件数"
+   ],
+   "abnormal": [
+    "LIMIT -1（1064）"
+   ],
+   "note": "语法同 SELECT"
+  },
+  {
+   "axis": "计数",
+   "normal": [
+    "SHOW COUNT(*) ERRORS",
+    "@@error_count"
+   ],
+   "boundary": [
+    "max_error_count 上限"
+   ],
+   "abnormal": [
+    "SHOW COUNT(*) ERROR 单数（1064）"
+   ],
+   "note": "错误后 1、仅警告后 0"
+  },
+  {
+   "axis": "附加子句",
+   "normal": [
+    "无"
+   ],
+   "boundary": [],
+   "abnormal": [
+    "WHERE/LIKE（1064）"
+   ],
+   "note": "不支持过滤"
+  }
+ ],
+ "combinable": [
+  "应与产生错误的语句紧邻执行；可与 SHOW WARNINGS、SHOW COUNT(*) ERRORS、@@error_count/@@warning_count 对照",
+  "在存储程序/预处理中的行为受条件处理影响"
+ ],
+ "exclusive": [
+  "SHOW ERRORS 不显示 warnings/notes",
+  "不支持 LIKE/WHERE",
+  "LIMIT 不接受负数",
+  "诊断区会被后续普通语句改变；自动 bookkeeping 会干扰链式观察"
+ ],
+ "version_limits": [
+  "8.0.22 实测：错误后 SHOW ERRORS/LIMIT/COUNT 正常，仅警告时 ERRORS 为空；LIMIT -1、WHERE、LIKE、单数形式 1064",
+  "手册未给 SHOW ERRORS 标注 8.0.23+ 新语法；无排除项",
+  "max_error_count 与 error_count 关系为手册条款，未实测上限"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/showerrors.json",
+   "work/evidence/G1/admin.json"
+  ],
+  "notes": "已验证错误与警告后的 SHOW ERRORS/COUNT/LIMIT 行为及不支持子句；存储程序/预处理与 max_error_count 上限未测。注意默认 probe bookkeeping 会打断诊断区链，本条目主要证据用 bookkeeping=false 的 showerrors.json"
+ },
+ "omissions": [
+  "未验证 max_error_count 截断",
+  "未验证存储程序/预处理内诊断区",
+  "未逐一验证 @@error_count 与 SHOW COUNT 在所有情况下一致",
+  "未验证 note 级别条件"
+ ],
+ "next": [
+  "设置 max_error_count=1 构造多条错误观察截断与 error_count",
+  "在存储过程中用 GET DIAGNOSTICS/SHOW ERRORS 对照",
+  "验证预处理语句错误后的诊断区"
+ ],
+ "notes_for_integrator": "①probe 默认每步后执行 GET DIAGNOSTICS/SHOW WARNINGS，会改变诊断区，SHOW ERRORS 必须用 bookkeeping=false 的运行（showerrors.json）才能看到上一语句的错误；②错误后 SHOW ERRORS/COUNT=1，仅警告后 ERRORS 为空/COUNT=0；③SHOW ERRORS 不支持 LIKE/WHERE，LIMIT -1 1064；④单数 SHOW ERROR 无效。",
+ "card": {
+  "form": "SHOW ERRORS [LIMIT [offset,] row_count]；SHOW COUNT(*) ERRORS",
+  "aliases": "-",
+  "axes": "条件来源=错误|警告|多条警告；LIMIT=省略|LIMIT n|LIMIT o,n|LIMIT 0|LIMIT -1；计数=SHOW COUNT*|@@error_count；子句=无|WHERE|LIKE；环境=单语句|存储程序/预处理",
+  "variants": "在错误 1050 后立即 SHOW ERRORS/SHOW WARNINGS/SHOW COUNT(*) ERRORS，观察 1 行与计数 1；在仅产生 Warning 1365 后观察 ERRORS 空、COUNT ERRORS=0、WARNINGS 有行；加 LIMIT 0/1/0,1/-1 观察边界；加 WHERE/LIKE 观察 1064；中间插入别的语句观察诊断区被覆盖",
+  "check": "结果行 Level/Code/Message、COUNT 值、@@error_count/@@warning_count、错误 1064、诊断区是否保持",
+  "limits": "只显示 error 不含 warning/note；LIMIT 负数 1064；不支持 LIKE/WHERE；受 max_error_count 限制；诊断区会被后续语句覆盖"
+ }
+}

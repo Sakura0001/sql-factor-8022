@@ -1,0 +1,20 @@
+{
+ "label": "R4 QUANTIFIED SUBQUERY 基础：ANY/SOME/ALL、比较运算符、= ANY 与 <> ALL 等价",
+ "session": [
+  "CREATE DATABASE r4dml_quant_basic",
+  "USE r4dml_quant_basic"
+ ],
+ "steps": [
+  {"label": "create_t1", "sql": "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "insert_t1", "sql": "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')", "expect_errno": 0},
+  {"label": "create_t5", "sql": "CREATE TABLE t5(z INT) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "insert_t5", "sql": "INSERT INTO t5 VALUES (1),(2)", "expect_errno": 0},
+  {"label": "any", "sql": "SELECT id FROM t1 WHERE id > ANY (SELECT z FROM t5) ORDER BY id", "expect_rows": [[2], [3], [4]]},
+  {"label": "some", "sql": "SELECT id FROM t1 WHERE id > SOME (SELECT z FROM t5) ORDER BY id", "expect_rows": [[2], [3], [4]]},
+  {"label": "all", "sql": "SELECT id FROM t1 WHERE id > ALL (SELECT z FROM t5) ORDER BY id", "expect_rows": [[3], [4]]},
+  {"label": "eq_any", "sql": "SELECT id FROM t1 WHERE id = ANY (SELECT z FROM t5) ORDER BY id", "expect_rows": [[1], [2]]},
+  {"label": "ne_all", "sql": "SELECT id FROM t1 WHERE id <> ALL (SELECT z FROM t5) ORDER BY id", "expect_rows": [[3], [4]]},
+  {"label": "boolean_projection", "sql": "SELECT 1 = ANY (SELECT z FROM t5) AS c, 1 > ALL (SELECT z FROM t5) AS d, 1 <> ANY (SELECT z FROM t5) AS e", "expect_rows": [[1, 0, 1]]},
+  {"label": "operator_matrix", "sql": "SELECT 2 >= ALL (SELECT z FROM t5) AS a, 0 < ANY (SELECT z FROM t5) AS b, 2 <= SOME (SELECT z FROM t5) AS c, 2 != ANY (SELECT z FROM t5) AS d", "expect_rows": [[1, 1, 1, 1]]}
+ ]
+}

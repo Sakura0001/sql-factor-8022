@@ -1,0 +1,11 @@
+id	question	command	expected	kind	note
+Q1	INT 有符号写入 2147483648 会报什么？	python3 -B lookup.py INT --branches --proof --step-limit 2000	找到 INT 证据中 SQL 含 2147483648 且 errno=1264 的步骤	边界/错误码	同时可看 INT 有符号范围与 UNSIGNED 分支
+Q2	CHAR(4) 写入 'ab  ' 读回是什么？	python3 -B lookup.py CHAR --branches --proof --step-limit 2000	证据行含 ['(ab)',2,2,'6162',0]，尾部空格读回被去除	读回/空格	对照 HEX 与 CHAR_LENGTH
+Q3	ALTER TABLE 能一条语句 ADD COLUMN 又 RENAME TO 吗？	python3 -B lookup.py "ALTER TABLE" --branches --proof --step-limit 2000	分支 15.1-ALTER-TABLE#B17 与含 RENAME TO 的 SQL/证据	DDL 组合	同名表/已存在表需看负例分支
+Q4	INSERT ... ON DUPLICATE KEY UPDATE 的 affected rows 怎么算？	python3 -B lookup.py "INSERT ON DUPLICATE KEY UPDATE" --branches --proof --step-limit 2000	证据中同时有 affected=1（新行）、2（更新）、0（无变化）	插入/影响行数	读后需结合 SELECT 验证最终行
+Q5	SELECT ... FOR UPDATE NOWAIT 在 8.0.22 会怎样？	python3 -B lookup.py "SELECT LOCKING READ" --branches --proof --step-limit 2000	找到 errno=3572 的 NOWAIT 步骤及正常锁定读对照	锁/并发	需第二连接制造锁冲突；单连接只看语法
+Q6	WITH RECURSIVE 的递归深度和禁用子句有什么边界？	python3 -B lookup.py "WITH RECURSIVE" --branches --proof --step-limit 2000	找到 cte_max_recursion_depth=5 后 errno=3636，以及递归成员 ORDER BY errno=1235	CTE/边界	LIMIT 在 8.0.19+ 可用；8.0.22 的 ORDER BY/DISTINCT 限制仍在
+Q7	SET NAMES 和 SET CHARACTER SET 修改的三个连接变量有什么区别？	python3 -B lookup.py "SET NAMES" --branches --proof --step-limit 2000；python3 -B lookup.py "SET CHARACTER SET" --branches --proof --step-limit 2000	SET NAMES 把 client/connection/results 都改为目标字符集；SET CHARACTER SET 只改 client/results，connection 取数据库默认	latin1/utf8mb4 会话变量	查询后用 SELECT @@character_set_client,@@character_set_connection,@@character_set_results 核对
+Q8	BINARY(4) 写入 'a' 后与 'a\0\0' 比较为真吗？	python3 -B lookup.py BINARY --branches --proof --step-limit 2000	HEX=61000000 对 'a\0\0' 为 0、对 'a\0\0\0' 为 1；NULL 行比较为 NULL；见 R1 独立复测	类型/比较/反例	本轮修正点；VARBINARY 不补齐，不能外推
+Q9	MySQL 8.0.22 支持 EXCEPT / INTERSECT 吗？	python3 -B lookup.py EXCEPT --proof	items 为空，excluded 含 EXCEPT introduced=8.0.31，sample_steps 报 1064	版本排除/反例	INTERSECT 同样查 excluded
+Q10	ALTER LOGFILE GROUP 在 8.0.22 隔离实例能实测吗？	python3 -B lookup.py "ALTER LOGFILE GROUP" --branches --proof	所有分支 citation=candidate、evidence.total_steps=0，分支 unknown 说明依赖 NDB	未知/环境受限	

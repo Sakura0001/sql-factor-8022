@@ -1,0 +1,858 @@
+{
+ "id": "15.1-DROP-TRIGGER",
+ "name": "DROP TRIGGER",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.1.34",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/drop-trigger.html",
+   "topic": "DROP TRIGGER [IF EXISTS] [schema.]trigger_name 语法、schema 可省略、IF EXISTS 产生 NOTE、删表连带删触发器、TRIGGER 权限要求"
+  },
+  {
+   "section": "15.3.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/implicit-commit.html",
+   "topic": "DROP TRIGGER 属于导致隐式提交的语句"
+  },
+  {
+   "section": "27.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-trigger.html",
+   "topic": "触发器与表的绑定关系、同一事件可有多个触发器及 FOLLOWS/PRECEDES 顺序"
+  }
+ ],
+ "syntax": "DROP TRIGGER [IF EXISTS] [schema_name.]trigger_name。schema 省略时在当前默认库中查找并删除；IF EXISTS 使不存在的触发器不报错而是产生 NOTE；触发器名在库内唯一且不区分大小写；删表会连带删掉该表上的全部触发器；该语句是 DDL，会隐式提交当前事务。",
+ "optional_items": [
+  {
+   "item": "IF EXISTS",
+   "meaning": "触发器不存在时不报错",
+   "range": "产生 NOTE 1360（Trigger does not exist）；对已存在的触发器不产生提示",
+   "version": "8.0.22",
+   "source": "15.1.34"
+  },
+  {
+   "item": "schema_name",
+   "meaning": "触发器所在的库",
+   "range": "可限定当前库或其它库；限定错库报 1360；不限定时只在默认库查找",
+   "version": "8.0.22",
+   "source": "15.1.34"
+  },
+  {
+   "item": "trigger_name",
+   "meaning": "触发器名",
+   "range": "库内唯一、不区分大小写；不存在报 1360；缺名报 1064",
+   "version": "8.0.22",
+   "source": "15.1.34"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DROP TRIGGER trg1",
+   "subject": "当前库 d 中表 t 上的 BEFORE INSERT 触发器 trg1",
+   "preconditions": [
+    "表 t 与触发器已创建",
+    "记录删除前 information_schema.TRIGGERS 与 SHOW TRIGGERS"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, a INT) ENGINE=InnoDB",
+    "CREATE TRIGGER trg1 BEFORE INSERT ON t FOR EACH ROW SET NEW.a = NEW.a + 1",
+    "INSERT INTO t(a) VALUES (10)"
+   ],
+   "action": "DROP TRIGGER trg1",
+   "variations": [
+    {
+     "axis": "限定",
+     "replace": "DROP TRIGGER d.trg1（限定当前库）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "DROP TRIGGER trg1（已删除后重复执行）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "DROP TRIGGER IF EXISTS trg1（已删除后重复执行）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称大小写",
+     "replace": "CREATE TRIGGER TrgCase 后用 DROP TRIGGER trgcase",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法",
+     "replace": "DROP TRIGGER（不写触发器名）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "删除后 information_schema.TRIGGERS 中该行消失、SHOW CREATE TRIGGER 报 1360",
+    "后续 INSERT 不再被触发器改写（a 保持原值）",
+    "重复删除报 1360；加 IF EXISTS 成功并带 NOTE 1360",
+    "触发器名不区分大小写；缺名 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/drop-trigger.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      33,
+      34,
+      35,
+      51
+     ],
+     "proves": "删除后 TRIGGERS 视图为空、SHOW CREATE TRIGGER 报 1360；重复删除 1360；IF EXISTS 成功并带 NOTE 1360；限定 d.trg1 可删；触发器名大小写不敏感（TrgCase 可用 trgcase 删）；缺名 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-TRIGGER#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP TRIGGER d2.trg_x",
+   "subject": "另一个库 d2 中的触发器",
+   "preconditions": [
+    "当前默认库为 d",
+    "d2 中存在表与触发器"
+   ],
+   "setup": [
+    "CREATE TABLE d2.t(id INT PRIMARY KEY, a INT) ENGINE=InnoDB",
+    "CREATE TRIGGER d2.trg_x BEFORE INSERT ON d2.t FOR EACH ROW SET NEW.a = 0"
+   ],
+   "action": "DROP TRIGGER d2.trg_x",
+   "variations": [
+    {
+     "axis": "限定",
+     "replace": "DROP TRIGGER trg_x（不限定，在默认库 d 中找）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限定",
+     "replace": "DROP TRIGGER d.trg_x（限定到错误的库）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "DROP TRIGGER v（把视图名当触发器名）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "限定正确的库可以删除；不限定或限定错库都报 1360 Trigger does not exist",
+    "触发器名解析只看触发器名，不看它绑定的表；把视图名当触发器名同样 1360",
+    "删除 d2 的触发器不影响 d 中的对象"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/drop-trigger.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      49,
+      50
+     ],
+     "proves": "d2.trg_x 用限定名可删；不限定或限定到 d 都报 1360；用视图名 v 执行 DROP TRIGGER 报 1360"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-TRIGGER#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP TRIGGER trg_a（同表同事件多个触发器之一）",
+   "subject": "表 t 上 BEFORE INSERT 的两个触发器 trg_a、trg_b（trg_b FOLLOWS trg_a）",
+   "preconditions": [
+    "同一事件/时机下存在多个触发器",
+    "记录触发顺序（FOLLOWS）"
+   ],
+   "setup": [
+    "CREATE TRIGGER trg_a BEFORE INSERT ON t FOR EACH ROW SET NEW.a = NEW.a + 1",
+    "CREATE TRIGGER trg_b BEFORE INSERT ON t FOR EACH ROW FOLLOWS trg_a SET NEW.a = NEW.a * 10"
+   ],
+   "action": "DROP TRIGGER trg_a",
+   "variations": [
+    {
+     "axis": "同类触发器",
+     "replace": "DROP TRIGGER trg_b（删后一个）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "两个都删后再 INSERT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "删除前 INSERT 1 得到 20（先 +1 再 ×10）",
+    "删掉 trg_a 后 INSERT 1 得到 10（只剩 trg_b），删掉 trg_b 后不再改写",
+    "删除一个触发器不影响同表其它触发器的存在与顺序"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/drop-trigger.json",
+     "seq": [
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "两个触发器共存时 INSERT 1 → 20；删除 trg_a 后 INSERT 1 → 10；删除 trg_b 后触发器全部消失"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-TRIGGER#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP TABLE t2（连带删除触发器）",
+   "subject": "带触发器的表 t2 及其触发器 trg_t2",
+   "preconditions": [
+    "表上存在触发器"
+   ],
+   "setup": [
+    "CREATE TABLE t2(id INT PRIMARY KEY, a INT) ENGINE=InnoDB",
+    "CREATE TRIGGER trg_t2 BEFORE INSERT ON t2 FOR EACH ROW SET NEW.a = 5"
+   ],
+   "action": "DROP TABLE t2",
+   "variations": [
+    {
+     "axis": "后续操作",
+     "replace": "DROP TRIGGER trg_t2（表已删）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "后续操作",
+     "replace": "DROP TRIGGER IF EXISTS trg_t2（表已删）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "删表后 information_schema.TRIGGERS 中该触发器消失",
+    "之后再 DROP TRIGGER 报 1360；加 IF EXISTS 成功并带 NOTE 1360"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/drop-trigger.json",
+     "seq": [
+      36,
+      37,
+      38,
+      39,
+      40,
+      41
+     ],
+     "proves": "DROP TABLE 后触发器从 TRIGGERS 视图消失；随后 DROP TRIGGER 报 1360，IF EXISTS 版本成功并带 NOTE 1360"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-TRIGGER#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP TRIGGER trg_tx（事务中执行）",
+   "subject": "显式事务里的 DROP TRIGGER",
+   "preconditions": [
+    "会话处于 START TRANSACTION 之后",
+    "事务内已有未提交的 INSERT"
+   ],
+   "setup": [
+    "CREATE TRIGGER trg_tx BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 7",
+    "START TRANSACTION",
+    "INSERT INTO t(a) VALUES (100)"
+   ],
+   "action": "DROP TRIGGER trg_tx",
+   "variations": [
+    {
+     "axis": "事务",
+     "replace": "把 DROP TRIGGER 换成普通 DML 后 ROLLBACK 对照",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "BEFORE INSERT 触发器把 NEW.a 从 100 改为 7，按 a=100 计数会得到 0；必须按主键 id 和值 7 追踪",
+    "无 DDL 的对照事务 ROLLBACK 后表为空",
+    "事务中执行 DROP TRIGGER 后 ROLLBACK，INSERT 行 (id=2,a=7) 仍存在、触发器已消失；随后写入 (3,100) 保留 100，说明该事务已被隐式提交",
+    "触发器删除不可回滚，TRIGGERS 视图已无该触发器"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/drop-trigger.json",
+     "seq": [
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48
+     ],
+     "proves": "旧运行 S2/drop-trigger 第 42-48 步：BEFORE INSERT 触发器把 NEW.a=100 改为 7；第 47 步按 a=100 计数得到 0，并不能证明 INSERT 行还在（原 proves 写“仍为 1 行”与第 47 步返回 0 不符）；第 48 步只见触发器计数 0。旧证据保留，但旧表述已按实测更正。"
+    },
+    {
+     "run": "work/evidence/R4/drop-trigger/trigger-tx.json",
+     "seq": [
+      7,
+      9,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "R4 独立 19 步对照：无 DDL 的 START TRANSACTION+INSERT(1,100) 被触发器改为 (1,7)，ROLLBACK 后表为空（#9）；事务内 INSERT(2,100) 后 DROP TRIGGER trg_tx 再 ROLLBACK，(2,7) 仍保留（#15）、a=100 计数为 0（#16）、触发器消失（#17）；随后 INSERT(3,100) 保留 100（#19）。按主键和值 7 追踪，证明 DROP TRIGGER 隐式提交该事务。"
+    }
+   ],
+   "unknown": [
+    "未测：并发会话正在执行触发器时的删除行为与元数据锁等待",
+    "并发会话正在执行触发器时的删除与元数据锁等待仍未测"
+   ],
+   "branch_id": "15.1-DROP-TRIGGER#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "BEFORE INSERT 触发器把 NEW.a=100 改为 7；按主键/值 7 确认行",
+     "无 DDL 对照事务 ROLLBACK 后表为空",
+     "事务中 DROP TRIGGER 导致隐式提交：ROLLBACK 后 (id=2,a=7) 保留、触发器消失，随后写入 (3,100) 保留 100"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R4/drop-trigger/trigger-tx.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R4/drop-trigger/trigger-tx.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R4/drop-trigger/trigger-tx.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R4/drop-trigger/trigger-tx.json",
+      "seq": 19
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R4/drop-trigger/trigger-tx.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R4/drop-trigger/trigger-tx.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R4/drop-trigger/trigger-tx.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R4/drop-trigger/trigger-tx.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R4/drop-trigger/trigger-tx.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R4/drop-trigger/trigger-tx.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R4/drop-trigger/trigger-tx.json",
+      "seq": 19
+     }
+    ],
+    "basis": "R4 19 步独立对照的显式行预期；旧 S2 第 47 步返回 0 已更正说明，按主键 id=2、值 7 与后续 (3,100) 核对两条路径。",
+    "reviewed": "r4-old-fix",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DROP TRIGGER IF EXISTS tg1",
+   "subject": "IF EXISTS 对已存在与不存在触发器的差别",
+   "preconditions": [
+    "表 tg 上有触发器 tg1"
+   ],
+   "setup": [
+    "CREATE TABLE tg(a INT)",
+    "CREATE TRIGGER tg1 BEFORE INSERT ON tg FOR EACH ROW SET NEW.a = NEW.a"
+   ],
+   "action": "DROP TRIGGER IF EXISTS tg1",
+   "variations": [
+    {
+     "axis": "已存在",
+     "replace": "DROP TRIGGER IF EXISTS tg1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不存在",
+     "replace": "DROP TRIGGER IF EXISTS tg1（再次执行）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不存在无选项",
+     "replace": "DROP TRIGGER tg1（再次执行）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "DROP TRIGGER IF EXISTS 已存在触发器成功且无告警",
+    "再次执行 DROP TRIGGER IF EXISTS 成功并产生 Note 1360 Trigger does not exist",
+    "直接 DROP TRIGGER 不存在的触发器报 1360 Error"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/ddl-object-gaps.json",
+     "seq": [
+      91,
+      92,
+      93,
+      94,
+      95
+     ],
+     "proves": "seq 92 建立触发器；seq 93 证明 IF EXISTS 删除已存在触发器成功且无告警；seq 94 证明直接删除不存在触发器报 1360；seq 95 证明 IF EXISTS 删除不存在产生 Note 1360"
+    }
+   ],
+   "unknown": [
+    "并发执行触发器期间的删除/元数据锁行为未测"
+   ],
+   "branch_id": "15.1-DROP-TRIGGER#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP TRIGGER trg_bi",
+   "subject": "当前库 r3dt1 中表 t 上的 BEFORE INSERT 触发器 trg_bi",
+   "preconditions": [
+    "当前默认库为 r3dt1",
+    "表 t 上已创建 BEFORE INSERT 触发器 trg_bi",
+    "记录删除前后 information_schema.TRIGGERS 与插入结果"
+   ],
+   "setup": [
+    "CREATE DATABASE r3dt1",
+    "USE r3dt1",
+    "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, a INT) ENGINE=InnoDB",
+    "CREATE TRIGGER trg_bi BEFORE INSERT ON t FOR EACH ROW SET NEW.a = NEW.a + 1"
+   ],
+   "action": "DROP TRIGGER trg_bi",
+   "variations": [
+    {
+     "axis": "状态",
+     "replace": "已删除后再次 DROP TRIGGER trg_bi",
+     "kind": "单因素"
+    },
+    {
+     "axis": "IF EXISTS",
+     "replace": "已删除后 DROP TRIGGER IF EXISTS trg_bi",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法",
+     "replace": "DROP TRIGGER（不写触发器名）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "元数据",
+     "replace": "删除后 SHOW CREATE TRIGGER trg_bi",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "删除前 INSERT 10 后 a=11；删除后 TRIGGERS 计数由 1 变 0，后续 INSERT 10 后 a=10（触发器不再改写）",
+    "删除后 SHOW CREATE TRIGGER 报 1360，重复 DROP TRIGGER 报 1360",
+    "IF EXISTS 删除不存在触发器返回成功并产生 Note 1360",
+    "缺少触发器名报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/ddl/drop-trigger-basic.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "第5-7步证明删除前触发器计数 1 且 INSERT 10 被改写为 11；第8-11步证明 DROP 成功后触发器计数 0、后续 INSERT 10 保持 10；第12-13步证明 SHOW CREATE TRIGGER 与重复 DROP 报 1360；第14步 IF EXISTS 成功并记录 Note 1360；第15步缺名报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-TRIGGER#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "BEFORE INSERT 触发器删除前 INSERT 10 得 a=11；DROP TRIGGER trg_bi 后 TRIGGERS 中该触发器消失（1→0），后续 INSERT 10 得 a=10，不再被改写",
+     "删除后 SHOW CREATE TRIGGER 报 1360、重复 DROP TRIGGER 报 1360；IF EXISTS 删除不存在的触发器返回成功并产生 Note 1360；缺少触发器名报 1064"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-basic.json",
+      "seq": 8
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-basic.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-basic.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-basic.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-basic.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-basic.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-basic.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-basic.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-basic.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-basic.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-basic.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-basic.json",
+      "seq": 15
+     }
+    ],
+    "basis": "独立新增 run work/evidence/R3/ddl/drop-trigger-basic.json：第5-7步 expect_rows/expect_errno 证明删除前触发器存在且把 a=10 改为 11；第8步 expect_errno=0 执行 DROP TRIGGER，第9-11步 expect_rows 证明 TRIGGERS 计数变 0、后续 INSERT 不再改写（a=10）；第12-13步 expect_errno=1360 证明 SHOW CREATE TRIGGER 与重复删除报错；第14步 expect_errno=0 且记录 Note 1360 证明 IF EXISTS 成功；第15步 expect_errno=1064 证明缺名报语法错误。",
+    "reviewed": "r3-content-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DROP TRIGGER r3dt2b.trg_ai",
+   "subject": "默认库 r3dt2 时另一个库 r3dt2b 中表 t 上的 AFTER INSERT 触发器 trg_ai（向 log 插入 NEW.a+100）",
+   "preconditions": [
+    "默认库为 r3dt2，目标触发器位于 r3dt2b",
+    "触发器 trg_ai 在 AFTER INSERT 时向 r3dt2b.log 写入 NEW.a+100"
+   ],
+   "setup": [
+    "CREATE DATABASE r3dt2",
+    "USE r3dt2",
+    "CREATE DATABASE r3dt2b",
+    "CREATE TABLE r3dt2b.t(id INT PRIMARY KEY AUTO_INCREMENT, a INT) ENGINE=InnoDB",
+    "CREATE TABLE r3dt2b.log(id INT AUTO_INCREMENT PRIMARY KEY, a INT) ENGINE=InnoDB",
+    "CREATE TRIGGER r3dt2b.trg_ai AFTER INSERT ON r3dt2b.t FOR EACH ROW INSERT INTO r3dt2b.log(a) VALUES (NEW.a + 100)"
+   ],
+   "action": "DROP TRIGGER r3dt2b.trg_ai",
+   "variations": [
+    {
+     "axis": "名称限定",
+     "replace": "DROP TRIGGER trg_ai（默认库 r3dt2，不限定）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称限定",
+     "replace": "DROP TRIGGER r3dt2.trg_ai（限定到错误库）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "事件对象删除",
+     "replace": "CREATE TRIGGER r3dt2b.trg_t2 BEFORE DELETE ON r3dt2b.t2，DELETE 触发后 DROP TABLE r3dt2b.t2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "后续操作",
+     "replace": "表删除后 DROP TRIGGER r3dt2b.trg_t2 与 DROP TRIGGER IF EXISTS r3dt2b.trg_t2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象类型",
+     "replace": "DROP TRIGGER r3dt2b.v（v 为视图）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "不限定名或限定到错误库均报 1360；限定 r3dt2b 可删除",
+    "删除前 AFTER INSERT 触发器使 log 出现 a=105；删除后后续 INSERT 不再新增 log 行（仍为 1 行）",
+    "BEFORE DELETE 触发器 trg_t2 在 DELETE 时置 @x=1；DROP TABLE t2 后 TRIGGERS 中 trg_t2 消失，之后 DROP TRIGGER 报 1360、IF EXISTS 成功并产生 Note 1360",
+    "把视图名当触发器名执行 DROP TRIGGER 报 1360"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/ddl/drop-trigger-variation.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      27
+     ],
+     "proves": "第8步证明删除前 AFTER INSERT 触发器写入 log a=105；第9-10步证明不限定名和错误库限定均报 1360；第11-14步证明限定 r3dt2b 可删除、TRIGGERS 计数变 0、后续 INSERT 不新增 log；第20-23步证明 BEFORE DELETE 触发器置 @x=1、DROP TABLE 后触发器从 TRIGGERS 消失；第24-25步证明表删后 DROP 报 1360、IF EXISTS 成功并记录 Note 1360；第27步证明视图名当触发器名报 1360"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-TRIGGER#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "默认库 r3dt2 时，不限定 DROP TRIGGER trg_ai 或限定错误库 r3dt2.trg_ai 均报 1360；限定 r3dt2b.trg_ai 可删除；删除前 AFTER INSERT 触发器向 log 写入 a=105，删除后后续 INSERT 不再新增 log 行",
+     "BEFORE DELETE 触发器 trg_t2 在 DELETE 时置 @x=1；DROP TABLE t2 后 TRIGGERS 中 trg_t2 消失，之后 DROP TRIGGER 报 1360，IF EXISTS 返回成功并产生 Note 1360",
+     "用视图名执行 DROP TRIGGER r3dt2b.v 报 1360"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-variation.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-variation.json",
+      "seq": 22
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-variation.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-variation.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-variation.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-variation.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-variation.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-variation.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-variation.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-variation.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-variation.json",
+      "seq": 21
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-variation.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-variation.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-variation.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-variation.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-trigger-variation.json",
+      "seq": 27
+     }
+    ],
+    "basis": "独立新增 run work/evidence/R3/ddl/drop-trigger-variation.json：第8步 expect_rows=[[105]] 证明 AFTER INSERT 触发器生效；第9-10步 expect_errno=1360 证明不限定名和错误库限定找不到触发器；第11步 expect_errno=0 执行限定删除，第12-14步 expect_rows 证明触发器消失且后续 INSERT 不再新增 log；第20-21步 expect_rows 证明 BEFORE DELETE 触发器置 @x=1 且存在；第22-23步证明 DROP TABLE 后触发器消失；第24-25步 expect_errno=1360/0 且记录 Note 1360 证明表删后显式删除与 IF EXISTS；第27步 expect_errno=1360 证明视图名不是触发器。",
+    "reviewed": "r3-content-ddl",
+    "source": "review"
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "名称限定",
+   "normal": [
+    "不限定（默认库）",
+    "限定当前库",
+    "限定其它库"
+   ],
+   "boundary": [
+    "限定到不存在的库"
+   ],
+   "abnormal": [
+    "限定错库 1360",
+    "缺触发器名 1064"
+   ],
+   "note": "限定名决定在哪个库查找"
+  },
+  {
+   "axis": "对象状态",
+   "normal": [
+    "触发器存在"
+   ],
+   "boundary": [
+    "同名但大小写不同",
+    "表已删除"
+   ],
+   "abnormal": [
+    "触发器不存在 1360",
+    "用视图名 1360"
+   ],
+   "note": "DDL 删除前后的对象状态"
+  },
+  {
+   "axis": "同类触发器",
+   "normal": [
+    "表上唯一触发器"
+   ],
+   "boundary": [
+    "同事件两个触发器并带 FOLLOWS"
+   ],
+   "abnormal": [
+    "删光后再次 INSERT 不再改写"
+   ],
+   "note": "删除一个不影响其它触发器"
+  },
+  {
+   "axis": "IF EXISTS",
+   "normal": [
+    "省略",
+    "写 IF EXISTS"
+   ],
+   "boundary": [
+    "IF EXISTS 作用于已存在的触发器"
+   ],
+   "abnormal": [
+    "IF EXISTS 作用于不存在的触发器（NOTE 1360）"
+   ],
+   "note": "IF EXISTS 只把错误降级为 NOTE"
+  },
+  {
+   "axis": "事务上下文",
+   "normal": [
+    "自动提交"
+   ],
+   "boundary": [
+    "显式事务内执行"
+   ],
+   "abnormal": [
+    "ROLLBACK 后对象与数据仍已提交"
+   ],
+   "note": "DROP TRIGGER 隐式提交"
+  }
+ ],
+ "combinable": [
+  "与 information_schema.TRIGGERS、SHOW TRIGGERS、SHOW CREATE TRIGGER 组合观察",
+  "与 CREATE TRIGGER 的 FOLLOWS/PRECEDES 多触发器顺序组合",
+  "与 DROP TABLE 对照（表删则触发器连带删除）",
+  "与 START TRANSACTION/ROLLBACK 组合验证隐式提交"
+ ],
+ "exclusive": [
+  "触发器名在库内唯一且不区分大小写，删除时按名字而不是按表查找",
+  "不能通过 DROP TRIGGER 删除不存在于目标库中的触发器（即使该名字在别的库存在）",
+  "DROP TRIGGER 不可回滚，也不存在 IF EXISTS 之外的部分成功语义"
+ ],
+ "version_limits": [
+  "8.0.22 中 IF EXISTS 只产生 NOTE 1360，不会把语句变成成功返回 0 行以外的任何副作用",
+  "同一事件/时机允许多个触发器（5.7 起），删除其中一个后其余触发器顺序保持不变",
+  "8.0.22 中 DROP TRIGGER 不存在报 1360，IF EXISTS 时转为 Note 1360",
+  "R3 新证据（work/evidence/R3/ddl/drop-trigger-basic.json、drop-trigger-variation.json）：不限定名只在默认库查找，限定错误库同为 1360；AFTER INSERT 与 BEFORE DELETE 触发器删除后行为立即消失；DROP TABLE 连带删除触发器且后续显式删除报 1360。"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S2/drop-trigger.json",
+   "work/evidence/C2/ddl-object-gaps.json",
+   "work/evidence/R3/ddl/drop-trigger-basic.json",
+   "work/evidence/R3/ddl/drop-trigger-variation.json"
+  ],
+  "notes": "已实测：默认库与限定名删除、IF EXISTS 的 NOTE、名称大小写、同表多触发器、DROP TABLE 连带删除、事务内隐式提交、错误码 1360/1064。未实测：权限不足（无 TRIGGER 权限的用户）、并发下删除触发器的锁行为、触发器定义依赖的对象被删后的删除 C2 补充：IF EXISTS 已存在无告警、不存在 Note 1360；直接删除不存在 1360。 R3 新增基础（R3/ddl/drop-trigger-basic.json）与跨库限定/AFTER/随表删除变化（R3/ddl/drop-trigger-variation.json）两条 behavior；仅这两条分支设 behavior，旧分支保持 observed。权限与并发仍未测。 R4 修正 B5：旧 proves 与第 47 步不符，新增 19 步独立对照并改为 behavior。"
+ },
+ "omissions": [
+  "未展开：缺少 TRIGGER 权限时的报错（需要非 root 会话）",
+  "未展开：删除触发器时的元数据锁与并发 DML",
+  "未展开：触发器定义里引用的表被删除后再 DROP TRIGGER"
+ ],
+ "next": [
+  "用受限权限账号补测 TRIGGER 权限缺失时的错误码",
+  "补测并发 INSERT 期间删除触发器的行为"
+ ],
+ "notes_for_integrator": "- C2 确认 IF EXISTS 与 1360。",
+ "card": {
+  "form": "DROP TRIGGER [IF EXISTS] [db.]tr",
+  "aliases": "-",
+  "axes": "名称=限定|不限定|限定错库；状态=存在|缺失|表已删；同类触发器=单个|多个；修饰=省略|IF EXISTS；上下文=自动提交|显式事务",
+  "variants": "删除同事件的一个触发器后重复写入观察顺序；重复删除比较有无 IF EXISTS 的 NOTE；限定名与不限定名对照；事务内删除后 ROLLBACK 观察隐式提交",
+  "check": "核对 information_schema.TRIGGERS、SHOW TRIGGERS、SHOW CREATE TRIGGER、插入结果是否仍被改写、错误码 1360/1064 与 NOTE 1360",
+  "limits": "仅独立测试对象；区分随表删除与显式删除；权限与并发分支未测"
+ }
+}

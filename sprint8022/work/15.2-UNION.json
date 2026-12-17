@@ -1,0 +1,922 @@
+{
+ "id": "15.2-UNION",
+ "name": "UNION",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.2.18",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/union.html",
+   "topic": "UNION [ALL|DISTINCT] 的语法、MySQL 8.0 解析器的括号/锁定子句/左嵌套变化"
+  },
+  {
+   "section": "15.2.14",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/set-operations.html",
+   "topic": "集合运算的列名与类型、ALL/DISTINCT 混合、整体与分支 ORDER BY/LIMIT、INTO 与 HIGH_PRIORITY 限制"
+  },
+  {
+   "section": "15.2.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/parenthesized-query-expressions.html",
+   "topic": "8.0.22 起括号化查询表达式；8.0.31 起多层 ORDER BY/LIMIT"
+  },
+  {
+   "section": "15.2.16",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/table.html",
+   "topic": "TABLE 作为 query_block 参与集合运算"
+  },
+  {
+   "section": "15.2.19",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/values.html",
+   "topic": "VALUES 作为 query_block 参与集合运算"
+  },
+  {
+   "section": "15.2.20",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/with.html",
+   "topic": "WITH 子句位于整个 query_expression 之前"
+  }
+ ],
+ "syntax": "query_expression_body UNION [ALL|DISTINCT] query_block [UNION [ALL|DISTINCT] query_expression_body ...] [ORDER BY ...] [LIMIT {[offset,] row_count | row_count OFFSET offset}] [INTO ...]；query_block 可为 SELECT 语句、TABLE 语句或 VALUES 语句；query_expression_body 可为 query_block 或括号化的 query_expression；分支内 ORDER BY/LIMIT 必须写在括号内；整体 ORDER BY/LIMIT/INTO 位于最后一个分支之后。8.0.22 只有 UNION；INTERSECT/EXCEPT 为 8.0.31 起。",
+ "optional_items": [
+  {
+   "item": "ALL | DISTINCT",
+   "meaning": "去重修饰；省略与 DISTINCT 相同，ALL 保留重复行；可对不同分支分别指定",
+   "range": "省略|ALL|DISTINCT",
+   "version": "8.0.22",
+   "source": "15.2.14"
+  },
+  {
+   "item": "分支数量与来源",
+   "meaning": "至少两个 query_block，可为 SELECT/TABLE/VALUES；TABLE/VALUES 自 8.0.19",
+   "range": "2 个及以上；SELECT|TABLE|VALUES",
+   "version": "8.0.22",
+   "source": "15.2.14/15.2.16/15.2.19"
+  },
+  {
+   "item": "分支括号 ( query_expression [ORDER BY] [LIMIT] )",
+   "meaning": "把 ORDER BY/LIMIT 作用域限制到单个分支；锁定子句也只能在括号内分支使用",
+   "range": "给部分或全部分支加括号",
+   "version": "8.0.22",
+   "source": "15.2.11/15.2.18"
+  },
+  {
+   "item": "整体 ORDER BY",
+   "meaning": "排序整个集合运算结果；只能引用首分支输出列名/别名，不能带表名限定",
+   "range": "col_name|expr|position [ASC|DESC], ...",
+   "version": "8.0.22",
+   "source": "15.2.14"
+  },
+  {
+   "item": "整体 LIMIT",
+   "meaning": "限制集合运算最终行数",
+   "range": "LIMIT row_count|LIMIT offset,row_count|LIMIT row_count OFFSET offset",
+   "version": "8.0.22",
+   "source": "15.2.14"
+  },
+  {
+   "item": "整体 INTO",
+   "meaning": "仅最后一个 query_block 可带 INTO；整个 UNION 结果写入目标",
+   "range": "INTO var_list|OUTFILE|DUMPFILE（变量目标要求结果至多一行）",
+   "version": "8.0.22",
+   "source": "15.2.14/15.2.13.1"
+  },
+  {
+   "item": "WITH 前缀",
+   "meaning": "WITH 定义 CTE 后接整个 UNION 查询表达式",
+   "range": "WITH ... SELECT ... UNION SELECT ...",
+   "version": "8.0.22",
+   "source": "15.2.20"
+  },
+  {
+   "item": "HIGH_PRIORITY/其他 SELECT 修饰符",
+   "meaning": "首分支 HIGH_PRIORITY 无效果；后续分支写 HIGH_PRIORITY 报 1234；SQL_BUFFER_RESULT 不能跟在 UNION 后",
+   "range": "首分支可写，后续分支禁止",
+   "version": "8.0.22",
+   "source": "15.2.13/15.2.14"
+  }
+ ],
+ "branches": [
+  {
+   "form": "query UNION [ALL|DISTINCT] query",
+   "subject": "去重、重复值与 ALL/DISTINCT 混合",
+   "preconditions": [
+    "分支列数相同",
+    "记录每行重复次数与 NULL"
+   ],
+   "setup": [
+    "CREATE TABLE t(x INT, y INT)",
+    "INSERT INTO t VALUES (4,-2),(5,9)"
+   ],
+   "action": "SELECT 1 UNION SELECT 1",
+   "variations": [
+    {
+     "axis": "去重",
+     "replace": "SELECT 1 UNION ALL SELECT 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "去重",
+     "replace": "SELECT 1 UNION DISTINCT SELECT 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "重复值",
+     "replace": "SELECT NULL UNION SELECT NULL",
+     "kind": "边界"
+    },
+    {
+     "axis": "修饰符混合",
+     "replace": "SELECT 1 UNION ALL SELECT 1 UNION SELECT 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "修饰符混合",
+     "replace": "SELECT 1 UNION SELECT 1 UNION ALL SELECT 1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "行数与重复次数",
+    "ALL 保留两行、DISTINCT 省略与默认各一行",
+    "NULL 按集合语义只保留一个",
+    "DISTINCT 覆盖其左侧的 ALL；右侧 ALL 保留"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/missing-four.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      20,
+      21
+     ],
+     "proves": "seq14/15/16：默认与 DISTINCT 均返回 1 行，ALL 返回 2 行；seq17：两个 NULL 默认去重成 1 行；seq20：ALL 后接默认 DISTINCT 得 1 行（左侧 ALL 被去重覆盖）；seq21：默认 DISTINCT 后接 ALL 得 2 行（右侧 ALL 保留）。"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-union.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "R1 显式断言：默认/DISTINCT 去重为 1 行、ALL 保留 2 行、NULL 也去重；ALL 后接 DISTINCT 得 1 行，DISTINCT 后接 ALL 得 2 行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UNION#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/D2/missing-four.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 11
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 11
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "query UNION [ALL|DISTINCT] query；动作：SELECT 1 UNION SELECT 1"
+    ]
+   }
+  },
+  {
+   "form": "query UNION query（列名与类型来自首分支）",
+   "subject": "结果列名、列类型与列宽合并",
+   "preconditions": [
+    "各分支对应列可隐式转换",
+    "记录列名与转换结果"
+   ],
+   "setup": [
+    "CREATE TABLE t(x INT, y INT)",
+    "INSERT INTO t VALUES (4,-2),(5,9)"
+   ],
+   "action": "SELECT x FROM t UNION SELECT a FROM u ORDER BY x",
+   "variations": [
+    {
+     "axis": "列名",
+     "replace": "SELECT x AS c FROM t UNION SELECT a FROM u ORDER BY c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "别名解析",
+     "replace": "(SELECT x AS c FROM t) UNION (SELECT a FROM u) ORDER BY a",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "列宽",
+     "replace": "SELECT LENGTH(c) FROM (SELECT REPEAT('a',1) AS c UNION SELECT REPEAT('b',20)) d ORDER BY 1",
+     "kind": "边界"
+    },
+    {
+     "axis": "列类型",
+     "replace": "SELECT x FROM t UNION SELECT y FROM t ORDER BY 1",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "输出列名是否取自首分支",
+    "整体 ORDER BY 能否引用首分支别名",
+    "引用次分支列名是否报 1054",
+    "字符串结果长度是否按两分支最大值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/missing-four.json",
+     "seq": [
+      18,
+      27,
+      28,
+      39,
+      43
+     ],
+     "proves": "seq18：结果列名为首分支的 x，行按 x 排序；seq27：首分支列别名 c 可用于整体 ORDER BY；seq28：整体 ORDER BY 引用第二分支列名 a 报 1054 Unknown column 'a' in 'order clause'；seq39：REPEAT('a',1) 与 REPEAT('b',20) 合并后两值 LENGTH 分别为 1 与 20，列宽取最大；seq43：x 与 y 合并按首分支列名 x 输出。"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-union.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "R1 显式断言：首分支列名/别名可用于整体 ORDER BY；次分支名 a 报 1054；合并后列宽取最长 20"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UNION#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "SELECT x FROM t1 UNION SELECT a FROM t2 ORDER BY x 返回 [[1],[2],[3],[4],[5],[6]]；首分支别名 c 可用于整体 ORDER BY",
+     "整体 ORDER BY 引用次分支列名 a 报 1054；两分支字符串结果合并后长度分别为 1 与 20"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/D2/missing-four.json",
+      "seq": 18
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 20
+     }
+    ],
+    "basis": "R1 r1-union.json 显式断言：seq17 目标 UNION 显式 expect_rows=[[1],[2],[3],[4],[5],[6]]（columns 列名为 x）；seq18 首分支别名 c ORDER BY expect_rows 同值；seq19 次分支名 a 显式 expect_errno=1054；seq20 合并后 LENGTH expect_rows=[[1],[20]]。旧 D2/missing-four 第18-43步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "( query_block [ORDER BY] [LIMIT] ) UNION ( query_block [ORDER BY] [LIMIT] ) [ORDER BY] [LIMIT]",
+   "subject": "分支内与整体的排序/限量作用域",
+   "preconditions": [
+    "分支内 ORDER BY 只决定被 LIMIT 选取的子集，不决定最终顺序"
+   ],
+   "setup": [
+    "CREATE TABLE t(x INT)",
+    "INSERT INTO t VALUES (4),(5)"
+   ],
+   "action": "(SELECT x FROM t ORDER BY x LIMIT 1) UNION (SELECT a FROM u ORDER BY a LIMIT 1) ORDER BY 1",
+   "variations": [
+    {
+     "axis": "整体限量",
+     "replace": "SELECT x FROM t UNION SELECT a FROM u ORDER BY 1 LIMIT 2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "整体偏移",
+     "replace": "SELECT x FROM t UNION SELECT a FROM u LIMIT 2 OFFSET 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分支未括号",
+     "replace": "SELECT x FROM t ORDER BY x UNION SELECT a FROM u",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "混合括号",
+     "replace": "(SELECT 1 LIMIT 1) UNION SELECT 2 LIMIT 1",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "分支 LIMIT 是否先生效",
+    "未加括号的分支 ORDER BY 是否 1064",
+    "整体 LIMIT/OFFSET 是否作用于最终结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/missing-four.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      41
+     ],
+     "proves": "seq22：两个分支各 LIMIT 1 后各取 1 行再整体排序，得 1、4；seq23：整体 ORDER BY 1 LIMIT 2 得 1、3；seq24：整体 LIMIT 2 OFFSET 1 得 5、1；seq25：未括号的 SELECT x FROM t ORDER BY x UNION ... 报 1064；seq41：(SELECT 1 LIMIT 1) UNION SELECT 2 LIMIT 1 被接受，得 1 行。"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-union.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "R1 显式断言：括号内各 LIMIT 1 得 1、2；整体 ORDER BY+LIMIT/OFFSET 生效；未括号分支 ORDER BY 报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UNION#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "括号内各分支 ORDER BY LIMIT 1 后整体排序，结果 [[1],[2]]",
+     "整体 ORDER BY+LIMIT 2 得 [[1],[2]]；LIMIT 2 OFFSET 1 得 [[2],[3]]；未加括号的分支 ORDER BY 报 1064"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/D2/missing-four.json",
+      "seq": 22
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 21
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 25
+     }
+    ],
+    "basis": "R1 r1-union.json 显式断言：seq21 目标括号分支 LIMIT 1 显式 expect_rows=[[1],[2]]；seq22/23 整体 LIMIT/OFFSET；seq24 未括号分支 ORDER BY expect_errno=1064；seq25 混合括号写法 expect_rows=[[1]]。旧 D2/missing-four 第22-41步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "query UNION query ... INTO",
+   "subject": "INTO、HIGH_PRIORITY 与锁定子句在集合运算中的位置",
+   "preconditions": [
+    "INTO 只能在聚合后的整体（最后一个 query_block）",
+    "锁定子句只能出现在括号化分支"
+   ],
+   "setup": [
+    "CREATE TABLE t(x INT)",
+    "CREATE TABLE u(a INT)",
+    "INSERT INTO t VALUES (4),(5)",
+    "INSERT INTO u VALUES (1)"
+   ],
+   "action": "SELECT 1 UNION SELECT 2 INTO @u",
+   "variations": [
+    {
+     "axis": "首个分支 INTO",
+     "replace": "SELECT 1 INTO @v UNION SELECT 2",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "后续分支 HIGH_PRIORITY",
+     "replace": "SELECT 1 UNION SELECT HIGH_PRIORITY 2",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "未括号锁定读",
+     "replace": "SELECT 1 FOR UPDATE UNION SELECT 1 FOR UPDATE",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "括号化锁定读",
+     "replace": "(SELECT 1 FOR UPDATE) UNION (SELECT 1 FOR UPDATE)",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "多行结果写入变量是否 1172",
+    "首分支 INTO 是否 3954",
+    "后续分支 HIGH_PRIORITY 是否 1234",
+    "未括号锁定子句是否 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/missing-four.json",
+     "seq": [
+      29,
+      31,
+      32,
+      33
+     ],
+     "proves": "seq29：SELECT 1 UNION SELECT 2 INTO @u 报 1172 Result consisted of more than one row（结果两行写单变量）；seq31：SELECT 1 INTO @v UNION SELECT 2 报 3954 Misplaced INTO clause...；seq32：SELECT 1 FOR UPDATE UNION SELECT 1 FOR UPDATE 报 1064；seq33：(SELECT 1 FOR UPDATE) UNION (SELECT 1 FOR UPDATE) 被接受并返回 1。"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-union.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29
+     ],
+     "proves": "R1 显式断言：UNION 结果写单变量报 1172；INTO 位置错误报 3954；未括号 FOR UPDATE 报 1064，括号后成功"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UNION#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/D2/missing-four.json",
+      "seq": 29
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 26
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 26
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "query UNION query ... INTO；动作：SELECT 1 UNION SELECT 2 INTO @u"
+    ]
+   }
+  },
+  {
+   "form": "TABLE/VALUES/WITH 作为集合运算操作数",
+   "subject": "MySQL 8.0 的非 SELECT 操作数",
+   "preconditions": [
+    "TABLE/VALUES 自 8.0.19 可用",
+    "列数与列名规则同 SELECT"
+   ],
+   "setup": [
+    "CREATE TABLE t(x INT, y INT)",
+    "INSERT INTO t VALUES (4,-2),(5,9)",
+    "CREATE TABLE u(a INT, b INT)",
+    "INSERT INTO u VALUES (1,2),(3,4)"
+   ],
+   "action": "TABLE t UNION TABLE u ORDER BY x",
+   "variations": [
+    {
+     "axis": "VALUES 分支",
+     "replace": "VALUES ROW(1,2) UNION VALUES ROW(3,4)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "混合来源",
+     "replace": "TABLE t UNION SELECT * FROM u",
+     "kind": "单因素"
+    },
+    {
+     "axis": "WITH 前缀",
+     "replace": "WITH c AS (SELECT 1 AS a) SELECT * FROM c UNION SELECT 2",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "TABLE/VALUES 与 SELECT 是否等价合并",
+    "VALUES 输出列名是否保持 column_0/column_1",
+    "WITH 是否作用于整个 UNION"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/missing-four.json",
+     "seq": [
+      36,
+      37,
+      42
+     ],
+     "proves": "seq36：TABLE t UNION TABLE u ORDER BY x 返回 4 行，列名为首表 x、y；seq37：VALUES ROW(1,2) UNION VALUES ROW(3,4) 返回 2 行并保持 column_0/column_1 列名；seq42：WITH c AS (...) SELECT * FROM c UNION SELECT 2 返回 1、2。"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-union.json",
+     "seq": [
+      30,
+      31,
+      32
+     ],
+     "proves": "R1 显式断言：TABLE、VALUES、WITH 均可作为集合运算操作数并返回预期行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UNION#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "TABLE tblA UNION TABLE tblB ORDER BY x 返回 [[1,2],[3,4],[4,-2],[5,9]]",
+     "VALUES ROW(1,2) UNION VALUES ROW(3,4) 返回 [[1,2],[3,4]]；WITH 作为操作数返回 [[1],[2]]"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/D2/missing-four.json",
+      "seq": 36
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 30
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 31
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 32
+     }
+    ],
+    "basis": "R1 r1-union.json 显式断言：seq30 目标 TABLE UNION expect_rows=[[1,2],[3,4],[4,-2],[5,9]]；seq31 VALUES UNION；seq32 WITH 作为 UNION 操作数。旧 D2/missing-four 第36/37/42步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "query UNION query 的错误与版本边界",
+   "subject": "列数、别名、聚合排序与 8.0.31 集合运算符",
+   "preconditions": [
+    "记录实际错误码，不预设"
+   ],
+   "setup": [
+    "CREATE TABLE t(x INT, y INT)",
+    "INSERT INTO t VALUES (4),(5)"
+   ],
+   "action": "SELECT 1 UNION SELECT 1,2",
+   "variations": [
+    {
+     "axis": "列数不同",
+     "replace": "SELECT 1 UNION SELECT 1,2",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "整体 ORDER BY 聚合",
+     "replace": "SELECT x FROM t UNION SELECT x FROM t ORDER BY MAX(x)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "INTERSECT",
+     "replace": "SELECT 1 INTERSECT SELECT 1",
+     "kind": "版本排除候选"
+    },
+    {
+     "axis": "EXCEPT",
+     "replace": "SELECT 1 EXCEPT SELECT 1",
+     "kind": "版本排除候选"
+    },
+    {
+     "axis": "次分支列名排序",
+     "replace": "(SELECT x AS c FROM t) UNION (SELECT x FROM t) ORDER BY x",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "各错误码是否与手册限制一致",
+    "INTERSECT/EXCEPT 在 8.0.22 是否 1064",
+    "整体 ORDER BY 聚合是否 3028"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/missing-four.json",
+     "seq": [
+      26,
+      38,
+      34,
+      35,
+      28
+     ],
+     "proves": "seq26：SELECT 1 UNION SELECT 1,2 报 1222；seq38：整体 ORDER BY MAX(x) 报 3028；seq34 与 seq35：INTERSECT、EXCEPT 在 8.0.22 均报 1064；seq28：整体 ORDER BY 引用次分支别名 a 报 1054。"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-union.json",
+     "seq": [
+      33,
+      34,
+      35,
+      36
+     ],
+     "proves": "R1 显式断言：列数不一致报 1222；ORDER BY 聚合报 3028；INTERSECT/EXCEPT 在 8.0.22 报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UNION#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/D2/missing-four.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 33
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 33
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "query UNION query 的错误与版本边界；动作：SELECT 1 UNION SELECT 1,2"
+    ]
+   }
+  },
+  {
+   "form": "SELECT x FROM t1 WHERE x IN (SELECT a FROM t2 UNION SELECT 6)",
+   "subject": "UNION 作为 IN 子查询来源",
+   "preconditions": [
+    "t1(x INT) 含 1,3,4,5",
+    "t2(a INT) 含 2,4,6"
+   ],
+   "setup": [
+    "CREATE TABLE t1(x INT)",
+    "INSERT INTO t1 VALUES (1),(3),(4),(5)",
+    "CREATE TABLE t2(a INT)",
+    "INSERT INTO t2 VALUES (2),(4),(6)"
+   ],
+   "action": "SELECT x FROM t1 WHERE x IN (SELECT a FROM t2 UNION SELECT 6) ORDER BY x",
+   "variations": [
+    {
+     "axis": "改为 NOT IN",
+     "replace": "WHERE x NOT IN (SELECT a FROM t2 UNION SELECT 6)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "UNION ALL",
+     "replace": "子查询改用 UNION ALL（结果集相同）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "结果行",
+    "外层 ORDER BY 是否可用",
+    "列名来自子查询首分支"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-union.json",
+     "seq": [
+      37
+     ],
+     "proves": "R1 显式断言：UNION 子查询在 IN 中返回匹配行 id=4"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-UNION#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 37
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-union.json",
+      "seq": 37
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "SELECT x FROM t1 WHERE x IN (SELECT a FROM t2 UNION SELECT 6)；动作：SELECT x FROM t1 WHERE x IN (SELECT a FROM t2 UNION SELECT 6) ORDER BY x"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "去重",
+   "normal": [
+    "省略",
+    "ALL",
+    "DISTINCT"
+   ],
+   "boundary": [
+    "NULL 重复",
+    "ALL 与 DISTINCT 跨分支混合"
+   ],
+   "abnormal": [
+    "同一运算符后同时写 ALL DISTINCT"
+   ],
+   "note": "DISTINCT 覆盖其左侧 ALL；右侧 ALL 保留"
+  },
+  {
+   "axis": "操作数",
+   "normal": [
+    "SELECT",
+    "TABLE",
+    "VALUES"
+   ],
+   "boundary": [
+    "括号化 query_expression",
+    "WITH 前缀"
+   ],
+   "abnormal": [
+    "列数不同",
+    "INTERSECT/EXCEPT"
+   ],
+   "note": "TABLE/VALUES 自 8.0.19；括号表达式自 8.0.22"
+  },
+  {
+   "axis": "列形状",
+   "normal": [
+    "同宽同类型",
+    "同宽隐式转换"
+   ],
+   "boundary": [
+    "列宽不同按最大值合并",
+    "列名不同取首分支"
+   ],
+   "abnormal": [
+    "列数不同 1222"
+   ],
+   "note": "整体 ORDER BY 只能引用首分支别名"
+  },
+  {
+   "axis": "排序与限量",
+   "normal": [
+    "整体 ORDER BY/LIMIT",
+    "分支括号内 ORDER BY+LIMIT"
+   ],
+   "boundary": [
+    "分支只写 ORDER BY 不加 LIMIT（被优化掉）",
+    "仅外层 LIMIT"
+   ],
+   "abnormal": [
+    "分支未加括号写 ORDER BY/LIMIT"
+   ],
+   "note": "分支内排序不保证整体顺序"
+  },
+  {
+   "axis": "写入与优化",
+   "normal": [
+    "整体 INTO 变量（至多一行）"
+   ],
+   "boundary": [
+    "括号化分支锁定子句",
+    "首分支 HIGH_PRIORITY"
+   ],
+   "abnormal": [
+    "首分支 INTO",
+    "后续分支 HIGH_PRIORITY",
+    "未括号锁定子句"
+   ],
+   "note": "多行写变量 1172；整体 ORDER BY 聚合 3028"
+  },
+  {
+   "axis": "集合运算符",
+   "normal": [
+    "UNION"
+   ],
+   "boundary": [
+    "8.0.31 的 INTERSECT/EXCEPT"
+   ],
+   "abnormal": [
+    "MINUS"
+   ],
+   "note": "8.0.22 仅 UNION 可用"
+  }
+ ],
+ "combinable": [
+  "可与 WITH 前缀、括号化查询表达式、TABLE/VALUES 操作数组合",
+  "可作为派生表/子查询/INSERT ... SELECT/CREATE TABLE ... SELECT 的来源",
+  "分支内可带 WHERE/GROUP BY/HAVING/WINDOW/ORDER BY/LIMIT（后两者需括号）",
+  "整体可与 ORDER BY/LIMIT/INTO 组合"
+ ],
+ "exclusive": [
+  "INTERSECT、EXCEPT 在 8.0.22 不可用（1064）",
+  "分支内 ORDER BY/LIMIT 必须括号化；未括号写 ORDER BY 为 1064",
+  "未括号分支上的锁定子句为 1064；括号化分支才可 FOR UPDATE/FOR SHARE",
+  "INTO 只能放在最后一个 query_block 且只能一次；首分支 INTO 报 3954；多行写变量报 1172",
+  "后续分支 HIGH_PRIORITY 报 1234；整体 ORDER BY 含聚合函数报 3028；列数不同报 1222",
+  "SQL_BUFFER_RESULT 不能用于 UNION 后分支"
+ ],
+ "version_limits": [
+  "MySQL 8.0 解析器允许括号化查询表达式、左嵌套 UNION、分支内括号 ORDER BY/LIMIT，以及括号化锁定读",
+  "TABLE 与 VALUES 作为 query_block 自 8.0.19 起",
+  "括号化查询表达式自 8.0.22 起；8.0.22 不允许多层外部 ORDER BY/LIMIT（1235），8.0.31 起解除并最多 63 层",
+  "INTERSECT 与 EXCEPT 自 8.0.31 起；MINUS 不支持",
+  "8.0.20 起：尾随 query_block 中 INTO 位于 FROM 之前、括号化尾随块中的 INTO 均弃用",
+  "WITH 可位于整个 query_expression 之前；8.0.22 中不涉及 8.0.23+ 的新增语法"
+ ],
+ "exclusions": [
+  {
+   "feature": "INTERSECT 集合运算",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/set-operations.html",
+   "note": "8.0.22 实测 SELECT 1 INTERSECT SELECT 1 报 1064（missing-four seq34）"
+  },
+  {
+   "feature": "EXCEPT 集合运算",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/set-operations.html",
+   "note": "8.0.22 实测 SELECT 1 EXCEPT SELECT 1 报 1064（missing-four seq35）"
+  },
+  {
+   "feature": "括号化查询表达式多层外部 ORDER BY/LIMIT 与嵌套括号（最多 63 层）",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/parenthesized-query-expressions.html",
+   "note": "8.0.22 实测 (SELECT 1 UNION SELECT 2 LIMIT 1) LIMIT 1 报 1235；见 PARENTHESIZED QUERY EXPRESSIONS 条目"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/D2/missing-four.json",
+   "work/evidence/D2/followups-cte-values-union.json",
+   "work/evidence/D2/pqe-explain-routine-locking.json",
+   "work/evidence/R1/E-dml/r1-union.json"
+  ],
+  "notes": "D2 新证据覆盖：去重与 NULL、ALL/DISTINCT 跨分支混合、列名/列宽、分支与整体排序限量、未括号分支错误、INTO/HIGH_PRIORITY/锁定读、TABLE/VALUES/WITH 操作数、列数/聚合排序错误与 INTERSECT/EXCEPT 版本排除。旧 D 证据见 work/evidence/D/set-operations*.json（只读复用）。未覆盖：类型合并完整矩阵、UNION 去重/临时表的 EXPLAIN 策略、存储程序/预处理参数化的整体 LIMIT。"
+ },
+ "omissions": [
+  "未覆盖：集合运算结果列的完整类型合并矩阵（整数/DECIMAL/日期/JSON/字符集排序规则冲突）",
+  "未覆盖：UNION 整体与分支的 EXPLAIN 临时表/去重策略对比",
+  "未覆盖：UNION INTO OUTFILE/DUMPFILE 的字节级输出（见 SELECT INTO 条目）",
+  "未覆盖：存储过程与预处理语句中 UNION 的参数化 LIMIT"
+ ],
+ "next": [
+  "补 UNION 列类型合并矩阵与 JSON/日期列对照",
+  "补 EXPLAIN 观察 UNION 去重与临时表使用",
+  "补 UNION INTO OUTFILE 与二进制字符集的字节级输出",
+  "补预处理语句中 UNION 与 LIMIT ? 的组合"
+ ],
+ "notes_for_integrator": "8.0.22 无 INTERSECT/EXCEPT；滚动手册 15.2.14 的 query_expression/query_term 含 8.0.31 语法，勿直接套用到 8.0.22。TABLE/VALUES 操作数自 8.0.19。新增证据在 work/evidence/D2/，旧 D 证据保持只读。",
+ "card": {
+  "form": "query UNION [ALL|DISTINCT] query [UNION ...] [ORDER BY ...] [LIMIT ...] [INTO ...]",
+  "aliases": "UNION ALL|UNION DISTINCT",
+  "axes": "去重=省略|ALL|DISTINCT|混合；操作数=SELECT|TABLE|VALUES|括号解析式；列形状=同宽|不同宽|列宽不同；排序限量=整体|分支括号内|未括号分支；集合运算符=UNION|INTERSECT|EXCEPT",
+  "variants": "把 UNION 换成 UNION ALL/DISTINCT 并对照重复行；给分支 LIMIT 加与不加括号对照 1064；整体 ORDER BY 引用首分支别名与次分支列名对照 1054；换 INTERSECT/EXCEPT 作 8.0.22 负例",
+  "check": "按行多重集比较重复次数与 NULL 分组，核对输出列名/列宽、整体与分支顺序、错误码 1064/1054/1172/1222/1234/3028/3954",
+  "limits": "8.0.22 仅 UNION；分支 ORDER BY/LIMIT 必须括号化；INTO 仅最后一个 query_block；INTERSECT/EXCEPT 与多层括号 ORDER/LIMIT 属 8.0.31"
+ }
+}

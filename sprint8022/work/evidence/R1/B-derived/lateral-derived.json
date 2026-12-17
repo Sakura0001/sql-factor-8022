@@ -1,0 +1,581 @@
+{
+ "label": "R1 B 复核：LATERAL 最小/链式/TOP-1/列名列表、JOIN 操作数位置错误码与缺别名，DECIMAL 以字符串形式显式断言",
+ "run_id": "probe-20261216T034921Z-280b0e",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-qeddrfyr/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.65
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "setup salesperson",
+   "sql": "CREATE TABLE salesperson(id INT PRIMARY KEY, name VARCHAR(20)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.1
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "setup salesperson rows",
+   "sql": "INSERT INTO salesperson VALUES (1,'aa'),(2,'bb'),(3,'cc')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 3,
+   "duration_ms": 2.56
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "setup all_sales",
+   "sql": "CREATE TABLE all_sales(id INT PRIMARY KEY, salesperson_id INT, customer_name VARCHAR(20), amount DECIMAL(10,2)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.09
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "setup all_sales rows",
+   "sql": "INSERT INTO all_sales VALUES (1,1,'c1',10.00),(2,1,'c2',30.00),(3,2,'c3',20.00),(4,2,'c4',5.00)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 4,
+   "duration_ms": 0.54
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "lateral min one",
+   "sql": "SELECT salesperson.name, max_sale.amount FROM salesperson, LATERAL (SELECT MAX(amount) AS amount FROM all_sales WHERE all_sales.salesperson_id = salesperson.id) AS max_sale ORDER BY name",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "aa",
+     "30.00"
+    ],
+    [
+     "bb",
+     "20.00"
+    ],
+    [
+     "cc",
+     null
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "aa",
+     "30.00"
+    ],
+    [
+     "bb",
+     "20.00"
+    ],
+    [
+     "cc",
+     null
+    ]
+   ],
+   "columns": [
+    "name",
+    "amount"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.1,
+   "rows_ok": true
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "lateral chained two",
+   "sql": "SELECT salesperson.name, max_sale.amount, msc.customer_name FROM salesperson, LATERAL (SELECT MAX(amount) AS amount FROM all_sales WHERE all_sales.salesperson_id = salesperson.id) AS max_sale, LATERAL (SELECT customer_name FROM all_sales WHERE all_sales.salesperson_id = salesperson.id AND all_sales.amount = max_sale.amount) AS msc ORDER BY name",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "aa",
+     "30.00",
+     "c2"
+    ],
+    [
+     "bb",
+     "20.00",
+     "c3"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "aa",
+     "30.00",
+     "c2"
+    ],
+    [
+     "bb",
+     "20.00",
+     "c3"
+    ]
+   ],
+   "columns": [
+    "name",
+    "amount",
+    "customer_name"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.35,
+   "rows_ok": true
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "lateral top-n per group",
+   "sql": "SELECT salesperson.name, ms.amount, ms.customer_name FROM salesperson, LATERAL (SELECT amount, customer_name FROM all_sales WHERE all_sales.salesperson_id = salesperson.id ORDER BY amount DESC LIMIT 1) AS ms ORDER BY name",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "aa",
+     "30.00",
+     "c2"
+    ],
+    [
+     "bb",
+     "20.00",
+     "c3"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     "aa",
+     "30.00",
+     "c2"
+    ],
+    [
+     "bb",
+     "20.00",
+     "c3"
+    ]
+   ],
+   "columns": [
+    "name",
+    "amount",
+    "customer_name"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2,
+   "rows_ok": true
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "lateral column alias list",
+   "sql": "SELECT s.name, x.amt FROM salesperson s, LATERAL (SELECT MAX(amount) FROM all_sales a WHERE a.salesperson_id = s.id) AS x(amt) ORDER BY s.name",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "aa",
+     "30.00"
+    ],
+    [
+     "bb",
+     "20.00"
+    ],
+    [
+     "cc",
+     null
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "aa",
+     "30.00"
+    ],
+    [
+     "bb",
+     "20.00"
+    ],
+    [
+     "cc",
+     null
+    ]
+   ],
+   "columns": [
+    "name",
+    "amt"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17,
+   "rows_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "lateral JOIN inner",
+   "sql": "SELECT s.name, x.amount FROM salesperson s JOIN LATERAL (SELECT MAX(amount) AS amount FROM all_sales a WHERE a.salesperson_id = s.id) x ON 1=1 ORDER BY s.name",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "aa",
+     "30.00"
+    ],
+    [
+     "bb",
+     "20.00"
+    ],
+    [
+     "cc",
+     null
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "aa",
+     "30.00"
+    ],
+    [
+     "bb",
+     "20.00"
+    ],
+    [
+     "cc",
+     null
+    ]
+   ],
+   "columns": [
+    "name",
+    "amount"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17,
+   "rows_ok": true
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "lateral LEFT JOIN",
+   "sql": "SELECT s.name, x.amount FROM salesperson s LEFT JOIN LATERAL (SELECT MAX(amount) AS amount FROM all_sales a WHERE a.salesperson_id = s.id) x ON 1=1 ORDER BY s.name",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "aa",
+     "30.00"
+    ],
+    [
+     "bb",
+     "20.00"
+    ],
+    [
+     "cc",
+     null
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "aa",
+     "30.00"
+    ],
+    [
+     "bb",
+     "20.00"
+    ],
+    [
+     "cc",
+     null
+    ]
+   ],
+   "columns": [
+    "name",
+    "amount"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17,
+   "rows_ok": true
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "lateral right operand of RIGHT JOIN",
+   "sql": "SELECT s.name, x.amount FROM salesperson s RIGHT JOIN LATERAL (SELECT MAX(amount) AS amount FROM all_sales a WHERE a.salesperson_id = s.id) x ON 1=1",
+   "expect_errno": 1054,
+   "expect_rows": null,
+   "errno": 1054,
+   "message": "Unknown column 's.id' in 'where clause'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1054,
+     "Unknown column 's.id' in 'where clause'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.18,
+   "errno_ok": true
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "lateral left operand of LEFT JOIN",
+   "sql": "SELECT x.amount, s.name FROM LATERAL (SELECT MAX(amount) AS amount FROM all_sales a WHERE a.salesperson_id = s.id) x LEFT JOIN salesperson s ON 1=1",
+   "expect_errno": 1054,
+   "expect_rows": null,
+   "errno": 1054,
+   "message": "Unknown column 's.id' in 'where clause'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1054,
+     "Unknown column 's.id' in 'where clause'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.25,
+   "errno_ok": true
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "lateral left operand of RIGHT JOIN",
+   "sql": "SELECT x.amount, s.name FROM LATERAL (SELECT MAX(amount) AS amount FROM all_sales a WHERE a.salesperson_id = s.id) x RIGHT JOIN salesperson s ON 1=1",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "30.00",
+     "aa"
+    ],
+    [
+     "20.00",
+     "bb"
+    ],
+    [
+     null,
+     "cc"
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "30.00",
+     "aa"
+    ],
+    [
+     "20.00",
+     "bb"
+    ],
+    [
+     null,
+     "cc"
+    ]
+   ],
+   "columns": [
+    "amount",
+    "name"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.48,
+   "rows_ok": true
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "lateral CROSS JOIN",
+   "sql": "SELECT s.name, x.amount FROM salesperson s CROSS JOIN LATERAL (SELECT MAX(amount) AS amount FROM all_sales a WHERE a.salesperson_id = s.id) x ORDER BY s.name",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     "aa",
+     "30.00"
+    ],
+    [
+     "bb",
+     "20.00"
+    ],
+    [
+     "cc",
+     null
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     "aa",
+     "30.00"
+    ],
+    [
+     "bb",
+     "20.00"
+    ],
+    [
+     "cc",
+     null
+    ]
+   ],
+   "columns": [
+    "name",
+    "amount"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.27,
+   "rows_ok": true
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "lateral missing alias",
+   "sql": "SELECT * FROM salesperson, LATERAL (SELECT 1 AS a)",
+   "expect_errno": 1248,
+   "expect_rows": null,
+   "errno": 1248,
+   "message": "Every derived table must have its own alias",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1248,
+     "Every derived table must have its own alias"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16,
+   "errno_ok": true
+  }
+ ]
+}

@@ -1,0 +1,331 @@
+{
+ "id": "15.7-DROP-RESOURCE-GROUP",
+ "name": "DROP RESOURCE GROUP",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.2.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/drop-resource-group.html",
+   "topic": "DROP RESOURCE GROUP group_name [FORCE]；组内有线程时不带 FORCE 报错，带 FORCE 把线程迁到默认组；不存在的组报错；无 IF EXISTS；权限与不写 binlog"
+  },
+  {
+   "section": "7.1.16",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/resource-groups.html",
+   "topic": "资源组属性（名字/类型创建后固定；VCPU、THREAD_PRIORITY、启用状态可改）、默认组 SYS_default/USR_default 不可删除不可改、平台限制、information_schema.RESOURCE_GROUPS 与 performance_schema.threads 的观察方式"
+  },
+  {
+   "section": "28.3.26",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-resource-groups-table.html",
+   "topic": "information_schema.RESOURCE_GROUPS 的列定义（列名以本次实测为准）"
+  }
+ ],
+ "syntax": "DROP RESOURCE GROUP group_name [FORCE]。语法骨架中没有 IF EXISTS（实测 DROP RESOURCE GROUP IF EXISTS rg1 报 1064）；FORCE 是唯一可选项；8.0.22 解析器接受小写关键字与小写组名（本平台 3658）",
+ "optional_items": [
+  {
+   "item": "FORCE",
+   "meaning": "组内有线程时把已有线程迁到各自默认组（系统线程→SYS_default，用户线程→USR_default）后删除",
+   "range": "不带 FORCE 且组内有线程时报错",
+   "version": "8.0.22",
+   "source": "15.7.2.3"
+  },
+  {
+   "item": "IF EXISTS",
+   "meaning": "不存在",
+   "range": "实测 1064",
+   "version": "8.0.22",
+   "source": "15.7.2.3（实测）"
+  },
+  {
+   "item": "默认组 SYS_default / USR_default",
+   "meaning": "默认组不可删除",
+   "range": "手册 7.1.16；macOS 上 DROP USR_default 在平台检查处 3658，未到达默认组校验",
+   "version": "8.0.22",
+   "source": "7.1.16"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DROP RESOURCE GROUP rg1",
+   "subject": "空闲用户资源组 rg1",
+   "preconditions": [
+    "rg1 已存在且无线程",
+    "RESOURCE_GROUP_ADMIN",
+    "平台支持资源组（本次 macOS 不支持）"
+   ],
+   "setup": [
+    "CREATE RESOURCE GROUP rg1 TYPE = USER"
+   ],
+   "action": "DROP RESOURCE GROUP rg1",
+   "variations": [
+    {
+     "axis": "FORCE",
+     "replace": "DROP RESOURCE GROUP rg1 FORCE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "DROP RESOURCE GROUP nosuch（不存在的组）",
+     "kind": "负例"
+    },
+    {
+     "axis": "对象",
+     "replace": "DROP RESOURCE GROUP USR_default（默认组）",
+     "kind": "负例"
+    },
+    {
+     "axis": "可选子句",
+     "replace": "DROP RESOURCE GROUP IF EXISTS rg1",
+     "kind": "负例"
+    },
+    {
+     "axis": "关键字大小写",
+     "replace": "drop resource group rg1（全小写）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "errno 与 message（平台不支持时 3658；IF EXISTS 为 1064）",
+    "删除后 RESOURCE_GROUPS 是否不再有该行",
+    "被 FORCE 迁移的线程在 performance_schema.THREADS 中的 RESOURCE_GROUP 是否变为默认组",
+    "Com_drop_resource_group 是否自增",
+    "DROP 关键字与组名均大小写不敏感；全小写语句通过解析（本平台 3658）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      44,
+      45,
+      46,
+      47
+     ],
+     "proves": "8.0.22 macOS 上 DROP、DROP FORCE、DROP 不存在的组、DROP 默认组都返回 3658（平台检查先于存在性与默认组保护）"
+    },
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      48
+     ],
+     "proves": "DROP RESOURCE GROUP IF EXISTS rg1 报 1064，near 指向 'IF EXISTS rg1'，证明 8.0.22 该语句没有 IF EXISTS 形式"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch1.json",
+     "seq": [
+      54
+     ],
+     "proves": "drop resource group rg1 小写写法通过解析（3658，非 1064）"
+    }
+   ],
+   "unknown": [
+    "删除成功、组内有线程时报错、FORCE 迁移线程的效果全部未实测"
+   ],
+   "branch_id": "15.7-DROP-RESOURCE-GROUP#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "组内有线程时的两种删除方式（需支持平台验证）",
+   "subject": "被线程占用的资源组",
+   "preconditions": [
+    "Linux 实例",
+    "rg1 已绑定若干线程"
+   ],
+   "setup": [
+    "CREATE RESOURCE GROUP rg1 TYPE = USER",
+    "SET RESOURCE GROUP rg1"
+   ],
+   "action": "DROP RESOURCE GROUP rg1",
+   "variations": [
+    {
+     "axis": "方式",
+     "replace": "DROP RESOURCE GROUP rg1 FORCE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "线程类型",
+     "replace": "把系统线程绑到 SYSTEM 组后删除",
+     "kind": "边界"
+    },
+    {
+     "axis": "对象",
+     "replace": "删除默认组 SYS_default/USR_default",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "不带 FORCE 的错误码与报文",
+    "FORCE 后线程的 RESOURCE_GROUP 取值（应为 USR_default/SYS_default）",
+    "默认组是否真的不可删除及其错误码"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "全部未实测（macOS 平台 3658）"
+   ],
+   "branch_id": "15.7-DROP-RESOURCE-GROUP#B2",
+   "citation": "candidate"
+  },
+  {
+   "form": "删除后的可观察状态",
+   "subject": "information_schema.RESOURCE_GROUPS 与 Com_drop_resource_group",
+   "preconditions": [
+    "root"
+   ],
+   "setup": [],
+   "action": "SELECT * FROM information_schema.RESOURCE_GROUPS",
+   "variations": [
+    {
+     "axis": "观察对象",
+     "replace": "SHOW STATUS LIKE 'Com_%resource_group'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "执行多条被拒绝的 DROP 后再读一次",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "RESOURCE_GROUPS 是否为空",
+    "失败语句是否让 Com_drop_resource_group 自增（本实例实测不自增）"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      60,
+      61
+     ],
+     "proves": "多条被 3658 拒绝的 DROP 之后 RESOURCE_GROUPS 仍为空、Com_drop_resource_group 仍为 0"
+    }
+   ],
+   "unknown": [
+    "成功删除后的元数据变化未实测"
+   ],
+   "branch_id": "15.7-DROP-RESOURCE-GROUP#B3",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "方式",
+   "normal": [
+    "不带 FORCE",
+    "FORCE"
+   ],
+   "boundary": [
+    "组内恰好没有线程"
+   ],
+   "abnormal": [
+    "IF EXISTS（1064）"
+   ],
+   "note": "FORCE 决定组内有线程时的行为"
+  },
+  {
+   "axis": "对象",
+   "normal": [
+    "空闲用户组"
+   ],
+   "boundary": [
+    "有线程的组"
+   ],
+   "abnormal": [
+    "不存在的组",
+    "默认组 SYS_default/USR_default"
+   ],
+   "note": "默认组不可删除"
+  },
+  {
+   "axis": "线程类型",
+   "normal": [
+    "用户线程",
+    "系统线程"
+   ],
+   "boundary": [
+    "混合"
+   ],
+   "abnormal": [
+    "跨类型绑定"
+   ],
+   "note": "FORCE 迁移目标取决于线程类型"
+  },
+  {
+   "axis": "结果观察",
+   "normal": [
+    "RESOURCE_GROUPS 行消失",
+    "THREADS.RESOURCE_GROUP 变化"
+   ],
+   "boundary": [
+    "删除后立即重建同名组"
+   ],
+   "abnormal": [
+    "删除被中断"
+   ],
+   "note": "元数据存于数据字典，重启后仍生效"
+  },
+  {
+   "axis": "关键字大小写",
+   "normal": [
+    "DROP RESOURCE GROUP",
+    "drop resource group"
+   ],
+   "boundary": [
+    "组名反引号/保留字"
+   ],
+   "abnormal": [
+    "IF EXISTS（1064）"
+   ],
+   "note": "8.0.22 实测大小写不敏感"
+  }
+ ],
+ "combinable": [
+  "与 CREATE/ALTER RESOURCE GROUP 组成生命周期",
+  "删除前可用 SET RESOURCE GROUP 制造占用状态",
+  "可用 performance_schema.THREADS 观察 FORCE 迁移"
+ ],
+ "exclusive": [
+  "没有 IF EXISTS",
+  "默认组不可删除",
+  "不写 binlog、不复制",
+  "macOS 与线程池插件环境不可用"
+ ],
+ "version_limits": [
+  "资源组能力与平台相关：手册 7.1.16「Resource Group Restrictions」写明 macOS 上资源组不可用（无绑定 CPU 到线程的 API），本次实测实例为 macOS（arm64，10 个逻辑 CPU），所有资源组语句都被 3658 拒绝",
+  "安装线程池插件（thread pool）时资源组不可用",
+  "FreeBSD 与 Solaris 上线程优先级不生效；Windows 上 -20..19 映射到 5 个优先级档；Linux 上可能需要 CAP_SYS_NICE 或 setcap",
+  "CREATE/ALTER/DROP RESOURCE GROUP 需要 RESOURCE_GROUP_ADMIN 权限；SET RESOURCE GROUP 与 RESOURCE_GROUP 提示需要 RESOURCE_GROUP_ADMIN 或 RESOURCE_GROUP_USER",
+  "资源组定义存放在数据字典 resource_groups 表中，重启后保留；管理语句不写 binlog、不复制",
+  "组名不区分大小写，最长 64 字符，创建后名字与类型不可修改",
+  "默认组 SYS_default/USR_default 不可删除（手册 7.1.16）；macOS 上 DROP USR_default 在平台检查处 3658",
+  "8.0.22 解析器接受小写关键字（G2 实测 3658）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R3/rg-syntax-matrix.json",
+   "work/evidence/G2/g2-batch1.json"
+  ],
+  "notes": "只验证了 8.0.22 无 IF EXISTS（1064）以及 macOS 上四种 DROP 形式统一 3658；成功删除与 FORCE 语义未实测。 G2 新增：小写关键字解析通过。"
+ },
+ "omissions": [
+  "未实测：删除成功、组内有线程的报错、FORCE 线程迁移",
+  "未实测：默认组删除的错误码",
+  "未实测：权限缺失分支"
+ ],
+ "next": [
+  "在 Linux 8.0.22 上验证组内有线程时 DROP 与 DROP FORCE 的错误码与线程去向"
+ ],
+ "notes_for_integrator": "- G2 补充：小写 DROP 关键字通过解析；默认组不可删除来自手册 7.1.16。",
+ "card": {
+  "form": "DROP RESOURCE GROUP 组 [FORCE]",
+  "aliases": "-",
+  "axes": "方式=不带 FORCE|FORCE|IF EXISTS（非法）；对象=空闲组|有线程的组|默认组|不存在的组；线程类型=用户线程|系统线程",
+  "variants": "组内无线程与有线程时分别执行不带 FORCE 的 DROP 对照报错；同一占用状态下加 FORCE 观察线程迁移到默认组；把 IF EXISTS 写进语句观察 1064",
+  "check": "记录 errno、RESOURCE_GROUPS 是否还有该行、performance_schema.THREADS 的 RESOURCE_GROUP 取值与 Com_drop_resource_group",
+  "limits": "需 RESOURCE_GROUP_ADMIN；无 IF EXISTS；默认组不可删除；macOS 实测统一 3658；不写 binlog"
+ }
+}

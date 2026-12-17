@@ -1,0 +1,842 @@
+{
+ "id": "15.1-DROP-INDEX",
+ "name": "DROP INDEX",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.1.27",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/drop-index.html",
+   "topic": "DROP INDEX 语法、映射到 ALTER TABLE、PRIMARY 需加引号、ALGORITHM 与 LOCK 子句"
+  },
+  {
+   "section": "15.1.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/alter-table.html",
+   "topic": "ALGORITHM / LOCK 的语义与组合限制"
+  }
+ ],
+ "syntax": "DROP INDEX index_name ON tbl_name [algorithm_option | lock_option] ...；algorithm_option: ALGORITHM [=] {DEFAULT|INPLACE|COPY}；lock_option: LOCK [=] {DEFAULT|NONE|SHARED|EXCLUSIVE}。该语句被映射为 ALTER TABLE ... DROP INDEX；删主键时索引名固定为 PRIMARY，因是保留字必须写成带引号的标识符（`PRIMARY`）；ALGORITHM 与 LOCK 的含义与 ALTER TABLE 相同。",
+ "optional_items": [
+  {
+   "item": "index_name",
+   "meaning": "要删除的索引名",
+   "range": "主键必须写 `PRIMARY`；不存在报 1091",
+   "version": "8.0.22",
+   "source": "15.1.27"
+  },
+  {
+   "item": "ON tbl_name",
+   "meaning": "目标表",
+   "range": "不存在报 1146；对象是视图报 1347",
+   "version": "8.0.22",
+   "source": "15.1.27"
+  },
+  {
+   "item": "ALGORITHM [=] {DEFAULT|INPLACE|COPY}",
+   "meaning": "执行算法",
+   "range": "INSTANT 不在 DROP INDEX 的取值内（写 INSTANT 报 1845）；未知值报 1800",
+   "version": "8.0.22",
+   "source": "15.1.27"
+  },
+  {
+   "item": "LOCK [=] {DEFAULT|NONE|SHARED|EXCLUSIVE}",
+   "meaning": "并发控制",
+   "range": "非法值报 1064；与 ALGORITHM 之间用空格分隔而不是逗号",
+   "version": "8.0.22",
+   "source": "15.1.27"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DROP INDEX idx_a ON t",
+   "subject": "表 d.t 上的普通索引 idx_a",
+   "preconditions": [
+    "InnoDB 表",
+    "记录删除前 SHOW INDEX FROM t 与 information_schema.STATISTICS"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT, b VARCHAR(20), c INT) ENGINE=InnoDB",
+    "ALTER TABLE t ADD INDEX idx_a (a), ADD UNIQUE INDEX uq_b (b)"
+   ],
+   "action": "DROP INDEX idx_a ON t",
+   "variations": [
+    {
+     "axis": "索引类型",
+     "replace": "DROP INDEX uq_b ON t（唯一索引）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "索引类型",
+     "replace": "DROP INDEX `PRIMARY` ON t（主键，需反引号）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "索引类型",
+     "replace": "DROP INDEX PRIMARY ON t（不加引号）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "可见性",
+     "replace": "删除 INVISIBLE 索引",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表达式",
+     "replace": "删除函数索引 ((a+1))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分区表",
+     "replace": "在 HASH 分区表上删除索引",
+     "kind": "单因素"
+    },
+    {
+     "axis": "负例",
+     "replace": "DROP INDEX nosuch ON t / DROP INDEX idx_a ON nosuch / DROP INDEX idx_a ON v（视图）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "SHOW INDEX FROM t 与 information_schema.STATISTICS 中该索引是否消失",
+    "主键删除后 id 列的 NOT NULL 是否保留",
+    "不带反引号的 PRIMARY 报 1064",
+    "不存在索引 1091、不存在表 1146、视图 1347",
+    "删除唯一索引后原本被拒绝的重复值可以写入"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/drop-index.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      15,
+      16,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48
+     ],
+     "proves": "普通/唯一/主键/不可见/函数索引删除均成功并反映在 SHOW INDEX 与 STATISTICS；未加反引号的 PRIMARY 报 1064；不存在索引 1091；不存在表 1146；视图 1347；分区表索引可删；删除唯一索引后重复值可插入"
+    },
+    {
+     "run": "work/evidence/C/drop-index-syntax.json",
+     "seq": [
+      4,
+      5
+     ],
+     "proves": "带反引号的 `PRIMARY` 可成功删除"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-INDEX#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP INDEX idx_a ON t ALGORITHM=INPLACE LOCK=NONE",
+   "subject": "ALGORITHM 与 LOCK 子句的写法与取值",
+   "preconditions": [
+    "InnoDB 表",
+    "索引存在"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT, KEY idx_a(a)) ENGINE=InnoDB"
+   ],
+   "action": "DROP INDEX idx_a ON t ALGORITHM=INPLACE LOCK=NONE",
+   "variations": [
+    {
+     "axis": "分隔符",
+     "replace": "ALGORITHM=INPLACE, LOCK=NONE（逗号分隔）",
+     "kind": "边界"
+    },
+    {
+     "axis": "算法",
+     "replace": "只写 ALGORITHM=INPLACE / ALGORITHM=DEFAULT / ALGORITHM=COPY",
+     "kind": "单因素"
+    },
+    {
+     "axis": "锁",
+     "replace": "只写 LOCK=NONE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "算法",
+     "replace": "ALGORITHM=INSTANT（DROP INDEX 不支持）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "算法",
+     "replace": "ALGORITHM=FAST（未知值）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "重复",
+     "replace": "ALGORITHM=INPLACE ALGORITHM=COPY（两个算法子句）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "锁",
+     "replace": "LOCK=READ（非法值）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "空格分隔的 ALGORITHM + LOCK 成功；逗号分隔报 1064",
+    "单个 ALGORITHM 或单个 LOCK 子句均可",
+    "ALGORITHM=INSTANT 报 1845；未知算法 1800；非法 LOCK 1064；两个算法子句 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/drop-index-syntax.json",
+     "seq": [
+      11,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "空格分隔的 ALGORITHM+LOCK、单独的 ALGORITHM/ LOCK、ALGORITHM=DEFAULT 均成功；两个 ALGORITHM 子句报 1064"
+    },
+    {
+     "run": "work/evidence/C/drop-index.json",
+     "seq": [
+      17,
+      19,
+      21,
+      23,
+      24
+     ],
+     "proves": "逗号分隔报 1064；ALGORITHM=COPY 可用；ALGORITHM=INSTANT 报 1845；未知算法 1800；非法 LOCK 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-INDEX#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP INDEX idx_pid ON ch（被外键使用）",
+   "subject": "外键依赖的索引",
+   "preconditions": [
+    "子表 ch 有外键 fk1 且依赖索引 idx_pid"
+   ],
+   "setup": [
+    "CREATE TABLE p(id INT PRIMARY KEY) ENGINE=InnoDB",
+    "CREATE TABLE ch(id INT PRIMARY KEY, pid INT, KEY idx_pid (pid), CONSTRAINT fk1 FOREIGN KEY (pid) REFERENCES p(id)) ENGINE=InnoDB"
+   ],
+   "action": "DROP INDEX idx_pid ON ch",
+   "variations": [
+    {
+     "axis": "依赖",
+     "replace": "先 ALTER TABLE ch DROP FOREIGN KEY fk1 再 DROP INDEX idx_pid",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称",
+     "replace": "DROP INDEX fk1 ON ch（用约束名当索引名）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "被外键依赖的索引删除报 1553 Cannot drop index 'idx_pid': needed in a foreign key constraint",
+    "用约束名当索引名报 1091",
+    "先删外键后索引可删除，SHOW CREATE TABLE 中索引与约束一并消失"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/drop-index.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33
+     ],
+     "proves": "外键依赖的索引删除报 1553；用约束名删索引报 1091；先 DROP FOREIGN KEY 后索引删除成功"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-INDEX#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP INDEX `PRIMARY` ON t（sql_require_primary_key=1）",
+   "subject": "会话变量对删主键的限制",
+   "preconditions": [
+    "SET SESSION sql_require_primary_key=1"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT) ENGINE=InnoDB",
+    "SET SESSION sql_require_primary_key=1"
+   ],
+   "action": "DROP INDEX `PRIMARY` ON t",
+   "variations": [
+    {
+     "axis": "变量",
+     "replace": "sql_require_primary_key=0 时删除主键",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "删除非主键索引",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "报 3750 Unable to create or change a table without a primary key",
+    "变量关闭时删除成功",
+    "删除非主键索引不受该变量影响"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/drop-index-syntax.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      4
+     ],
+     "proves": "sql_require_primary_key=1 时删主键报 3750；关闭后带反引号删主键成功"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-INDEX#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP INDEX ia ON di LOCK=NONE ALGORITHM=INPLACE",
+   "subject": "选项顺序、IF EXISTS、视图对象与重复删除",
+   "preconditions": [
+    "表 di(a INT, KEY ia(a)) 与视图 `div`"
+   ],
+   "setup": [
+    "CREATE TABLE di(a INT, KEY ia(a))",
+    "CREATE VIEW `div` AS SELECT a FROM di"
+   ],
+   "action": "DROP INDEX ia ON di LOCK=NONE ALGORITHM=INPLACE",
+   "variations": [
+    {
+     "axis": "顺序",
+     "replace": "LOCK=NONE ALGORITHM=INPLACE（LOCK 写在 ALGORITHM 前）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "IF EXISTS",
+     "replace": "DROP INDEX IF EXISTS ia ON di",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "重复",
+     "replace": "再次 DROP INDEX ia ON di",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "对象",
+     "replace": "DROP INDEX ia ON `div`（视图）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "LOCK=NONE ALGORITHM=INPLACE（对调顺序）执行成功",
+    "8.0.22 不支持 DROP INDEX IF EXISTS，报 1064",
+    "重复删除同一索引报 1091 Can't DROP 'ia'; check that column/key exists",
+    "对视图执行 DROP INDEX 报 1347 'd.div' is not BASE TABLE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/ddl-object-gaps.json",
+     "seq": [
+      83,
+      84,
+      85,
+      86
+     ],
+     "proves": "seq 84 证明 IF EXISTS 报 1064；seq 85 证明 LOCK 先于 ALGORITHM 的顺序可执行；seq 86 证明重复删除报 1091"
+    },
+    {
+     "run": "work/evidence/C2/ddl-object-gaps2.json",
+     "seq": [
+      19,
+      20,
+      21
+     ],
+     "proves": "seq 19-21 证明对视图（反引号 div）执行 DROP INDEX 报 1347 is not BASE TABLE"
+    }
+   ],
+   "unknown": [
+    "DROP INDEX 对分区表、虚拟列索引的算法支持细节未在此 run 展开"
+   ],
+   "branch_id": "15.1-DROP-INDEX#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP INDEX idx_a ON t",
+   "subject": "InnoDB 表 t(id 主键, KEY idx_a(a), UNIQUE KEY uq_b(b)) 上的普通索引 idx_a",
+   "preconditions": [
+    "InnoDB 表，目标索引 idx_a 存在",
+    "记录删除前后 information_schema.STATISTICS 与表行数"
+   ],
+   "setup": [
+    "CREATE DATABASE r3di1",
+    "USE r3di1",
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT, b VARCHAR(20), c INT, KEY idx_a(a), UNIQUE KEY uq_b(b)) ENGINE=InnoDB",
+    "INSERT INTO t VALUES (1,10,'x',100),(2,20,'y',200)"
+   ],
+   "action": "DROP INDEX idx_a ON t",
+   "variations": [
+    {
+     "axis": "索引不存在",
+     "replace": "DROP INDEX nosuch ON t",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "表不存在",
+     "replace": "DROP INDEX idx_a ON nosuch",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "视图对象",
+     "replace": "DROP INDEX idx_a ON v（v 为 SELECT a FROM t 的视图）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "省略 ON",
+     "replace": "DROP INDEX idx_a",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "IF EXISTS",
+     "replace": "DROP INDEX IF EXISTS idx_a ON t（8.0.22 不支持）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "主键名",
+     "replace": "DROP INDEX PRIMARY ON t 与 DROP INDEX `PRIMARY` ON t",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "删除前后 STATISTICS 中 idx_a 由 1 行变 0 行，其他索引 uq_b 仍为 1 行",
+    "删除后表行数仍为 2",
+    "不存在索引 1091；不存在表 1146；视图对象 1347",
+    "8.0.22 省略 ON 报 1064；DROP INDEX IF EXISTS 在 8.0.22 报 1064",
+    "PRIMARY 不加反引号 1064；加反引号可删除主键，id 列 IS_NULLABLE 仍为 NO"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/ddl/drop-index-basic.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "第5/6/7步证明 idx_a 删除前 1 行、DROP 成功、删除后 0 行；第8-9步证明表行数仍 2 且 uq_b 保留；第10-11、13步分别报 1091/1146/1347；第14-15步证明 8.0.22 省略 ON 与 IF EXISTS 均报 1064；第16-19步证明 PRIMARY 不加反引号报 1064、加反引号可删除主键且 id 列 IS_NULLABLE 保持 NO、PRIMARY 索引消失"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-INDEX#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "DROP INDEX idx_a ON t 删除普通索引：STATISTICS 中 idx_a 由 1 行变 0 行，其他索引 uq_b 保留，表行数仍为 2",
+     "不存在索引报 1091、不存在表报 1146、对视图执行报 1347",
+     "8.0.22 省略 ON 报 1064；DROP INDEX IF EXISTS 在 8.0.22 报 1064（不支持）",
+     "PRIMARY 不加反引号报 1064；`PRIMARY` 可删除主键，删除后 id 列 IS_NULLABLE 保持 NO 且 PRIMARY 索引消失"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/ddl/drop-index-basic.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-basic.json",
+      "seq": 17
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R3/ddl/drop-index-basic.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-basic.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-basic.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-basic.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-basic.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-basic.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-basic.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-basic.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-basic.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-basic.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-basic.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-basic.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-basic.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-basic.json",
+      "seq": 19
+     }
+    ],
+    "basis": "独立新增 run work/evidence/R3/ddl/drop-index-basic.json：第5步 expect_rows=[[1]] 证明删除前索引存在，第6步 expect_errno=0 执行删除，第7-9步 expect_rows 证明 idx_a 消失、表行数不变且 uq_b 保留；第10-11、13步 expect_errno=1091/1146/1347 证明不存在索引、不存在表、视图对象错误码；第14-15步 expect_errno=1064 证明 8.0.22 省略 ON 与 IF EXISTS 均不支持；第16-19步 expect_errno=1064/0 与 expect_rows 证明 PRIMARY 需反引号且删除后列仍 NOT NULL。",
+    "reviewed": "r3-content-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DROP INDEX uq_b ON t",
+   "subject": "唯一索引 uq_b(b) 删除后的重复写入变化，以及 DROP INDEX 的 ALGORITHM/LOCK 选项",
+   "preconditions": [
+    "InnoDB 表 t(id 主键, UNIQUE KEY uq_b(b), KEY idx_al(a), KEY idx_ins(c))",
+    "记录删除前后 STATISTICS 与重复值写入结果"
+   ],
+   "setup": [
+    "CREATE DATABASE r3di2",
+    "USE r3di2",
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT, b VARCHAR(20), c INT, UNIQUE KEY uq_b(b), KEY idx_al(a), KEY idx_ins(c)) ENGINE=InnoDB",
+    "INSERT INTO t VALUES (1,10,'x',100),(2,20,'y',200)"
+   ],
+   "action": "DROP INDEX uq_b ON t",
+   "variations": [
+    {
+     "axis": "唯一约束解除",
+     "replace": "删除前 INSERT INTO t VALUES (3,30,'x',300) 报 1062；删除后同一 INSERT 成功，b='x' 共 2 行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "算法与锁",
+     "replace": "DROP INDEX idx_al ON t ALGORITHM=INPLACE LOCK=NONE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "算法不支持",
+     "replace": "DROP INDEX idx_ins ON t ALGORITHM=INSTANT（1845，索引保持）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "子句顺序",
+     "replace": "DROP INDEX idx_ins ON t LOCK=NONE ALGORITHM=INPLACE（LOCK 在前）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "删除唯一索引前后重复值写入由 1062 变为成功，STATISTICS 中 uq_b 由 1 行变 0 行",
+    "ALGORITHM=INPLACE LOCK=NONE 删除成功且索引消失",
+    "ALGORITHM=INSTANT 报 1845 且索引仍保留",
+    "LOCK=NONE ALGORITHM=INPLACE 顺序也可成功"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/ddl/drop-index-variation.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "第5步 expect_errno=1062 证明删除前唯一索引拒绝重复；第6-9步证明 DROP 成功、uq_b 消失、重复写入成功且 b='x' 为 2 行；第10-11步证明 ALGORITHM=INPLACE LOCK=NONE 成功；第12-13步证明 ALGORITHM=INSTANT 报 1845 且索引保持；第14-15步证明 LOCK 先于 ALGORITHM 仍可删除"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-INDEX#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "唯一索引 uq_b 删除前重复 b='x' 写入报 1062；删除后 uq_b 从 STATISTICS 消失，重复写入成功且 b='x' 共 2 行",
+     "DROP INDEX ... ALGORITHM=INPLACE LOCK=NONE 成功；ALGORITHM=INSTANT 报 1845 且索引保持存在；LOCK=NONE ALGORITHM=INPLACE 顺序也可执行"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/ddl/drop-index-variation.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-variation.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-variation.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-variation.json",
+      "seq": 14
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R3/ddl/drop-index-variation.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-variation.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-variation.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-variation.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-variation.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-variation.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-variation.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-variation.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-variation.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-variation.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R3/ddl/drop-index-variation.json",
+      "seq": 15
+     }
+    ],
+    "basis": "独立新增 run work/evidence/R3/ddl/drop-index-variation.json：第5步 expect_errno=1062 证明删除前唯一约束生效；第6步 expect_errno=0 删除 uq_b，第7步 expect_rows=[[0]] 证明索引消失，第8-9步 expect_errno=0 与 expect_rows=[[2]] 证明重复值可写入且计数为 2；第10-11、14-15步 expect_errno=0 与 expect_rows=[[0]] 证明 ALGORITHM=INPLACE LOCK=NONE 成功且两种子句顺序都可删除；第12步 expect_errno=1845、第13步 expect_rows=[[1]] 证明 ALGORITHM=INSTANT 被拒且索引未被删除。",
+    "reviewed": "r3-content-ddl",
+    "source": "review"
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "索引类型",
+   "normal": [
+    "普通索引",
+    "唯一索引",
+    "主键",
+    "不可见索引",
+    "函数索引"
+   ],
+   "boundary": [
+    "分区表索引",
+    "FULLTEXT/SPATIAL 索引"
+   ],
+   "abnormal": [
+    "被外键依赖的索引 1553",
+    "不存在的索引 1091"
+   ],
+   "note": "主键名必须写成 `PRIMARY`"
+  },
+  {
+   "axis": "算法",
+   "normal": [
+    "DEFAULT",
+    "INPLACE",
+    "COPY"
+   ],
+   "boundary": [
+    "与 LOCK 组合"
+   ],
+   "abnormal": [
+    "INSTANT 1845",
+    "未知算法 1800",
+    "两个算法子句 1064"
+   ],
+   "note": "DROP INDEX 的算法取值不含 INSTANT"
+  },
+  {
+   "axis": "锁",
+   "normal": [
+    "DEFAULT",
+    "NONE",
+    "SHARED",
+    "EXCLUSIVE"
+   ],
+   "boundary": [
+    "与 ALGORITHM 空格分隔"
+   ],
+   "abnormal": [
+    "非法值 1064",
+    "逗号分隔 1064"
+   ],
+   "note": "与 ALTER TABLE 不同，DROP INDEX 的两个子句不能逗号分隔"
+  },
+  {
+   "axis": "目标对象",
+   "normal": [
+    "存在的基表"
+   ],
+   "boundary": [
+    "分区表",
+    "含外键的表"
+   ],
+   "abnormal": [
+    "不存在的表 1146",
+    "视图 1347"
+   ],
+   "note": "DDL 要分清删除后的对象状态"
+  },
+  {
+   "axis": "变更后状态",
+   "normal": [
+    "STATISTICS 与 SHOW INDEX 中索引消失",
+    "主键列 NOT NULL 保留"
+   ],
+   "boundary": [
+    "删除唯一索引后允许重复值"
+   ],
+   "abnormal": [
+    "失败后索引与约束保持不变"
+   ],
+   "note": "失败不产生部分变更"
+  }
+ ],
+ "combinable": [
+  "可与 ALTER TABLE ... DROP INDEX 对照（两者等价）",
+  "可与 information_schema.STATISTICS、SHOW INDEX、SHOW CREATE TABLE 对照",
+  "可与外键、sql_require_primary_key 组合"
+ ],
+ "exclusive": [
+  "DROP INDEX 的 ALGORITHM 取值不含 INSTANT",
+  "ALGORITHM 与 LOCK 子句之间用空格分隔，逗号会报语法错误",
+  "主键名 PRIMARY 必须加引号",
+  "被外键使用的索引不能直接删除",
+  "DROP INDEX 不支持 IF EXISTS（8.0.22 报 1064）"
+ ],
+ "version_limits": [
+  "8.0.22 中 DROP INDEX 映射为 ALTER TABLE ... DROP INDEX，语义与算法/锁限制相同",
+  "8.0.22 实测 ALGORITHM=INSTANT 对 DROP INDEX 报 1845（滚动手册的 INSTANT 支持表里“删除索引”也不标 Instant）",
+  "sql_require_primary_key=1 时删除主键报 3750",
+  "NDB 表变长列上的索引删除可在线完成，不需要特殊语法",
+  "8.0.22 不支持 DROP INDEX IF EXISTS（1064）；对视图对象报 1347；ALGORITHM 与 LOCK 可任意顺序书写",
+  "R3 新证据（work/evidence/R3/ddl/drop-index-basic.json、drop-index-variation.json）：8.0.22 省略 ON 报 1064、DROP INDEX IF EXISTS 报 1064；普通索引上 ALGORITHM=INSTANT 报 1845 且索引保持；`PRIMARY` 可删除主键且列仍 NOT NULL；删除唯一索引后原先被拒的重复值可写入。"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/C/drop-index.json",
+   "work/evidence/C/drop-index-syntax.json",
+   "work/evidence/C2/ddl-object-gaps.json",
+   "work/evidence/C2/ddl-object-gaps2.json",
+   "work/evidence/R3/ddl/drop-index-basic.json",
+   "work/evidence/R3/ddl/drop-index-variation.json"
+  ],
+  "notes": "已实测各类索引删除、PRIMARY 引号要求、ALGORITHM/LOCK 写法与取值、外键依赖、sql_require_primary_key；未测 FULLTEXT/SPATIAL 索引删除与并发下的锁行为 C2 补充：IF EXISTS 不支持（1064）、LOCK/ALGORITHM 顺序可对调、重复删除 1091、视图对象 1347。 R3 新增基础（R3/ddl/drop-index-basic.json）与唯一索引/ALGORITHM-LOCK 变化（R3/ddl/drop-index-variation.json）两条 behavior；仅这两条分支设 behavior，旧分支保持 observed。FULLTEXT/SPATIAL 索引、并发锁效果和权限仍缺。"
+ },
+ "omissions": [
+  "未展开：FULLTEXT 与 SPATIAL 索引的删除",
+  "未展开：并发 DML 下 LOCK 子句的实际阻塞",
+  "未展开：权限不足时的报错"
+ ],
+ "next": [
+  "补测 FULLTEXT/SPATIAL 索引删除",
+  "用两个连接验证 LOCK=NONE/SHARED/EXCLUSIVE 的并发效果"
+ ],
+ "notes_for_integrator": "- C2 确认 DROP INDEX 无 IF EXISTS，视图报 1347。",
+ "card": {
+  "form": "DROP INDEX i ON t [ALGORITHM=算法] [LOCK=锁]",
+  "aliases": "-",
+  "axes": "目标=普通索引|唯一索引|主键|不可见索引|函数索引|外键依赖索引|分区表索引；算法=DEFAULT|INPLACE|COPY|INSTANT|未知；锁=DEFAULT|NONE|SHARED|EXCLUSIVE|非法值；对象=基表|分区表|视图|不存在的表",
+  "variants": "比较删除普通键与被外键依赖的键；主键名用反引号与不用反引号对照；ALGORITHM 与 LOCK 用空格与逗号分隔对照；sql_require_primary_key 开关前后删主键",
+  "check": "核对 information_schema.STATISTICS、SHOW INDEX、SHOW CREATE TABLE、约束状态、行数与拒绝后是否有残留",
+  "limits": "ALGORITHM 不含 INSTANT；ALGORITHM 与 LOCK 用空格分隔；主键名必须加引号；被外键依赖的索引报 1553"
+ }
+}

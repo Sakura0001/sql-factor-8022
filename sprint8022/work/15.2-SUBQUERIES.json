@@ -1,0 +1,944 @@
+{
+ "id": "15.2-SUBQUERIES",
+ "name": "SUBQUERIES",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.2.15",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/subqueries.html",
+   "topic": "子查询定义、四种结果形状、可用的外层语句类型、TABLE/VALUES 作为子查询"
+  },
+  {
+   "section": "15.2.15.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/subquery-errors.html",
+   "topic": "1235/1241/1242/1093 四类子查询错误"
+  },
+  {
+   "section": "15.2.15.12",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/subquery-restrictions.html",
+   "topic": "不能同时修改与查询同一张表、行比较的部分支持、LIMIT 与 IN/ALL/ANY/SOME 的限制、FROM 中相关子查询的历史限制"
+  },
+  {
+   "section": "15.2.15.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/derived-tables.html",
+   "topic": "派生表与 8.0.14 起解除的外部引用限制"
+  }
+ ],
+ "syntax": "子查询是写在另一条语句中的 SELECT，必须始终放在括号内；可出现在 select 列表、WHERE、HAVING、ORDER BY、JOIN ON、FROM（派生表）、SET/赋值表达式等位置；结果形状分为标量（单值）、列（单列多行）、行（单行多列）、表（多行多列）；外层语句可以是 SELECT、INSERT、UPDATE、DELETE、SET 或 DO。",
+ "optional_items": [
+  {
+   "item": "位置",
+   "meaning": "子查询出现的上下文",
+   "range": "select 列表 / WHERE / HAVING / ORDER BY / JOIN ON / FROM / 赋值",
+   "version": "8.0.22",
+   "source": "15.2.15"
+  },
+  {
+   "item": "结果形状",
+   "meaning": "子查询返回的行列规模",
+   "range": "标量 / 列 / 行 / 表",
+   "version": "8.0.22",
+   "source": "15.2.15"
+  },
+  {
+   "item": "依赖",
+   "meaning": "是否引用外层查询的表",
+   "range": "独立 / 相关",
+   "version": "8.0.22",
+   "source": "15.2.15.7"
+  },
+  {
+   "item": "内层来源",
+   "meaning": "子查询内部的结果集来源",
+   "range": "SELECT / TABLE / VALUES（后两者自 8.0.19）",
+   "version": "8.0.22",
+   "source": "15.2.15"
+  },
+  {
+   "item": "外层语句",
+   "meaning": "包含子查询的语句类型",
+   "range": "SELECT / INSERT / UPDATE / DELETE / SET / DO",
+   "version": "8.0.22",
+   "source": "15.2.15"
+  },
+  {
+   "item": "内层子句",
+   "meaning": "子查询可包含的普通 SELECT 成分",
+   "range": "DISTINCT、GROUP BY、ORDER BY、LIMIT、连接、索引提示、UNION、注释、函数",
+   "version": "8.0.22",
+   "source": "15.2.15"
+  }
+ ],
+ "branches": [
+  {
+   "form": "子查询出现的位置",
+   "subject": "外层语句的各个子句",
+   "preconditions": [
+    "各位置对子查询的行列要求不同"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)",
+    "INSERT INTO t2 VALUES (1,100),(2,200),(3,300)",
+    "CREATE TABLE t3(x INT, y INT)",
+    "INSERT INTO t3 VALUES (1,10),(2,20)"
+   ],
+   "action": "SELECT id, (SELECT MAX(w) FROM t2) AS mx FROM t1 ORDER BY id",
+   "variations": [
+    {
+     "axis": "位置",
+     "replace": "SELECT id FROM t1 WHERE v=(SELECT MAX(v) FROM t1) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "SELECT v, COUNT(*) AS c FROM t1 GROUP BY v HAVING COUNT(*) > (SELECT 1) ORDER BY v",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "SELECT * FROM (SELECT id, v FROM t1) AS d ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "SELECT id FROM t1 ORDER BY (SELECT MAX(w) FROM t2), id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "SELECT t1.id, t2.w FROM t1 JOIN t2 ON t1.id = t2.k AND t2.w > (SELECT AVG(w) FROM t2) ORDER BY t1.id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "SELECT id, CASE WHEN v > (SELECT AVG(v) FROM t1) THEN 'hi' ELSE 'lo' END AS f FROM t1 ORDER BY id",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "各位置是否接受子查询",
+    "投影中的子查询是否对每行求值",
+    "HAVING/ORDER BY/JOIN ON 中的子查询是否参与过滤与排序",
+    "派生表是否需要别名"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/subqueries.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      54
+     ],
+     "proves": "select 列表、WHERE、HAVING、FROM 派生表、ORDER BY、JOIN ON 与 CASE 表达式中的子查询都被接受并按预期参与求值（投影中 4 行都得到 300；WHERE 标量子查询保留 id=2；HAVING 只保留 v=10 组；JOIN ON 只保留 w=300 的行）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SUBQUERIES#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "子查询的结果形状",
+   "subject": "子查询返回的行列规模",
+   "preconditions": [
+    "不同上下文对形状的要求不同"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)",
+    "CREATE TABLE t3(x INT, y INT)"
+   ],
+   "action": "SELECT id FROM t1 WHERE v IN (SELECT w FROM t2) ORDER BY id",
+   "variations": [
+    {
+     "axis": "形状",
+     "replace": "SELECT id FROM t1 WHERE (id,v) = (SELECT k, 100 FROM t2 WHERE k=1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "形状",
+     "replace": "SELECT COUNT(*) FROM (SELECT id, v FROM t1 WHERE v IS NOT NULL) AS d",
+     "kind": "单因素"
+    },
+    {
+     "axis": "形状",
+     "replace": "SELECT id, (SELECT COUNT(*) FROM t2 WHERE t2.k=t1.id) AS c FROM t1 ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "形状",
+     "replace": "SELECT id FROM t1 WHERE id IN (TABLE t5) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "形状",
+     "replace": "SELECT id FROM t1 WHERE id > ANY (VALUES ROW(2), ROW(3)) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "形状",
+     "replace": "SELECT (SELECT k, w FROM t2 WHERE k=1)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "形状",
+     "replace": "SELECT (SELECT w FROM t2)",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "列子查询与行子查询的上下文",
+    "表子查询（派生表）是否需要别名",
+    "相关子查询是否按外层行求值",
+    "TABLE/VALUES 作为子查询是否可用",
+    "标量上下文中多列/多行的错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/subqueries.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      44,
+      45
+     ],
+     "proves": "列子查询与行子查询各自可用；派生表返回 3 行；相关子查询按外层 id 分别返回 1、1、1、0；TABLE 与 VALUES 作为子查询可用；标量上下文中多列报 1241、多行报 1242"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SUBQUERIES#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "外层语句类型（SELECT / INSERT / UPDATE / DELETE / SET / DO）",
+   "subject": "包含子查询的外层语句",
+   "preconditions": [
+    "写操作后需回读确认效果",
+    "UPDATE/DELETE 的目标表不能同时出现在子查询中"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)",
+    "CREATE TABLE t5(z INT)",
+    "INSERT INTO t5 VALUES (1),(2)"
+   ],
+   "action": "SET @sx = (SELECT MAX(v) FROM t1)",
+   "variations": [
+    {
+     "axis": "外层语句",
+     "replace": "DO (SELECT MAX(v) FROM t1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "外层语句",
+     "replace": "INSERT INTO t5 SELECT k FROM t2 WHERE k IN (SELECT id FROM t1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "外层语句",
+     "replace": "UPDATE t1 SET s='z' WHERE id = (SELECT MIN(k) FROM t2)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "外层语句",
+     "replace": "DELETE FROM t5 WHERE z IN (SELECT id FROM t1 WHERE v=20)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "限制",
+     "replace": "UPDATE t1 SET v = (SELECT MAX(v) FROM t1)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "绕过",
+     "replace": "UPDATE t1 SET v = (SELECT m FROM (SELECT MAX(v) AS m FROM t1) AS d) WHERE id=1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SET/DO 是否接受子查询",
+    "INSERT ... SELECT 与 UPDATE/DELETE 的子查询是否生效",
+    "修改同时查询同一张表的错误码",
+    "用派生表绕过限制是否可行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/subqueries.json",
+     "seq": [
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      46,
+      47,
+      48
+     ],
+     "proves": "SET @sx 读回 20；DO 接受子查询；INSERT ... SELECT 插入 3 行（t5 变为 1、1、2、2、3）；UPDATE 把 id=1 的 s 改为 z；DELETE 删掉 z=2 的两行；UPDATE t1 SET v=(SELECT MAX(v) FROM t1) 报 1093；改用派生表后成功并把 id=1 的 v 改为 20"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SUBQUERIES#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "子查询内部的子句与嵌套",
+   "subject": "子查询自身可包含的成分",
+   "preconditions": [
+    "LIMIT 在 IN/ALL/ANY/SOME 子查询中受限"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)",
+    "CREATE TABLE t3(x INT, y INT)"
+   ],
+   "action": "SELECT id FROM t1 WHERE id IN (SELECT k FROM t2 UNION SELECT x FROM t3) ORDER BY id",
+   "variations": [
+    {
+     "axis": "内层子句",
+     "replace": "SELECT id FROM t1 WHERE v = (SELECT w FROM t2 ORDER BY w LIMIT 1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "内层子句",
+     "replace": "SELECT id FROM t1 WHERE v IN (SELECT w FROM t2 ORDER BY w LIMIT 1)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "嵌套",
+     "replace": "SELECT (SELECT (SELECT (SELECT 1)))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "嵌套",
+     "replace": "SELECT * FROM (SELECT id FROM (SELECT id FROM t1) AS a) AS b ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "外部引用",
+     "replace": "SELECT id FROM t1 WHERE t1.v > (SELECT AVG(dt.a) FROM (SELECT SUM(t2.w) AS a FROM t2 WHERE t2.k = t1.id GROUP BY t2.k) dt) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "相关",
+     "replace": "SELECT id FROM t1 WHERE v > (SELECT AVG(w)/10 FROM t2 WHERE t2.k=t1.id) ORDER BY id",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "子查询内 UNION 是否可用",
+    "标量子查询内 ORDER BY+LIMIT 是否可用",
+    "IN 子查询内 LIMIT 的错误码",
+    "多层嵌套是否可用",
+    "派生表中的外部引用（8.0.14 起）是否被接受"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/subqueries.json",
+     "seq": [
+      43,
+      49,
+      50,
+      51,
+      52,
+      53,
+      55
+     ],
+     "proves": "IN 子查询内带 LIMIT 报 1235 'LIMIT & IN/ALL/ANY/SOME subquery'；标量子查询内 ORDER BY+LIMIT 可用；四层嵌套标量子查询返回 1；嵌套派生表可用；派生表中引用外层表 t1.id 的写法被 8.0.22 接受（未报 1054）；相关子查询在 WHERE 中按外层行求值"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SUBQUERIES#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "子查询在 CHECK/生成列/DEFAULT/LIMIT 中禁止，在 INSERT/UPDATE/DELETE 中可用",
+   "subject": "子查询宿主表达式的合法性边界",
+   "preconditions": [
+    "记录 3815/3102/1064 与 DML 影响行数"
+   ],
+   "setup": [
+    "CREATE TABLE s1(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO s1 VALUES (1,10),(2,20),(3,20)",
+    "CREATE TABLE s2(id INT, w INT)",
+    "INSERT INTO s2 VALUES (1,100),(2,200)",
+    "CREATE TABLE ud1(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO ud1 VALUES (1,10),(2,20),(3,10)",
+    "CREATE TABLE ud2(id INT, w INT)",
+    "INSERT INTO ud2 VALUES (1,100),(2,200)"
+   ],
+   "action": "CREATE TABLE badcheck(a INT CHECK (a > (SELECT 0)))",
+   "variations": [
+    {
+     "axis": "生成列中的子查询",
+     "replace": "CREATE TABLE badgen(a INT, b INT AS (a + (SELECT 1)))",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "DEFAULT 中的子查询",
+     "replace": "CREATE TABLE baddef(a INT DEFAULT (SELECT 1))",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "LIMIT 中的子查询",
+     "replace": "SELECT id FROM s1 LIMIT (SELECT 1)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "UPDATE 中 IN 子查询",
+     "replace": "UPDATE ud1 SET v=v+1 WHERE id IN (SELECT x FROM t3)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "UPDATE SET 标量子查询",
+     "replace": "UPDATE ud1 SET v=(SELECT MAX(w) FROM ud2 WHERE ud2.id=ud1.id)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "DELETE 中 EXISTS",
+     "replace": "DELETE FROM ud1 WHERE EXISTS (SELECT 1 FROM ud2 WHERE ud2.id=ud1.id)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "UPDATE JOIN 派生表",
+     "replace": "UPDATE s1 JOIN (SELECT id FROM ud2 WHERE w=100) d ON s1.id=d.id SET s1.v=99",
+     "kind": "单因素"
+    },
+    {
+     "axis": "INSERT VALUES 标量子查询",
+     "replace": "INSERT INTO s1(id,v) VALUES (9,(SELECT x FROM t3 LIMIT 1))",
+     "kind": "边界"
+    },
+    {
+     "axis": "DELETE IN 派生表",
+     "replace": "DELETE FROM s1 WHERE id IN (SELECT id FROM (SELECT id FROM ud2 WHERE w=100) dt)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "CHECK/生成列/DEFAULT/LIMIT 中各自的错误码",
+    "UPDATE/DELETE 中子查询是否生效",
+    "INSERT VALUES 中是否允许标量子查询",
+    "派生表包裹是否绕过限制"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/subquery-window-derived.json",
+     "seq": [
+      45,
+      46,
+      47,
+      48,
+      49,
+      108,
+      109,
+      110,
+      111,
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119,
+      120,
+      121
+     ],
+     "proves": "seq45：CHECK 中的子查询报 3815；seq46：生成列中的子查询报 3102；seq47：DEFAULT (SELECT 1) 报 1064；seq48：LIMIT (SELECT 1) 报 1064；seq108/109：UPDATE ... WHERE id IN (SELECT ...) 更新 2 行（1,3）；seq110/111：UPDATE SET 标量子查询按 id 赋值 100/200；seq112/113：DELETE ... WHERE EXISTS 删除 id=1；seq114/115：UPDATE JOIN 派生表把 id=1 设为 99；seq116/117：INSERT VALUES 中的标量子查询插入 9；seq118/119：INSERT ... SELECT MAX(v) 插入 8；seq120/121：DELETE ... IN (派生表) 删除 id=1。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SUBQUERIES#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "标量子查询与 EXISTS 基础（总览）",
+   "subject": "标量/EXISTS 的结果形状与空集",
+   "preconditions": [
+    "子查询必须加括号",
+    "总览条目按具体子条目 R3/scalar、R3/exists 的同义判据复核，避免重复计数"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT) ENGINE=InnoDB",
+    "CREATE TABLE te(x INT) ENGINE=InnoDB",
+    "R3 subquery 具体子条目使用同构数据"
+   ],
+   "action": "SELECT (SELECT MAX(w) FROM t2) AS mx; SELECT id FROM t1 WHERE v=(SELECT MAX(v) FROM t1); SELECT id FROM t1 WHERE EXISTS (SELECT 1 FROM t2 WHERE t2.k=t1.id)",
+   "variations": [
+    {
+     "axis": "标量空集",
+     "replace": "SELECT (SELECT MAX(w) FROM t2 WHERE k=999) IS NULL",
+     "kind": "边界"
+    },
+    {
+     "axis": "EXISTS 空集",
+     "replace": "SELECT EXISTS (SELECT 1 FROM te)",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "标量子查询返回单值与空集转 NULL",
+    "EXISTS 非空返回 1、空集返回 0",
+    "相关 EXISTS 按外层行过滤"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/dml/subqueries-basic.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "R4 独立复跑：seq8 标量投影 MAX(w)=300；seq9 WHERE v=(SELECT MAX(v)) 保留 id=2；seq10 空集标量 IS NULL=1；seq11 相关 EXISTS 保留 1,2,3；seq12 空集 EXISTS=0。steps 带显式 expect_errno/expect_rows 且 flags 非 False。"
+    },
+    {
+     "run": "work/evidence/R3/subquery/scalar.json",
+     "seq": [
+      12,
+      13,
+      17,
+      22
+     ],
+     "proves": "R3 具体子条目同义判据：seq12 标量返回 ['a']；seq13 空集标量 IS NULL=1；seq17 MAX 标量子查询过滤 id=2；seq22 空表 COUNT(*)=0。"
+    },
+    {
+     "run": "work/evidence/R3/subquery/exists.json",
+     "seq": [
+      14,
+      17,
+      22
+     ],
+     "proves": "R3 具体子条目同义判据：seq14 EXISTS 非空保留全部 4 行；seq17 空表 EXISTS=0；seq22 相关 EXISTS 保留 1,2,3。"
+    }
+   ],
+   "unknown": [
+    "总览不追加优化器/非事务引擎证据，沿用具体子条目缺口"
+   ],
+   "branch_id": "15.2-SUBQUERIES#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "标量子查询返回单值（MAX(w)=300），空集返回 NULL（IS NULL=1）；WHERE 中 MAX 标量子查询只保留 id=2；EXISTS 非空为 1、空集为 0，相关 EXISTS 只保留 1,2,3"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R4/dml/subqueries-basic.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R4/dml/subqueries-basic.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R4/dml/subqueries-basic.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R4/dml/subqueries-basic.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R4/dml/subqueries-basic.json",
+      "seq": 12
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R3/subquery/scalar.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R3/subquery/exists.json",
+      "seq": 22
+     }
+    ],
+    "basis": "总览按具体子条目 R3 同义步骤判定：R3/subquery/scalar.json seq12（标量 ['a']）、seq13（空集标量 IS NULL=1）、seq17（MAX 标量子查询过滤 id=2）、seq22（空集 COUNT=0）；R3/subquery/exists.json seq14（EXISTS 非空 4 行）、seq17（空集 EXISTS=0）、seq22（相关 EXISTS 保留 1,2,3）。上述步骤均带显式 expect_rows 且 flags 非 False；R4 subqueries-basic.json 做独立同义复跑，判据只列 R3 canonical 步骤以避免重复计数。",
+    "reviewed": "r4-content-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "IN/行子查询/量化子查询变化（总览）",
+   "subject": "列子查询、行子查询与量化比较",
+   "preconditions": [
+    "IN/ALL/ANY/SOME 子查询内不能使用 LIMIT（1235）",
+    "标量上下文右侧子查询必须单列（多列 1241）",
+    "总览条目引用具体子条目 R3/in、R3/row 的同义判据，避免重复计数"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT) ENGINE=InnoDB",
+    "CREATE TABLE t5(z INT) ENGINE=InnoDB",
+    "CREATE TABLE t3(x INT, y INT) ENGINE=InnoDB",
+    "CREATE TABLE tnull(z INT) ENGINE=InnoDB"
+   ],
+   "action": "SELECT id FROM t1 WHERE id IN (SELECT z FROM t5); SELECT id FROM t1 WHERE (id,v) = (SELECT x,y FROM t3 WHERE x=2); SELECT id FROM t1 WHERE id > ANY (SELECT z FROM t5); SELECT id FROM t1 WHERE id > ALL (SELECT z FROM t5)",
+   "variations": [
+    {
+     "axis": "IN 与 NULL",
+     "replace": "SELECT id FROM t1 WHERE id IN (SELECT z FROM tnull)",
+     "kind": "边界"
+    },
+    {
+     "axis": "行子查询",
+     "replace": "WHERE (id,v) IN (SELECT x,y FROM t3)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "量化比较",
+     "replace": "WHERE id > ANY / > ALL (SELECT z FROM t5)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列数",
+     "replace": "WHERE id IN (SELECT k,w FROM t2)",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "IN 返回匹配 id 并受 NULL 影响",
+    "行子查询等值与 IN",
+    "ANY/ALL 的集合结果",
+    "多列 1241 与 IN 内 LIMIT 1235"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/dml/subqueries-variation.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "R4 独立复跑：seq13 IN 返回 [1],[2]；seq14 IN 含 NULL 集合只保留 [1]；seq15 行等值返回 [2]；seq16 行 IN 返回 [1],[2]；seq17 ANY 返回 [2],[3],[4]；seq18 ALL 返回 [3],[4]；seq19 多列 IN 报 1241；seq20 IN 内 LIMIT 报 1235。steps 带显式 expect_errno/expect_rows 且 flags 非 False。"
+    },
+    {
+     "run": "work/evidence/R3/subquery/in.json",
+     "seq": [
+      14,
+      18,
+      20,
+      24,
+      25,
+      26
+     ],
+     "proves": "R3 具体子条目同义判据：seq14 IN 返回 [1],[2]；seq18 含 NULL 集合 IN 保留 [1]；seq20 空集 IN 返回 []；seq24 多列 1241；seq25 LIMIT 1235；seq26 行 IN 返回 [[1,10],[2,20]]。"
+    },
+    {
+     "run": "work/evidence/R3/subquery/row.json",
+     "seq": [
+      11,
+      13,
+      16,
+      18
+     ],
+     "proves": "R3 具体子条目同义判据：seq11 行等值返回 [2]；seq13 行 IN 返回 [1],[2],[3]；seq16 空集行等值返回 []；seq18 行列数不匹配报 1241。"
+    }
+   ],
+   "unknown": [
+    "总览不追加行构造 × 七运算符完整矩阵，沿用具体子条目缺口"
+   ],
+   "branch_id": "15.2-SUBQUERIES#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "IN 子查询返回匹配 id（R4 t5 -> 1,2；NULL 集合只保留 1）；行等值 (2) 与行 IN (1,2) 可用；量化 ANY 返回 2,3,4、ALL 返回 3,4；多列 IN 报 1241、IN 内 LIMIT 报 1235"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R4/dml/subqueries-variation.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R4/dml/subqueries-variation.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R4/dml/subqueries-variation.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R4/dml/subqueries-variation.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R4/dml/subqueries-variation.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R4/dml/subqueries-variation.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R4/dml/subqueries-variation.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R4/dml/subqueries-variation.json",
+      "seq": 20
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R3/subquery/row.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R3/subquery/row.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R3/subquery/row.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R3/subquery/row.json",
+      "seq": 18
+     }
+    ],
+    "basis": "总览按具体子条目 R3 同义步骤判定：R3/subquery/in.json seq14（IN -> 1,2）、seq18（含 NULL 集合 -> 1）、seq20（空集 IN -> []）、seq24（多列 1241）、seq25（LIMIT 1235）、seq26（行 IN -> [[1,10],[2,20]]）；R3/subquery/row.json seq11（行等值 -> 2）、seq13（行 IN -> 1,2,3）、seq16（空集 -> []）、seq18（多列 1241）。均带显式 expect_errno/expect_rows 且 flags 非 False；R4 subqueries-variation.json 做独立同义复跑，判据只列 R3 canonical 步骤以避免重复计数。",
+    "reviewed": "r4-content-dml",
+    "source": "review"
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "位置",
+   "normal": [
+    "投影",
+    "WHERE",
+    "HAVING",
+    "ORDER BY",
+    "JOIN ON",
+    "FROM"
+   ],
+   "boundary": [
+    "CASE 表达式",
+    "赋值表达式"
+   ],
+   "abnormal": [
+    "LIMIT 参数位置"
+   ],
+   "note": "各位置对行列的要求不同"
+  },
+  {
+   "axis": "结果形状",
+   "normal": [
+    "标量",
+    "列",
+    "行",
+    "表"
+   ],
+   "boundary": [
+    "空集",
+    "单行 NULL"
+   ],
+   "abnormal": [
+    "多列（1241）",
+    "多行（1242）"
+   ],
+   "note": "标量上下文要求单列且最多一行"
+  },
+  {
+   "axis": "依赖",
+   "normal": [
+    "独立",
+    "相关"
+   ],
+   "boundary": [
+    "派生表中的外部引用"
+   ],
+   "abnormal": [
+    "跨层同名别名"
+   ],
+   "note": "相关子查询按外层行求值"
+  },
+  {
+   "axis": "内层来源",
+   "normal": [
+    "SELECT",
+    "TABLE",
+    "VALUES"
+   ],
+   "boundary": [
+    "内层 UNION",
+    "内层 ORDER BY+LIMIT"
+   ],
+   "abnormal": [
+    "IN/ALL/ANY/SOME 子查询内 LIMIT（1235）"
+   ],
+   "note": "TABLE/VALUES 自 8.0.19 起"
+  },
+  {
+   "axis": "外层语句",
+   "normal": [
+    "SELECT",
+    "INSERT",
+    "UPDATE",
+    "DELETE",
+    "SET",
+    "DO"
+   ],
+   "boundary": [
+    "派生表绕过 1093"
+   ],
+   "abnormal": [
+    "同时修改并查询同一张表（1093）"
+   ],
+   "note": "写语句的目标表不能在子查询中出现"
+  }
+ ],
+ "combinable": [
+  "可与 JOIN、CTE、派生表、LATERAL、窗口函数、UNION、锁定读、INTO 组合",
+  "可出现在 INSERT/UPDATE/DELETE/SET/DO 中"
+ ],
+ "exclusive": [
+  "子查询必须始终在括号内",
+  "IN/ALL/ANY/SOME 子查询内不能使用 LIMIT",
+  "不能同时修改并在子查询中查询同一张表（除非经由物化的派生表）",
+  "LIMIT 与 LOAD DATA 的文件名等只接受字面量的位置不能用子查询"
+ ],
+ "version_limits": [
+  "TABLE 与 VALUES 作为子查询自 8.0.19 起可用",
+  "FROM 中的派生表包含外部引用的限制自 8.0.14 起解除（8.0.22 实测被接受）",
+  "8.0.19 起子查询错误（1235/1241/1242/1093）同样适用于 TABLE 子查询",
+  "相关标量子查询转派生表的优化自 8.0.24 起（见 CORRELATED SUBQUERY 条目）",
+  "8.0.22 中 CHECK 约束与生成列表达式禁止子查询（3815/3102），DEFAULT 与 LIMIT 中不允许子查询（1064）",
+  "INSERT ... VALUES 中允许标量子查询（8.0.22 实测），但不得返回多行"
+ ],
+ "exclusions": [
+  {
+   "feature": "相关标量子查询转派生表的 subquery_to_derived 优化",
+   "introduced": "8.0.24",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/correlated-subqueries.html",
+   "note": "8.0.22 不具备该优化，断言不可跨版本复用"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/D/subqueries.json",
+   "work/evidence/D2/subquery-window-derived.json",
+   "work/evidence/R4/dml/subqueries-basic.json",
+   "work/evidence/R3/subquery/scalar.json",
+   "work/evidence/R3/subquery/exists.json",
+   "work/evidence/R4/dml/subqueries-variation.json",
+   "work/evidence/R3/subquery/in.json",
+   "work/evidence/R3/subquery/row.json"
+  ],
+  "notes": "覆盖六个位置、四种结果形状、独立与相关、TABLE/VALUES 来源、六类外层语句、四类子查询错误与派生表绕过、嵌套与内层子句；未覆盖：子查询与锁定的组合（见 SELECT LOCKING READ）、子查询优化器行为（EXPLAIN）、子查询错误在非事务引擎下的部分保留语义 D2 补：CHECK/生成列/DEFAULT/LIMIT 中的子查询被拒绝（3815/3102/1064）；UPDATE/DELETE/INSERT VALUES/INSERT SELECT 中的子查询可用。 R4 补：总览基础标量/EXISTS 与变化 IN/行/量化，新增独立 R4 运行并引用 R3/subquery scalar/exists/in/row 的同义显式判据，避免重复计数。 R4 补：总览基础标量/EXISTS 与变化 IN/行/量化，新增独立 R4 运行并引用 R3/subquery scalar/exists/in/row 的同义显式判据，避免重复计数。"
+ },
+ "omissions": [
+  "未展开：子查询的优化（半连接、物化、EXISTS 转换）与 EXPLAIN 观察",
+  "未展开：子查询在非事务引擎下出错时已修改数据的保留行为",
+  "未展开：子查询与锁定读的组合（已在 SELECT LOCKING READ 实测）",
+  "R4 总览仅做基础/变化交叉引用，未新增优化器与非事务引擎证据。",
+  "R4 未展开：行构造与七运算符 × ANY/SOME/ALL 的完整矩阵。"
+ ],
+ "next": [
+  "补 EXPLAIN 下子查询的 materialization / semi-join 表现",
+  "补子查询深度上限与递归 CTE 的对照",
+  "补 TABLE 子查询在 1235/1241/1242/1093 下的错误一致性"
+ ],
+ "notes_for_integrator": "subquery-errors.html（15.2.15.10）与 subquery-restrictions.html（15.2.15.12）、derived-tables.html（15.2.15.8）已在 source/subpages.tsv 中，无需补页面。",
+ "card": {
+  "form": "outer_stmt ... ( inner_query ) ...，inner_query 可为 SELECT / TABLE / VALUES",
+  "aliases": "SUBQUERY",
+  "axes": "位置=投影|WHERE|HAVING|FROM|ORDER BY|JOIN ON|赋值；结果形状=单值|单列多行|单行多列|多行多列；依赖=独立|相关；内层来源=SELECT|TABLE|VALUES；外层语句=SELECT|INSERT|UPDATE|DELETE|SET|DO",
+  "variants": "把标量子查询从投影移到 WHERE、HAVING 与 ORDER BY；把内层 SELECT 换成 TABLE t 与 VALUES ROW(1)；把外层语句从 SELECT 换成 SET、DO、INSERT ... SELECT、UPDATE 与 DELETE；给 IN 子查询加 LIMIT 作负例",
+  "check": "检查上下文要求的列数和行数、NULL 传播、错误码（1235/1241/1242/1093）、返回主键集合与写语句的回读结果",
+  "limits": "子查询必须加括号；各位置的行列约束不同；IN/ALL/ANY/SOME 子查询内不能用 LIMIT；不能同时修改并查询同一张表；TABLE/VALUES 作为子查询自 8.0.19 起"
+ }
+}

@@ -1,0 +1,522 @@
+{
+ "id": "15.1-DROP-FUNCTION-STORED",
+ "name": "DROP FUNCTION (STORED)",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.1.29",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/drop-procedure.html",
+   "topic": "DROP FUNCTION 删除存储函数的语法、权限与 IF EXISTS"
+  },
+  {
+   "section": "15.7.4.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/drop-function-loadable.html",
+   "topic": "同名可加载函数的解析顺序与差异"
+  }
+ ],
+ "syntax": "DROP FUNCTION [IF EXISTS] sp_name（存储函数形式）。需要该函数的 ALTER ROUTINE 权限；definer 拥有 SYSTEM_USER 时删除者也需 SYSTEM_USER（8.0.16 起）；IF EXISTS 使不存在的函数只产生告警。注意 DROP FUNCTION 同时用于删除可加载函数：服务器先按存储函数解析，找不到时才按可加载函数处理。",
+ "optional_items": [
+  {
+   "item": "IF EXISTS",
+   "meaning": "函数不存在时不报错",
+   "range": "实测产生 Note 1305",
+   "version": "8.0.22",
+   "source": "15.1.29"
+  },
+  {
+   "item": "sp_name",
+   "meaning": "目标存储函数名",
+   "range": "可用 db.name 限定；不存在或对存储过程使用报 1305",
+   "version": "8.0.22",
+   "source": "15.1.29"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DROP FUNCTION f1",
+   "subject": "存储函数 d.f1",
+   "preconditions": [
+    "记录删除前 information_schema.ROUTINES 与函数调用结果"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE FUNCTION f1() RETURNS INT DETERMINISTIC RETURN 1",
+    "CREATE PROCEDURE p1(IN a INT) SELECT a"
+   ],
+   "action": "DROP FUNCTION f1",
+   "variations": [
+    {
+     "axis": "限定",
+     "replace": "DROP FUNCTION d.f1（显式库名）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "保护",
+     "replace": "DROP FUNCTION IF EXISTS nosuch",
+     "kind": "单因素"
+    },
+    {
+     "axis": "保护",
+     "replace": "DROP FUNCTION nosuch（无 IF EXISTS）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "类型",
+     "replace": "DROP FUNCTION p1（对存储过程用 FUNCTION 关键字）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "名称解析",
+     "replace": "DROP FUNCTION nosuch_udf（既不是存储函数也不是已注册 UDF）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "ROUTINES 中 f1 是否消失而 p1 保留",
+    "删除后再调用是否报 1305",
+    "类型不匹配报 1305 FUNCTION d.p1 does not exist",
+    "IF EXISTS 产生 Note 1305",
+    "未注册的名字同样报 1305 且消息带库名"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/drop-event-routines.json",
+     "seq": [
+      17,
+      18,
+      21,
+      22,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      33,
+      40,
+      41,
+      42
+     ],
+     "proves": "删除存储函数后 ROUTINES 清空；对过程用 FUNCTION 关键字报 1305；未知函数与未注册 UDF 名均报 1305；IF EXISTS 产生 Note 1305"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-FUNCTION-STORED#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP FUNCTION f3（被视图引用）",
+   "subject": "依赖该函数的视图",
+   "preconditions": [
+    "视图 v3 的定义中调用 f3()"
+   ],
+   "setup": [
+    "CREATE FUNCTION f3() RETURNS INT DETERMINISTIC RETURN 3",
+    "CREATE VIEW v3 AS SELECT f3() AS x"
+   ],
+   "action": "DROP FUNCTION f3",
+   "variations": [
+    {
+     "axis": "依赖",
+     "replace": "删除后再查询视图",
+     "kind": "单因素"
+    },
+    {
+     "axis": "依赖",
+     "replace": "SHOW CREATE VIEW v3",
+     "kind": "单因素"
+    },
+    {
+     "axis": "依赖",
+     "replace": "被存储过程或触发器引用",
+     "kind": "单因素候选"
+    }
+   ],
+   "observe": [
+    "删除函数是否被依赖阻止（实测成功，不阻止）",
+    "查询视图报 1356 View references invalid table(s) or column(s) or function(s)",
+    "SHOW CREATE VIEW 仍输出定义但带 1356 告警",
+    "视图定义本身不被修改"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/drop-event-routines.json",
+     "seq": [
+      35,
+      36,
+      37,
+      38,
+      39
+     ],
+     "proves": "删除被视图引用的函数成功；随后查询视图报 1356，SHOW CREATE VIEW 带 1356 告警且定义不变"
+    }
+   ],
+   "unknown": [
+    "被存储过程或触发器引用时的表现未测"
+   ],
+   "branch_id": "15.1-DROP-FUNCTION-STORED#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP FUNCTION 与同名可加载函数",
+   "subject": "名称解析顺序",
+   "preconditions": [
+    "存在同名存储函数与已注册 UDF 的场景需要真实 UDF"
+   ],
+   "setup": [
+    "（真实 UDF 场景需要 CREATE FUNCTION ... SONAME）"
+   ],
+   "action": "DROP FUNCTION name",
+   "variations": [
+    {
+     "axis": "解析",
+     "replace": "只有同名存储函数",
+     "kind": "单因素候选"
+    },
+    {
+     "axis": "解析",
+     "replace": "只有同名可加载函数",
+     "kind": "单因素候选"
+    },
+    {
+     "axis": "解析",
+     "replace": "两者同名",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "删除的是存储函数还是 UDF",
+    "mysql.func 与 ROUTINES 哪个被清理",
+    "错误码"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "隔离实例无 UDF 共享库，无法构造同名场景；仅记录未注册名的报错（run work/evidence/C/drop-event-routines.json seq 40）"
+   ],
+   "branch_id": "15.1-DROP-FUNCTION-STORED#B3",
+   "citation": "candidate"
+  },
+  {
+   "form": "DROP FUNCTION IF EXISTS f1",
+   "subject": "IF EXISTS 对已存在与不存在存储函数的差别",
+   "preconditions": [
+    "存储函数 f1 已存在；nosuchf 不存在"
+   ],
+   "setup": [
+    "CREATE FUNCTION f1() RETURNS INT DETERMINISTIC RETURN 1"
+   ],
+   "action": "DROP FUNCTION IF EXISTS f1",
+   "variations": [
+    {
+     "axis": "已存在",
+     "replace": "DROP FUNCTION IF EXISTS f1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不存在",
+     "replace": "DROP FUNCTION IF EXISTS nosuchf",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不存在无选项",
+     "replace": "DROP FUNCTION nosuch",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "DROP FUNCTION IF EXISTS 已存在存储函数成功且无告警",
+    "不存在的 FUNCTION IF EXISTS 成功并产生 Note 1305 'FUNCTION d.nosuchf does not exist'",
+    "直接 DROP FUNCTION 不存在函数报 1305 Error（消息带库名限定）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/ddl-object-gaps2.json",
+     "seq": [
+      14,
+      17,
+      18
+     ],
+     "proves": "seq 17 证明 IF EXISTS 删除已存在存储函数成功且无告警；seq 18 证明 IF EXISTS 不存在产生 Note 1305"
+    },
+    {
+     "run": "work/evidence/C2/ddl-object-gaps.json",
+     "seq": [
+      81,
+      82
+     ],
+     "proves": "seq 81 证明直接删除不存在函数报 1305 Error；seq 82 证明 IF EXISTS 产生 Note 1305"
+    }
+   ],
+   "unknown": [
+    "同名可加载函数路径未构造（无 UDF 共享库）"
+   ],
+   "branch_id": "15.1-DROP-FUNCTION-STORED#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "DROP FUNCTION f（存储函数，存在与缺失）；DROP FUNCTION IF EXISTS f",
+   "subject": "临时存储函数 r4df.f 删除前后 ROUTINES，同名/同库存储过程保留",
+   "preconditions": [
+    "r4df.f、r4df.p、同名 same 函数与过程均在本轮临时库创建",
+    "删除前记录 ROUTINES"
+   ],
+   "setup": [
+    "CREATE DATABASE r4df",
+    "USE r4df",
+    "CREATE FUNCTION f() RETURNS INT DETERMINISTIC RETURN 1",
+    "CREATE PROCEDURE p() SELECT 1",
+    "CREATE FUNCTION same() RETURNS INT DETERMINISTIC RETURN 5",
+    "CREATE PROCEDURE same() SELECT 5"
+   ],
+   "action": "DROP FUNCTION f；随后 DROP FUNCTION IF EXISTS f（缺失）、DROP FUNCTION r4df.qf（限定）、DROP FUNCTION same（同名函数）",
+   "variations": [
+    {"axis": "存在", "replace": "DROP FUNCTION f", "kind": "单因素"},
+    {"axis": "IF EXISTS 缺失", "replace": "DROP FUNCTION IF EXISTS f", "kind": "单因素"},
+    {"axis": "无 IF EXISTS 缺失", "replace": "DROP FUNCTION f", "kind": "非法候选"},
+    {"axis": "名称限定", "replace": "DROP FUNCTION r4df.qf", "kind": "单因素"},
+    {"axis": "同名对象", "replace": "DROP FUNCTION same（同名存储过程保留）", "kind": "边界"}
+   ],
+   "observe": [
+    "删除后 ROUTINES 中 f 消失、p 保留；SELECT f() 报 1305",
+    "直接再删 f 报 1305；IF EXISTS 删除缺失 f 返回 0，步骤 warnings 记录 Note 1305",
+    "限定删除 qf 成功且计数 0；同名 same 函数删除后 ROUTINES 仍保留 same/PROCEDURE，最终只剩两个存储过程"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/ddl/drop-function-stored.json",
+     "seq": [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 23, 24, 25],
+     "proves": "seq 7 删除前 ROUTINES 含 f/p/same 函数与过程；seq 8-9 删除 f 后只剩 p，函数 f 调用 seq 10 报 1305；seq 11 直接再删 f 报 1305；seq 12 DROP FUNCTION IF EXISTS f 返回 0 且 warnings 为 Note 1305 'FUNCTION r4df.f does not exist'；seq 13-15 限定删除 qf 后计数 0；seq 23-25 DROP FUNCTION same 成功，ROUTINES 保留 same/PROCEDURE，最终只剩 p、same 两个 PROCEDURE"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-FUNCTION-STORED#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "DROP FUNCTION f 成功从 ROUTINES 删除存储函数 f，同库存储过程 p 保留",
+     "删除后 SELECT f() 报 1305；直接重复 DROP FUNCTION f 报 1305",
+     "8.0.22 支持 DROP FUNCTION IF EXISTS：删除不存在函数返回 0，步骤 warnings 记录 Note 1305 'FUNCTION r4df.f does not exist'",
+     "显式库限定 DROP FUNCTION r4df.qf 成功且 ROUTINES 计数为 0",
+     "同名存储函数与存储过程可并存；DROP FUNCTION same 只删函数，同名 PROCEDURE 保留"
+    ],
+    "target_steps": [
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 8},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 11},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 12},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 14},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 23}
+    ],
+    "criteria_steps": [
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 7},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 8},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 9},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 10},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 11},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 12},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 13},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 14},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 15},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 23},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 24},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 25}
+    ],
+    "basis": "R4 新运行 probe-20261216T061025Z-f8c860，显式 expect_errno/expect_rows 全部匹配；删除前后 ROUTINES 读回支持上述事实。",
+    "reviewed": "r4-content-ddl",
+    "source": "review"
+   }
+  },
+  {
+   "form": "DROP FUNCTION 对内置函数、未注册可加载函数名与存储过程的边界",
+   "subject": "内置函数 LOWER 不可被 DROP FUNCTION 删除；未注册 UDF 名与存储过程类型不匹配",
+   "preconditions": [
+    "r4df 中 p、same 存储过程与同名函数存在；无 UDF 共享库",
+    "mysql.func 计数预期为 0"
+   ],
+   "setup": [
+    "沿用同一运行中的存储过程 p 与同名 same 函数/过程"
+   ],
+   "action": "DROP FUNCTION LOWER；DROP FUNCTION nosuch_udf；DROP FUNCTION IF EXISTS nosuch_udf；DROP FUNCTION p；DROP FUNCTION r4df_nodb.x",
+   "variations": [
+    {"axis": "内置函数", "replace": "DROP FUNCTION LOWER", "kind": "非法候选"},
+    {"axis": "未注册可加载函数名", "replace": "DROP FUNCTION nosuch_udf", "kind": "边界"},
+    {"axis": "未注册名 IF EXISTS", "replace": "DROP FUNCTION IF EXISTS nosuch_udf", "kind": "单因素"},
+    {"axis": "对象类型", "replace": "DROP FUNCTION p（p 是存储过程）", "kind": "非法候选"},
+    {"axis": "库不存在", "replace": "DROP FUNCTION r4df_nodb.x", "kind": "非法候选"}
+   ],
+   "observe": [
+    "DROP FUNCTION LOWER 报 1305 且内置函数 LOWER('AbC') 仍返回 abc",
+    "未注册可加载函数名报 1305，mysql.func 计数仍为 0",
+    "IF EXISTS 未注册名返回 0，步骤 warnings 记录 Note 1305",
+    "对存储过程 p 用 FUNCTION 报 1305 且 p 在 ROUTINES 中保留；不存在库报 1305"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/ddl/drop-function-stored.json",
+     "seq": [16, 17, 18, 19, 20, 21, 22, 25, 26],
+     "proves": "seq 16 DROP FUNCTION LOWER 报 1305 'FUNCTION r4df.LOWER does not exist'，seq 17 LOWER('AbC') 仍返回 abc；seq 18 未注册 nosuch_udf 报 1305，seq 19 mysql.func 计数 0；seq 20 IF EXISTS 返回 0 且 warnings 为 Note 1305 'FUNCTION r4df.nosuch_udf does not exist'；seq 21 对存储过程 p 用 DROP FUNCTION 报 1305，seq 22 核实 p 仍在 ROUTINES；seq 25 最终只剩 p、same 两个 PROCEDURE；seq 26 不存在库报 1305"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-DROP-FUNCTION-STORED#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "DROP FUNCTION LOWER 报 1305（FUNCTION r4df.LOWER does not exist），内置函数 LOWER('AbC') 仍返回 abc",
+     "未注册可加载函数名 nosuch_udf 的 DROP FUNCTION 报 1305，mysql.func 计数为 0",
+     "DROP FUNCTION IF EXISTS nosuch_udf 返回 0 且步骤 warnings 记录 Note 1305 'FUNCTION r4df.nosuch_udf does not exist'",
+     "对存储过程 p 使用 DROP FUNCTION 报 1305 且 p 保留在 ROUTINES；不存在库限定名报 1305"
+    ],
+    "target_steps": [
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 16},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 18},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 20},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 21},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 26}
+    ],
+    "criteria_steps": [
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 16},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 17},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 18},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 19},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 20},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 21},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 22},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 25},
+     {"run": "work/evidence/R4/ddl/drop-function-stored.json", "seq": 26}
+    ],
+    "basis": "R4 新运行 probe-20261216T061025Z-f8c860，显式 expect_errno/expect_rows 全部匹配；未创建或删除真实可加载函数，仅验证内置函数与未注册 UDF 名的边界。",
+    "reviewed": "r4-content-ddl",
+    "source": "review"
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "对象类型",
+   "normal": [
+    "存储函数"
+   ],
+   "boundary": [
+    "同名可加载函数",
+    "未注册名字"
+   ],
+   "abnormal": [
+    "对存储过程用 FUNCTION 关键字 1305"
+   ],
+   "note": "先按存储函数解析，再按可加载函数"
+  },
+  {
+   "axis": "名称限定",
+   "normal": [
+    "当前库",
+    "db.name"
+   ],
+   "boundary": [
+    "库不存在"
+   ],
+   "abnormal": [
+    "不存在的函数 1305"
+   ],
+   "note": "错误消息带库名与类型"
+  },
+  {
+   "axis": "保护",
+   "normal": [
+    "IF EXISTS",
+    "无"
+   ],
+   "boundary": [
+    "对存在的函数加 IF EXISTS"
+   ],
+   "abnormal": [
+    "无 IF EXISTS 删不存在函数 1305"
+   ],
+   "note": "IF EXISTS 降级为 Note 1305"
+  },
+  {
+   "axis": "依赖对象",
+   "normal": [
+    "无依赖"
+   ],
+   "boundary": [
+    "被视图引用"
+   ],
+   "abnormal": [
+    "被存储程序或触发器引用"
+   ],
+   "note": "删除不被依赖阻止，但依赖对象随即失效"
+  },
+  {
+   "axis": "变更后状态",
+   "normal": [
+    "ROUTINES 中函数消失",
+    "调用报 1305"
+   ],
+   "boundary": [
+    "视图查询报 1356"
+   ],
+   "abnormal": [
+    "删除失败后原定义保留"
+   ],
+   "note": "DDL 要分清删除后的对象状态"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE FUNCTION / ALTER FUNCTION / SELECT f() 组合观察生命周期",
+  "可与 information_schema.ROUTINES、SHOW CREATE FUNCTION 对照",
+  "可与 DROP FUNCTION（可加载函数）对照解析顺序"
+ ],
+ "exclusive": [
+  "DROP FUNCTION 不能删除存储过程",
+  "需要 ALTER ROUTINE 权限；definer 有 SYSTEM_USER 时还需要 SYSTEM_USER",
+  "同名时可加载函数与存储函数的解析由服务器决定"
+ ],
+ "version_limits": [
+  "8.0.22 中 DROP FUNCTION（存储函数）属于原子 DDL 支持的非表类语句",
+  "SYSTEM_USER 权限要求自 8.0.16 起强制",
+  "删除被视图引用的函数不会被阻止，视图随后报 1356",
+  "8.0.22 中 DROP FUNCTION 不存在报 1305，IF EXISTS 时转为 Note 1305（消息带库名限定）",
+  "8.0.22 实测：DROP FUNCTION 内置函数名 LOWER 报 1305，内置函数仍可调用；未注册可加载函数名同样报 1305 且 mysql.func 为空",
+  "8.0.22 实测：存储函数与同名存储过程可并存，DROP FUNCTION 只删函数，同名存储过程保留"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/C/drop-event-routines.json",
+   "work/evidence/C2/ddl-object-gaps.json",
+   "work/evidence/C2/ddl-object-gaps2.json"
+  ],
+  "notes": "已实测删除存储函数、未知函数、类型不匹配、IF EXISTS、被视图引用时的失效；未测同名 UDF 解析与权限分支 C2 补充：IF EXISTS 已存在无告警、不存在 Note 1305，直接删除不存在 1305。"
+ },
+ "omissions": [
+  "未展开：同名存储函数与可加载函数的解析",
+  "未展开：权限不足与 SYSTEM_USER 分支",
+  "未展开：被存储程序或触发器引用时的失效表现",
+  "隔离实例无 UDF 共享库，未创建真实可加载函数；仅测内置函数名与未注册 UDF 名边界，B3 仍保留 candidate"
+ ],
+ "next": [
+  "在带 UDF 共享库的核准隔离实例上验证同名解析（当前实例限制未测）",
+  "用受限账号补测权限分支"
+ ],
+ "notes_for_integrator": "- C2 确认 IF EXISTS 行为与 1305。",
+ "card": {
+  "form": "DROP FUNCTION [IF EXISTS] db.f",
+  "aliases": "DROP FUNCTION",
+  "axes": "名称=未限定|db.限定|库不存在；目标=存在|已删|未注册；依赖=视图引用|存储程序引用|无；保护=IF EXISTS|无；类型=存储函数|存储过程|可加载函数",
+  "variants": "指定库删除自建函数并核对 ROUTINES；删除后重查引用该函数的视图观察 1356；对存储过程使用 DROP FUNCTION 作负例",
+  "check": "核对 information_schema.ROUTINES、函数调用错误码、依赖对象定义与 SHOW WARNINGS",
+  "limits": "同名可加载函数需隔离环境验证；类型不匹配与未知函数均报 1305；IF EXISTS 产生 Note 1305"
+ }
+}

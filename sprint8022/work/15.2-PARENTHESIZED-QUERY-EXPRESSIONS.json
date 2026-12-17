@@ -1,0 +1,639 @@
+{
+ "id": "15.2-PARENTHESIZED-QUERY-EXPRESSIONS",
+ "name": "PARENTHESIZED QUERY EXPRESSIONS",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.2.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/parenthesized-query-expressions.html",
+   "topic": "括号化查询表达式的语法、集合运算与外层 ORDER BY/LIMIT/INTO 的归属"
+  },
+  {
+   "section": "15.2.14",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/set-operations.html",
+   "topic": "query_expression/query_primary 的产生式与集合运算限制"
+  },
+  {
+   "section": "15.2.18",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/union.html",
+   "topic": "8.0 解析器对括号化查询表达式与左嵌套 UNION 的接受情况"
+  }
+ ],
+ "syntax": "parenthesized_query_expression: ( query_expression [order_by_clause] [limit_clause] ) [order_by_clause] [limit_clause] [into_clause]；query_expression: query_block [set_op query_block ...] [order_by_clause] [limit_clause] [into_clause]；query_block: SELECT ... | TABLE ... | VALUES ...；set_op: UNION | INTERSECT | EXCEPT（后两者 8.0.31 起，8.0.22 不可用）。括号内的 query_block 可以带自己的尾部 ORDER BY/LIMIT，先于外层集合运算与外层 ORDER BY/LIMIT 生效；外层 ORDER BY/LIMIT 作用于整个括号化结果。",
+ "optional_items": [
+  {
+   "item": "query_block 类型",
+   "meaning": "括号内可用的结果集来源",
+   "range": "SELECT / TABLE / VALUES（TABLE、VALUES 自 8.0.19）",
+   "version": "8.0.22",
+   "source": "15.2.11"
+  },
+  {
+   "item": "内层 order_by_clause / limit_clause",
+   "meaning": "作用在括号内 query_block 上，先于集合运算生效",
+   "range": "ORDER BY 同 SELECT；LIMIT 同 SELECT",
+   "version": "8.0.22",
+   "source": "15.2.11"
+  },
+  {
+   "item": "外层 order_by_clause / limit_clause",
+   "meaning": "作用在整个括号化查询表达式结果上",
+   "range": "ORDER BY 同 SELECT；LIMIT 同 SELECT（含 OFFSET）",
+   "version": "8.0.22",
+   "source": "15.2.11"
+  },
+  {
+   "item": "into_clause",
+   "meaning": "把整个表达式结果写入变量或文件",
+   "range": "INTO var_list / INTO OUTFILE / INTO DUMPFILE；括号内已有 INTO 时外层不允许再写",
+   "version": "8.0.22",
+   "source": "15.2.11、15.2.13.1"
+  },
+  {
+   "item": "set_op",
+   "meaning": "括号内多个 query_block 的连接运算",
+   "range": "8.0.22 仅 UNION [ALL|DISTINCT]",
+   "version": "8.0.22",
+   "source": "15.2.14"
+  }
+ ],
+ "branches": [
+  {
+   "form": "( query_block )",
+   "subject": "括号内的单个结果集来源（SELECT / TABLE / VALUES）",
+   "preconditions": [
+    "8.0.22 实例",
+    "无 ORDER BY 时不固化输出次序"
+   ],
+   "setup": [
+    "CREATE TABLE t1(a INT)",
+    "INSERT INTO t1 VALUES (2),(1),(3)"
+   ],
+   "action": "(SELECT 1)",
+   "variations": [
+    {
+     "axis": "主体",
+     "replace": "TABLE t1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "主体",
+     "replace": "VALUES ROW(2,3,4), ROW(1,-2,3)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "集合运算",
+     "replace": "(SELECT 1 AS result UNION SELECT 2)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "括号",
+     "replace": "()",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "返回行与列名（VALUES 列为 column_0..）",
+    "空括号是否报语法错"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/pqe-basics.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      25
+     ],
+     "proves": "8.0.22 接受 (SELECT 1)、TABLE t1、VALUES ROW(...)、(SELECT 1 UNION SELECT 2)；空括号 () 被拒为 1064 语法错"
+    },
+    {
+     "run": "work/evidence/R2/dml-rest/r2-pqe.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "proves": "R2 新运行：(SELECT 1)、TABLE、VALUES、括号内 UNION 的显式 expect_rows 均匹配；空括号报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-PARENTHESIZED-QUERY-EXPRESSIONS#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "(SELECT 1) 返回 [[1]]；TABLE t1 ORDER BY a 返回 [[1],[2],[3]]；VALUES ROW(...) 返回 [[2,3,4],[1,-2,3]]",
+     "(SELECT 1 AS result UNION SELECT 2) 返回 [[1],[2]]；空括号 () 报 1064"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/D/pqe-basics.json",
+      "seq": 7
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml-rest/r2-pqe.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-pqe.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-pqe.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-pqe.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-pqe.json",
+      "seq": 9
+     }
+    ],
+    "basis": "R2 新运行 r2-pqe.json：seq5 目标 (SELECT 1) 显式 expect_rows=[[1]]；seq6 TABLE、seq7 VALUES、seq8 括号内 UNION 的显式 expect_rows 均匹配；seq9 空括号显式 expect_errno=1064。旧 D/pqe-basics 第7-10、25步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "( query_expression ) [ORDER BY ...] [LIMIT n [OFFSET m]]",
+   "subject": "外层 ORDER BY / LIMIT 作用的对象（整个括号化结果）",
+   "preconditions": [
+    "内层不含 ORDER BY/LIMIT，避免触发多层限制"
+   ],
+   "setup": [
+    "CREATE TABLE t1(a INT)",
+    "INSERT INTO t1 VALUES (2),(1),(3)"
+   ],
+   "action": "(SELECT 1 AS result UNION SELECT 2) LIMIT 1",
+   "variations": [
+    {
+     "axis": "限量",
+     "replace": "(SELECT 1 AS result UNION SELECT 2) LIMIT 1 OFFSET 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "排序",
+     "replace": "(SELECT 1 AS result UNION SELECT 2) ORDER BY result DESC LIMIT 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "写入",
+     "replace": "(SELECT 1 AS result UNION SELECT 3 UNION SELECT 2) ORDER BY result LIMIT 1 OFFSET 1 INTO @var",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "LIMIT/OFFSET 截取的是整体结果而非单分支",
+    "ORDER BY result 引用首分支列名",
+    "INTO 写入后 SELECT @var 读回的值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/pqe-basics.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "外层 LIMIT 1 得 [1]、LIMIT 1 OFFSET 1 得 [2]、ORDER BY result DESC LIMIT 1 得 [2]，INTO @var 后读回 2，说明 ORDER BY/LIMIT/INTO 作用在整个括号化结果上"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-PARENTHESIZED-QUERY-EXPRESSIONS#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "( query_block ORDER BY ... LIMIT n ) set_op ( query_block ORDER BY ... LIMIT m )",
+   "subject": "括号内 query_block 自带的尾部 ORDER BY / LIMIT",
+   "preconditions": [
+    "每个分支的 ORDER BY 需配合 LIMIT 才有可观察意义"
+   ],
+   "setup": [
+    "CREATE TABLE t1(a INT)",
+    "INSERT INTO t1 VALUES (2),(1),(3)",
+    "CREATE TABLE t2(b INT)",
+    "INSERT INTO t2 VALUES (5),(4)"
+   ],
+   "action": "(TABLE t1 ORDER BY a LIMIT 2) UNION (TABLE t2 ORDER BY b LIMIT 1)",
+   "variations": [
+    {
+     "axis": "分支限量",
+     "replace": "(SELECT 1 LIMIT 1) UNION (VALUES ROW(2) LIMIT 1)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "外层限量",
+     "replace": "(SELECT 1 LIMIT 1) UNION (SELECT 2 LIMIT 1) LIMIT 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "混合",
+     "replace": "(SELECT 1 LIMIT 1) UNION SELECT 2 LIMIT 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "去掉分支 LIMIT",
+     "replace": "(SELECT a FROM t1 ORDER BY a) UNION (SELECT b FROM t2 ORDER BY b)",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "各分支是否先排序再截断（t1 取 1、2，t2 取 4）",
+    "无 LIMIT 的分支 ORDER BY 是否影响最终次序",
+    "外层 LIMIT 是否仍然生效"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/pqe-basics.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      27
+     ],
+     "proves": "分支内 ORDER BY+LIMIT 先于集合运算生效（得 1、2、4）；分支只有 ORDER BY 时最终次序不受其约束（得 2、1、3、5、4）；外层 LIMIT 1 仍把两分支结果截为 1 行"
+    }
+   ],
+   "unknown": [
+    "分支内 ORDER BY 无 LIMIT 时“被优化掉”的说法本次只观察到最终次序未按分支排序，未验证优化器行为"
+   ],
+   "branch_id": "15.2-PARENTHESIZED-QUERY-EXPRESSIONS#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "( query_expression [ORDER BY|LIMIT] ) [ORDER BY|LIMIT]",
+   "subject": "内外两层同时出现 ORDER BY 或 LIMIT 的语句",
+   "preconditions": [
+    "8.0.22：手册明确说 8.0.31 之前多层 ORDER BY/LIMIT 被拒"
+   ],
+   "setup": [
+    "CREATE TABLE t1(a INT)"
+   ],
+   "action": "(SELECT 'a' UNION SELECT 'b' LIMIT 2) LIMIT 3",
+   "variations": [
+    {
+     "axis": "层级",
+     "replace": "(SELECT 1 UNION SELECT 2 ORDER BY 1) ORDER BY 1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "左嵌套",
+     "replace": "(SELECT 1 UNION SELECT 1) UNION SELECT 1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误码与错误文本是否为 ER_NOT_SUPPORTED_YET(1235)",
+    "左嵌套 UNION 是否被接受"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/pqe-basics.json",
+     "seq": [
+      20,
+      21,
+      26
+     ],
+     "proves": "8.0.22 对内外两层 ORDER/LIMIT 返回 1235 'parenthesized query expression with more than one external level of ORDER/LIMIT operations'；左嵌套 (SELECT 1 UNION SELECT 1) UNION SELECT 1 被接受并去重为 1 行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-PARENTHESIZED-QUERY-EXPRESSIONS#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/D/pqe-basics.json",
+      "seq": 20
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/D/pqe-basics.json",
+      "seq": 20
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "( query_expression [ORDER BY|LIMIT] ) [ORDER BY|LIMIT]；动作：(SELECT 'a' UNION SELECT 'b' LIMIT 2) LIMIT 3"
+    ]
+   }
+  },
+  {
+   "form": "( ... INTO ... ) ... INTO ...",
+   "subject": "同一条语句中括号内与外层的 INTO 子句",
+   "preconditions": [
+    "记录实际错误码，不预设"
+   ],
+   "setup": [
+    "CREATE TABLE t1(a INT)"
+   ],
+   "action": "(SELECT 1 INTO @x) INTO @y",
+   "variations": [
+    {
+     "axis": "集合运算",
+     "replace": "SELECT 1 INTERSECT SELECT 1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "集合运算",
+     "replace": "SELECT 1 EXCEPT SELECT 1",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "是否报 3953 Multiple INTO clauses",
+    "INTERSECT/EXCEPT 在 8.0.22 是否为语法错"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/pqe-basics.json",
+     "seq": [
+      22,
+      23,
+      24
+     ],
+     "proves": "括号内外两个 INTO 被拒为 3953 'Multiple INTO clauses in one query block.'；INTERSECT 与 EXCEPT 在 8.0.22 均为 1064 语法错"
+    },
+    {
+     "run": "work/evidence/R2/dml-rest/r2-pqe.json",
+     "seq": [
+      10,
+      11,
+      12
+     ],
+     "proves": "R2 新运行：双 INTO 显式 expect_errno=3953，INTERSECT/EXCEPT 显式 expect_errno=1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-PARENTHESIZED-QUERY-EXPRESSIONS#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "括号内外同时 INTO 被拒，报 3953 Multiple INTO clauses in one query block",
+     "INTERSECT 与 EXCEPT 在 8.0.22 均报 1064 语法错误"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/D/pqe-basics.json",
+      "seq": 22
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/dml-rest/r2-pqe.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-pqe.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/dml-rest/r2-pqe.json",
+      "seq": 12
+     }
+    ],
+    "basis": "R2 新运行 r2-pqe.json：seq10 目标双 INTO 显式 expect_errno=3953；seq11/12 INTERSECT/EXCEPT 显式 expect_errno=1064。旧 D/pqe-basics 第22-24步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "( query_expression ... ) 作为派生表、IN 来源与写语句子查询",
+   "subject": "括号化查询表达式在其它语句中的宿主位置",
+   "preconditions": [
+    "8.0.22 中括号化 query_expression 可作为子查询/派生表来源"
+   ],
+   "setup": [
+    "CREATE TABLE q(a INT PRIMARY KEY, b INT)",
+    "INSERT INTO q VALUES (1,10),(2,20),(3,30)"
+   ],
+   "action": "SELECT * FROM ((SELECT 1 AS a) UNION (SELECT 2)) AS dt ORDER BY a",
+   "variations": [
+    {
+     "axis": "IN 来源",
+     "replace": "SELECT 1 IN ((SELECT 1) UNION (SELECT 2)) AS r",
+     "kind": "单因素"
+    },
+    {
+     "axis": "INSERT SELECT",
+     "replace": "INSERT INTO q(a,b) SELECT * FROM ((SELECT 4,40) UNION (SELECT 5,50)) AS dt",
+     "kind": "单因素"
+    },
+    {
+     "axis": "UPDATE IN",
+     "replace": "UPDATE q SET b=b+1 WHERE a IN ((SELECT 1) UNION (SELECT 2))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "DELETE IN",
+     "replace": "DELETE FROM q WHERE a IN ((SELECT 5) UNION (SELECT 6))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "WITH 位于括号内",
+     "replace": "(WITH c AS (SELECT 1 AS a) SELECT * FROM c) LIMIT 1",
+     "kind": "边界"
+    },
+    {
+     "axis": "派生表内时间/限量",
+     "replace": "SELECT * FROM ((SELECT 1) UNION (SELECT 2) ORDER BY 1 LIMIT 1) AS dt",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "派生表列名与排序",
+    "IN 来源返回真值",
+    "INSERT/UPDATE/DELETE 的影响行数与最终表内容",
+    "WITH 与内层 ORDER BY/LIMIT 是否合法"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/pqe-explain-routine-locking.json",
+     "seq": [
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      20,
+      22
+     ],
+     "proves": "seq12：((SELECT 1) UNION (SELECT 2)) 作为派生表得 1、2；seq13：两分支各筛选 q 后返回 1、2；seq14：IN 括号化 UNION 返回 1；seq15：(WITH ... SELECT) LIMIT 1 返回 1；seq16：(SELECT a FROM q) UNION ... ORDER BY a DESC LIMIT 2 得 3、2；seq17：派生表内 UNION 带 ORDER BY/LIMIT 得 1；seq18：INSERT INTO q SELECT FROM 括号化 UNION 插入 4,40 与 5,50；seq20：UPDATE 的 IN 括号化 UNION 使 a=1,2 的 b 各加 1；seq22：DELETE 的 IN 括号化 UNION 删除 a=5。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-PARENTHESIZED-QUERY-EXPRESSIONS#B6",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "主体",
+   "normal": [
+    "SELECT",
+    "TABLE",
+    "VALUES"
+   ],
+   "boundary": [
+    "单行 SELECT 1"
+   ],
+   "abnormal": [
+    "空括号 ()",
+    "空 ROW()"
+   ],
+   "note": "query_block 的三类来源"
+  },
+  {
+   "axis": "括号位置",
+   "normal": [
+    "整体括号",
+    "各分支括号"
+   ],
+   "boundary": [
+    "仅首分支括号（混合）"
+   ],
+   "abnormal": [
+    "内外两层同时 ORDER BY/LIMIT"
+   ],
+   "note": "决定 ORDER BY/LIMIT 的作用域"
+  },
+  {
+   "axis": "排序与限量",
+   "normal": [
+    "仅外层",
+    "仅分支内"
+   ],
+   "boundary": [
+    "分支内 ORDER BY 无 LIMIT",
+    "外层 LIMIT 0"
+   ],
+   "abnormal": [
+    "内外两层同时出现"
+   ],
+   "note": "8.0.22 拒绝多层"
+  },
+  {
+   "axis": "写入",
+   "normal": [
+    "外层 INTO var_list"
+   ],
+   "boundary": [
+    "括号内 INTO + 外层无 INTO"
+   ],
+   "abnormal": [
+    "括号内外各一个 INTO"
+   ],
+   "note": "INTO 位置限制"
+  },
+  {
+   "axis": "集合运算",
+   "normal": [
+    "UNION",
+    "UNION ALL"
+   ],
+   "boundary": [
+    "UNION DISTINCT"
+   ],
+   "abnormal": [
+    "INTERSECT",
+    "EXCEPT"
+   ],
+   "note": "后两者 8.0.31 起"
+  }
+ ],
+ "combinable": [
+  "可与 WITH 子句、UNION/TABLE/VALUES、子查询、锁定读、INTO OUTFILE 组合",
+  "可作为派生表或子查询出现在 FROM/WHERE 中"
+ ],
+ "exclusive": [
+  "8.0.22 不接受内外两层 ORDER BY/LIMIT 的括号化表达式（与 8.0.31 行为不同，断言不可跨版本复用）",
+  "INTERSECT/EXCEPT 不属于 8.0.22 的集合运算候选"
+ ],
+ "version_limits": [
+  "手册写明 “MySQL 8.0.22 and higher supports parenthesized query expressions according to the preceding syntax”，即本条目语法正好从 8.0.22 起可用",
+  "8.0.31 之前：括号化查询表达式不允许多层 ORDER BY/LIMIT，被 ER_NOT_SUPPORTED_YET 拒绝；8.0.31 起解除并支持最多 63 层嵌套",
+  "8.0.31 之前：括号内与外层同时出现 ORDER BY/LIMIT 时结果未定义（undefined）",
+  "TABLE 与 VALUES 作为 query_block 自 8.0.19 起可用"
+ ],
+ "exclusions": [
+  {
+   "feature": "INTERSECT 集合运算",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/set-operations.html",
+   "note": "8.0.22 实测为 1064 语法错（run pqe-basics seq 23）"
+  },
+  {
+   "feature": "EXCEPT 集合运算",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/set-operations.html",
+   "note": "8.0.22 实测为 1064 语法错（run pqe-basics seq 24）"
+  },
+  {
+   "feature": "括号化查询表达式的多层 ORDER BY/LIMIT 与嵌套括号（最多 63 层）",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/parenthesized-query-expressions.html",
+   "note": "8.0.22 实测 1235（run pqe-basics seq 20、21）"
+  },
+  {
+   "feature": "外层 LIMIT 不能覆盖内层更小 LIMIT 的 SQL 标准语义",
+   "introduced": "8.0.31",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/parenthesized-query-expressions.html",
+   "note": "8.0.22 未实现该语义，内外同时 LIMIT 会被拒绝"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/D/pqe-basics.json",
+   "work/evidence/D2/pqe-explain-routine-locking.json"
+  ],
+  "notes": "覆盖单层括号、外层 ORDER BY/LIMIT/INTO、分支内 ORDER BY+LIMIT、多层限制负例与 INTERSECT/EXCEPT 负例；未覆盖：括号化表达式作为派生表/子查询、括号内 INTO OUTFILE、与锁定读组合 D2 补：括号化表达式作为派生表/IN/INSERT/UPDATE/DELETE 来源可用；`(WITH ... SELECT) LIMIT` 与派生表内带 ORDER BY/LIMIT 的 UNION 可用。"
+ },
+ "omissions": [
+  "未展开：括号化查询表达式出现在 FROM 派生表、IN 子查询、UPDATE/DELETE 中的形态",
+  "未展开：分支内 ORDER BY 与外层 ORDER BY 作用于不同列时的优先级细节（8.0.22 直接拒绝多层）",
+  "未实测：INTO OUTFILE 形态（隔离实例以 --secure-file-priv=NULL 启动，文件导出被 1290 拒绝）"
+ ],
+ "next": [
+  "补一条把括号化表达式放进 FROM 派生表与 IN 子查询的实测",
+  "补测 (TABLE t ORDER BY ... LIMIT ...) 作为外层整体排序输入的组合",
+  "补测括号内 query_block 为 VALUES 时的列名 column_0 与外层 ORDER BY 的配合",
+  "补括号化表达式与锁定读/OUTFILE 的组合矩阵",
+  "补 8.0.22 与 8.0.31 多层括号语义的对照实例（如有条件）"
+ ],
+ "notes_for_integrator": "手册 15.2.11 已存在于 source/manual.tsv；set-operations.html、union.html 也在其中，无需补 subpages。本条目把 INTERSECT/EXCEPT 与多层括号明确放进 exclusions，建议集成时在 15.2.14 与 15.2.18 两张卡上交叉引用同一排除项。",
+ "card": {
+  "form": "(query_block|query_expression) [ORDER BY ...] [LIMIT n [OFFSET m]] [INTO ...]",
+  "aliases": "PARENTHESIZED QUERY",
+  "axes": "主体=SELECT|TABLE|VALUES|UNION；括号位置=整体|各分支|仅首分支；排序限量=仅外层|仅分支内|内外两层；写入=外层INTO|分支内INTO|内外各一",
+  "variants": "把 (SELECT 1) 换成 TABLE t 与 VALUES ROW(1,2)；对 (SELECT 1 UNION SELECT 2) 施加外层 LIMIT 1 OFFSET 1 与 ORDER BY result DESC；把分支内 ORDER BY+LIMIT 与外层 LIMIT 组合成多层负例",
+  "check": "核对 ORDER BY/LIMIT 作用在分支还是整体、分支截断后的行数、INTO 读回值与多层时的错误码",
+  "limits": "8.0.22 起可用；内外两层 ORDER BY/LIMIT 被 1235 拒绝；INTERSECT/EXCEPT 属 8.0.31；括号内外各一个 INTO 报 3953"
+ }
+}

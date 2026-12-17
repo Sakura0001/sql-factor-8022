@@ -1,0 +1,693 @@
+{
+ "id": "15.7-CREATE-USER",
+ "name": "CREATE USER",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.1.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-user.html",
+   "topic": "CREATE USER [IF NOT EXISTS] user [auth_option] [, user [auth_option]] ... [DEFAULT ROLE role [, role] ...] [REQUIRE ...] [WITH resource_option ...] [password_option | lock_option] ... [COMMENT '...' | ATTRIBUTE '...']；8.0.21+ COMMENT/ATTRIBUTE 互斥；8.0.27+ 多因素认证（AND/2fa/3fa）；8.0.22 起若账户名为存储对象 DEFINER 且对象已孤立，无 SET_USER_ID 时报错"
+  },
+  {
+   "section": "8.2.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/account-names.html",
+   "topic": "账户名 'user'@'host'，省略 host 默认 %；空用户名可表示匿名账户"
+  },
+  {
+   "section": "8.2.15",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/password-management.html",
+   "topic": "密码策略：PASSWORD EXPIRE/HISTORY/REUSE INTERVAL/REQUIRE CURRENT/FAILED_LOGIN_ATTEMPTS/PASSWORD_LOCK_TIME；随机密码 8.0.18+；AS 哈希 8.0.17+ 支持十六进制"
+  },
+  {
+   "section": "8.2.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/using-roles.html",
+   "topic": "CREATE USER ... DEFAULT ROLE；默认角色需已存在，授予状态对创建时校验的影响"
+  }
+ ],
+ "syntax": "CREATE USER [IF NOT EXISTS] user [auth_option] [, user [auth_option]] ... [DEFAULT ROLE role [, role] ...] [REQUIRE {NONE | tls_option [[AND] tls_option] ...}] [WITH resource_option [resource_option] ...] [password_option | lock_option] ... [COMMENT 'comment_string' | ATTRIBUTE 'json_object']。auth_option: IDENTIFIED BY 'auth_string' | IDENTIFIED BY RANDOM PASSWORD | IDENTIFIED WITH auth_plugin | IDENTIFIED WITH auth_plugin BY 'auth_string' | IDENTIFIED WITH auth_plugin BY RANDOM PASSWORD | IDENTIFIED WITH auth_plugin AS 'auth_string'（8.0.22 无 AND 2fa_auth_option）。auth_option 只作用于紧邻其前的账户，其他属性作用于整条语句的全部账户。",
+ "optional_items": [
+  {
+   "item": "IF NOT EXISTS",
+   "meaning": "账户已存在时给 Note 3163 而非 1396",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.1.3"
+  },
+  {
+   "item": "auth_option: IDENTIFIED BY / BY RANDOM PASSWORD / WITH plugin [BY|AS]",
+   "meaning": "认证插件与凭据",
+   "range": "随机密码 8.0.18+；AS 哈希 8.0.17+",
+   "version": "8.0.22",
+   "source": "15.7.1.3"
+  },
+  {
+   "item": "省略 auth_option",
+   "meaning": "默认插件、空密码（可用但未认证风险）",
+   "range": "8.0.22 实测可创建",
+   "version": "8.0.22",
+   "source": "15.7.1.3"
+  },
+  {
+   "item": "DEFAULT ROLE role [, role] ...",
+   "meaning": "初始默认角色；不能写 NONE/ALL（实测 1064）；角色未授予时创建仍成功（8.0.22 实测）",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.1.3"
+  },
+  {
+   "item": "REQUIRE {NONE|SSL|X509|CIPHER|ISSUER|SUBJECT}",
+   "meaning": "TLS 约束",
+   "range": "可多个 tls_option 用 AND 连接",
+   "version": "8.0.22",
+   "source": "15.7.1.3"
+  },
+  {
+   "item": "WITH resource_option",
+   "meaning": "MAX_QUERIES_PER_HOUR / MAX_UPDATES_PER_HOUR / MAX_CONNECTIONS_PER_HOUR / MAX_USER_CONNECTIONS",
+   "range": "0 表示不限",
+   "version": "8.0.22",
+   "source": "15.7.1.3"
+  },
+  {
+   "item": "password_option",
+   "meaning": "PASSWORD EXPIRE/HISTORY/REUSE INTERVAL/REQUIRE CURRENT/FAILED_LOGIN_ATTEMPTS/PASSWORD_LOCK_TIME",
+   "range": "EXPIRE INTERVAL 1..65535，FAILED_LOGIN_ATTEMPTS 0..32767",
+   "version": "8.0.22",
+   "source": "15.7.1.3"
+  },
+  {
+   "item": "ACCOUNT LOCK | ACCOUNT UNLOCK",
+   "meaning": "初始锁定状态",
+   "range": "默认 UNLOCK",
+   "version": "8.0.22",
+   "source": "15.7.1.3"
+  },
+  {
+   "item": "COMMENT 'text' | ATTRIBUTE 'json'",
+   "meaning": "用户注释/JSON 属性，8.0.21+",
+   "range": "两者互斥，同时写报 1064（实测）",
+   "version": "8.0.22",
+   "source": "15.7.1.3"
+  },
+  {
+   "item": "AND 2fa_auth_option / 3fa_auth_option",
+   "meaning": "多因素认证",
+   "range": "8.0.27+，8.0.22 报 1064（实测）",
+   "version": "8.0.27+ 排除",
+   "source": "15.7.1.3"
+  },
+  {
+   "item": "orphan DEFINER 限制",
+   "meaning": "8.0.22 起账户名若为存储对象的孤立 DEFINER，无 SET_USER_ID 报 4006；有权限则成功并带 4005 警告",
+   "range": "8.0.22 新增（实测）",
+   "version": "8.0.22",
+   "source": "15.7.1.3"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE USER user [auth_option]",
+   "subject": "新账户与认证插件",
+   "preconditions": [
+    "root 或具备 CREATE USER 权限",
+    "隔离实例"
+   ],
+   "setup": [
+    "无"
+   ],
+   "action": "CREATE USER 'u1'@'localhost' IDENTIFIED BY 'Passw0rd!'",
+   "variations": [
+    {
+     "axis": "主机省略",
+     "replace": "CREATE USER 'uh' IDENTIFIED BY 'x'（SHOW CREATE USER 'uh'@'%' 可见主机默认 %）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "匿名账户",
+     "replace": "CREATE USER ''@'localhost'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "无认证选项",
+     "replace": "CREATE USER 'ue'@'localhost'（空密码）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "插件无密码",
+     "replace": "CREATE USER 'uf'@'localhost' IDENTIFIED WITH mysql_native_password",
+     "kind": "单因素"
+    },
+    {
+     "axis": "插件+明文",
+     "replace": "CREATE USER 'u3'@'localhost' IDENTIFIED WITH mysql_native_password BY 'x'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "插件+哈希",
+     "replace": "CREATE USER 'ug'@'localhost' IDENTIFIED WITH mysql_native_password AS '*000...000'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "随机密码",
+     "replace": "CREATE USER 'u5'@'localhost' IDENTIFIED BY RANDOM PASSWORD（返回明文密码结果集）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE USER 的 IDENTIFIED WITH 插件与 AS 哈希",
+    "RANDOM PASSWORD 的结果集列与行",
+    "默认主机 %、匿名账户"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      4,
+      5,
+      10,
+      11,
+      12,
+      23
+     ],
+     "proves": "IDENTIFIED BY、IDENTIFIED WITH 插件 BY、RANDOM PASSWORD（返回 u5/localhost/随机密码三列）、默认插件显式指定均成功"
+    },
+    {
+     "run": "work/evidence/G1/accounts2.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "无认证选项、插件无密码、AS 哈希、省略 host 默认 %、匿名 ''@'localhost' 均创建成功"
+    }
+   ],
+   "unknown": [
+    "随机密码强度/字符集细节未逐项断言（只记录返回值）"
+   ],
+   "branch_id": "15.7-CREATE-USER#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "CREATE USER [IF NOT EXISTS] 已存在账户",
+   "subject": "存在性",
+   "preconditions": [
+    "u1 已存在"
+   ],
+   "setup": [
+    "CREATE USER 'u1'@'localhost' IDENTIFIED BY 'Passw0rd!'"
+   ],
+   "action": "CREATE USER IF NOT EXISTS 'u1'@'localhost'",
+   "variations": [
+    {
+     "axis": "无 IF NOT EXISTS",
+     "replace": "CREATE USER 'u1'@'localhost' IDENTIFIED BY 'x'（报 1396）",
+     "kind": "负例"
+    },
+    {
+     "axis": "IF NOT EXISTS",
+     "replace": "CREATE USER IF NOT EXISTS 'u1'@'localhost'（成功 + Note 3163）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误码 1396 与 Note 3163",
+    "原账户密码是否被改动（IF NOT EXISTS 不修改）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      8,
+      9
+     ],
+     "proves": "无 IF NOT EXISTS 报 1396；IF NOT EXISTS 成功并返回 Note 3163"
+    }
+   ],
+   "unknown": [
+    "IF NOT EXISTS 时原账户密码是否保持不变未直接读取哈希对比，可由后续登录推断（未测）"
+   ],
+   "branch_id": "15.7-CREATE-USER#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "CREATE USER ... DEFAULT ROLE / REQUIRE / WITH 资源 / password_option / lock_option",
+   "subject": "账户属性与限制",
+   "preconditions": [
+    "角色 r1 已存在"
+   ],
+   "setup": [
+    "CREATE ROLE 'r1'"
+   ],
+   "action": "CREATE USER 'u13'@'localhost' IDENTIFIED BY 'x' PASSWORD HISTORY 3 PASSWORD REUSE INTERVAL 30 DAY FAILED_LOGIN_ATTEMPTS 3 PASSWORD_LOCK_TIME 2",
+   "variations": [
+    {
+     "axis": "锁定",
+     "replace": "CREATE USER 'u7'@'localhost' IDENTIFIED BY 'x' ACCOUNT LOCK",
+     "kind": "单因素"
+    },
+    {
+     "axis": "过期",
+     "replace": "CREATE USER 'u6'@'localhost' IDENTIFIED BY 'x' PASSWORD EXPIRE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "资源",
+     "replace": "CREATE USER 'u8'@'localhost' IDENTIFIED BY 'x' WITH MAX_QUERIES_PER_HOUR 10 MAX_UPDATES_PER_HOUR 0 MAX_CONNECTIONS_PER_HOUR 20 MAX_USER_CONNECTIONS 2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "TLS",
+     "replace": "CREATE USER 'u9'@'localhost' IDENTIFIED BY 'x' REQUIRE SSL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "默认角色（未授予）",
+     "replace": "CREATE USER 'u11'@'localhost' IDENTIFIED BY 'x' DEFAULT ROLE 'r1'（8.0.22 仍创建成功并回显 DEFAULT ROLE）",
+     "kind": "边界"
+    },
+    {
+     "axis": "默认角色 NONE/ALL",
+     "replace": "CREATE USER 'u15'@'localhost' DEFAULT ROLE NONE（1064）/ DEFAULT ROLE ALL（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "密码选项",
+     "replace": "CREATE USER 'u13' ... PASSWORD HISTORY 3 PASSWORD REUSE INTERVAL 30 DAY FAILED_LOGIN_ATTEMPTS 3 PASSWORD_LOCK_TIME 2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组合属性",
+     "replace": "CREATE USER 'uz'@'localhost' REQUIRE NONE WITH MAX_USER_CONNECTIONS 2 PASSWORD EXPIRE INTERVAL 30 DAY ACCOUNT UNLOCK",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE USER 的 REQUIRE/MAX_*/PASSWORD/ACCOUNT/DEFAULT ROLE 回显",
+    "DEFAULT ROLE NONE/ALL 在 CREATE USER 中 1064",
+    "未授予角色仍可作为 DEFAULT ROLE 写入（与 ALTER USER 不同）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16,
+      18,
+      20,
+      22,
+      25,
+      104
+     ],
+     "proves": "PASSWORD EXPIRE、ACCOUNT LOCK、资源限制、REQUIRE SSL、密码策略组合、DEFAULT ROLE 'r1'（未授予仍成功并在 SHOW CREATE USER 回显）均成功；DEFAULT ROLE NONE 与 ALL 在 CREATE USER 报 1064"
+    },
+    {
+     "run": "work/evidence/G1/accounts2.json",
+     "seq": [
+      59,
+      60
+     ],
+     "proves": "CREATE USER 组合属性成功并回显 REQUIRE NONE、WITH MAX_USER_CONNECTIONS 2、PASSWORD EXPIRE INTERVAL 30 DAY、ACCOUNT UNLOCK"
+    }
+   ],
+   "unknown": [
+    "DEFAULT ROLE 写入但未授予时，默认激活行为未验证"
+   ],
+   "branch_id": "15.7-CREATE-USER#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "CREATE USER ... COMMENT 'text' | ATTRIBUTE 'json'",
+   "subject": "注释与属性（8.0.21+）",
+   "preconditions": [
+    "MySQL 8.0.22"
+   ],
+   "setup": [],
+   "action": "CREATE USER 'ua'@'localhost' COMMENT 'hello'",
+   "variations": [
+    {
+     "axis": "属性",
+     "replace": "CREATE USER 'ub'@'localhost' ATTRIBUTE '{\"a\":1}'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "认证+属性",
+     "replace": "CREATE USER 'ud'@'localhost' IDENTIFIED BY 'x' ATTRIBUTE '{\"a\":1}'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "同句互斥",
+     "replace": "CREATE USER 'uc'@'localhost' COMMENT 'hello' ATTRIBUTE '{\"a\":1}'（1064）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE USER 末尾 ATTRIBUTE '{\"comment\": ...}' 或属性 JSON",
+    "COMMENT+ATTRIBUTE 同句 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts2.json",
+     "seq": [
+      1,
+      2,
+      3,
+      4,
+      12,
+      13
+     ],
+     "proves": "COMMENT 与 ATTRIBUTE 单独使用均成功并回显于 SHOW CREATE USER；两者同时使用报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-CREATE-USER#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "CREATE USER 多账户原子性",
+   "subject": "包含已存在账户的多账户创建",
+   "preconditions": [
+    "u1 已存在"
+   ],
+   "setup": [
+    "CREATE USER 'u1'@'localhost' IDENTIFIED BY 'Passw0rd!'"
+   ],
+   "action": "CREATE USER 'u20'@'localhost', 'u1'@'localhost' IDENTIFIED BY 'x'",
+   "variations": [
+    {
+     "axis": "失败后重试",
+     "replace": "失败后再 CREATE USER 'u20'@'localhost' 成功，证明未部分创建",
+     "kind": "单因素"
+    },
+    {
+     "axis": "IF NOT EXISTS 混合",
+     "replace": "（未执行）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "错误码 1396",
+    "失败后 u20 是否不存在"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      89,
+      90
+     ],
+     "proves": "含已存在账户的多账户 CREATE USER 报 1396；随后单独创建 u20 成功，证明整条回滚"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-CREATE-USER#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "CREATE USER 认证插件错误与认证写法边界",
+   "subject": "插件与凭据",
+   "preconditions": [
+    "隔离实例"
+   ],
+   "setup": [],
+   "action": "CREATE USER 'u12'@'localhost' IDENTIFIED WITH no_such_plugin BY 'x'",
+   "variations": [
+    {
+     "axis": "未知插件",
+     "replace": "报 1524",
+     "kind": "负例"
+    },
+    {
+     "axis": "AS 哈希",
+     "replace": "CREATE USER 'ug'@'localhost' IDENTIFIED WITH mysql_native_password AS '*000...000'（成功）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "未知插件 1524",
+    "AS 是否只存哈希"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      19
+     ],
+     "proves": "未知插件报 1524"
+    },
+    {
+     "run": "work/evidence/G1/accounts2.json",
+     "seq": [
+      7
+     ],
+     "proves": "mysql_native_password AS 哈希创建成功"
+    }
+   ],
+   "unknown": [
+    "错误哈希格式是否被拒绝未测"
+   ],
+   "branch_id": "15.7-CREATE-USER#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "CREATE USER ... AND 2fa_auth_option（8.0.27+）",
+   "subject": "多因素认证版本边界",
+   "preconditions": [
+    "MySQL 8.0.22"
+   ],
+   "setup": [],
+   "action": "CREATE USER 'u14'@'localhost' IDENTIFIED BY 'x' AND IDENTIFIED BY 'y'",
+   "variations": [
+    {
+     "axis": "3FA/注册选项",
+     "replace": "手册 8.0.27+ 语法（未执行）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "8.0.22 报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      21
+     ],
+     "proves": "CREATE USER ... AND IDENTIFIED BY 在 8.0.22 报 1064，证明该语法为 8.0.27+ 特性"
+    }
+   ],
+   "unknown": [
+    "未在 8.0.27+ 服务器上验证成功路径"
+   ],
+   "branch_id": "15.7-CREATE-USER#B7",
+   "citation": "observed"
+  },
+  {
+   "form": "CREATE USER 创建作为孤立存储对象 DEFINER 的账户",
+   "subject": "8.0.22 orphan DEFINER 限制",
+   "preconditions": [
+    "存在存储例程 DEFINER='od3'@'localhost' 且账户 od3 已被删除（孤立）"
+   ],
+   "setup": [
+    "CREATE USER 'od3'@'localhost'",
+    "CREATE DEFINER='od3'@'localhost' PROCEDURE d.q() SELECT 2",
+    "（有 SET_USER_ID 时）DROP USER 'od3'@'localhost' 生成孤立对象"
+   ],
+   "action": "（无 SET_USER_ID）CREATE USER 'od3'@'localhost' IDENTIFIED BY 'x'",
+   "variations": [
+    {
+     "axis": "有 SET_USER_ID",
+     "replace": "GRANT SET_USER_ID ON *.* TO 'root'@'localhost' 后重试：成功并带 4005 警告",
+     "kind": "单因素"
+    },
+    {
+     "axis": "无 SET_USER_ID",
+     "replace": "报 4006，账户未创建",
+     "kind": "版本边界"
+    }
+   ],
+   "observe": [
+    "错误码 4006 / 警告 4005",
+    "账户是否创建"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts5.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "删除 DEFINER 账户后生成孤立对象；无 SET_USER_ID 时 CREATE USER 同名账户报 4006；授予 SET_USER_ID 后创建成功并带 4005 警告"
+    }
+   ],
+   "unknown": [
+    "与 8.0.22 之前行为的对比未执行"
+   ],
+   "branch_id": "15.7-CREATE-USER#B8",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "账户名/主机",
+   "normal": [
+    "'u'@'localhost'",
+    "'u'@'%'"
+   ],
+   "boundary": [
+    "省略主机（默认 %）",
+    "匿名 ''@'localhost'"
+   ],
+   "abnormal": [
+    "非法用户名/主机（未测）"
+   ],
+   "note": "空用户名创建成功"
+  },
+  {
+   "axis": "认证",
+   "normal": [
+    "IDENTIFIED BY 'x'",
+    "WITH plugin BY 'x'",
+    "WITH plugin AS 'hash'",
+    "WITH plugin（无密码）"
+   ],
+   "boundary": [
+    "IDENTIFIED BY RANDOM PASSWORD",
+    "省略 auth_option（空密码）"
+   ],
+   "abnormal": [
+    "未知插件（1524）",
+    "8.0.27 MFA AND（1064）"
+   ],
+   "note": "RANDOM PASSWORD 返回明文结果集"
+  },
+  {
+   "axis": "存在性与事务性",
+   "normal": [
+    "新账户"
+   ],
+   "boundary": [
+    "IF NOT EXISTS"
+   ],
+   "abnormal": [
+    "已存在无 IF NOT EXISTS（1396）",
+    "多账户含已存在（整条回滚）"
+   ],
+   "note": "IF NOT EXISTS 给 Note 3163"
+  },
+  {
+   "axis": "属性",
+   "normal": [
+    "DEFAULT ROLE",
+    "REQUIRE",
+    "WITH 资源",
+    "password_option",
+    "ACCOUNT LOCK/UNLOCK"
+   ],
+   "boundary": [
+    "COMMENT",
+    "ATTRIBUTE"
+   ],
+   "abnormal": [
+    "COMMENT+ATTRIBUTE 同句（1064）",
+    "CREATE USER 中 DEFAULT ROLE NONE/ALL（1064）"
+   ],
+   "note": "COMMENT/ATTRIBUTE 8.0.21+ 互斥；DEFAULT ROLE 未授予也可写"
+  },
+  {
+   "axis": "版本",
+   "normal": [
+    "8.0.22 支持 IF NOT EXISTS、RANDOM PASSWORD、COMMENT/ATTRIBUTE"
+   ],
+   "boundary": [
+    "8.0.22 新增 orphan DEFINER 保护（4005/4006）"
+   ],
+   "abnormal": [
+    "8.0.27+ MFA（AND/2fa/3fa）（1064）"
+   ],
+   "note": "roll 手册含 8.0.27+ 语法"
+  }
+ ],
+ "combinable": [
+  "可与 GRANT/REVOKE、ALTER USER、DROP USER、SET DEFAULT ROLE、SET ROLE 组合",
+  "可与 SHOW CREATE USER、INFORMATION_SCHEMA.USER_ATTRIBUTES 对照",
+  "创建后可由另一连接测试登录（probe 不支持非 root 登录）"
+ ],
+ "exclusive": [
+  "COMMENT 与 ATTRIBUTE 不能同时出现",
+  "CREATE USER 的 DEFAULT ROLE 只能是角色列表，不能 NONE/ALL",
+  "8.0.22 无多因素认证 AND 2fa/3fa 语法",
+  "auth_option 仅作用于紧邻其前的账户"
+ ],
+ "version_limits": [
+  "8.0.22 支持 IF NOT EXISTS、IDENTIFIED BY RANDOM PASSWORD（8.0.18+）、AS 哈希（8.0.17+）、COMMENT/ATTRIBUTE（8.0.21+）",
+  "8.0.22 起 orphan DEFINER 保护：无 SET_USER_ID 时创建与孤立 DEFINER 同名的账户报 4006；有则成功并带 4005 警告",
+  "8.0.27+ 才有 AND 2fa/3fa_auth_option 与 authentication_policy；8.0.22 报 1064"
+ ],
+ "exclusions": [
+  {
+   "feature": "CREATE USER 多因素认证（AND 2fa_auth_option/3fa_auth_option）",
+   "introduced": "8.0.27",
+   "source": "create-user.html",
+   "note": "8.0.22 实测报 1064"
+  },
+  {
+   "feature": "CREATE USER 受 authentication_policy / PASSWORDLESS_USER_ADMIN 约束",
+   "introduced": "8.0.27",
+   "source": "create-user.html",
+   "note": "8.0.22 无这些变量/权限"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/accounts.json",
+   "work/evidence/G1/accounts2.json",
+   "work/evidence/G1/accounts5.json"
+  ],
+  "notes": "覆盖认证选项、属性、COMMENT/ATTRIBUTE、多账户原子性、未知插件、8.0.27 MFA 拒绝、orphan DEFINER；未实际以新账户登录"
+ },
+ "omissions": [
+  "未用新账户实际登录验证密码/锁定/TLS/过期",
+  "未验证随机密码结果行的精确格式与强度",
+  "未验证 IF NOT EXISTS 时原密码不被修改",
+  "未构造非法账户名/超长名"
+ ],
+ "next": [
+  "用客户端实际登录验证锁定/过期/双密码",
+  "对比 CREATE USER 与 ALTER USER 的 DEFAULT ROLE 校验差异",
+  "在 8.0.27+ 实例上对照 MFA 行为"
+ ],
+ "notes_for_integrator": "①CREATE USER 的 COMMENT/ATTRIBUTE 互斥且 8.0.21+ 可用；②CREATE USER 中 DEFAULT ROLE NONE/ALL 是 1064，只能写角色列表，且未授予的角色也能写入（与 ALTER USER 的 3530 不同）；③8.0.22 起点：orphan DEFINER 保护同时影响 CREATE/DROP/RENAME USER，有 SET_USER_ID 时是警告 4005 而不是错误；④8.0.27 MFA 记入排除表。",
+ "card": {
+  "form": "CREATE USER [IF NOT EXISTS] 账户 [认证选项] [, 账户 ...] [DEFAULT ROLE 角色...] [REQUIRE ...] [WITH 资源选项] [密码选项|锁定选项] ... [COMMENT|ATTRIBUTE]",
+  "aliases": "-",
+  "axes": "账户=显式|省略主机|匿名|多账户；认证=IDENTIFIED BY|RANDOM PASSWORD|WITH插件BY|WITH插件AS|无认证；存在性=新建|已存在|IF NOT EXISTS；属性=DEFAULT ROLE|REQUIRE|资源限制|密码策略|ACCOUNT LOCK|COMMENT|ATTRIBUTE；版本=8.0.22|8.0.27+排除",
+  "variants": "把认证由 IDENTIFIED BY 改为 RANDOM PASSWORD、WITH plugin BY/AS、省略，观察 SHOW CREATE USER 与结果集；把属性在 DEFAULT ROLE/REQUIRE/资源/密码策略/ACCOUNT LOCK/COMMENT/ATTRIBUTE 间切换，观察回显及 1064/1396；把已存在账户改为 IF NOT EXISTS 观察 Note 3163；多账户含已存在时观察整条回滚；用 AND IDENTIFIED BY 验证 8.0.27+ 语法在 8.0.22 报 1064",
+  "check": "SHOW CREATE USER 的认证插件/哈希、REQUIRE、WITH MAX_*、PASSWORD 策略、ACCOUNT、DEFAULT ROLE、ATTRIBUTE；错误码 1064/1396/1524/3163/4005/4006；RANDOM PASSWORD 结果集",
+  "limits": "COMMENT 与 ATTRIBUTE 互斥；DEFAULT ROLE 不能 NONE/ALL；8.0.22 不支持 MFA；orphan DEFINER 受 SET_USER_ID 影响；密码策略范围 FAILED_LOGIN_ATTEMPTS 0..32767、PASSWORD_LOCK_TIME 0..UNBOUNDED、EXPIRE INTERVAL 1..65535"
+ }
+}

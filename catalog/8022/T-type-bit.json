@@ -1,0 +1,1149 @@
+{
+  "schema": "catalog/8022/1",
+  "package": "T-type-bit",
+  "target": "8.0.22",
+  "status": "candidate",
+  "measured": {
+    "state": "not_measured",
+    "reason": "D 阶段只登记候选因子与取值"
+  },
+  "type": {
+    "name": "BIT",
+    "category": "numeric-bit",
+    "aliases": [
+      "BIT"
+    ],
+    "default_declaration": "BIT(8)",
+    "context_value": "b'10101010'",
+    "storage_bytes": {
+      "value": "(M+7)/8",
+      "source": "manual"
+    },
+    "range": {
+      "rule": "0..2^M-1",
+      "source": "manual"
+    },
+    "parameters": [
+      {
+        "name": "M",
+        "meaning": "位数",
+        "valid": [
+          1,
+          64
+        ],
+        "default": 1
+      }
+    ],
+    "modifiers": [
+      "NOT NULL",
+      "DEFAULT"
+    ],
+    "charset_applicable": false,
+    "readback_expr": "HEX(b)",
+    "value_unit": "bit",
+    "notes": [
+      "回读为二进制字符串，HEX 可得到十六进制"
+    ],
+    "sources": [
+      {
+        "type": "manual",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/bit-type.html",
+        "note": "BIT(M) M 1..64，默认 1"
+      }
+    ]
+  },
+  "declarations": [
+    {
+      "slug": "bare",
+      "sql": "BIT",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "bit",
+        "column_type": "bit(1)",
+        "numeric_precision": 1
+      },
+      "basis": "手册：默认 M=1"
+    },
+    {
+      "slug": "m8",
+      "sql": "BIT(8)",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "bit",
+        "column_type": "bit(8)",
+        "numeric_precision": 8
+      }
+    },
+    {
+      "slug": "m64",
+      "sql": "BIT(64)",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "bit",
+        "column_type": "bit(64)",
+        "numeric_precision": 64
+      },
+      "basis": "M 上限 64"
+    },
+    {
+      "slug": "m65",
+      "sql": "BIT(65)",
+      "outcome": "reject",
+      "error_class": "display_width",
+      "basis": "M 上限 64"
+    },
+    {
+      "slug": "m0",
+      "sql": "BIT(0)",
+      "outcome": "reject",
+      "error_class": "invalid_size",
+      "basis": "M 下限 1"
+    },
+    {
+      "slug": "not-null",
+      "sql": "BIT(8) NOT NULL",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "bit",
+        "is_nullable": "NO"
+      }
+    }
+  ],
+  "value_samples": [
+    {
+      "slug": "binary-literal",
+      "literal": "b'10101010'",
+      "mode": "strict",
+      "outcome": "accept",
+      "declaration": "BIT(8)",
+      "readback": "AA",
+      "readback_kind": "str",
+      "readback_expr": "HEX(b)",
+      "basis": "位串按二进制写入，HEX 回读"
+    },
+    {
+      "slug": "zero",
+      "literal": "b'0'",
+      "mode": "strict",
+      "outcome": "accept",
+      "declaration": "BIT(8)",
+      "readback": "00",
+      "readback_kind": "str",
+      "basis": "手册：HEX 对字符串参数每字节返回两位十六进制；实测结果见分歧结论"
+    },
+    {
+      "slug": "max-byte",
+      "literal": "b'11111111'",
+      "mode": "strict",
+      "outcome": "accept",
+      "declaration": "BIT(8)",
+      "readback": "FF",
+      "readback_kind": "str",
+      "boundary": true
+    },
+    {
+      "slug": "null",
+      "literal": "NULL",
+      "mode": "strict",
+      "outcome": "accept",
+      "declaration": "BIT(8)",
+      "readback": null,
+      "readback_kind": "null",
+      "boundary": true
+    },
+    {
+      "slug": "integer-input",
+      "literal": "5",
+      "mode": "strict",
+      "outcome": "accept",
+      "declaration": "BIT(8)",
+      "readback": "5",
+      "readback_kind": "str",
+      "basis": "手册 §11.1.5：写入 BIT(M) 的值不足 M 位时左补零（5 → 00000101）；回读 HEX(b) 走数值分支（8.0.22 源码 sql/item_strfunc.cc:3303-3317 + sql/field.h:4518，源码级候选判据），等价 CONV(5,10,16)='5'；已在 8.0.22 隔离实例实测确认"
+    },
+    {
+      "slug": "too-wide",
+      "literal": "b'100000000'",
+      "mode": "strict",
+      "outcome": "reject",
+      "error_class": "data_too_long",
+      "declaration": "BIT(8)",
+      "boundary": true,
+      "basis": "8.0.22 源码 sql/field.cc:8616-8637（Field_bit::store：值超过 M 位时 set_warning(ER_DATA_TOO_LONG) 并返回 TYPE_WARN_OUT_OF_RANGE）+ 手册 §5.1.11 （严格模式下该告警升级为错误）；错误类别 data_too_long = 1406；源码为候选判据，已在 8.0.22 隔离实例实测确认"
+    },
+    {
+      "slug": "m64-max",
+      "literal": "b'1111111111111111111111111111111111111111111111111111111111111111'",
+      "mode": "strict",
+      "outcome": "accept",
+      "declaration": "BIT(64)",
+      "readback": "FFFFFFFFFFFFFFFF",
+      "readback_kind": "str",
+      "boundary": true
+    }
+  ],
+  "compare_samples": [
+    {
+      "slug": "order-bit",
+      "declaration": "BIT(8)",
+      "literals": [
+        "NULL",
+        "b'11111111'",
+        "b'0'",
+        "b'10101010'"
+      ],
+      "sql": "SELECT id FROM t ORDER BY b, id",
+      "expect_rows": [
+        [
+          1
+        ],
+        [
+          3
+        ],
+        [
+          4
+        ],
+        [
+          2
+        ]
+      ],
+      "basis": "BIT 按无符号二进制数值比较，NULL 最前"
+    }
+  ],
+  "convert_samples": [],
+  "special": [
+    {
+      "slug": "hex-vs-octet-length",
+      "declaration": "BIT(8)",
+      "note": "BIT 列的 HEX、字节长度与数值",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b BIT(8)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define"
+        },
+        {
+          "sql": "INSERT INTO t VALUES (b'0'), (b'10101010'), (b'11111111')",
+          "expected": {},
+          "phase": "write"
+        },
+        {
+          "sql": "SELECT OCTET_LENGTH(b), b + 0, HEX(b) FROM t ORDER BY b + 0",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                },
+                {
+                  "kind": "int",
+                  "value": 0
+                },
+                {
+                  "kind": "any",
+                  "value": null
+                }
+              ],
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                },
+                {
+                  "kind": "int",
+                  "value": 170
+                },
+                {
+                  "kind": "any",
+                  "value": null
+                }
+              ],
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                },
+                {
+                  "kind": "int",
+                  "value": 255
+                },
+                {
+                  "kind": "any",
+                  "value": null
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "OCTET_LENGTH=(M+7)/8=1；b+0 为位串的数值；HEX 的输出形式无独立判据"
+        }
+      ]
+    }
+  ],
+  "contexts": [
+    {
+      "slug": "generated-virtual-target",
+      "description": "作为 VIRTUAL 生成列的结果类型",
+      "outcome": "accept",
+      "basis": "手册：生成列的结果类型可以是任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b BIT(8), g BIT(8) GENERATED ALWAYS AS (b) VIRTUAL) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "生成列定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES (b'10101010')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g' AND EXTRA LIKE '%GENERATED%'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在且带 GENERATED"
+        }
+      ]
+    },
+    {
+      "slug": "generated-stored-target",
+      "description": "作为 STORED 生成列的结果类型",
+      "outcome": "accept",
+      "basis": "手册：生成列的结果类型可以是任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b BIT(8), g BIT(8) GENERATED ALWAYS AS (b) STORED) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "生成列定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES (b'10101010')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g' AND EXTRA LIKE '%GENERATED%'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在且带 GENERATED"
+        }
+      ]
+    },
+    {
+      "slug": "generated-source",
+      "description": "作为生成列表达式的来源列",
+      "outcome": "accept",
+      "basis": "手册：生成列表达式可引用同表的其他列",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b BIT(8), g BLOB GENERATED ALWAYS AS (b) VIRTUAL) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "以 b 为来源、目标为 BLOB 的生成列"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES (b'10101010')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在"
+        }
+      ]
+    },
+    {
+      "slug": "index-plain",
+      "description": "普通二级索引",
+      "outcome": "accept",
+      "basis": "手册：该类型可直接作为索引列",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b BIT(8), KEY i(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "索引定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES (b'10101010')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND INDEX_NAME = 'i'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "索引存在"
+        }
+      ]
+    },
+    {
+      "slug": "index-prefix",
+      "description": "带前缀长度的索引",
+      "outcome": "either",
+      "basis": "前缀长度只适用于字符串与二进制列；其他类型的行为按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b BIT(8), KEY i(b(4))) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": null,
+          "phase": "define",
+          "basis": "前缀索引定义"
+        }
+      ]
+    },
+    {
+      "slug": "index-unique",
+      "description": "唯一索引",
+      "outcome": "accept",
+      "error_class": null,
+      "basis": "手册：唯一索引同样受前缀长度与类型限制；空间索引不能是唯一索引",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b BIT(8), UNIQUE KEY u(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "唯一索引定义"
+        }
+      ]
+    },
+    {
+      "slug": "default-literal",
+      "description": "DEFAULT 字面量",
+      "outcome": "accept",
+      "error_class": null,
+      "basis": "手册：BLOB、TEXT、GEOMETRY、JSON 列不能有字面量默认值；空间类型没有合法字面量",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b BIT(8) DEFAULT b'10101010') ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "默认值定义"
+        }
+      ]
+    },
+    {
+      "slug": "default-expression",
+      "description": "DEFAULT (表达式)",
+      "outcome": "either",
+      "basis": "8.0.13 起支持表达式默认值；本类型是否接受按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b BIT(8) DEFAULT (b'10101010')) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": null,
+          "phase": "define",
+          "basis": "表达式默认值定义"
+        }
+      ]
+    },
+    {
+      "slug": "primary-key",
+      "description": "作为主键",
+      "outcome": "accept",
+      "error_class": null,
+      "basis": "手册：主键需要 NOT NULL 且可完整索引；BLOB/TEXT/JSON/空间类型不能作为主键",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b BIT(8) NOT NULL PRIMARY KEY) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "主键定义"
+        }
+      ]
+    },
+    {
+      "slug": "auto-increment",
+      "description": "AUTO_INCREMENT",
+      "outcome": "reject",
+      "error_class": "column_specifier",
+      "basis": "MySQL 8.0 CREATE TABLE：整数或浮点列可带 AUTO_INCREMENT，且自增列必须定义为键；浮点自 8.0.17 起弃用（浮点见另一分支）",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b BIT(8) NOT NULL AUTO_INCREMENT PRIMARY KEY) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {
+            "error_class": "column_specifier"
+          },
+          "phase": "define",
+          "basis": "自增定义"
+        }
+      ]
+    },
+    {
+      "slug": "foreign-key",
+      "description": "作为外键列",
+      "outcome": "accept",
+      "basis": "外键要求两端类型一致且父表有索引。",
+      "steps": [
+        {
+          "sql": "CREATE TABLE p (b BIT(8) NOT NULL, UNIQUE KEY u(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "父表"
+        },
+        {
+          "sql": "CREATE TABLE t (b BIT(8), CONSTRAINT fk FOREIGN KEY (b) REFERENCES p(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "子表外键"
+        }
+      ]
+    },
+    {
+      "slug": "partition-key",
+      "description": "作为分区键",
+      "outcome": "accept",
+      "basis": "手册：BLOB/TEXT/JSON/空间类型不能作为分区键；其余类型按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b BIT(8)) ENGINE=InnoDB PARTITION BY KEY(b) PARTITIONS 2",
+          "expected": {},
+          "phase": "define",
+          "basis": "KEY 分区"
+        }
+      ]
+    },
+    {
+      "slug": "trigger-new-old",
+      "description": "触发器中读取 NEW.b",
+      "outcome": "accept",
+      "basis": "手册：触发器可通过 NEW/OLD 引用普通列",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b BIT(8)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "CREATE TRIGGER tr BEFORE INSERT ON t FOR EACH ROW SET @seen = NEW.b",
+          "expected": {},
+          "phase": "define",
+          "basis": "触发器定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES (b'10101010')",
+          "expected": {},
+          "phase": "write",
+          "basis": "插入"
+        },
+        {
+          "sql": "SELECT @seen IS NULL",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 0
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "触发器读到了 NEW.b"
+        }
+      ]
+    },
+    {
+      "slug": "view-column",
+      "description": "作为视图列",
+      "outcome": "accept",
+      "basis": "手册：视图列沿用基表列类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b BIT(8)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "CREATE VIEW v AS SELECT b FROM t",
+          "expected": {},
+          "phase": "define",
+          "basis": "视图定义"
+        },
+        {
+          "sql": "SELECT DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'v' AND COLUMN_NAME = 'b'",
+          "expected": null,
+          "phase": "observe",
+          "basis": "视图列类型"
+        }
+      ]
+    },
+    {
+      "slug": "temporary-table",
+      "description": "作为临时表列",
+      "outcome": "accept",
+      "basis": "手册：临时表支持与普通表相同的列类型",
+      "steps": [
+        {
+          "sql": "CREATE TEMPORARY TABLE tt (b BIT(8))",
+          "expected": {},
+          "phase": "define",
+          "basis": "临时表定义"
+        },
+        {
+          "sql": "INSERT INTO tt VALUES (b'10101010')",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM tt",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "行数"
+        }
+      ]
+    },
+    {
+      "slug": "routine-parameter",
+      "description": "作为存储过程参数",
+      "outcome": "accept",
+      "basis": "手册：存储过程参数可使用任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE PROCEDURE p(IN x BIT(8)) BEGIN END",
+          "expected": {},
+          "phase": "define",
+          "basis": "过程定义"
+        },
+        {
+          "sql": "DROP PROCEDURE p",
+          "expected": {},
+          "phase": "cleanup",
+          "basis": "清理"
+        }
+      ]
+    },
+    {
+      "slug": "prepare-binding",
+      "description": "SQL 级 PREPARE/EXECUTE 绑定",
+      "outcome": "accept",
+      "basis": "手册：SQL 级预处理可用 USING 绑定用户变量",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b BIT(8)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "PREPARE s FROM 'INSERT INTO t VALUES (?)'",
+          "expected": {},
+          "phase": "define",
+          "basis": "准备语句"
+        },
+        {
+          "sql": "SET @v = b'10101010'",
+          "expected": {},
+          "phase": "write",
+          "basis": "绑定值"
+        },
+        {
+          "sql": "EXECUTE s USING @v",
+          "expected": {},
+          "phase": "write",
+          "basis": "执行"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM t",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "行数"
+        },
+        {
+          "sql": "DEALLOCATE PREPARE s",
+          "expected": {},
+          "phase": "cleanup",
+          "basis": "释放"
+        }
+      ]
+    }
+  ],
+  "factors": [
+    {
+      "factor_id": "fac.T-type-bit.declaration",
+      "name": "BIT 声明形式",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "BIT 列的声明写法",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/bit-type.html",
+          "note": "BIT(M) M 1..64，默认 1"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-bit.declaration.bare",
+          "slug": "bare",
+          "value": "BIT",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.declaration.m8",
+          "slug": "m8",
+          "value": "BIT(8)",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.declaration.m64",
+          "slug": "m64",
+          "value": "BIT(64)",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.declaration.m65",
+          "slug": "m65",
+          "value": "BIT(65)",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.declaration.m0",
+          "slug": "m0",
+          "value": "BIT(0)",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.declaration.not-null",
+          "slug": "not-null",
+          "value": "BIT(8) NOT NULL",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-bit.value",
+      "name": "BIT 写入值",
+      "unit": "bit",
+      "value_type": "enum",
+      "applicable_when": "写入 BIT 列的单个值",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/bit-type.html",
+          "note": "BIT(M) M 1..64，默认 1"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-bit.value.binary-literal",
+          "slug": "binary-literal",
+          "value": "b'10101010'",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "bit",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.value.zero",
+          "slug": "zero",
+          "value": "b'0'",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "bit",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.value.max-byte",
+          "slug": "max-byte",
+          "value": "b'11111111'",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "bit",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.value.null",
+          "slug": "null",
+          "value": "NULL",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "bit",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.value.integer-input",
+          "slug": "integer-input",
+          "value": "5",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "bit",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.value.too-wide",
+          "slug": "too-wide",
+          "value": "b'100000000'",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "bit",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.value.m64-max",
+          "slug": "m64-max",
+          "value": "b'1111111111111111111111111111111111111111111111111111111111111111'",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "bit",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-bit.compare",
+      "name": "BIT 比较与排序",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "BIT 的比较与排序",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/bit-type.html",
+          "note": "BIT(M) M 1..64，默认 1"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-bit.compare.order-bit",
+          "slug": "order-bit",
+          "value": "SELECT id FROM t ORDER BY b, id",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-bit.special",
+      "name": "BIT 特有行为",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "BIT 的类型特有行为",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/bit-type.html",
+          "note": "BIT(M) M 1..64，默认 1"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-bit.special.hex-vs-octet-length",
+          "slug": "hex-vs-octet-length",
+          "value": "BIT 列的 HEX、字节长度与数值",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": "BIT 列的 HEX、字节长度与数值"
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-bit.context",
+      "name": "BIT 对象上下文",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "BIT 在生成列、索引、默认值、主键、外键、分区、触发器等上下文中的适用性",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/bit-type.html",
+          "note": "BIT(M) M 1..64，默认 1"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-bit.context.generated-virtual-target",
+          "slug": "generated-virtual-target",
+          "value": "generated-virtual-target",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.context.generated-stored-target",
+          "slug": "generated-stored-target",
+          "value": "generated-stored-target",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.context.generated-source",
+          "slug": "generated-source",
+          "value": "generated-source",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.context.index-plain",
+          "slug": "index-plain",
+          "value": "index-plain",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.context.index-prefix",
+          "slug": "index-prefix",
+          "value": "index-prefix",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.context.index-unique",
+          "slug": "index-unique",
+          "value": "index-unique",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.context.default-literal",
+          "slug": "default-literal",
+          "value": "default-literal",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.context.default-expression",
+          "slug": "default-expression",
+          "value": "default-expression",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.context.primary-key",
+          "slug": "primary-key",
+          "value": "primary-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.context.auto-increment",
+          "slug": "auto-increment",
+          "value": "auto-increment",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.context.foreign-key",
+          "slug": "foreign-key",
+          "value": "foreign-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.context.partition-key",
+          "slug": "partition-key",
+          "value": "partition-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.context.trigger-new-old",
+          "slug": "trigger-new-old",
+          "value": "trigger-new-old",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.context.view-column",
+          "slug": "view-column",
+          "value": "view-column",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.context.temporary-table",
+          "slug": "temporary-table",
+          "value": "temporary-table",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.context.routine-parameter",
+          "slug": "routine-parameter",
+          "value": "routine-parameter",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-bit.context.prepare-binding",
+          "slug": "prepare-binding",
+          "value": "prepare-binding",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    }
+  ],
+  "constraints": [],
+  "notes": "BIT：位字段，M 1..64。"
+}

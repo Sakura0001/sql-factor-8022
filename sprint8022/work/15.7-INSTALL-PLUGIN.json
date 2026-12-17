@@ -1,0 +1,321 @@
+{
+ "id": "15.7-INSTALL-PLUGIN",
+ "name": "INSTALL PLUGIN",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.4.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/install-plugin.html",
+   "topic": "INSTALL PLUGIN plugin_name SONAME 'shared_library_name'；plugin_name 不加引号；shared_library_name 含平台扩展名（.so/.dll/.dylib）且必须位于 plugin_dir（不能子目录）；需 mysql.plugin 的 INSERT 权限；注册到 mysql.plugin 表，重启时加载；多插件同库需分别安装；--skip-grant-tables 时不加载 mysql.plugin 中插件；可用 SHOW PLUGINS/INFORMATION_SCHEMA.PLUGINS 查看"
+  },
+  {
+   "section": "7.6.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/plugin-loading.html",
+   "topic": "安装/卸载插件及启动选项"
+  },
+  {
+   "section": "15.7.4.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/uninstall-plugin.html",
+   "topic": "UNINSTALL PLUGIN 为逆操作"
+  }
+ ],
+ "syntax": "INSTALL PLUGIN plugin_name SONAME 'shared_library_name'；plugin_name 为未加引号的标识符；SONAME 后为带引号、含扩展名的库文件名。",
+ "optional_items": [
+  {
+   "item": "plugin_name",
+   "meaning": "插件描述结构中的名称，不区分大小写，建议仅 ASCII 字母数字下划线",
+   "range": "实测加引号报 1064",
+   "version": "8.0.22",
+   "source": "15.7.4.4"
+  },
+  {
+   "item": "SONAME 'shared_library_name'",
+   "meaning": "plugin_dir 下的共享库文件名，必须含扩展名",
+   "range": "缺失 SONAME/库名报 1064",
+   "version": "8.0.22",
+   "source": "15.7.4.4"
+  },
+  {
+   "item": "plugin_dir",
+   "meaning": "库必须位于 plugin_dir 本身（不能子目录）",
+   "range": "实测路径可查",
+   "version": "8.0.22",
+   "source": "15.7.4.4"
+  }
+ ],
+ "branches": [
+  {
+   "form": "INSTALL PLUGIN plugin_name SONAME 'lib'",
+   "subject": "插件安装入口与错误路径",
+   "preconditions": [
+    "root 或 mysql.plugin INSERT 权限",
+    "库存在于 plugin_dir"
+   ],
+   "setup": [],
+   "action": "INSTALL PLUGIN no_such_plugin SONAME 'no_such_lib.so'",
+   "variations": [
+    {
+     "axis": "不存在的库",
+     "replace": "报 1126 Can't open shared library，路径为 plugin_dir + 文件名",
+     "kind": "负例"
+    },
+    {
+     "axis": "插件名加引号",
+     "replace": "INSTALL PLUGIN 'no_such_plugin' SONAME 'no_such_lib.so'（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "缺 SONAME",
+     "replace": "INSTALL PLUGIN no_such_plugin（1064）",
+     "kind": "负例"
+    },
+    {
+     "axis": "缺库名",
+     "replace": "INSTALL PLUGIN no_such_plugin SONAME（1064）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "错误码 1126 与完整路径",
+    "缺少子句时报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/install.json",
+     "seq": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+     ],
+     "proves": "plugin_dir 可见；库不存在报 1126；插件名加引号、缺 SONAME、缺库名均报 1064"
+    }
+   ],
+   "unknown": [
+    "未安装真实插件验证成功路径"
+   ],
+   "branch_id": "15.7-INSTALL-PLUGIN#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "INSTALL PLUGIN 成功安装/多次安装",
+   "subject": "实际安装语义",
+   "preconditions": [
+    "plugin_dir 中存在可用库"
+   ],
+   "setup": [],
+   "action": "INSTALL PLUGIN（真实插件）",
+   "variations": [
+    {
+     "axis": "多插件同库",
+     "replace": "需分别执行多条 INSTALL PLUGIN",
+     "kind": "未执行"
+    },
+    {
+     "axis": "已安装重复",
+     "replace": "文档：插件名已注册时报错",
+     "kind": "未执行"
+    },
+    {
+     "axis": "重启加载",
+     "replace": "注册到 mysql.plugin 后下次启动加载",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "SHOW PLUGINS 中状态",
+    "mysql.plugin 行",
+    "重启后是否自动加载"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "隔离实例未选择真实可加载插件；成功路径、重复安装、重启加载均未测"
+   ],
+   "branch_id": "15.7-INSTALL-PLUGIN#B2",
+   "citation": "candidate"
+  },
+  {
+   "form": "INSTALL PLUGIN 与组件/表依赖",
+   "subject": "插件类型与卸载影响",
+   "preconditions": [
+    "插件可能被表/索引使用"
+   ],
+   "setup": [],
+   "action": "INSTALL PLUGIN（实例隔离）",
+   "variations": [
+    {
+     "axis": "存储引擎插件",
+     "replace": "MySQL 8.0 默认引擎多为内建或组件形式（未测）",
+     "kind": "未执行"
+    },
+    {
+     "axis": "卸载有表的插件",
+     "replace": "文档：有表打开时不能卸载，卸载后表可能不可用",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "错误码与表可用性"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未安装/卸载真实插件；表依赖行为未测"
+   ],
+   "branch_id": "15.7-INSTALL-PLUGIN#B3",
+   "citation": "candidate"
+  },
+  {
+   "form": "INSTALL PLUGIN 权限与启动条件",
+   "subject": "权限与环境",
+   "preconditions": [
+    "需要 mysql.plugin 的 INSERT 权限",
+    "--skip-grant-tables 时 mysql.plugin 中插件不加载"
+   ],
+   "setup": [],
+   "action": "INSTALL PLUGIN（权限/启动场景）",
+   "variations": [
+    {
+     "axis": "权限不足",
+     "replace": "未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "--skip-grant-tables",
+     "replace": "未执行",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "错误码与插件状态"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "probe 固定 root 且不从 special 启动参数启动，权限与启动条件未测"
+   ],
+   "branch_id": "15.7-INSTALL-PLUGIN#B4",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "插件名",
+   "normal": [
+    "未加引号的合法名"
+   ],
+   "boundary": [
+    "大小写混写（文档不区分）"
+   ],
+   "abnormal": [
+    "加引号（1064）",
+    "空/非法名（未测）"
+   ],
+   "note": "插件名不加引号"
+  },
+  {
+   "axis": "库名",
+   "normal": [
+    "'libname.so' / .dll / .dylib"
+   ],
+   "boundary": [
+    "位于 plugin_dir 根目录"
+   ],
+   "abnormal": [
+    "库不存在（1126）",
+    "缺 SONAME（1064）",
+    "缺库名（1064）",
+    "子目录（文档不允许）"
+   ],
+   "note": "错误信息给出插件目录拼接路径"
+  },
+  {
+   "axis": "安装状态",
+   "normal": [
+    "未安装"
+   ],
+   "boundary": [
+    "同库多插件",
+    "已安装重复（文档报错，未测）"
+   ],
+   "abnormal": [
+    "注册表冲突（未测）"
+   ],
+   "note": "成功路径未测"
+  },
+  {
+   "axis": "权限与环境",
+   "normal": [
+    "root"
+   ],
+   "boundary": [
+    "mysql.plugin INSERT 权限",
+    "--skip-grant-tables"
+   ],
+   "abnormal": [
+    "权限不足（未测）"
+   ],
+   "note": "权限与环境未测"
+  },
+  {
+   "axis": "版本",
+   "normal": [
+    "8.0.22 基本语法"
+   ],
+   "boundary": [
+    "8.0 引入组件体系（INSTALL COMPONENT）作为部分插件替代"
+   ],
+   "abnormal": [],
+   "note": "无 8.0.23+ 语法差异"
+  }
+ ],
+ "combinable": [
+  "与 UNINSTALL PLUGIN、SHOW PLUGINS、INFORMATION_SCHEMA.PLUGINS、mysql.plugin 组合",
+  "与表的 WITH PARSER、存储引擎等插件依赖交互",
+  "与 --plugin-load 启动选项互补"
+ ],
+ "exclusive": [
+  "plugin_name 不能用引号",
+  "shared_library_name 必须含扩展名且位于 plugin_dir 本身",
+  "需 mysql.plugin 的 INSERT 权限",
+  "--skip-grant-tables 下不加载注册插件"
+ ],
+ "version_limits": [
+  "8.0.22 实测错误路径与语法边界；未发现 8.0.23+ 新增语法",
+  "8.0 引入组件（component）体系，部分功能以 COMPONENT 而非 PLUGIN 提供，需分别使用 INSTALL COMPONENT"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/install.json"
+  ],
+  "notes": "已验证库不存在 1126、插件名加引号 1064、缺 SONAME/库名 1064；真实安装/卸载/重启/权限未测"
+ },
+ "omissions": [
+  "未选择真实插件进行成功安装",
+  "未验证重复安装、同库多插件、依赖表",
+  "未验证权限不足与 --skip-grant-tables",
+  "未验证重启后自动加载"
+ ],
+ "next": [
+  "在隔离实例选择发行版自带插件（如 auth_socket、validate_password 已内置则用其它）验证安装/卸载与重启",
+  "测试 --skip-grant-tables 行为",
+  "用受限账户验证 mysql.plugin INSERT 权限"
+ ],
+ "notes_for_integrator": "①plugin_name 不加引号，加了报 1064；SONAME 必须带引号且含扩展名；②库不存在报 1126，错误信息为 plugin_dir 拼接路径；③成功路径本批未测；④8.0 组件用 INSTALL COMPONENT，不要混用。",
+ "card": {
+  "form": "INSTALL PLUGIN plugin_name SONAME 'shared_library_name'",
+  "aliases": "-",
+  "axes": "插件名=未加引号|加引号|已安装；库=存在|不存在|缺 SONAME|缺库名；安装状态=未安装|同库多插件|重复安装；权限环境=root|mysql.plugin INSERT|--skip-grant-tables",
+  "variants": "把库名改为不存在观察 1126 与路径；把插件名加引号或删除 SONAME/库名观察 1064；安装同库多插件与重复安装观察错误；重启实例观察 mysql.plugin 自动加载",
+  "check": "错误 1126/1064、SHOW PLUGINS 状态、mysql.plugin 行、重启后插件状态",
+  "limits": "需 mysql.plugin INSERT 权限；插件名不加引号；库名含扩展名且位于 plugin_dir 根目录；--skip-grant-tables 不加载；成功路径需真实插件"
+ }
+}

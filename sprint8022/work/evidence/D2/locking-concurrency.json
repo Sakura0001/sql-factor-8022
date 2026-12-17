@@ -1,0 +1,696 @@
+{
+ "label": "D2 locking concurrency corrected: FOR UPDATE/SHARE conflicts, wait timeout 1205, NOWAIT 3572, SKIP LOCKED",
+ "run_id": "probe-20261216T024837Z-72baa3",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ],
+   "c2": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ],
+   "c3": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-s3uakn56/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c2",
+   "label": "session",
+   "sql": "SET SESSION innodb_lock_wait_timeout=1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.52
+  },
+  {
+   "seq": 2,
+   "conn": "c3",
+   "label": "session",
+   "sql": "SET SESSION innodb_lock_wait_timeout=1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "db",
+   "sql": "CREATE DATABASE d4c",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.92
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "lk",
+   "sql": "CREATE TABLE d4c.lk(id INT PRIMARY KEY, v INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 4.08
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "lki",
+   "sql": "INSERT INTO d4c.lk VALUES (1,10),(2,20),(3,30)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 3,
+   "duration_ms": 4.17
+  },
+  {
+   "seq": 6,
+   "conn": "c2",
+   "label": "l2",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 7,
+   "conn": "c2",
+   "label": "l2lock",
+   "sql": "SELECT * FROM d4c.lk WHERE id=1 FOR UPDATE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     10
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.64
+  },
+  {
+   "seq": 8,
+   "conn": "c3",
+   "label": "c3wait",
+   "sql": "SELECT * FROM d4c.lk WHERE id=1 FOR UPDATE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1205,
+   "message": "Lock wait timeout exceeded; try restarting transaction",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1205,
+     "Lock wait timeout exceeded; try restarting transaction"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 2016.56
+  },
+  {
+   "seq": 9,
+   "conn": "c3",
+   "label": "c3nowait",
+   "sql": "SELECT * FROM d4c.lk WHERE id=1 FOR UPDATE NOWAIT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3572,
+   "message": "Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3572,
+     "Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set."
+    ],
+    [
+     "Error",
+     1030,
+     "Got error 203 - 'Do not wait for lock' from storage engine"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 1.34
+  },
+  {
+   "seq": 10,
+   "conn": "c3",
+   "label": "c3sharenowait",
+   "sql": "SELECT * FROM d4c.lk WHERE id=1 FOR SHARE NOWAIT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3572,
+   "message": "Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3572,
+     "Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set."
+    ],
+    [
+     "Error",
+     1030,
+     "Got error 203 - 'Do not wait for lock' from storage engine"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.92
+  },
+  {
+   "seq": 11,
+   "conn": "c3",
+   "label": "c3skip",
+   "sql": "SELECT * FROM d4c.lk WHERE id=1 FOR UPDATE SKIP LOCKED",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.33
+  },
+  {
+   "seq": 12,
+   "conn": "c3",
+   "label": "c3free",
+   "sql": "SELECT * FROM d4c.lk WHERE id=2 FOR UPDATE NOWAIT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2,
+     20
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.53
+  },
+  {
+   "seq": 13,
+   "conn": "c3",
+   "label": "c3skipall",
+   "sql": "SELECT * FROM d4c.lk FOR UPDATE SKIP LOCKED",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.67
+  },
+  {
+   "seq": 14,
+   "conn": "c2",
+   "label": "c2share",
+   "sql": "SELECT * FROM d4c.lk FOR SHARE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1205,
+   "message": "Lock wait timeout exceeded; try restarting transaction",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1205,
+     "Lock wait timeout exceeded; try restarting transaction"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 2011.73
+  },
+  {
+   "seq": 15,
+   "conn": "c3",
+   "label": "c3shareshared",
+   "sql": "SELECT * FROM d4c.lk WHERE id=2 FOR SHARE NOWAIT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2,
+     20
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 1.12
+  },
+  {
+   "seq": 16,
+   "conn": "c3",
+   "label": "c3xconflict",
+   "sql": "SELECT * FROM d4c.lk WHERE id=2 FOR UPDATE NOWAIT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2,
+     20
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.69
+  },
+  {
+   "seq": 17,
+   "conn": "c2",
+   "label": "c2commit",
+   "sql": "COMMIT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.54
+  },
+  {
+   "seq": 18,
+   "conn": "c3",
+   "label": "c3aftercommit",
+   "sql": "SELECT * FROM d4c.lk WHERE id=1 FOR UPDATE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     10
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.63
+  },
+  {
+   "seq": 19,
+   "conn": "c3",
+   "label": "c3rollback",
+   "sql": "ROLLBACK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.43
+  },
+  {
+   "seq": 20,
+   "conn": "c3",
+   "label": "c3tx",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 21,
+   "conn": "c3",
+   "label": "c3lock2",
+   "sql": "SELECT * FROM d4c.lk WHERE id=2 FOR UPDATE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2,
+     20
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.55
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "c1nowait",
+   "sql": "SELECT * FROM d4c.lk WHERE id=2 FOR UPDATE NOWAIT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3572,
+   "message": "Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3572,
+     "Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set."
+    ],
+    [
+     "Error",
+     1030,
+     "Got error 203 - 'Do not wait for lock' from storage engine"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.74
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "c1shares",
+   "sql": "SELECT * FROM d4c.lk WHERE id=2 FOR SHARE NOWAIT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3572,
+   "message": "Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3572,
+     "Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set."
+    ],
+    [
+     "Error",
+     1030,
+     "Got error 203 - 'Do not wait for lock' from storage engine"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.47
+  },
+  {
+   "seq": 24,
+   "conn": "c3",
+   "label": "c3rollback2",
+   "sql": "ROLLBACK",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "c1after",
+   "sql": "SELECT * FROM d4c.lk WHERE id=2 FOR UPDATE NOWAIT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2,
+     20
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.45
+  },
+  {
+   "seq": 26,
+   "conn": "c2",
+   "label": "c2tx2",
+   "sql": "START TRANSACTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 27,
+   "conn": "c2",
+   "label": "c2share2",
+   "sql": "SELECT * FROM d4c.lk WHERE id=2 FOR SHARE",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2,
+     20
+    ]
+   ],
+   "columns": [
+    "id",
+    "v"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.41
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "c1xconflict",
+   "sql": "SELECT * FROM d4c.lk WHERE id=2 FOR UPDATE NOWAIT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3572,
+   "message": "Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3572,
+     "Statement aborted because lock(s) could not be acquired immediately and NOWAIT is set."
+    ],
+    [
+     "Error",
+     1030,
+     "Got error 203 - 'Do not wait for lock' from storage engine"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.43
+  },
+  {
+   "seq": 29,
+   "conn": "c2",
+   "label": "c2commit2",
+   "sql": "COMMIT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.29
+  }
+ ]
+}

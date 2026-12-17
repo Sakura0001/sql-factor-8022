@@ -1,0 +1,810 @@
+{
+ "id": "15.2-SELECT-WINDOW",
+ "name": "SELECT WINDOW",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "14.20.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/window-functions-usage.html",
+   "topic": "OVER 子句两种形式、window_spec 各部分、窗口函数允许出现的位置"
+  },
+  {
+   "section": "14.20.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/window-functions-named-windows.html",
+   "topic": "WINDOW 子句位置、命名窗口的修改与继承、循环依赖"
+  },
+  {
+   "section": "14.20.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/window-function-restrictions.html",
+   "topic": "不支持的窗口特性（GROUPS、EXCLUDE、IGNORE NULLS、FROM LAST、DISTINCT 聚合、嵌套窗口）"
+  },
+  {
+   "section": "15.2.13",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/select.html",
+   "topic": "WINDOW 子句在 SELECT 语法中的位置（HAVING 之后、ORDER BY 之前）"
+  }
+ ],
+ "syntax": "SELECT ... [WINDOW window_name AS (window_spec) [, window_name AS (window_spec)] ...] ...；window_spec: [window_name] [partition_clause] [order_clause] [frame_clause]；partition_clause: PARTITION BY expr [, expr] ...；order_clause: ORDER BY expr [ASC|DESC] [, ...]；frame_clause: {ROWS|RANGE} {frame_start | BETWEEN frame_start AND frame_end}，frame_start/frame_end 取 UNBOUNDED PRECEDING、expr PRECEDING、CURRENT ROW、expr FOLLOWING、UNBOUNDED FOLLOWING。over_clause: OVER (window_spec) | OVER window_name。WINDOW 子句必须位于 HAVING 与 ORDER BY 之间。",
+ "optional_items": [
+  {
+   "item": "OVER ()",
+   "meaning": "空窗口，整个结果集作为一个分区",
+   "range": "所有行互为 peer",
+   "version": "8.0.22",
+   "source": "14.20.2"
+  },
+  {
+   "item": "PARTITION BY expr",
+   "meaning": "把查询行分成多个分区；MySQL 扩展允许表达式",
+   "range": "列名或表达式",
+   "version": "8.0.22",
+   "source": "14.20.2"
+  },
+  {
+   "item": "ORDER BY expr [ASC|DESC]",
+   "meaning": "分区内排序；NULL 在 ASC 时最先、DESC 时最后",
+   "range": "可省略；省略时分区行无序",
+   "version": "8.0.22",
+   "source": "14.20.2"
+  },
+  {
+   "item": "frame_clause",
+   "meaning": "当前分区内的子集",
+   "range": "ROWS 或 RANGE；默认 RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW",
+   "version": "8.0.22",
+   "source": "14.20.2、14.20.3"
+  },
+  {
+   "item": "WINDOW window_name AS (window_spec)",
+   "meaning": "命名窗口，供多个 OVER 引用",
+   "range": "可被 OVER window_name 完整引用，也可在 OVER (window_name ...) 中追加子句",
+   "version": "8.0.22",
+   "source": "14.20.4"
+  },
+  {
+   "item": "window_spec 首位的 window_name",
+   "meaning": "命名窗口可继承另一个命名窗口",
+   "range": "允许前向与后向引用，但不允许循环",
+   "version": "8.0.22",
+   "source": "14.20.4"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SELECT fn() OVER (window_spec) FROM t",
+   "subject": "内联 OVER 子句定义的窗口",
+   "preconditions": [
+    "分区行无序时结果不确定，需加 ORDER BY 才能比较"
+   ],
+   "setup": [
+    "CREATE TABLE n(id INT PRIMARY KEY, grp VARCHAR(4), val INT)",
+    "INSERT INTO n VALUES (1,'a',10),(2,'a',10),(3,'a',20),(4,'b',5),(5,'b',NULL),(6,'b',7)"
+   ],
+   "action": "SELECT id, val, SUM(val) OVER () AS total FROM n ORDER BY id",
+   "variations": [
+    {
+     "axis": "分区",
+     "replace": "SELECT id, grp, val, SUM(val) OVER (PARTITION BY grp) AS s FROM n ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "排序与函数",
+     "replace": "SELECT id, val, ROW_NUMBER() OVER (ORDER BY val) AS rn, RANK() OVER (ORDER BY val) AS rk, DENSE_RANK() OVER (ORDER BY val) AS dr FROM n ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "NULL 排序",
+     "replace": "SELECT id, val, ROW_NUMBER() OVER (ORDER BY val) AS rn, ROW_NUMBER() OVER (ORDER BY val DESC) AS rnd FROM n ORDER BY id",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "空 OVER 是否对所有行给同一个总和",
+    "PARTITION BY 是否按组重置",
+    "并列值上 RANK/DENSE_RANK/ROW_NUMBER 的差异",
+    "NULL 在 ASC/DESC 窗口排序中的位置"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/window-basics.json",
+     "seq": [
+      7,
+      8,
+      9,
+      34
+     ],
+     "proves": "SUM(val) OVER () 对 6 行都返回 52；PARTITION BY grp 分别返回 40 与 12；并列值 10 上 RANK 相同而 ROW_NUMBER 不同、DENSE_RANK 不跳号；NULL 在 ORDER BY val 时排第一、在 DESC 时排最后"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SELECT-WINDOW#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SELECT fn() OVER w FROM t WINDOW w AS (window_spec)",
+   "subject": "WINDOW 子句定义的命名窗口",
+   "preconditions": [
+    "WINDOW 必须写在 HAVING 与 ORDER BY 之间"
+   ],
+   "setup": [
+    "CREATE TABLE n(id INT PRIMARY KEY, grp VARCHAR(4), val INT)",
+    "INSERT INTO n VALUES (1,'a',10),(2,'a',10),(3,'a',20),(4,'b',5),(5,'b',NULL),(6,'b',7)"
+   ],
+   "action": "SELECT id, val, ROW_NUMBER() OVER w AS rn, RANK() OVER w AS rk FROM n WINDOW w AS (ORDER BY val) ORDER BY id",
+   "variations": [
+    {
+     "axis": "修改",
+     "replace": "SELECT id, grp, val, FIRST_VALUE(val) OVER (w ORDER BY val ASC) AS f, FIRST_VALUE(val) OVER (w ORDER BY val DESC) AS l FROM n WINDOW w AS (PARTITION BY grp) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "继承",
+     "replace": "SELECT id, SUM(val) OVER w1 AS s FROM n WINDOW w1 AS (w2), w2 AS (PARTITION BY grp) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "冲突",
+     "replace": "SELECT id, SUM(val) OVER (w PARTITION BY grp) FROM n WINDOW w AS (PARTITION BY grp)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "循环",
+     "replace": "SELECT id, SUM(val) OVER w1 FROM n WINDOW w1 AS (w2), w2 AS (w3), w3 AS (w1)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "未定义",
+     "replace": "SELECT id, SUM(val) OVER nosuch FROM n",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "子句位置",
+     "replace": "SELECT id, SUM(val) OVER w FROM n ORDER BY id WINDOW w AS (ORDER BY id)",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "命名窗口与内联窗口是否等价",
+    "OVER (w ...) 能否追加与定义不冲突的子句",
+    "重复同类属性、循环依赖、未定义窗口名、WINDOW 位置错误的错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/window-basics.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      29,
+      35,
+      36
+     ],
+     "proves": "命名窗口 w 的 ROW_NUMBER/RANK 与内联写法结果一致；OVER (w ORDER BY ...) 可在带 PARTITION BY 的命名窗口上追加排序；w1 AS (w2) 的继承生效；重复 PARTITION BY 报 3581；循环依赖报 3580；未定义窗口名（含与列同名的 val）报 3579；WINDOW 写在 ORDER BY 之后是 1064 语法错"
+    },
+    {
+     "run": "work/evidence/R1/B-query/window-unknown-name.json",
+     "seq": [
+      5,
+      6
+     ],
+     "proves": "R1 复测：命名窗口 w 正常返回逐行累计和；SELECT id, SUM(val) OVER nosuch FROM n 报 3579 'Window name nosuch is not defined.'（显式 expect_errno=3579 通过），确认旧证据 seq35 的 expect_errno=1054 为预期写错。"
+    }
+   ],
+   "unknown": [],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/D/window-basics.json",
+      "seq": 35,
+      "role": "target",
+      "expected": "expect_errno=1054",
+      "actual": "errno=3579, message=\"Window name 'nosuch' is not defined.\"",
+      "disposition": "expected_errno_corrected",
+      "basis": "MySQL 错误参考：3579 ER_WINDOW_NO_SUCH_WINDOW（8.0.2 起）= \"Window name '%s' is not defined.\"；1054 ER_BAD_FIELD_ERROR 是未知列，不适用于未定义的命名窗口。R1 新实例复测 seq 6 以显式 expect_errno=3579 复现并一致，旧 expected 1054 属于预期写错；分支正文已按 3579 描述，无需改字。",
+      "recheck": {
+       "run": "work/evidence/R1/B-query/window-unknown-name.json",
+       "seq": [
+        6
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.2-SELECT-WINDOW#B2",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/D/window-basics.json",
+      "seq": 35
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-query/window-unknown-name.json",
+      "seq": 6
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "SELECT fn() OVER w FROM t WINDOW w AS (window_spec)；动作：SELECT id, val, ROW_NUMBER() OVER w AS rn, RANK() OVER w AS rk FROM n WINDOW w AS (ORDER BY val) ORDER BY id"
+    ]
+   }
+  },
+  {
+   "form": "OVER (ORDER BY ... ROWS|RANGE BETWEEN ... AND ...)",
+   "subject": "窗口帧的边界与单位",
+   "preconditions": [
+    "排序键要有并列值以区分 ROWS 与 RANGE"
+   ],
+   "setup": [
+    "CREATE TABLE n(id INT PRIMARY KEY, grp VARCHAR(4), val INT)",
+    "INSERT INTO n VALUES (1,'a',10),(2,'a',10),(3,'a',20),(4,'b',5),(5,'b',NULL),(6,'b',7)"
+   ],
+   "action": "SELECT id, val, SUM(val) OVER (ORDER BY id ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS s FROM n ORDER BY id",
+   "variations": [
+    {
+     "axis": "帧单位",
+     "replace": "SELECT id, val, SUM(val) OVER (ORDER BY val RANGE BETWEEN 1 PRECEDING AND CURRENT ROW) AS s FROM n ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "默认帧",
+     "replace": "SELECT id, val, SUM(val) OVER (ORDER BY val) AS s FROM n ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "边界",
+     "replace": "SELECT id, val, SUM(val) OVER (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS s FROM n ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "边界",
+     "replace": "SELECT id, val, SUM(val) OVER (ORDER BY id ROWS BETWEEN CURRENT ROW AND CURRENT ROW) AS s FROM n ORDER BY id",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ROWS 按物理行、RANGE 按 peer 组计算的差异",
+    "默认帧是否为 RANGE UNBOUNDED PRECEDING AND CURRENT ROW",
+    "UNBOUNDED FOLLOWING 是否覆盖全分区",
+    "CURRENT ROW AND CURRENT ROW 是否只含当前行"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/window-basics.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "ROWS BETWEEN 1 PRECEDING AND CURRENT ROW 逐行累加得 10、20、30、25、5、7；RANGE BETWEEN 1 PRECEDING AND CURRENT ROW 在并列 val=10 上把两行合并（都得 20）；默认帧等价于 RANGE 且把并列组一并计入（val=10 的两行都得 32）；UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING 每行都是 52；CURRENT ROW AND CURRENT ROW 只含当前行"
+    }
+   ],
+   "unknown": [
+    "默认帧只在这组数据上表现为 RANGE 语义，未逐版本核对文档默认值"
+   ],
+   "branch_id": "15.2-SELECT-WINDOW#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "OVER (... GROUPS ... / EXCLUDE ... / IGNORE NULLS / FROM LAST / 聚合 DISTINCT / 嵌套窗口)",
+   "subject": "解析器认识但不支持的窗口构造",
+   "preconditions": [
+    "记录错误码与错误文本，不预设"
+   ],
+   "setup": [
+    "CREATE TABLE n(id INT PRIMARY KEY, grp VARCHAR(4), val INT)",
+    "INSERT INTO n VALUES (1,'a',10),(2,'a',10),(3,'a',20),(4,'b',5),(5,'b',NULL),(6,'b',7)"
+   ],
+   "action": "SELECT id, SUM(val) OVER (ORDER BY id GROUPS BETWEEN 1 PRECEDING AND CURRENT ROW) FROM n",
+   "variations": [
+    {
+     "axis": "帧单位",
+     "replace": "SELECT id, SUM(val) OVER (ORDER BY id ROWS BETWEEN 1 PRECEDING AND CURRENT ROW EXCLUDE TIES) FROM n",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "空值处理",
+     "replace": "SELECT id, FIRST_VALUE(val) IGNORE NULLS OVER (ORDER BY id) FROM n",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "方向",
+     "replace": "SELECT id, NTH_VALUE(val,2) FROM LAST OVER (ORDER BY id) FROM n",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "方向",
+     "replace": "SELECT id, NTH_VALUE(val,2) FROM FIRST OVER (ORDER BY id) AS nv FROM n ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "方向",
+     "replace": "SELECT id, NTH_VALUE(val,2) OVER (ORDER BY id FROM FIRST) AS nv FROM n ORDER BY id",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "聚合",
+     "replace": "SELECT id, COUNT(DISTINCT val) OVER (ORDER BY id) FROM n",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "嵌套",
+     "replace": "SELECT id, SUM(ROW_NUMBER() OVER (ORDER BY id)) OVER (ORDER BY id) FROM n",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "各构造是 1235 不支持还是 1064 语法错",
+    "FROM FIRST 是否可用且与默认等价",
+    "FROM FIRST/FROM LAST 写进 OVER 括号内是否变成语法错"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/window-basics.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25
+     ],
+     "proves": "GROUPS、EXCLUDE、IGNORE NULLS 与 <window function>(DISTINCT ..) 都返回 1235 'This version of MySQL doesn't yet support ...'；嵌套窗口函数返回 3593；把 FROM LAST 写进 OVER 括号内是 1064 语法错"
+    },
+    {
+     "run": "work/evidence/D/batch1-supp2.json",
+     "seq": [
+      5,
+      6,
+      7
+     ],
+     "proves": "NTH_VALUE(s,2) FROM FIRST OVER (ORDER BY id) 可用且与省略 FROM FIRST 的结果一致；NTH_VALUE(s,2) FROM LAST OVER (ORDER BY id) 返回 1235 'FROM LAST'，说明 8.0.22 能解析 FROM FIRST/LAST 的正确位置"
+    },
+    {
+     "run": "work/evidence/D/batch1-supp.json",
+     "seq": [
+      11,
+      12,
+      14
+     ],
+     "proves": "把 FROM FIRST/FROM LAST 写在 OVER 括号内部是 1064 语法错；NTH_VALUE 的 IGNORE NULLS 同样返回 1235"
+    }
+   ],
+   "unknown": [
+    "FROM FIRST/LAST 必须写在 OVER 之前，位置写错时与不支持的报错类型不同，测试用例需固定写法"
+   ],
+   "branch_id": "15.2-SELECT-WINDOW#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "窗口函数出现的位置（select list / ORDER BY 允许；WHERE / HAVING / GROUP BY 禁止）",
+   "subject": "窗口函数的求值阶段",
+   "preconditions": [
+    "窗口在 WHERE、GROUP BY、HAVING 之后、ORDER BY 与 LIMIT 之前求值"
+   ],
+   "setup": [
+    "CREATE TABLE n(id INT PRIMARY KEY, grp VARCHAR(4), val INT)",
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT)"
+   ],
+   "action": "SELECT id FROM n ORDER BY ROW_NUMBER() OVER (ORDER BY val), id",
+   "variations": [
+    {
+     "axis": "位置",
+     "replace": "SELECT grp, COUNT(*) FROM n GROUP BY grp HAVING ROW_NUMBER() OVER (ORDER BY grp)=1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "位置",
+     "replace": "SELECT grp FROM n GROUP BY ROW_NUMBER() OVER (ORDER BY grp)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "位置",
+     "replace": "SELECT id FROM t WHERE ROW_NUMBER() OVER (ORDER BY id)=1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "组合",
+     "replace": "SELECT grp, COUNT(*) AS c, SUM(COUNT(*)) OVER () AS all_c FROM n GROUP BY grp ORDER BY grp",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组合",
+     "replace": "SELECT id, val, ROW_NUMBER() OVER (ORDER BY id) AS rn FROM n ORDER BY id LIMIT 2",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ORDER BY 中窗口函数是否可用",
+    "HAVING/GROUP BY/WHERE 中的错误码",
+    "窗口函数能否包住聚合结果",
+    "LIMIT 是否在窗口之后截断"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/window-basics.json",
+     "seq": [
+      26,
+      27,
+      28,
+      32,
+      33
+     ],
+     "proves": "ORDER BY ROW_NUMBER() OVER (...) 可用并改变输出次序；HAVING 与 GROUP BY 中的窗口函数都报 3593；SUM(COUNT(*)) OVER () 在 GROUP BY 之后对分组结果求值（两组都得 6）；LIMIT 2 在窗口编号之后截断"
+    },
+    {
+     "run": "work/evidence/D/where-logic.json",
+     "seq": [
+      28
+     ],
+     "proves": "WHERE 中的窗口函数报 3593 'You cannot use the window function row_number in this context.'"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SELECT-WINDOW#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "LAG/LEAD/NTILE 等非聚合窗口函数",
+   "subject": "只能作为窗口函数使用的函数",
+   "preconditions": [
+    "OVER 子句必填"
+   ],
+   "setup": [
+    "CREATE TABLE n(id INT PRIMARY KEY, grp VARCHAR(4), val INT)",
+    "INSERT INTO n VALUES (1,'a',10),(2,'a',10),(3,'a',20),(4,'b',5),(5,'b',NULL),(6,'b',7)"
+   ],
+   "action": "SELECT id, val, LAG(val) OVER (ORDER BY id) AS lg, LEAD(val) OVER (ORDER BY id) AS ld FROM n ORDER BY id",
+   "variations": [
+    {
+     "axis": "函数",
+     "replace": "SELECT id, NTILE(2) OVER (ORDER BY id) AS nt FROM n ORDER BY id",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "首行 LAG 与末行 LEAD 是否为 NULL",
+    "NULL 值是否原样传递",
+    "NTILE 的分桶结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/window-basics.json",
+     "seq": [
+      30,
+      31
+     ],
+     "proves": "LAG 首行为 NULL、LEAD 末行为 NULL 且中间按 id 传递（含 NULL 值原样传递）；NTILE(2) 把 6 行分成 3+3 两桶"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SELECT-WINDOW#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "SELECT ... WINDOW ... / OVER ... 的名称解析与参数错误",
+   "subject": "命名窗口重复/缺失、窗口函数上下文与参数诊断",
+   "preconditions": [
+    "记录各错误码，不预设"
+   ],
+   "setup": [
+    "CREATE TABLE n(id INT, val INT)",
+    "INSERT INTO n VALUES (1,10),(2,20),(3,20),(4,NULL)"
+   ],
+   "action": "SELECT id, SUM(val) OVER w AS s FROM n WINDOW w AS (ORDER BY id), w AS (ORDER BY val)",
+   "variations": [
+    {
+     "axis": "未定义窗口",
+     "replace": "SELECT id, SUM(val) OVER nonexistent AS s FROM n",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "两个 WINDOW 子句",
+     "replace": "SELECT id, SUM(val) OVER w AS s FROM n WINDOW w AS (ORDER BY id) WINDOW w2 AS (ORDER BY val)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "WHERE 中窗口函数",
+     "replace": "SELECT id FROM n WHERE ROW_NUMBER() OVER (ORDER BY id) = 1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "HAVING 中窗口函数",
+     "replace": "SELECT id FROM n GROUP BY id HAVING ROW_NUMBER() OVER (ORDER BY id) = 1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "UPDATE SET 中窗口函数",
+     "replace": "UPDATE n SET val = ROW_NUMBER() OVER (ORDER BY id)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "ORDER BY 中窗口函数",
+     "replace": "SELECT id FROM n ORDER BY SUM(val) OVER ()",
+     "kind": "单因素"
+    },
+    {
+     "axis": "SUM(DISTINCT) OVER",
+     "replace": "SELECT id, SUM(DISTINCT val) OVER () AS s FROM n ORDER BY id",
+     "kind": "版本边界"
+    },
+    {
+     "axis": "非法帧起点",
+     "replace": "SELECT id, SUM(val) OVER (ORDER BY id ROWS BETWEEN 2 FOLLOWING AND 1 PRECEDING) AS s FROM n",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "NTILE(0)",
+     "replace": "SELECT id, NTILE(0) OVER (ORDER BY id) AS nt FROM n",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "LAG 负偏移",
+     "replace": "SELECT id, LAG(val, -1) OVER (ORDER BY id) AS lg FROM n",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "重复窗口名 3591",
+    "未定义窗口 3579",
+    "窗口函数在 WHERE/HAVING/UPDATE 中 3593",
+    "聚合窗口 DISTINCT 1235",
+    "非法帧 3586",
+    "NTILE(0) 1210",
+    "负 LAG 语法 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/subquery-window-derived.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37
+     ],
+     "proves": "seq26：未定义窗口报 3579；seq27：同名窗口定义两次报 3591；seq28：两个 WINDOW 子句报 1064；seq29/30/37：窗口函数用于 WHERE、HAVING、UPDATE SET 均报 3593；seq31：ORDER BY 中 SUM() OVER () 被接受并按 id 返回 4 行；seq32：SUM(DISTINCT val) OVER () 报 1235 不支持；seq33：非法 ROWS 帧报 3586；seq34：NTILE(0) 报 1210；seq35：LAG(val,-1) 报 1064；seq36：数值 ORDER BY 搭配 RANGE INTERVAL 帧报 3589。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SELECT-WINDOW#B7",
+   "citation": "observed"
+  },
+  {
+   "form": "SELECT DISTINCT 与窗口函数求值顺序",
+   "subject": "窗口先于 DISTINCT 求值",
+   "preconditions": [
+    "观察 DISTINCT 后窗口值是否仍为全表聚合"
+   ],
+   "setup": [
+    "CREATE TABLE n(id INT, val INT)",
+    "INSERT INTO n VALUES (1,10),(2,20),(3,20),(4,NULL)"
+   ],
+   "action": "SELECT DISTINCT val, SUM(val) OVER () AS total FROM n ORDER BY val",
+   "variations": [
+    {
+     "axis": "不聚合的窗口",
+     "replace": "SELECT DISTINCT val, COUNT(*) OVER () AS c FROM n ORDER BY val",
+     "kind": "对照"
+    },
+    {
+     "axis": "ROW_NUMBER OVER ()",
+     "replace": "SELECT id, ROW_NUMBER() OVER () AS rn FROM n ORDER BY id",
+     "kind": "边界"
+    },
+    {
+     "axis": "PARTITION 过滤后",
+     "replace": "SELECT COUNT(*) OVER (PARTITION BY val) AS c FROM n ORDER BY id LIMIT 1 OFFSET 1",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "DISTINCT 后的行数",
+    "窗口是否基于 DISTINCT 前的所有行计算",
+    "无 ORDER BY 的 OVER () 是否允许"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/subquery-window-derived.json",
+     "seq": [
+      21,
+      22,
+      38,
+      39
+     ],
+     "proves": "seq21：SUM(val) OVER () 对每行都返回全表合计 50；seq22：SELECT DISTINCT val, SUM(val) OVER () 得 val=null/10/20 三行且 total 均为 50，窗口在 DISTINCT 之前计算；seq38：ROW_NUMBER() OVER () 无 ORDER BY 被接受并返回 1..4；seq39：PARTITION BY val 的窗口配合 LIMIT 1 OFFSET 1 返回 c=2。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-SELECT-WINDOW#B8",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "窗口",
+   "normal": [
+    "内联 OVER ()",
+    "内联 PARTITION BY/ORDER BY",
+    "命名窗口"
+   ],
+   "boundary": [
+    "OVER (w ...) 追加子句",
+    "命名窗口继承"
+   ],
+   "abnormal": [
+    "重复同类属性",
+    "循环依赖",
+    "未定义窗口名"
+   ],
+   "note": "WINDOW 子句必须位于 HAVING 与 ORDER BY 之间"
+  },
+  {
+   "axis": "分区",
+   "normal": [
+    "全表",
+    "PARTITION BY 列"
+   ],
+   "boundary": [
+    "PARTITION BY 表达式"
+   ],
+   "abnormal": [
+    "分区键为 NULL"
+   ],
+   "note": "MySQL 扩展允许表达式分区键"
+  },
+  {
+   "axis": "帧",
+   "normal": [
+    "ROWS",
+    "RANGE",
+    "默认帧"
+   ],
+   "boundary": [
+    "UNBOUNDED PRECEDING/FOLLOWING",
+    "CURRENT ROW"
+   ],
+   "abnormal": [
+    "GROUPS",
+    "EXCLUDE"
+   ],
+   "note": "ROWS 按物理行、RANGE 按 peer 组"
+  },
+  {
+   "axis": "排序值",
+   "normal": [
+    "唯一键",
+    "并列键"
+   ],
+   "boundary": [
+    "NULL 排序位置"
+   ],
+   "abnormal": [
+    "无 ORDER BY 的分区"
+   ],
+   "note": "无 ORDER BY 时分区行无序，结果不确定"
+  },
+  {
+   "axis": "位置",
+   "normal": [
+    "select list",
+    "ORDER BY"
+   ],
+   "boundary": [
+    "与 GROUP BY/聚合组合",
+    "与 LIMIT 组合"
+   ],
+   "abnormal": [
+    "WHERE",
+    "HAVING",
+    "GROUP BY"
+   ],
+   "note": "窗口在 WHERE/GROUP BY/HAVING 之后求值"
+  },
+  {
+   "axis": "不支持构造",
+   "normal": [
+    "-"
+   ],
+   "boundary": [
+    "FROM FIRST"
+   ],
+   "abnormal": [
+    "FROM LAST",
+    "IGNORE NULLS",
+    "GROUPS",
+    "EXCLUDE",
+    "聚合 DISTINCT",
+    "嵌套窗口"
+   ],
+   "note": "多数返回 1235，位置写错则返回 1064"
+  }
+ ],
+ "combinable": [
+  "可与 WHERE、GROUP BY、HAVING、ORDER BY、LIMIT、DISTINCT 组合",
+  "可与聚合函数嵌套（窗口函数包住聚合结果）",
+  "可与 CTE、派生表、JOIN 组合"
+ ],
+ "exclusive": [
+  "窗口函数只能出现在 select list 与 ORDER BY 中",
+  "命名窗口的 OVER 引用不能重复定义同类属性",
+  "不支持嵌套窗口函数、聚合窗口 DISTINCT、动态帧端点"
+ ],
+ "version_limits": [
+  "窗口函数自 8.0.2 起可用，8.0.22 属完整支持范围",
+  "GROUPS、EXCLUDE、IGNORE NULLS、FROM LAST、聚合窗口 DISTINCT、嵌套窗口函数在 8.0.22 均为不支持（1235 或 1064）",
+  "手册 14.20.5 写明 “As of MySQL 8.0.28, a maximum of 127 windows is supported for a given SELECT”；8.0.22 是否已有该上限未核实",
+  "窗口排序的 NULL 位置：ASC 时 NULL 最先、DESC 时 NULL 最后",
+  "窗口函数求值发生在 WHERE、GROUP BY、HAVING 之后，ORDER BY、LIMIT、DISTINCT 之前",
+  "8.0.22 中窗口聚合 SUM(DISTINCT) OVER 报 1235（不支持）",
+  "窗口函数在 UPDATE SET、WHERE、HAVING 中均不可用（3593）；可用于 SELECT 列表与 ORDER BY"
+ ],
+ "exclusions": [
+  {
+   "feature": "单条 SELECT 最多 127 个窗口的上限声明",
+   "introduced": "8.0.28",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/window-function-restrictions.html",
+   "note": "手册以 “As of MySQL 8.0.28” 声明该上限；8.0.22 是否存在该上限未测，不作为 8.0.22 的因子"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/D/window-basics.json",
+   "work/evidence/D/batch1-supp.json",
+   "work/evidence/D/batch1-supp2.json",
+   "work/evidence/D/where-logic.json",
+   "work/evidence/D2/subquery-window-derived.json"
+  ],
+  "notes": "覆盖内联与命名窗口、继承与冲突、帧 ROWS/RANGE 与默认帧、不支持构造、允许与禁止的位置、LAG/LEAD/NTILE；未覆盖：EXPLAIN 层面的窗口执行、127 窗口上限、窗口函数与 DISTINCT 的交互细节 D2 补：窗口名称/参数错误码 3579/3591/1064/3593/1235/3586/1210/3589；DISTINCT 与窗口的求值顺序、空 OVER () 可用，已实测。"
+ },
+ "omissions": [
+  "未展开：窗口函数与 SELECT DISTINCT 的交互（窗口在 DISTINCT 之前求值）",
+  "未展开：NTH_VALUE 的完整参数形态与 NULL 处理",
+  "未展开：窗口数量上限与 thread_stack 的关系"
+ ],
+ "next": [
+  "补 SELECT DISTINCT 与窗口函数同用时的实测",
+  "补 NTH_VALUE 的 FROM FIRST/LAST 与 RESPECT NULLS 的完整矩阵",
+  "补窗口函数在 CTE 与派生表中的复用",
+  "补窗口函数与 GROUP BY/ROLLUP 的组合",
+  "补窗口函数在存储过程/预处理中的限制与 127 窗口上限核实"
+ ],
+ "notes_for_integrator": "14.20.x 系列页面（window-functions-usage.html、window-functions-named-windows.html、window-function-restrictions.html）不在 source/manual.tsv 覆盖范围内，需要补 source/subpages.tsv 或 manual.tsv 的章节映射；另注意 named-windows.html 是 404，正确页面为 window-functions-named-windows.html。",
+ "card": {
+  "form": "SELECT fn() OVER ({window_spec|window_name}) FROM t [WINDOW w AS (window_spec)[, ...]]",
+  "aliases": "WINDOW|OVER",
+  "axes": "窗口=内联空OVER|内联分区排序|命名|命名并追加子句|命名继承；分区=全表|按键|按表达式；帧=ROWS|RANGE|默认|UNBOUNDED；排序值=唯一|并列|NULL；位置=投影|ORDER BY|WHERE|HAVING|GROUP BY",
+  "variants": "用 SUM(v) OVER (ORDER BY id ROWS 1 PRECEDING) 对照 RANGE 与默认帧；把内联窗口改写成 WINDOW w AS (...) 并在 OVER (w ORDER BY ...) 中追加排序；把同一窗口函数分别放进 WHERE、HAVING、ORDER BY 观察错误码",
+  "check": "按行核对分区重置、并列组处理、空帧、NULL 排序位置、结果行数与 1235/1064/3579/3580/3581/3593 错误码",
+  "limits": "WINDOW 子句必须位于 HAVING 与 ORDER BY 之间；窗口函数只能出现在投影与 ORDER BY；GROUPS/EXCLUDE/IGNORE NULLS/FROM LAST/聚合 DISTINCT/嵌套窗口在 8.0.22 不支持；127 窗口上限属 8.0.28 声明"
+ }
+}

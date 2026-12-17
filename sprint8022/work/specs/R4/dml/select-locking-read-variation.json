@@ -1,0 +1,21 @@
+{
+ "label": "R4 SELECT LOCKING READ 变化：FOR SHARE / LOCK IN SHARE MODE / SKIP LOCKED 无竞争、NULL/空集与语法边界",
+ "session": [
+  "CREATE DATABASE r4dml_lock_var",
+  "USE r4dml_lock_var"
+ ],
+ "steps": [
+  {"label": "create_t", "sql": "CREATE TABLE t(i INT PRIMARY KEY, v INT NULL) ENGINE=InnoDB", "expect_errno": 0},
+  {"label": "insert_t", "sql": "INSERT INTO t VALUES (1,10),(2,NULL),(3,30)", "expect_errno": 0},
+  {"label": "start_transaction", "sql": "START TRANSACTION", "expect_errno": 0},
+  {"label": "for_share_null", "sql": "SELECT i,v FROM t WHERE v IS NULL FOR SHARE", "expect_rows": [[2, null]]},
+  {"label": "lock_in_share_mode", "sql": "SELECT i,v FROM t WHERE i=2 LOCK IN SHARE MODE", "expect_rows": [[2, null]]},
+  {"label": "for_update_empty", "sql": "SELECT i,v FROM t WHERE i=99 FOR UPDATE", "expect_rows": []},
+  {"label": "skip_locked_all", "sql": "SELECT i,v FROM t ORDER BY i FOR UPDATE SKIP LOCKED", "expect_rows": [[1, 10], [2, null], [3, 30]]},
+  {"label": "for_share_skip_locked", "sql": "SELECT i,v FROM t WHERE i>=2 ORDER BY i FOR SHARE SKIP LOCKED", "expect_rows": [[2, null], [3, 30]]},
+  {"label": "for_share_nowait", "sql": "SELECT i,v FROM t WHERE i=2 FOR SHARE NOWAIT", "expect_rows": [[2, null]]},
+  {"label": "lock_in_share_mode_skip_locked_bad", "sql": "SELECT i,v FROM t ORDER BY i LOCK IN SHARE MODE SKIP LOCKED", "expect_errno": 1064},
+  {"label": "commit", "sql": "COMMIT", "expect_errno": 0},
+  {"label": "readback", "sql": "SELECT i,v FROM t ORDER BY i", "expect_rows": [[1, 10], [2, null], [3, 30]]}
+ ]
+}

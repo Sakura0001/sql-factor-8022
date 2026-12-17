@@ -1,0 +1,504 @@
+{
+ "id": "15.1-CREATE-FUNCTION-LOADABLE",
+ "name": "CREATE FUNCTION (LOADABLE)",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.4.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-function-loadable.html",
+   "topic": "完整语法、AGGREGATE、RETURNS 四值、SONAME 与 plugin_dir、mysql.func 注册与 INSERT 权限、user_defined_functions、IF NOT EXISTS 自 8.0.29 起支持、DECIMAL 实际按字符串返回、升级库文件需先 DROP 再 CREATE"
+  },
+  {
+   "section": "15.1.14",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-function.html",
+   "topic": "CREATE FUNCTION 同时用于存储函数与可加载函数，解析时按是否带 SONAME/RETURNS 区分；本页本身只有指向两个子页的说明"
+  },
+  {
+   "section": "7.7.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/function-loading.html",
+   "topic": "可加载函数的安装与卸载流程（该页不在 source/subpages.tsv，需补）"
+  }
+ ],
+ "syntax": "CREATE [AGGREGATE] FUNCTION function_name RETURNS {STRING | INTEGER | REAL | DECIMAL} SONAME shared_library_name；8.0.22 中 RETURNS 与 SONAME 均为必需，且没有 IF NOT EXISTS",
+ "optional_items": [
+  {
+   "item": "AGGREGATE",
+   "meaning": "声明为聚合函数",
+   "range": "可选",
+   "version": "8.0.22",
+   "source": "15.7.4.1"
+  },
+  {
+   "item": "RETURNS {STRING|INTEGER|REAL|DECIMAL}",
+   "meaning": "函数返回值类型；DECIMAL 合法但当前按字符串返回，应按 STRING 处理",
+   "range": "四选一，必填",
+   "version": "8.0.22",
+   "source": "15.7.4.1"
+  },
+  {
+   "item": "SONAME shared_library_name",
+   "meaning": "实现函数的共享库基名，文件必须位于 plugin_dir 目录",
+   "range": "必填",
+   "version": "8.0.22",
+   "source": "15.7.4.1"
+  },
+  {
+   "item": "IF NOT EXISTS",
+   "meaning": "同名可加载函数已存在时不报错；但不覆盖与内置函数同名的情况",
+   "range": "8.0.22 不支持",
+   "version": "8.0.29 引入",
+   "source": "15.7.4.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CREATE FUNCTION f RETURNS STRING SONAME 'lib'（最小形式）",
+   "subject": "函数名 f1 与 plugin_dir 下的库文件",
+   "preconditions": [
+    "需要 mysql 系统库 INSERT 权限（注册到 mysql.func）",
+    "本轮只使用不存在的库名，不加载任何真实库",
+    "记录 @@plugin_dir 与 mysql.func 行数"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "SELECT @@plugin_dir, CURRENT_USER()",
+    "SELECT COUNT(*) FROM mysql.func"
+   ],
+   "action": "CREATE FUNCTION f1 RETURNS STRING SONAME 'nosuch_b.so'",
+   "variations": [
+    {
+     "axis": "形态",
+     "replace": "CREATE AGGREGATE FUNCTION f2 RETURNS INTEGER SONAME 'nosuch_b.so'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "返回",
+     "replace": "RETURNS DECIMAL / RETURNS REAL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "库",
+     "replace": "SONAME ''（空串）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "库文件不存在时的 errno 与消息（是否指向 plugin_dir 拼接路径）",
+    "AGGREGATE 与四种 RETURNS 是否改变报错",
+    "失败后 mysql.func 行数与 performance_schema.user_defined_functions 是否不变",
+    "调用该函数时的报错"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-function-loadable.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9,
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "四种 RETURNS 与 AGGREGATE 在库不存在时都返回 1126 且消息指向 plugin_dir 下的拼接路径；空 SONAME 同样 1126；失败后 mysql.func 仍为 0 行、user_defined_functions 仍是原有的 5 个组件函数；调用 f1 报 1305"
+    }
+   ],
+   "unknown": [
+    "真实加载成功后的返回值类型与聚合行为未测（需要可信 .so，本轮不加载）"
+   ],
+   "branch_id": "15.1-CREATE-FUNCTION-LOADABLE#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-function-loadable.json",
+      "seq": 6
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-function-loadable.json",
+      "seq": 6
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CREATE FUNCTION f RETURNS STRING SONAME 'lib'（最小形式）；动作：CREATE FUNCTION f1 RETURNS STRING SONAME 'nosuch_b.so'"
+    ]
+   }
+  },
+  {
+   "form": "语法与命名负例（8.0.22 不接受 IF NOT EXISTS；缺子句；与内置函数同名）",
+   "subject": "f5 / f6 / f7 / f8 / abs",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE FUNCTION IF NOT EXISTS f5 RETURNS STRING SONAME 'nosuch_b.so'",
+   "variations": [
+    {
+     "axis": "版本",
+     "replace": "去掉 IF NOT EXISTS（8.0.22 的合法形态）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "返回",
+     "replace": "RETURNS VARCHAR（非法类型）",
+     "kind": "负例（1064）"
+    },
+    {
+     "axis": "子句",
+     "replace": "缺 SONAME：CREATE FUNCTION f7 RETURNS STRING",
+     "kind": "负例（1064）"
+    },
+    {
+     "axis": "子句",
+     "replace": "缺 RETURNS：CREATE FUNCTION f8 SONAME 'nosuch_b.so'",
+     "kind": "负例（1064，落入存储函数语法）"
+    },
+    {
+     "axis": "名称",
+     "replace": "与内置函数同名：CREATE FUNCTION abs RETURNS INTEGER SONAME 'nosuch_b.so'",
+     "kind": "负例（1585）"
+    }
+   ],
+   "observe": [
+    "IF NOT EXISTS 是否在 8.0.22 报语法错误（版本排除证据）",
+    "缺 SONAME / 缺 RETURNS 时解析器落入哪条语法",
+    "与内置函数同名时的 errno",
+    "失败后是否在 mysql.func 或 ROUTINES 留下痕迹"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-function-loadable.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      17,
+      21,
+      20
+     ],
+     "proves": "IF NOT EXISTS 在 8.0.22 报 1064（8.0.29 才引入）；非法 RETURNS 类型、缺 SONAME、缺 RETURNS 均 1064；与内置函数同名报 1585；失败后 mysql.func 为 0 行、ROUTINES 为 0 行、SHOW FUNCTION STATUS 为空"
+    }
+   ],
+   "unknown": [
+    "IF NOT EXISTS 在 8.0.29+ 的实际行为未在本环境验证（版本高于目标版本）"
+   ],
+   "branch_id": "15.1-CREATE-FUNCTION-LOADABLE#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/B/create-function-loadable.json",
+      "seq": 10
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/B/create-function-loadable.json",
+      "seq": 10
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "语法与命名负例（8.0.22 不接受 IF NOT EXISTS；缺子句；与内置函数同名）；动作：CREATE FUNCTION IF NOT EXISTS f5 RETURNS STRING SONAME 'nosuch_b.so'"
+    ]
+   }
+  },
+  {
+   "form": "CREATE AGGREGATE FUNCTION f RETURNS INTEGER SONAME 'lib'（聚合声明）",
+   "subject": "聚合形态的声明与注册",
+   "preconditions": [
+    "同 B1"
+   ],
+   "setup": [
+    "同 B1"
+   ],
+   "action": "CREATE AGGREGATE FUNCTION f2 RETURNS INTEGER SONAME 'nosuch_b.so'",
+   "variations": [
+    {
+     "axis": "形态",
+     "replace": "去掉 AGGREGATE 的标量声明",
+     "kind": "单因素"
+    },
+    {
+     "axis": "返回",
+     "replace": "RETURNS STRING / REAL / DECIMAL",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "AGGREGATE 是否改变语法可接受性",
+    "注册失败时是否与标量形态一致",
+    "mysql.func 中是否记录聚合标志（需成功注册才能观察）"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/B/create-function-loadable.json",
+     "seq": [
+      7,
+      6
+     ],
+     "proves": "两种形态在库不存在时返回同一 1126，说明差异只在声明层；成功注册后的 mysql.func 记录未观察到"
+    }
+   ],
+   "unknown": [
+    "AGGREGATE 在 mysql.func / user_defined_functions 中的记录形态未观察到（无成功注册样本）"
+   ],
+   "branch_id": "15.1-CREATE-FUNCTION-LOADABLE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "成功注册一个真实可加载函数",
+   "subject": "plugin_dir 下的真实共享库",
+   "preconditions": [
+    "需要目标实例 plugin_dir 中存在可用的函数库",
+    "属于外部依赖，本轮不执行"
+   ],
+   "setup": [
+    "确认 plugin_dir 内容与库导出符号"
+   ],
+   "action": "CREATE FUNCTION f_real RETURNS STRING SONAME '真实库名'",
+   "variations": [
+    {
+     "axis": "注册",
+     "replace": "重复注册同名函数",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "卸载",
+     "replace": "DROP FUNCTION 后再 CREATE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "mysql.func 新增行与字段",
+    "performance_schema.user_defined_functions 新增行",
+    "调用返回值类型与聚合行为",
+    "服务器重启后是否仍可用"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未执行：需要可信共享库，属于外部环境依赖；本轮按 BRIEF 只做文档整理与安全负例"
+   ],
+   "branch_id": "15.1-CREATE-FUNCTION-LOADABLE#B4",
+   "citation": "candidate"
+  },
+  {
+   "form": "CREATE [AGGREGATE] FUNCTION f RETURNS {STRING|INTEGER|REAL|DECIMAL} SONAME '...'（名字长度、SONAME 路径与命名冲突）",
+   "subject": "函数名 lf_abs/lf_rel、64/65 字符名、与存储函数 f_conf 同名",
+   "preconditions": [
+    "记录 @@plugin_dir",
+    "实例没有真实可加载库文件"
+   ],
+   "setup": [
+    "SHOW VARIABLES LIKE 'plugin_dir'",
+    "CREATE FUNCTION f_conf() RETURNS INT DETERMINISTIC RETURN 1"
+   ],
+   "action": "CREATE FUNCTION lf_abs RETURNS STRING SONAME '/tmp/nosuch.so'",
+   "variations": [
+    {
+     "axis": "SONAME 形式",
+     "replace": "SONAME 'sub/nosuch.so'（相对路径）",
+     "kind": "负例（1124）"
+    },
+    {
+     "axis": "函数名长度",
+     "replace": "64 字符与 65 字符函数名",
+     "kind": "边界（64 通过名字检查后 1126；65 报 1059）"
+    },
+    {
+     "axis": "命名空间",
+     "replace": "与已存在存储函数 f_conf 同名再声明可加载函数",
+     "kind": "冲突候选（先报 1126 库加载失败）"
+    }
+   ],
+   "observe": [
+    "SHOW VARIABLES 的 plugin_dir",
+    "函数名长度检查错误码",
+    "SONAME 含路径分隔符时的错误码",
+    "与存储函数同名的声明错误码及是否有残留"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/B2/routines-events.json",
+     "seq": [
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47
+     ],
+     "proves": "plugin_dir 指向实例自带插件目录；64 字符函数名通过标识符检查后因库不存在报 1126，65 字符报 1059；绝对路径与子目录路径 SONAME 均报 1124（No paths allowed for shared library）；已存在存储函数 f_conf 时同名的可加载声明也先报 1126 而未观察到命名空间冲突，且无成功注册残留"
+    }
+   ],
+   "unknown": [
+    "真实共享库加载成功后的行为、与存储函数同名在库存在时的冲突错误码未测"
+   ],
+   "branch_id": "15.1-CREATE-FUNCTION-LOADABLE#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "形态",
+   "normal": [
+    "标量",
+    "AGGREGATE"
+   ],
+   "boundary": [
+    "AGGREGATE + 四种 RETURNS 组合"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "差异在声明层，注册失败时不可区分"
+  },
+  {
+   "axis": "返回类型",
+   "normal": [
+    "STRING",
+    "INTEGER",
+    "REAL",
+    "DECIMAL"
+   ],
+   "boundary": [
+    "DECIMAL 实际按字符串返回"
+   ],
+   "abnormal": [
+    "RETURNS VARCHAR 等其他类型（1064）",
+    "缺 RETURNS（1064）"
+   ],
+   "note": "只有四种取值"
+  },
+  {
+   "axis": "SONAME",
+   "normal": [
+    "存在的库名"
+   ],
+   "boundary": [
+    "空串"
+   ],
+   "abnormal": [
+    "不存在的库名（1126）",
+    "缺 SONAME（1064）"
+   ],
+   "note": "库必须在 plugin_dir 下"
+  },
+  {
+   "axis": "函数名",
+   "normal": [
+    "新名字"
+   ],
+   "boundary": [
+    "与已有可加载函数同名"
+   ],
+   "abnormal": [
+    "与内置函数同名（1585）"
+   ],
+   "note": "8.0.22 无 IF NOT EXISTS，重名只能先 DROP"
+  },
+  {
+   "axis": "残留与注册",
+   "normal": [
+    "成功注册写 mysql.func 与 user_defined_functions"
+   ],
+   "boundary": [
+    "失败后无残留"
+   ],
+   "abnormal": [
+    "--skip-grant-tables 启动时 mysql.func 中的函数不被加载"
+   ],
+   "note": "CREATE FUNCTION 需要 mysql 库 INSERT 权限"
+  },
+  {
+   "axis": "SONAME 形式",
+   "normal": [
+    "插件目录下的基名"
+   ],
+   "boundary": [
+    "空串（语法允许但加载失败）"
+   ],
+   "abnormal": [
+    "绝对路径（1124）",
+    "含子目录路径（1124）",
+    "不存在的库（1126）"
+   ],
+   "note": "B2 实测带路径分隔符直接报 1124"
+  }
+ ],
+ "combinable": [
+  "可与 DROP FUNCTION、SHOW FUNCTION STATUS、performance_schema.user_defined_functions 组合",
+  "可与存储函数（15.1.17）在同一条 CREATE FUNCTION 语法上做解析分流对照"
+ ],
+ "exclusive": [
+  "8.0.22 中 RETURNS 与 SONAME 缺一不可",
+  "与内置函数同名的声明被拒绝",
+  "IF NOT EXISTS 属 8.0.29+，8.0.22 不可用"
+ ],
+ "version_limits": [
+  "IF NOT EXISTS 自 8.0.29 起支持，8.0.22 报 1064",
+  "DECIMAL 返回值当前按字符串处理",
+  "库文件必须位于 plugin_dir",
+  "升级库文件必须先 DROP FUNCTION 再替换再 CREATE",
+  "--skip-grant-tables 启动时不加载 mysql.func 中注册的函数"
+ ],
+ "exclusions": [
+  {
+   "feature": "CREATE FUNCTION ... IF NOT EXISTS（可加载函数）",
+   "introduced": "8.0.29",
+   "source": "https://dev.mysql.com/doc/refman/8.0/en/create-function-loadable.html",
+   "note": "手册写明 IF NOT EXISTS 自 8.0.29 起支持；实测 8.0.22 报 1064（run work/evidence/B/create-function-loadable.json，label if-not-exists-8.0.29）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/B/create-function-loadable.json",
+   "work/evidence/B2/routines-events.json"
+  ],
+  "notes": "只覆盖安全负例与残留检查：库不存在、四种 RETURNS、AGGREGATE、缺子句、非法类型、内置同名、IF NOT EXISTS 版本排除；未加载任何真实库，成功注册的元数据形态未观察到 B2 新增：函数名 64/65 字符边界、SONAME 绝对/相对路径 1124、与现有存储函数同名时先报 1126、plugin_dir 实际值。"
+ },
+ "omissions": [
+  "成功注册与调用语义未测（外部依赖）",
+  "AGGREGATE 聚合语义未测",
+  "重启后持久性未测",
+  "SONAME 带路径的 1124 已验证；真实 .so 成功加载与调用仍未测"
+ ],
+ "next": [
+  "如后续允许在隔离实例放置可信 .so，再补成功注册、调用与 mysql.func/user_defined_functions 元数据",
+  "补真实库存在时与存储函数同名、与内置函数同名的冲突路径"
+ ],
+ "notes_for_integrator": "卡片 section 为 15.1.14，但真正的语法页是 15.7.4.1 create-function-loadable.html（该页已在 source/subpages.tsv）；7.7.1 function-loading.html 不在索引，需要补 B2 补充：SONAME 只接受 plugin_dir 下的基名，绝对路径或含目录名均报 1124；64 字符名字通过检查后报 1126，65 字符报 1059。",
+ "card": {
+  "form": "CREATE [AGGREGATE] FUNCTION f RETURNS {STRING|INTEGER|REAL|DECIMAL} SONAME 'lib'",
+  "aliases": "CREATE FUNCTION",
+  "axes": "形态=标量|AGGREGATE；返回=STRING|INTEGER|REAL|DECIMAL|非法类型|缺省；库=存在|不存在|空串|缺省；名称=新名|与内置函数同名|与已有可加载函数同名；注册=成功|失败后无残留；SONAME 形式=基名|绝对路径|子目录路径|空串；函数名长度=64 字符|65 字符",
+  "variants": "同一 SONAME 分别声明标量与 AGGREGATE；把 RETURNS 依次换成四种类型对照报错是否变化；省略 SONAME 或省略 RETURNS 对照解析落入哪条语法；把函数名换成内置函数名对照错误码；把 SONAME 从基名换成绝对路径与子目录路径对照 1124；把函数名从 64 改到 65 字符对照 1059；与现有存储函数同名时观察先报 1126",
+  "check": "核对 mysql.func 行数与字段、performance_schema.user_defined_functions、information_schema.ROUTINES、SHOW FUNCTION STATUS 以及调用时的错误码；新增核对 plugin_dir、SONAME 路径 1124、函数名 64/65 字符边界、与存储函数同名声明的错误码",
+  "limits": "8.0.22 不支持 IF NOT EXISTS（8.0.29 引入）；RETURNS 与 SONAME 必需；库必须位于 plugin_dir；本轮不加载真实库，结论只覆盖负例与残留；SONAME 必须是 plugin_dir 下的基名，带路径直接 1124；64 字符名通过检查后因库缺失报 1126，65 字符报 1059"
+ }
+}

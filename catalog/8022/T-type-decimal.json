@@ -1,0 +1,1333 @@
+{
+  "schema": "catalog/8022/1",
+  "package": "T-type-decimal",
+  "target": "8.0.22",
+  "status": "candidate",
+  "measured": {
+    "state": "not_measured",
+    "reason": "D 阶段只登记候选因子与取值"
+  },
+  "type": {
+    "name": "DECIMAL",
+    "category": "numeric-fixed",
+    "default_declaration": "DECIMAL(5,2)",
+    "context_value": "1.5",
+    "aliases": [
+      "DECIMAL",
+      "NUMERIC",
+      "DEC",
+      "FIXED"
+    ],
+    "storage_bytes": {
+      "value": "随精度变化（每 9 位十进制 4 字节，余数另计）",
+      "source": "manual"
+    },
+    "range": {
+      "rule": "±(10^(M-D) - 10^-D)",
+      "source": "manual"
+    },
+    "parameters": [
+      {
+        "name": "M",
+        "meaning": "精度（十进制位数）",
+        "valid": [
+          1,
+          65
+        ],
+        "default": 10
+      },
+      {
+        "name": "D",
+        "meaning": "标度（小数位数）",
+        "valid": [
+          0,
+          30
+        ],
+        "default": 0
+      }
+    ],
+    "modifiers": [
+      "UNSIGNED（弃用）",
+      "ZEROFILL",
+      "NOT NULL",
+      "DEFAULT"
+    ],
+    "charset_applicable": false,
+    "readback_expr": "b",
+    "value_unit": "none",
+    "notes": [
+      "D 不得大于 M",
+      "UNSIGNED 对 DECIMAL 无实际意义且已弃用"
+    ],
+    "sources": [
+      {
+        "type": "manual",
+        "url": "https://dev.mysql.com/doc/refman/8.0/en/fixed-point-types.html",
+        "note": "M 1..65、D 0..30、D≤M；默认 (10,0)"
+      }
+    ]
+  },
+  "declarations": [
+    {
+      "slug": "bare",
+      "sql": "DECIMAL",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "decimal",
+        "column_type": "decimal(10,0)",
+        "numeric_precision": 10,
+        "numeric_scale": 0
+      },
+      "basis": "手册：省略 M、D 时为 (10,0)"
+    },
+    {
+      "slug": "precision-only",
+      "sql": "DECIMAL(5)",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "decimal",
+        "column_type": "decimal(5,0)",
+        "numeric_precision": 5,
+        "numeric_scale": 0
+      }
+    },
+    {
+      "slug": "precision-scale",
+      "sql": "DECIMAL(5,2)",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "decimal",
+        "column_type": "decimal(5,2)",
+        "numeric_precision": 5,
+        "numeric_scale": 2
+      }
+    },
+    {
+      "slug": "max",
+      "sql": "DECIMAL(65,30)",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "decimal",
+        "column_type": "decimal(65,30)",
+        "numeric_precision": 65,
+        "numeric_scale": 30
+      },
+      "basis": "手册：M 上限 65、D 上限 30"
+    },
+    {
+      "slug": "precision-too-large",
+      "sql": "DECIMAL(66,0)",
+      "outcome": "reject",
+      "error_class": "precision_too_big",
+      "basis": "M 上限 65"
+    },
+    {
+      "slug": "scale-gt-precision",
+      "sql": "DECIMAL(5,6)",
+      "outcome": "reject",
+      "error_class": "m_ge_d",
+      "basis": "D 不得大于 M"
+    },
+    {
+      "slug": "scale-too-large",
+      "sql": "DECIMAL(40,31)",
+      "outcome": "reject",
+      "error_class": "scale_too_big",
+      "basis": "D 上限 30"
+    },
+    {
+      "slug": "alias-numeric",
+      "sql": "NUMERIC(5,2)",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "decimal",
+        "column_type": "decimal(5,2)"
+      },
+      "basis": "NUMERIC 是 DECIMAL 的同义词"
+    },
+    {
+      "slug": "alias-dec",
+      "sql": "DEC(5,2)",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "decimal",
+        "column_type": "decimal(5,2)"
+      }
+    },
+    {
+      "slug": "alias-fixed",
+      "sql": "FIXED(5,2)",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "decimal",
+        "column_type": "decimal(5,2)"
+      }
+    },
+    {
+      "slug": "unsigned",
+      "sql": "DECIMAL(5,2) UNSIGNED",
+      "outcome": "accept",
+      "metadata": {
+        "data_type": "decimal"
+      },
+      "basis": "DECIMAL 的 UNSIGNED 已弃用；COLUMN_TYPE 形式按观察记录"
+    }
+  ],
+  "value_samples": [
+    {
+      "slug": "max",
+      "literal": "999.99",
+      "mode": "strict",
+      "outcome": "accept",
+      "declaration": "DECIMAL(5,2)",
+      "readback": "999.99",
+      "readback_kind": "decimal",
+      "boundary": true,
+      "basis": "DECIMAL(5,2) 的上界"
+    },
+    {
+      "slug": "min",
+      "literal": "-999.99",
+      "mode": "strict",
+      "outcome": "accept",
+      "declaration": "DECIMAL(5,2)",
+      "readback": "-999.99",
+      "readback_kind": "decimal",
+      "boundary": true
+    },
+    {
+      "slug": "above-max",
+      "literal": "1000.00",
+      "mode": "strict",
+      "outcome": "reject",
+      "error_class": "out_of_range",
+      "errno": 1264,
+      "declaration": "DECIMAL(5,2)",
+      "boundary": true,
+      "basis": "严格模式越界报 1264"
+    },
+    {
+      "slug": "below-min",
+      "literal": "-1000.00",
+      "mode": "strict",
+      "outcome": "reject",
+      "error_class": "out_of_range",
+      "errno": 1264,
+      "declaration": "DECIMAL(5,2)",
+      "boundary": true
+    },
+    {
+      "slug": "zero",
+      "literal": "0",
+      "mode": "strict",
+      "outcome": "accept",
+      "declaration": "DECIMAL(5,2)",
+      "readback": "0.00",
+      "readback_kind": "decimal",
+      "basis": "按标度补零"
+    },
+    {
+      "slug": "integer-input",
+      "literal": "12",
+      "mode": "strict",
+      "outcome": "accept",
+      "declaration": "DECIMAL(5,2)",
+      "readback": "12.00",
+      "readback_kind": "decimal"
+    },
+    {
+      "slug": "text-input",
+      "literal": "'12.34'",
+      "mode": "strict",
+      "outcome": "accept",
+      "declaration": "DECIMAL(5,2)",
+      "readback": "12.34",
+      "readback_kind": "decimal"
+    },
+    {
+      "slug": "null",
+      "literal": "NULL",
+      "mode": "strict",
+      "outcome": "accept",
+      "declaration": "DECIMAL(5,2)",
+      "readback": null,
+      "readback_kind": "null",
+      "boundary": true
+    },
+    {
+      "slug": "rounding-half",
+      "literal": "1.005",
+      "mode": "strict",
+      "outcome": "either",
+      "declaration": "DECIMAL(5,2)",
+      "basis": "超出标度的小数如何舍入按观察记录"
+    },
+    {
+      "slug": "rounding-loose",
+      "literal": "1.23456",
+      "mode": "loose",
+      "outcome": "either",
+      "declaration": "DECIMAL(5,2)",
+      "basis": "非严格模式下超出标度的处理按观察记录"
+    },
+    {
+      "slug": "invalid-text",
+      "literal": "'abc'",
+      "mode": "strict",
+      "outcome": "reject",
+      "error_class": "incorrect_value",
+      "declaration": "DECIMAL(5,2)",
+      "basis": "手册 §5.1.11 Server SQL Modes：严格模式下无法转换为列类型的值被拒绝；错误类别 incorrect_value = 1366（ER_TRUNCATED_WRONG_VALUE_FOR_FIELD，服务端错误参考）；已在 8.0.22 隔离实例实测确认"
+    },
+    {
+      "slug": "scale-zero-max",
+      "literal": "99999",
+      "mode": "strict",
+      "outcome": "accept",
+      "declaration": "DECIMAL(5,0)",
+      "readback": "99999",
+      "readback_kind": "decimal",
+      "boundary": true
+    }
+  ],
+  "compare_samples": [
+    {
+      "slug": "order-decimal",
+      "declaration": "DECIMAL(5,2)",
+      "literals": [
+        "NULL",
+        "999.99",
+        "-999.99",
+        "0"
+      ],
+      "sql": "SELECT id FROM t ORDER BY b, id",
+      "expect_rows": [
+        [
+          1
+        ],
+        [
+          3
+        ],
+        [
+          4
+        ],
+        [
+          2
+        ]
+      ],
+      "basis": "升序：NULL 最前，负数与零按数值序"
+    }
+  ],
+  "convert_samples": [],
+  "special": [
+    {
+      "slug": "scale-padding",
+      "declaration": "DECIMAL(5,2)",
+      "note": "标度补零与整数输入的表示",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b DECIMAL(5,2)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define"
+        },
+        {
+          "sql": "INSERT INTO t VALUES (1), (1.5), (-0.5)",
+          "expected": {},
+          "phase": "write"
+        },
+        {
+          "sql": "SELECT b FROM t ORDER BY b",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "decimal",
+                  "value": "-0.50"
+                }
+              ],
+              [
+                {
+                  "kind": "decimal",
+                  "value": "1.00"
+                }
+              ],
+              [
+                {
+                  "kind": "decimal",
+                  "value": "1.50"
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "DECIMAL 按标度补零"
+        }
+      ]
+    }
+  ],
+  "contexts": [
+    {
+      "slug": "generated-virtual-target",
+      "description": "作为 VIRTUAL 生成列的结果类型",
+      "outcome": "accept",
+      "basis": "手册：生成列的结果类型可以是任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b DECIMAL(5,2), g DECIMAL(5,2) GENERATED ALWAYS AS (b) VIRTUAL) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "生成列定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES (1.5)",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g' AND EXTRA LIKE '%GENERATED%'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在且带 GENERATED"
+        }
+      ]
+    },
+    {
+      "slug": "generated-stored-target",
+      "description": "作为 STORED 生成列的结果类型",
+      "outcome": "accept",
+      "basis": "手册：生成列的结果类型可以是任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b DECIMAL(5,2), g DECIMAL(5,2) GENERATED ALWAYS AS (b) STORED) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "生成列定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES (1.5)",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g' AND EXTRA LIKE '%GENERATED%'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在且带 GENERATED"
+        }
+      ]
+    },
+    {
+      "slug": "generated-source",
+      "description": "作为生成列表达式的来源列",
+      "outcome": "accept",
+      "basis": "手册：生成列表达式可引用同表的其他列",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b DECIMAL(5,2), g BLOB GENERATED ALWAYS AS (b) VIRTUAL) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "以 b 为来源、目标为 BLOB 的生成列"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES (1.5)",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入源列"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND COLUMN_NAME = 'g'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "生成列存在"
+        }
+      ]
+    },
+    {
+      "slug": "index-plain",
+      "description": "普通二级索引",
+      "outcome": "accept",
+      "basis": "手册：该类型可直接作为索引列",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b DECIMAL(5,2), KEY i(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "索引定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES (1.5)",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 't' AND INDEX_NAME = 'i'",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "observe",
+          "basis": "索引存在"
+        }
+      ]
+    },
+    {
+      "slug": "index-prefix",
+      "description": "带前缀长度的索引",
+      "outcome": "either",
+      "basis": "前缀长度只适用于字符串与二进制列；其他类型的行为按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b DECIMAL(5,2), KEY i(b(4))) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": null,
+          "phase": "define",
+          "basis": "前缀索引定义"
+        }
+      ]
+    },
+    {
+      "slug": "index-unique",
+      "description": "唯一索引",
+      "outcome": "accept",
+      "error_class": null,
+      "basis": "手册：唯一索引同样受前缀长度与类型限制；空间索引不能是唯一索引",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b DECIMAL(5,2), UNIQUE KEY u(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "唯一索引定义"
+        }
+      ]
+    },
+    {
+      "slug": "default-literal",
+      "description": "DEFAULT 字面量",
+      "outcome": "accept",
+      "error_class": null,
+      "basis": "手册：BLOB、TEXT、GEOMETRY、JSON 列不能有字面量默认值；空间类型没有合法字面量",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b DECIMAL(5,2) DEFAULT 1.5) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "默认值定义"
+        }
+      ]
+    },
+    {
+      "slug": "default-expression",
+      "description": "DEFAULT (表达式)",
+      "outcome": "either",
+      "basis": "8.0.13 起支持表达式默认值；本类型是否接受按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b DECIMAL(5,2) DEFAULT (1.5)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": null,
+          "phase": "define",
+          "basis": "表达式默认值定义"
+        }
+      ]
+    },
+    {
+      "slug": "primary-key",
+      "description": "作为主键",
+      "outcome": "accept",
+      "error_class": null,
+      "basis": "手册：主键需要 NOT NULL 且可完整索引；BLOB/TEXT/JSON/空间类型不能作为主键",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b DECIMAL(5,2) NOT NULL PRIMARY KEY) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "主键定义"
+        }
+      ]
+    },
+    {
+      "slug": "auto-increment",
+      "description": "AUTO_INCREMENT",
+      "outcome": "reject",
+      "error_class": "column_specifier",
+      "basis": "MySQL 8.0 CREATE TABLE：整数或浮点列可带 AUTO_INCREMENT，且自增列必须定义为键；浮点自 8.0.17 起弃用（浮点见另一分支）",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b DECIMAL(5,2) NOT NULL AUTO_INCREMENT PRIMARY KEY) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {
+            "error_class": "column_specifier"
+          },
+          "phase": "define",
+          "basis": "自增定义"
+        }
+      ]
+    },
+    {
+      "slug": "foreign-key",
+      "description": "作为外键列",
+      "outcome": "accept",
+      "basis": "外键要求两端类型一致且父表有索引。",
+      "steps": [
+        {
+          "sql": "CREATE TABLE p (b DECIMAL(5,2) NOT NULL, UNIQUE KEY u(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "父表"
+        },
+        {
+          "sql": "CREATE TABLE t (b DECIMAL(5,2), CONSTRAINT fk FOREIGN KEY (b) REFERENCES p(b)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "子表外键"
+        }
+      ]
+    },
+    {
+      "slug": "partition-key",
+      "description": "作为分区键",
+      "outcome": "accept",
+      "basis": "手册：BLOB/TEXT/JSON/空间类型不能作为分区键；其余类型按观察记录",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b DECIMAL(5,2)) ENGINE=InnoDB PARTITION BY KEY(b) PARTITIONS 2",
+          "expected": {},
+          "phase": "define",
+          "basis": "KEY 分区"
+        }
+      ]
+    },
+    {
+      "slug": "trigger-new-old",
+      "description": "触发器中读取 NEW.b",
+      "outcome": "accept",
+      "basis": "手册：触发器可通过 NEW/OLD 引用普通列",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b DECIMAL(5,2)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "CREATE TRIGGER tr BEFORE INSERT ON t FOR EACH ROW SET @seen = NEW.b",
+          "expected": {},
+          "phase": "define",
+          "basis": "触发器定义"
+        },
+        {
+          "sql": "INSERT INTO t(b) VALUES (1.5)",
+          "expected": {},
+          "phase": "write",
+          "basis": "插入"
+        },
+        {
+          "sql": "SELECT @seen IS NULL",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 0
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "触发器读到了 NEW.b"
+        }
+      ]
+    },
+    {
+      "slug": "view-column",
+      "description": "作为视图列",
+      "outcome": "accept",
+      "basis": "手册：视图列沿用基表列类型",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b DECIMAL(5,2)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "CREATE VIEW v AS SELECT b FROM t",
+          "expected": {},
+          "phase": "define",
+          "basis": "视图定义"
+        },
+        {
+          "sql": "SELECT DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'v' AND COLUMN_NAME = 'b'",
+          "expected": null,
+          "phase": "observe",
+          "basis": "视图列类型"
+        }
+      ]
+    },
+    {
+      "slug": "temporary-table",
+      "description": "作为临时表列",
+      "outcome": "accept",
+      "basis": "手册：临时表支持与普通表相同的列类型",
+      "steps": [
+        {
+          "sql": "CREATE TEMPORARY TABLE tt (b DECIMAL(5,2))",
+          "expected": {},
+          "phase": "define",
+          "basis": "临时表定义"
+        },
+        {
+          "sql": "INSERT INTO tt VALUES (1.5)",
+          "expected": {},
+          "phase": "write",
+          "basis": "写入"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM tt",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "行数"
+        }
+      ]
+    },
+    {
+      "slug": "routine-parameter",
+      "description": "作为存储过程参数",
+      "outcome": "accept",
+      "basis": "手册：存储过程参数可使用任意数据类型",
+      "steps": [
+        {
+          "sql": "CREATE PROCEDURE p(IN x DECIMAL(5,2)) BEGIN END",
+          "expected": {},
+          "phase": "define",
+          "basis": "过程定义"
+        },
+        {
+          "sql": "DROP PROCEDURE p",
+          "expected": {},
+          "phase": "cleanup",
+          "basis": "清理"
+        }
+      ]
+    },
+    {
+      "slug": "prepare-binding",
+      "description": "SQL 级 PREPARE/EXECUTE 绑定",
+      "outcome": "accept",
+      "basis": "手册：SQL 级预处理可用 USING 绑定用户变量",
+      "steps": [
+        {
+          "sql": "CREATE TABLE t (b DECIMAL(5,2)) ENGINE=InnoDB ROW_FORMAT=DYNAMIC",
+          "expected": {},
+          "phase": "define",
+          "basis": "表定义"
+        },
+        {
+          "sql": "PREPARE s FROM 'INSERT INTO t VALUES (?)'",
+          "expected": {},
+          "phase": "define",
+          "basis": "准备语句"
+        },
+        {
+          "sql": "SET @v = 1.5",
+          "expected": {},
+          "phase": "write",
+          "basis": "绑定值"
+        },
+        {
+          "sql": "EXECUTE s USING @v",
+          "expected": {},
+          "phase": "write",
+          "basis": "执行"
+        },
+        {
+          "sql": "SELECT COUNT(*) FROM t",
+          "expected": {
+            "rows": [
+              [
+                {
+                  "kind": "int",
+                  "value": 1
+                }
+              ]
+            ]
+          },
+          "phase": "read",
+          "basis": "行数"
+        },
+        {
+          "sql": "DEALLOCATE PREPARE s",
+          "expected": {},
+          "phase": "cleanup",
+          "basis": "释放"
+        }
+      ]
+    }
+  ],
+  "factors": [
+    {
+      "factor_id": "fac.T-type-decimal.declaration",
+      "name": "DECIMAL 声明形式",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "DECIMAL 列的声明写法",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/fixed-point-types.html",
+          "note": "M 1..65、D 0..30、D≤M；默认 (10,0)"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-decimal.declaration.bare",
+          "slug": "bare",
+          "value": "DECIMAL",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.declaration.precision-only",
+          "slug": "precision-only",
+          "value": "DECIMAL(5)",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.declaration.precision-scale",
+          "slug": "precision-scale",
+          "value": "DECIMAL(5,2)",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.declaration.max",
+          "slug": "max",
+          "value": "DECIMAL(65,30)",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.declaration.precision-too-large",
+          "slug": "precision-too-large",
+          "value": "DECIMAL(66,0)",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.declaration.scale-gt-precision",
+          "slug": "scale-gt-precision",
+          "value": "DECIMAL(5,6)",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.declaration.scale-too-large",
+          "slug": "scale-too-large",
+          "value": "DECIMAL(40,31)",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.declaration.alias-numeric",
+          "slug": "alias-numeric",
+          "value": "NUMERIC(5,2)",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.declaration.alias-dec",
+          "slug": "alias-dec",
+          "value": "DEC(5,2)",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.declaration.alias-fixed",
+          "slug": "alias-fixed",
+          "value": "FIXED(5,2)",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.declaration.unsigned",
+          "slug": "unsigned",
+          "value": "DECIMAL(5,2) UNSIGNED",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-decimal.value",
+      "name": "DECIMAL 写入值",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "写入 DECIMAL 列的单个值",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/fixed-point-types.html",
+          "note": "M 1..65、D 0..30、D≤M；默认 (10,0)"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-decimal.value.max",
+          "slug": "max",
+          "value": "999.99",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.value.min",
+          "slug": "min",
+          "value": "-999.99",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.value.above-max",
+          "slug": "above-max",
+          "value": "1000.00",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.value.below-min",
+          "slug": "below-min",
+          "value": "-1000.00",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.value.zero",
+          "slug": "zero",
+          "value": "0",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.value.integer-input",
+          "slug": "integer-input",
+          "value": "12",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.value.text-input",
+          "slug": "text-input",
+          "value": "'12.34'",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.value.null",
+          "slug": "null",
+          "value": "NULL",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.value.rounding-half",
+          "slug": "rounding-half",
+          "value": "1.005",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.value.rounding-loose",
+          "slug": "rounding-loose",
+          "value": "1.23456",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.value.invalid-text",
+          "slug": "invalid-text",
+          "value": "'abc'",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.value.scale-zero-max",
+          "slug": "scale-zero-max",
+          "value": "99999",
+          "value_rule": null,
+          "class": "boundary",
+          "boundary": true,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-decimal.compare",
+      "name": "DECIMAL 比较与排序",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "DECIMAL 的比较与排序",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/fixed-point-types.html",
+          "note": "M 1..65、D 0..30、D≤M；默认 (10,0)"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-decimal.compare.order-decimal",
+          "slug": "order-decimal",
+          "value": "SELECT id FROM t ORDER BY b, id",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-decimal.special",
+      "name": "DECIMAL 特有行为",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "DECIMAL 的类型特有行为",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/fixed-point-types.html",
+          "note": "M 1..65、D 0..30、D≤M；默认 (10,0)"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-decimal.special.scale-padding",
+          "slug": "scale-padding",
+          "value": "标度补零与整数输入的表示",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": "标度补零与整数输入的表示"
+        }
+      ]
+    },
+    {
+      "factor_id": "fac.T-type-decimal.context",
+      "name": "DECIMAL 对象上下文",
+      "unit": "none",
+      "value_type": "enum",
+      "applicable_when": "DECIMAL 在生成列、索引、默认值、主键、外键、分区、触发器等上下文中的适用性",
+      "value_rule": null,
+      "levels_generated": false,
+      "source": [
+        {
+          "type": "manual",
+          "url": "https://dev.mysql.com/doc/refman/8.0/en/fixed-point-types.html",
+          "note": "M 1..65、D 0..30、D≤M；默认 (10,0)"
+        }
+      ],
+      "status": "candidate",
+      "note": "",
+      "levels": [
+        {
+          "level_id": "lvl.T-type-decimal.context.generated-virtual-target",
+          "slug": "generated-virtual-target",
+          "value": "generated-virtual-target",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.context.generated-stored-target",
+          "slug": "generated-stored-target",
+          "value": "generated-stored-target",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.context.generated-source",
+          "slug": "generated-source",
+          "value": "generated-source",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.context.index-plain",
+          "slug": "index-plain",
+          "value": "index-plain",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.context.index-prefix",
+          "slug": "index-prefix",
+          "value": "index-prefix",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.context.index-unique",
+          "slug": "index-unique",
+          "value": "index-unique",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.context.default-literal",
+          "slug": "default-literal",
+          "value": "default-literal",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.context.default-expression",
+          "slug": "default-expression",
+          "value": "default-expression",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.context.primary-key",
+          "slug": "primary-key",
+          "value": "primary-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.context.auto-increment",
+          "slug": "auto-increment",
+          "value": "auto-increment",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.context.foreign-key",
+          "slug": "foreign-key",
+          "value": "foreign-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.context.partition-key",
+          "slug": "partition-key",
+          "value": "partition-key",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.context.trigger-new-old",
+          "slug": "trigger-new-old",
+          "value": "trigger-new-old",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.context.view-column",
+          "slug": "view-column",
+          "value": "view-column",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.context.temporary-table",
+          "slug": "temporary-table",
+          "value": "temporary-table",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.context.routine-parameter",
+          "slug": "routine-parameter",
+          "value": "routine-parameter",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        },
+        {
+          "level_id": "lvl.T-type-decimal.context.prepare-binding",
+          "slug": "prepare-binding",
+          "value": "prepare-binding",
+          "value_rule": null,
+          "class": "enum",
+          "boundary": false,
+          "unit": "none",
+          "note": ""
+        }
+      ]
+    }
+  ],
+  "constraints": [],
+  "notes": "DECIMAL：定点数，M 1..65、D 0..30。"
+}

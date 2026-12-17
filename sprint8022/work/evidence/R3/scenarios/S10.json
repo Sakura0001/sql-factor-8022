@@ -1,0 +1,542 @@
+{
+ "label": "R3 scenario S10: SELECT WHERE 的 NULL 比较、AND/OR 优先级和 JOIN 的类型/列展开怎么查？",
+ "run_id": "probe-20261216T054709Z-d0bed4",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-yuy4q0sg/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "setup.db",
+   "sql": "CREATE DATABASE r3s10",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.23,
+   "errno_ok": true
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "setup.use",
+   "sql": "USE r3s10",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.33,
+   "errno_ok": true
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "setup.t",
+   "sql": "CREATE TABLE t(id INT PRIMARY KEY, v INT, s VARCHAR(5)) ENGINE=InnoDB",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.57,
+   "errno_ok": true
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "action.seed",
+   "sql": "INSERT INTO t VALUES (1,10,'a'),(2,NULL,'b'),(3,5,''),(4,20,'A'),(5,10,'b'),(6,20,'b')",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 6,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 6,
+   "duration_ms": 3.7,
+   "errno_ok": true
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "assert.where_eq",
+   "sql": "SELECT id FROM t WHERE v=10 ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     5
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1
+    ],
+    [
+     5
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.63,
+   "errno_ok": true,
+   "rows_ok": true
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "assert.where_null_eq",
+   "sql": "SELECT id FROM t WHERE v=NULL ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [],
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.28,
+   "errno_ok": true,
+   "rows_ok": true
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "assert.where_null_safe",
+   "sql": "SELECT id FROM t WHERE v<=>NULL ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     2
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.33,
+   "errno_ok": true,
+   "rows_ok": true
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "assert.where_is_null",
+   "sql": "SELECT id FROM t WHERE v IS NULL ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     2
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.59,
+   "errno_ok": true,
+   "rows_ok": true
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "assert.where_in",
+   "sql": "SELECT id FROM t WHERE v IN (10,20) ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     4
+    ],
+    [
+     5
+    ],
+    [
+     6
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": [
+    [
+     1
+    ],
+    [
+     4
+    ],
+    [
+     5
+    ],
+    [
+     6
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.38,
+   "errno_ok": true,
+   "rows_ok": true
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "assert.where_precedence",
+   "sql": "SELECT id FROM t WHERE v=10 OR v=20 AND s='a' ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     4
+    ],
+    [
+     5
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1
+    ],
+    [
+     4
+    ],
+    [
+     5
+    ]
+   ],
+   "columns": [
+    "id"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.33,
+   "errno_ok": true,
+   "rows_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "setup.n1",
+   "sql": "CREATE TABLE n1(i INT, j INT)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.78,
+   "errno_ok": true
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "setup.n2",
+   "sql": "CREATE TABLE n2(k INT, j INT)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.75,
+   "errno_ok": true
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "action.n1_seed",
+   "sql": "INSERT INTO n1 VALUES (1,1),(NULL,2)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 0.57,
+   "errno_ok": true
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "action.n2_seed",
+   "sql": "INSERT INTO n2 VALUES (1,1),(2,NULL)",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 0.49,
+   "errno_ok": true
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "assert.natural_join",
+   "sql": "SELECT * FROM n1 NATURAL JOIN n2",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1,
+     1,
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     1,
+     1
+    ]
+   ],
+   "columns": [
+    "j",
+    "i",
+    "k"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.55,
+   "errno_ok": true,
+   "rows_ok": true
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "assert.left_using",
+   "sql": "SELECT * FROM n1 LEFT JOIN n2 USING (j)",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1,
+     1,
+     1
+    ],
+    [
+     2,
+     null,
+     null
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     1,
+     1
+    ],
+    [
+     2,
+     null,
+     null
+    ]
+   ],
+   "columns": [
+    "j",
+    "i",
+    "k"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.28,
+   "errno_ok": true,
+   "rows_ok": true
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "assert.left_on",
+   "sql": "SELECT * FROM n1 LEFT JOIN n2 ON n1.j=n2.j",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     null,
+     2,
+     null,
+     null
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     1,
+     1,
+     1
+    ],
+    [
+     null,
+     2,
+     null,
+     null
+    ]
+   ],
+   "columns": [
+    "i",
+    "j",
+    "k",
+    "j"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.35,
+   "errno_ok": true,
+   "rows_ok": true
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "assert.natural_on_error",
+   "sql": "SELECT * FROM n1 NATURAL JOIN n2 ON n1.j=n2.j",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ON n1.j=n2.j' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ON n1.j=n2.j' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.23,
+   "errno_ok": true
+  }
+ ]
+}

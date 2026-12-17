@@ -1,0 +1,939 @@
+{
+ "id": "15.1-ALTER-VIEW",
+ "name": "ALTER VIEW",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.1.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/alter-view.html",
+   "topic": "ALTER VIEW 语法、权限与限制"
+  },
+  {
+   "section": "15.1.23",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-view.html",
+   "topic": "ALGORITHM、DEFINER、SQL SECURITY、column_list、WITH CHECK OPTION 的语义（ALTER 与 CREATE 相同）"
+  }
+ ],
+ "syntax": "ALTER [ALGORITHM = {UNDEFINED|MERGE|TEMPTABLE}] [DEFINER = user] [SQL SECURITY {DEFINER|INVOKER}] VIEW view_name [(column_list)] AS select_statement [WITH [CASCADED|LOCAL] CHECK OPTION]。视图必须已存在；需要该视图的 CREATE VIEW 与 DROP 权限，以及 SELECT 中各列的相应权限；只有 definer 或拥有 SET_USER_ID（或已弃用的 SUPER）权限的用户可以执行。",
+ "optional_items": [
+  {
+   "item": "ALGORITHM = {UNDEFINED|MERGE|TEMPTABLE}",
+   "meaning": "视图处理算法",
+   "range": "MERGE 视图通常可更新；TEMPTABLE 视图不可更新；非法值报 1064",
+   "version": "8.0.22",
+   "source": "15.1.11"
+  },
+  {
+   "item": "DEFINER = user",
+   "meaning": "视图定义者",
+   "range": "省略时为当前用户",
+   "version": "8.0.22",
+   "source": "15.1.11"
+  },
+  {
+   "item": "SQL SECURITY {DEFINER|INVOKER}",
+   "meaning": "执行身份",
+   "range": "写入 information_schema.VIEWS.SECURITY_TYPE",
+   "version": "8.0.22",
+   "source": "15.1.11"
+  },
+  {
+   "item": "view_name [(column_list)]",
+   "meaning": "视图名与输出列名列表",
+   "range": "column_list 改变视图对外列名",
+   "version": "8.0.22",
+   "source": "15.1.11"
+  },
+  {
+   "item": "AS select_statement",
+   "meaning": "新的查询定义",
+   "range": "必填；整个定义被替换",
+   "version": "8.0.22",
+   "source": "15.1.11"
+  },
+  {
+   "item": "WITH [CASCADED|LOCAL] CHECK OPTION",
+   "meaning": "可更新视图的写入校验",
+   "range": "只能用于可更新视图，否则报 1368；CASCADED 校验本视图与下层视图，LOCAL 只校验本视图",
+   "version": "8.0.22",
+   "source": "15.1.11"
+  }
+ ],
+ "branches": [
+  {
+   "form": "ALTER VIEW v1 AS SELECT id, a, b FROM t WHERE a > 5",
+   "subject": "视图 d.v1 的定义",
+   "preconditions": [
+    "v1 已存在",
+    "记录变更前 VIEWS 视图与 SHOW CREATE VIEW"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT, b VARCHAR(10))",
+    "INSERT INTO t VALUES (1,10,'x'),(2,20,'y')",
+    "CREATE VIEW v1 AS SELECT id, a FROM t"
+   ],
+   "action": "ALTER VIEW v1 AS SELECT id, a, b FROM t WHERE a > 5",
+   "variations": [
+    {
+     "axis": "查询",
+     "replace": "改成带 JOIN 的查询（不可更新）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列名",
+     "replace": "ALTER VIEW v1 (x, y) AS SELECT id, a FROM t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法",
+     "replace": "ALTER VIEW v1（缺 AS 子句）/ ALTER VIEW v1 SELECT id FROM t（缺 AS）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "负例",
+     "replace": "ALTER VIEW nosuch AS SELECT 1 / ALTER VIEW t AS SELECT id FROM t（对象是基表）/ AS SELECT nosuchcol FROM t",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "information_schema.VIEWS 的 VIEW_DEFINITION / IS_UPDATABLE / DEFINER / SECURITY_TYPE",
+    "SHOW CREATE VIEW 的完整定义",
+    "查询视图得到的行与列",
+    "未知视图 1146；对象是基表 1347；列不存在 1054；缺 AS 子句 1064；失败后原定义保持不变"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-view.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      19,
+      20,
+      21,
+      22,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37
+     ],
+     "proves": "定义整体替换；column_list 改输出列名；JOIN 视图 IS_UPDATABLE=NO；各类负例错误码已记录；失败后原定义不变"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-view.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      19,
+      20,
+      21,
+      22,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：定义整体替换；column_list 改输出列名；JOIN 视图 IS_UPDATABLE=NO；各类负例错误码已记录；失败后原定义不变"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-VIEW#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-view.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-view.json",
+      "seq": 8
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-view.json",
+      "seq": 8
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER VIEW v1 AS SELECT id, a, b FROM t WHERE a > 5"
+    ]
+   }
+  },
+  {
+   "form": "ALTER ALGORITHM = MERGE VIEW v1 AS SELECT id, a FROM t",
+   "subject": "视图算法与可更新性",
+   "preconditions": [
+    "v1 已存在"
+   ],
+   "setup": [
+    "CREATE VIEW v1 AS SELECT id, a FROM t"
+   ],
+   "action": "ALTER ALGORITHM = MERGE VIEW v1 AS SELECT id, a FROM t",
+   "variations": [
+    {
+     "axis": "算法",
+     "replace": "ALGORITHM = TEMPTABLE / ALGORITHM = UNDEFINED",
+     "kind": "单因素"
+    },
+    {
+     "axis": "算法",
+     "replace": "ALGORITHM = FAST（非法值）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE VIEW 中的 ALGORITHM=...",
+    "TEMPTABLE 视图的 IS_UPDATABLE 是否变为 NO",
+    "非法算法值报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-view.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14,
+      22,
+      24
+     ],
+     "proves": "MERGE/TEMPTABLE/UNDEFINED 均可设置并体现在 SHOW CREATE VIEW；非法值 1064；TEMPTABLE 视图在带 CHECK OPTION 时被判为不可更新"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-view.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14,
+      22,
+      24
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：MERGE/TEMPTABLE/UNDEFINED 均可设置并体现在 SHOW CREATE VIEW；非法值 1064；TEMPTABLE 视图在带 CHECK OPTION 时被判为不可更新"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-VIEW#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-view.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-view.json",
+      "seq": 11
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-view.json",
+      "seq": 11
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER ALGORITHM = MERGE VIEW v1 AS SELECT id, a FROM t"
+    ]
+   }
+  },
+  {
+   "form": "ALTER DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW v1 AS SELECT id, a FROM t",
+   "subject": "视图的定义者与执行身份",
+   "preconditions": [
+    "v1 已存在",
+    "执行者有 SET_USER_ID 或 SUPER"
+   ],
+   "setup": [
+    "CREATE VIEW v1 AS SELECT id, a FROM t"
+   ],
+   "action": "ALTER DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW v1 AS SELECT id, a FROM t",
+   "variations": [
+    {
+     "axis": "执行身份",
+     "replace": "ALTER SQL SECURITY INVOKER VIEW v1 AS ...",
+     "kind": "单因素"
+    },
+    {
+     "axis": "定义者",
+     "replace": "DEFINER = 'nosuchuser'@'%'",
+     "kind": "边界候选"
+    }
+   ],
+   "observe": [
+    "VIEWS.SECURITY_TYPE 与 DEFINER",
+    "不存在的 definer 是否被接受（未测）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-view.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "SQL SECURITY INVOKER 与 DEFINER= CURRENT_USER 均生效，VIEWS 中 SECURITY_TYPE 与 DEFINER 随之变化"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-view.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：SQL SECURITY INVOKER 与 DEFINER= CURRENT_USER 均生效，VIEWS 中 SECURITY_TYPE 与 DEFINER 随之变化"
+    }
+   ],
+   "unknown": [
+    "DEFINER 指向不存在用户时的行为未测"
+   ],
+   "branch_id": "15.1-ALTER-VIEW#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-view.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-view.json",
+      "seq": 17
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-view.json",
+      "seq": 17
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER DEFINER = CURRENT_USER SQL SECURITY DEFINER VIEW v1 AS SELECT id, a FROM t"
+    ]
+   }
+  },
+  {
+   "form": "ALTER VIEW v1 AS SELECT id, a FROM t WHERE a > 5 WITH CASCADED CHECK OPTION",
+   "subject": "可更新视图的写入校验",
+   "preconditions": [
+    "视图可更新（ALGORITHM=MERGE 或 UNDEFINED 且查询可更新）"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, a INT)",
+    "INSERT INTO t VALUES (1,10),(2,20)",
+    "CREATE VIEW v1 AS SELECT id, a FROM t WHERE a > 5"
+   ],
+   "action": "ALTER VIEW v1 AS SELECT id, a FROM t WHERE a > 5 WITH CASCADED CHECK OPTION",
+   "variations": [
+    {
+     "axis": "检查范围",
+     "replace": "WITH LOCAL CHECK OPTION",
+     "kind": "单因素"
+    },
+    {
+     "axis": "检查范围",
+     "replace": "去掉 WITH CHECK OPTION",
+     "kind": "单因素"
+    },
+    {
+     "axis": "可更新性",
+     "replace": "对不可更新视图（TEMPTABLE 或 JOIN）加 WITH CHECK OPTION",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "嵌套",
+     "replace": "在嵌套视图 v2 上分别用 CASCADED 与 LOCAL",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "VIEWS.CHECK_OPTION 为 CASCADED / LOCAL / NONE",
+    "满足条件的插入成功、违反条件的插入报 1369 CHECK OPTION failed 'd.v1'",
+    "去掉 CHECK OPTION 后违反条件的行也能插入基表",
+    "不可更新视图加 CHECK OPTION 报 1368 CHECK OPTION on non-updatable view"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-view-check-option.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "CASCADED 与 LOCAL 都写入 VIEWS.CHECK_OPTION；违反时报 1369；去掉后越界行可插入；嵌套视图上 CASCADED/LOCAL 的违反均报 1369"
+    },
+    {
+     "run": "work/evidence/C/alter-view.json",
+     "seq": [
+      23,
+      26,
+      47
+     ],
+     "proves": "不可更新视图加 CHECK OPTION 报 1368"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-view-check-option.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：CASCADED 与 LOCAL 都写入 VIEWS.CHECK_OPTION；违反时报 1369；去掉后越界行可插入；嵌套视图上 CASCADED/LOCAL 的违反均报 1369"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-view.json",
+     "seq": [
+      23,
+      26,
+      47
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：不可更新视图加 CHECK OPTION 报 1368"
+    }
+   ],
+   "unknown": [
+    "CASCADED 与 LOCAL 在下层视图条件不同时的差异未构造（本次两层视图条件均被违反）"
+   ],
+   "branch_id": "15.1-ALTER-VIEW#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-view.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-view.json",
+      "seq": 23
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-view.json",
+      "seq": 23
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER VIEW v1 AS SELECT id, a FROM t WHERE a > 5 WITH CASCADED CHECK OPTION"
+    ]
+   }
+  },
+  {
+   "form": "ALTER VIEW v1 AS SELECT id FROM t（父视图被改后子视图失效）",
+   "subject": "视图之间的依赖",
+   "preconditions": [
+    "v2 依赖 v1"
+   ],
+   "setup": [
+    "CREATE VIEW v1 AS SELECT id, a FROM t",
+    "CREATE VIEW v2 AS SELECT * FROM v1"
+   ],
+   "action": "ALTER VIEW v1 AS SELECT id FROM t",
+   "variations": [
+    {
+     "axis": "依赖",
+     "replace": "DROP TABLE t 后再查询 v1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "恢复",
+     "replace": "基表被删后 ALTER VIEW v1 AS SELECT 1 AS x",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "查询 v2 报 1356 View references invalid table(s) or column(s)",
+    "SHOW CREATE VIEW v2 仍能输出但带 1356 告警",
+    "VIEWS 视图仍列出 v1、v2 的定义",
+    "基表被删后 v1 查询报 1356，但仍可用 ALTER VIEW 改成不依赖基表的定义"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C/alter-view.json",
+     "seq": [
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46
+     ],
+     "proves": "父视图改窄后子视图查询报 1356 且 SHOW CREATE VIEW 带告警；基表被删后视图查询报 1356；仍可 ALTER VIEW 改成常量定义"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-alter-view.json",
+     "seq": [
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：父视图改窄后子视图查询报 1356 且 SHOW CREATE VIEW 带告警；基表被删后视图查询报 1356；仍可 ALTER VIEW 改成常量定义"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-ALTER-VIEW#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C/alter-view.json",
+      "seq": 39
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-view.json",
+      "seq": 39
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-alter-view.json",
+      "seq": 39
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER VIEW v1 AS SELECT id FROM t（父视图被改后子视图失效）"
+    ]
+   }
+  },
+  {
+   "form": "ALTER VIEW vb AS SELECT a,b FROM va WHERE a > 0 WITH CASCADED CHECK OPTION",
+   "subject": "LOCAL 与 CASCADED CHECK OPTION 的差别、无效目标与依赖失效",
+   "preconditions": [
+    "表 vt(a<2 可见的视图 va)",
+    "视图 vb 以 LOCAL CHECK OPTION 定义在 va 上"
+   ],
+   "setup": [
+    "CREATE TABLE vt(a INT, b INT)",
+    "INSERT INTO vt VALUES (1,10),(2,20)",
+    "CREATE VIEW va AS SELECT a,b FROM vt WHERE a < 2",
+    "CREATE VIEW vb AS SELECT a,b FROM va WHERE a > 0 WITH LOCAL CHECK OPTION"
+   ],
+   "action": "ALTER VIEW vb AS SELECT a,b FROM va WHERE a > 0 WITH CASCADED CHECK OPTION",
+   "variations": [
+    {
+     "axis": "检查方式",
+     "replace": "WITH LOCAL CHECK OPTION 下插入 (5,50)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "检查方式",
+     "replace": "ALTER 为 WITH CASCADED CHECK OPTION 后插入 (5,50)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不可更新视图",
+     "replace": "ALTER VIEW agg AS SELECT COUNT(*) c FROM vt WITH CHECK OPTION",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "不存在视图",
+     "replace": "ALTER VIEW v_nonexist AS SELECT 1",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "不存在列",
+     "replace": "ALTER VIEW va AS SELECT nosuch FROM vt",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "依赖对象",
+     "replace": "ALTER VIEW va AS SELECT b FROM vt 后查询子视图 child",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "LOCAL 下插入 a=5 成功（va 的 a<2 条件不被检查）；ALTER 改为 CASCADED 后同样插入报 1369 CHECK OPTION failed 'd.vb'",
+    "对不可更新视图加 WITH CHECK OPTION 报 1368 CHECK OPTION on non-updatable view 'd.agg'",
+    "ALTER VIEW 不存在的视图报 1146 Table 'd.v_nonexist' doesn't exist（不是 1347）",
+    "ALTER VIEW 引用不存在的列报 1054 Unknown column",
+    "底层视图 va 改列（删 a）后子视图 child 定义仍在（information_schema.VIEWS 计数 1），查询 child 报 1356；DROP VIEW va 后 child 仍存在且查询仍报 1356"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/ddl-object-gaps.json",
+     "seq": [
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71
+     ],
+     "proves": "seq 57-58 证明 LOCAL 下插入 a=5 成功；seq 60-61 证明改为 CASCADED 后插入报 1369；seq 63 证明不可更新视图 1368；seq 64 证明不存在视图 1146；seq 65 证明不存在列 1054；seq 66-68 证明底层视图改列后子视图 1356；seq 69-71 证明删除底层视图后子视图定义仍在且查询 1356"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-ddl-object-gaps.json",
+     "seq": [
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：seq 57-58 证明 LOCAL 下插入 a=5 成功；seq 60-61 证明改为 CASCADED 后插入报 1369；seq 63 证明不可更新视图 1368；seq 64 证明不存在视图 1146；seq 65 证明不存在列 1054；seq 66-68 证明底层视图改列后子视图 1356；seq 69-71 证明删除底层视图后子视图定义仍在且查询 1356"
+    }
+   ],
+   "unknown": [
+    "CREATE OR REPLACE 语义不属于 ALTER VIEW，未涉及",
+    "DEFINER 指向不存在用户时 ALTER VIEW 的结果未测"
+   ],
+   "branch_id": "15.1-ALTER-VIEW#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C2/ddl-object-gaps.json",
+      "seq": 60
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-ddl-object-gaps.json",
+      "seq": 60
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-ddl-object-gaps.json",
+      "seq": 60
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER VIEW vb AS SELECT a,b FROM va WHERE a > 0 WITH CASCADED CHECK OPTION"
+    ]
+   }
+  },
+  {
+   "form": "ALTER VIEW 目标错误与语法：不存在视图/基表/不存在列/缺 AS/不支持 IF EXISTS",
+   "subject": "视图 d.v1 与基表 d.t",
+   "preconditions": [
+    "基表 t 与视图 v1 已存在"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(id INT, v INT) ENGINE=InnoDB",
+    "CREATE VIEW v1 AS SELECT id FROM t"
+   ],
+   "action": "ALTER VIEW nosuch AS SELECT 1 AS x",
+   "variations": [
+    {
+     "axis": "目标",
+     "replace": "ALTER VIEW 一个不存在的视图 / 基表 t",
+     "kind": "负例（1146 / 1347）"
+    },
+    {
+     "axis": "定义",
+     "replace": "引用不存在的列 nosuch",
+     "kind": "负例（1054）"
+    },
+    {
+     "axis": "语法",
+     "replace": "ALTER VIEW v1（缺 AS）/ ALTER VIEW v1 SELECT id FROM t",
+     "kind": "非法候选（1064）"
+    },
+    {
+     "axis": "不支持选项",
+     "replace": "ALTER VIEW IF EXISTS v1 AS ...",
+     "kind": "非法候选（1064）"
+    },
+    {
+     "axis": "失败后状态",
+     "replace": "上述失败后查询原视图定义",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "1146/1347/1054/1064 错误码",
+    "失败后 VIEWS 中原定义是否保持",
+    "视图列与查询结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-ddl/alter-view-new.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "R1 显式断言：ALTER VIEW 不存在视图报 1146；对象为基表报 1347；列不存在报 1054；缺 AS/缺 SELECT/IF EXISTS 均报 1064；失败后原 VIEWS 定义仍含 id"
+    }
+   ],
+   "unknown": [
+    "DEFINER 指向不存在用户与权限边界未在本分支展开"
+   ],
+   "citation": "behavior",
+   "branch_id": "15.1-ALTER-VIEW#B7",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/alter-view-new.json",
+      "seq": 5
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/alter-view-new.json",
+      "seq": 5
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "ALTER VIEW 目标错误与语法：不存在视图/基表/不存在列/缺 AS/不支持 IF EXISTS；动作：ALTER VIEW nosuch AS SELECT 1 AS x"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "算法",
+   "normal": [
+    "UNDEFINED",
+    "MERGE",
+    "TEMPTABLE"
+   ],
+   "boundary": [
+    "MERGE 与 TEMPTABLE 对可更新性的影响"
+   ],
+   "abnormal": [
+    "非法算法值 1064"
+   ],
+   "note": "TEMPTABLE 视图不可更新"
+  },
+  {
+   "axis": "执行身份",
+   "normal": [
+    "DEFINER",
+    "INVOKER"
+   ],
+   "boundary": [
+    "DEFINER = CURRENT_USER"
+   ],
+   "abnormal": [
+    "不存在的 definer",
+    "非 definer 且无 SET_USER_ID"
+   ],
+   "note": "权限分支未实测"
+  },
+  {
+   "axis": "检查选项",
+   "normal": [
+    "无",
+    "LOCAL",
+    "CASCADED"
+   ],
+   "boundary": [
+    "嵌套视图"
+   ],
+   "abnormal": [
+    "不可更新视图加 CHECK OPTION 1368",
+    "违反 CHECK OPTION 1369"
+   ],
+   "note": "CASCADED 校验下层，LOCAL 只校验本层"
+  },
+  {
+   "axis": "定义",
+   "normal": [
+    "投影",
+    "带 WHERE",
+    "带 JOIN",
+    "column_list"
+   ],
+   "boundary": [
+    "定义被整体替换",
+    "失败后原定义保留"
+   ],
+   "abnormal": [
+    "缺 AS 1064",
+    "未知视图 1146",
+    "对象是基表 1347",
+    "列不存在 1054"
+   ],
+   "note": "ALTER VIEW 必须带 AS select_statement"
+  },
+  {
+   "axis": "变更后状态",
+   "normal": [
+    "VIEWS 与 SHOW CREATE VIEW 一致",
+    "查询结果符合新定义"
+   ],
+   "boundary": [
+    "依赖视图失效 1356"
+   ],
+   "abnormal": [
+    "基表被删后视图不可用"
+   ],
+   "note": "视图定义变更会影响下游视图"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE VIEW / DROP VIEW 组合观察生命周期",
+  "可与 information_schema.VIEWS、SHOW CREATE VIEW、SHOW FULL TABLES 对照",
+  "可与基表 DDL（改列名、删表）组合观察依赖失效"
+ ],
+ "exclusive": [
+  "只能改已存在的视图；没有 ALTER VIEW 之外的改名语句",
+  "WITH CHECK OPTION 只能用于可更新视图",
+  "需要 CREATE VIEW 与 DROP 权限，且只有 definer 或 SET_USER_ID/SUPER 可执行"
+ ],
+ "version_limits": [
+  "8.0.22 中 ALTER VIEW 的子句与 CREATE VIEW 相同，未见版本相关的新增项",
+  "不可更新视图加 WITH CHECK OPTION 会被拒绝（1368）",
+  "视图引用被改名或删除的列/表后不会自动修复，查询时报 1356",
+  "8.0.22 中 ALTER VIEW 不存在的视图报 1146（不是 1347）；对不可更新视图加 CHECK OPTION 报 1368",
+  "LOCAL CHECK OPTION 只检查当前视图条件，CASCADED 还会检查下层视图条件（8.0.22 实测）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/C/alter-view.json",
+   "work/evidence/C/alter-view-check-option.json",
+   "work/evidence/C2/ddl-object-gaps.json"
+  ],
+  "notes": "已实测定义替换、ALGORITHM、SQL SECURITY、DEFINER、column_list、CHECK OPTION 的三种状态与违反错误码、依赖失效；未测权限分支与不存在的 definer C2 补充：LOCAL 与 CASCADED CHECK OPTION 差异、不可更新视图 1368、不存在视图 1146、不存在列 1054、依赖视图失效 1356。"
+ },
+ "omissions": [
+  "未展开：权限不足（缺 CREATE VIEW/DROP/SET_USER_ID）时的报错",
+  "未展开：CASCADED 与 LOCAL 在多层视图条件不同时的差异",
+  "未测 ALTER VIEW 的 ALGORITHM=UNDEFINED 回退与混合 TEMPTABLE 依赖",
+  "未测 DEFINER 用户不存在的行为"
+ ],
+ "next": [
+  "用受限账号补测权限分支",
+  "构造下层视图条件不违反但本层违反的场景区分 CASCADED 与 LOCAL",
+  "补测 ALGORITHM 变更对汇总视图的影响与 DEFINER 校验"
+ ],
+ "notes_for_integrator": "- C2 证明 LOCAL/CASCADED 差异与 1368/1146/1054/1356 错误码。",
+ "card": {
+  "form": "ALTER [ALGORITHM=算法] [DEFINER=user] [SQL SECURITY 身份] VIEW v [(列名)] AS 查询 [WITH 检查选项]",
+  "aliases": "-",
+  "axes": "算法=UNDEFINED|MERGE|TEMPTABLE；身份=DEFINER|INVOKER；检查=无|LOCAL|CASCADED；定义=投影|带 WHERE|带 JOIN|column_list；负例=缺 AS|未知视图|基表|列不存在|不可更新视图加检查选项",
+  "variants": "由直接投影改为带 JOIN 的不可更新视图；嵌套视图改用 WITH LOCAL CHECK OPTION 与 CASCADED 对照；改父视图定义后查询子视图观察 1356",
+  "check": "比较 information_schema.VIEWS 的 VIEW_DEFINITION/IS_UPDATABLE/CHECK_OPTION/SECURITY_TYPE、SHOW CREATE VIEW、行可见性与写入结果",
+  "limits": "仅对已存在的视图；CHECK OPTION 受可更新性限制；需要 CREATE VIEW 与 DROP 权限且仅 definer 或 SET_USER_ID 可执行"
+ }
+}

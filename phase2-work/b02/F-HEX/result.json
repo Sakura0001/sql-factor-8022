@@ -1,0 +1,251 @@
+{
+  "task_id": "F-HEX",
+  "wave": "B",
+  "status": "done",
+  "target": "8.0.22",
+  "dependencies": [
+    "S02"
+  ],
+  "sources": [
+    "phase2-work/b02/logs/preserved.json",
+    "phase2-work/b02/logs/command-results.json",
+    "phase2-work/b02/logs/inspect-b02.json",
+    "phase2-work/b02/logs/clean-artifacts/output__p2__b02-checks.json",
+    "phase2-work/b02/logs/clean-artifacts/output__p2__b02-negative.json",
+    "phase2-work/candidate-b02/sprint8022/phase2/records.jsonl",
+    "phase2-work/candidate-b02/sprint8022/phase2/fact-bindings.json",
+    "phase2-work/candidate-b02/sprint8022/phase2/evidence/specs/p2-b02-functions.json",
+    "phase2-work/candidate-b02/sprint8022/phase2/evidence/runs/p2-b02-functions-a.json",
+    "phase2-work/candidate-b02/sprint8022/phase2/evidence/runs/p2-b02-functions-b.json",
+    "sprint8022/work/13-INT.json",
+    "sprint8022/work/13-BINARY.json",
+    "sprint8022/work/13-VARCHAR.json"
+  ],
+  "changes": [
+    "B02 新增 F-HEX：HEX 对数字/字符串/二进制、空串/内部零/尾空格/NULL 与表列；3 个行为事实，8.0.22 双跑。"
+  ],
+  "evidence": {
+    "record_id": "P2-F-HEX",
+    "citation": "behavior",
+    "citable": true,
+    "manual": {
+      "url": "https://dev.mysql.com/doc/refman/8.0/en/string-functions.html",
+      "section": "14.8 String Functions and Operators: HEX()",
+      "version": "8.0.22",
+      "note": "HEX(str) 返回字节十六进制；HEX(N) 返回整数十六进制；NULL→NULL；8.0.22 适用，相关行为在 8.0 系列无变更。"
+    },
+    "syntax": "HEX(str) / HEX(N)",
+    "objects": [
+      "VARCHAR(10)",
+      "VARBINARY(10)",
+      "INT",
+      "string/numeric/binary literals"
+    ],
+    "inputs": [
+      "'A'",
+      "'AB'",
+      "''",
+      "255",
+      "'255'",
+      "X'4100'",
+      "X'4120'",
+      "X'414200'",
+      "X'00'",
+      "NULL"
+    ],
+    "facts": [
+      {
+        "fact_id": "P2-F-HEX.literal-types",
+        "statement": "HEX 把数字转成整数的十六进制表示、把字符串转成字节的十六进制表示：HEX('A')='41'、HEX('AB')='4142'、HEX('')=''、HEX(255)='FF'、HEX('255')='323535'；X'4100'→'4100'、X'4120'→'4120'、X'414200'→'414200'、X'00'→'00'；HEX(NULL)=NULL。",
+        "conditions": {
+          "session": "utf8mb4",
+          "sql_mode": "STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION",
+          "inputs": "string/number/binary literals"
+        },
+        "citation": "behavior",
+        "evidence": [
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-a.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175257Z-51c860",
+            "step_labels": [
+              "hex.basic",
+              "hex.edge"
+            ],
+            "seqs": [
+              5,
+              6
+            ],
+            "role": "run-a"
+          },
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-b.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175300Z-488b56",
+            "step_labels": [
+              "hex.basic",
+              "hex.edge"
+            ],
+            "seqs": [
+              5,
+              6
+            ],
+            "role": "run-b"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-F-HEX.binary-edge",
+        "statement": "HEX 保留内部零字节和尾随空格：X'4100'→'4100'、X'4120'→'4120'、X'414200'→'414200'、X'00'→'00'；空串→空串，NULL→NULL。",
+        "conditions": {
+          "session": "utf8mb4",
+          "sql_mode": "STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION",
+          "inputs": "X'4100', X'4120', X'414200', X'00', empty, NULL"
+        },
+        "citation": "behavior",
+        "evidence": [
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-a.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175257Z-51c860",
+            "step_labels": [
+              "hex.edge"
+            ],
+            "seqs": [
+              6
+            ],
+            "role": "run-a"
+          },
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-b.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175300Z-488b56",
+            "step_labels": [
+              "hex.edge"
+            ],
+            "seqs": [
+              6
+            ],
+            "role": "run-b"
+          }
+        ],
+        "citable": true
+      },
+      {
+        "fact_id": "P2-F-HEX.table-columns",
+        "statement": "表列上 HEX(s)/HEX(b)/HEX(n) 与字面量口径一致：s='255'→'323535'、s='A'→'41'、s='A '→'4120'；b=X'323535'→'323535'、X'4100'→'4100'、X'4120'→'4120'；n=255→'FF'、n=0→'0'。",
+        "conditions": {
+          "session": "utf8mb4",
+          "sql_mode": "STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION",
+          "table": "t_hex(id INT, s VARCHAR(10), b VARBINARY(10), n INT)",
+          "rows": "3 行"
+        },
+        "citation": "behavior",
+        "evidence": [
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-a.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175257Z-51c860",
+            "step_labels": [
+              "hex.ddl",
+              "hex.seed",
+              "hex.table"
+            ],
+            "seqs": [
+              7,
+              8,
+              9
+            ],
+            "role": "run-a"
+          },
+          {
+            "source": "p2_run",
+            "path": "phase2/evidence/runs/p2-b02-functions-b.json",
+            "spec": "phase2/evidence/specs/p2-b02-functions.json",
+            "run_id": "probe-20261216T175300Z-488b56",
+            "step_labels": [
+              "hex.ddl",
+              "hex.seed",
+              "hex.table"
+            ],
+            "seqs": [
+              7,
+              8,
+              9
+            ],
+            "role": "run-b"
+          }
+        ],
+        "citable": true
+      }
+    ],
+    "spec": "phase2/evidence/specs/p2-b02-functions.json",
+    "runs": [
+      "phase2/evidence/runs/p2-b02-functions-a.json",
+      "phase2/evidence/runs/p2-b02-functions-b.json"
+    ],
+    "run_ids": {
+      "p2-b02-functions-a": "probe-20261216T175257Z-51c860",
+      "p2-b02-functions-b": "probe-20261216T175300Z-488b56"
+    }
+  },
+  "acceptance": {
+    "facts_checked": 3,
+    "at_least_3_facts": true,
+    "table_clause_fact_ids": [
+      "P2-F-HEX.table-columns"
+    ],
+    "double_runs": {
+      "p2-b02-functions-a": "probe-20261216T175257Z-51c860",
+      "p2-b02-functions-b": "probe-20261216T175300Z-488b56"
+    },
+    "manual_version": "8.0.22",
+    "q_notes": []
+  },
+  "verification": [
+    {
+      "id": "clean.lookup.F-HEX",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B lookup.py F-HEX --proof",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"mysql\": \"8.0.22\", \"rule\": \"候选值与变化方向未逐项验证。基础样例 sample_steps 与深化证据 evidence 分开；evidence 只支持对应 SQL 在记录条件下的结果；未命中不代表不支持。字符集/排序规则按名查询来自实际 8.0.22 构建库存与 R5 逐字符集实测。\", \"count\": 1, \"offset\": 0, \"next\": null, \"excluded\": [], \"items\": [{\"id\": \"P2-F-HEX\", \"name\": \"HEX\", \"category\": \"函数\", \"aliases\": [\"HEX\", \"F-HEX\", \"P2-F-HEX.literal-types\", \"P2-F-HEX.binary-edge\", \"P2-F-HEX.table-columns\"], \"kind\": \"function\", \"sample_seq\": [], \"alias_seq\": {}, \"phase2\": {\"schema\": \"p2-b02-record/1\", \"id\": \"P2-F-HEX\", \"kind\": \"function\", \"name\": \"HEX\", \"aliases\": [\"HEX\", \"F-HEX\", \"P2-F-HEX.literal-types\", \"P2-F-HEX.binary-edge\", \"P2-F-HEX.table-columns\"], \"category\": \"函数\", \"target\": \"8.0.22\", \"build\": \"e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c\", \"citation\": \"behavior\", \"status\": \"verified\", \"citable\": true, \"manual\": {\"url\": \"https://dev.mysql.com/doc/refman/8.0/en/string-functions.html\", \"section\": \"14.8 String Functions and Operators: HEX()\", \"version\": \"8.0.22\", \"note\": \"HEX(str) 返回字节十六进制；HEX(N) 返回整数十六进制；NULL→NULL；8.0.22 适用，相关行为在 8.0 系列无变更。\"}, \"syntax\": \"HEX(str) / HEX(N)\", \"objects\": [\"VARCHAR(10)\", \"VARBINARY(10)\", \"INT\", \"string/numeric/binary literals\"], \"inputs\": [\"'A'\", \"'AB'\","
+    },
+    {
+      "id": "clean.p2_b02_checks",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_b02_checks.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"status\": \"PASS\", \"records\": {\"total\": 54, \"b02\": 14, \"old\": 40}, \"facts\": {\"total\": 168, \"b02\": 47, \"function\": 39, \"c00\": 8, \"old\": 121}, \"cards\": {\"F-HEX\": {\"record\": \"P2-F-HEX\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-CONCAT\": {\"record\": \"P2-F-CONCAT\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-TRIM\": {\"record\": \"P2-F-TRIM\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-CAST\": {\"record\": \"P2-F-CAST\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-COALESCE\": {\"record\": \"P2-F-COALESCE\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-IFNULL\": {\"record\": \"P2-F-IFNULL\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-ROUND\": {\"record\": \"P2-F-ROUND\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-DATE_ADD\": {\"record\": \"P2-F-DATE_ADD\", \"facts\": 3, \"run_ids\": [\"probe-20261216T175257Z-51c860\", \"probe-20261216T175300Z-488b56\"]}, \"F-JSON_EXTRACT\":"
+    },
+    {
+      "id": "clean.p2_b02_negative",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_b02_negative.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "PASS: 4/4 B02 injections rejected"
+    },
+    {
+      "id": "clean.p2_reverse_validation",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/p2_reverse_validation.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"checked_steps\": 27443, \"branch_ref_mismatch_steps\": 0, \"factor_ref_mismatch_steps\": 0, \"binding_manifest_mismatches\": 0, \"missing_branch_steps\": 0, \"p2_records_checked\": 54, \"p2_record_errors\": 0, \"p2_claims_checked\": 87, \"p2_claim_errors\": 0, \"p2_binding_coverage_errors\": 0, \"p2_evidence_pairs\": 7, \"p2_evidence_steps\": 554, \"evidence_pair_mismatches\": 0, \"package_digest\": \"5d44ea65159d3d40092e1fe63da86bd6228bd84f84eb1f9e5f32a409ecac1233\"}"
+    },
+    {
+      "id": "clean.r6_audit",
+      "command": "/Library/Developer/CommandLineTools/usr/bin/python3 -B tools/r6_audit.py",
+      "cwd_kind": "clean",
+      "exit_code": 0,
+      "result": "{\"branches\": 1646, \"citation\": {\"observed\": 777, \"behavior\": 669, \"candidate\": 119, \"restricted\": 12, \"pending\": 69}, \"status\": {\"verified\": 1476, \"observed\": 51, \"candidate\": 119}, \"runs\": 636, \"steps\": 27443, \"registries\": {\"r1\": 108, \"r2\": 50, \"r3\": 26, \"r4\": 31, \"r5\": 2}, \"baseline_files\": 419, \"baseline_changed\": [], \"factor_citation\": {\"behavior\": 22, \"observed\": 19}, \"charsets\": 41, \"collations\": 272, \"reverse_steps_checked\": 27443, \"reverse_branch_ref_mismatches\": 0, \"reverse_factor_ref_mismatches\": 0, \"binding_manifest_mismatches\": 0, \"missing_branch_steps\": 0, \"p2_records_checked\": 54, \"p2_record_errors\": 0, \"p2_claims_checked\": 87, \"p2_claim_errors\": 0, \"p2_binding_coverage_errors\": 0, \"p2_evidence_pairs\": 7, \"p2_evidence_steps\": 554, \"evidence_pair_mismatches\": 0, \"validation_package_digest\": \"5d44ea65159d3d40092e1fe63da86bd6228bd84f84eb1f9e5f32a409ecac1233\", \"package_digest\": \"5d44ea65159d3d40092e1fe63da86bd6228bd84f84eb1f9e5f32a409ecac1233\"}"
+    }
+  ],
+  "untested_reasons": [
+    "未覆盖负整数/64 位边界、超过整数范围的数值、其他字符集与长二进制值；未测生成列/索引语境。"
+  ]
+}

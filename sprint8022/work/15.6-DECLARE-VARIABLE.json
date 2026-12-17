@@ -1,0 +1,693 @@
+{
+ "id": "15.6-DECLARE-VARIABLE",
+ "name": "DECLARE VARIABLE",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.6.4.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/declare-local-variable.html",
+   "topic": "DECLARE var_name [, var_name] ... type [DEFAULT value] 语法、DEFAULT 可为表达式、省略 DEFAULT 初值为 NULL、声明必须在游标/处理器声明之前、变量名不区分大小写、作用域为声明它的 BEGIN...END 块"
+  },
+  {
+   "section": "15.6.4.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/local-variable-scope.html",
+   "topic": "作用域与名字解析：内层块可访问外层变量但同名声明遮蔽；变量与列同名时引用被解释为变量；存储程序内创建的预处理语句不能引用局部变量"
+  },
+  {
+   "section": "15.1.17",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/create-procedure.html",
+   "topic": "局部变量在数据类型与溢出检查上与存储例程参数同样处理"
+  },
+  {
+   "section": "15.6.7.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/declare-condition.html",
+   "topic": "条件声明必须在变量之后、游标与处理器之前；变量/条件/游标/处理器的声明顺序"
+  },
+  {
+   "section": "15.6.7.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/declare-handler.html",
+   "topic": "处理器声明必须在变量与条件声明之后、游标声明之前"
+  }
+ ],
+ "syntax": "DECLARE var_name [, var_name] ... type [DEFAULT value]。一次可声明多个同类型变量（DEFAULT 对全部生效）；DEFAULT 可以是表达式（含子查询、函数调用、已声明变量或参数），省略时初值为 NULL；变量声明必须位于块首，且必须在游标与处理器声明之前；变量名不区分大小写、可用反引号；作用域是声明它的 BEGIN ... END 块，内层块同名声明会遮蔽外层；变量与列同名时，SQL 语句中的未限定引用被解释为变量。",
+ "optional_items": [
+  {
+   "item": "var_name 列表",
+   "meaning": "一个或多个同类型变量名",
+   "range": "多个名字共享同一个类型与 DEFAULT；不能用逗号分隔多组“名字+类型”",
+   "version": "8.0.22",
+   "source": "15.6.4.1"
+  },
+  {
+   "item": "type",
+   "meaning": "变量数据类型",
+   "range": "与列类型一致：INT/UNSIGNED、VARCHAR(n)、DECIMAL(p,s)、DATE、ENUM、JSON、BLOB 等；可带 CHARACTER SET/COLLATE；溢出按严格模式报错",
+   "version": "8.0.22",
+   "source": "15.6.4.1"
+  },
+  {
+   "item": "DEFAULT value",
+   "meaning": "初值",
+   "range": "可为常量、表达式、函数调用、标量子查询、已声明变量或参数；省略则为 NULL",
+   "version": "8.0.22",
+   "source": "15.6.4.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "DECLARE v INT",
+   "subject": "单个局部变量（省略 DEFAULT）",
+   "preconditions": [
+    "宿主是存储过程，声明位于块首"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE p1() BEGIN DECLARE v INT; SET @o = (v IS NULL); END",
+   "variations": [
+    {
+     "axis": "初值",
+     "replace": "DECLARE v INT DEFAULT 5",
+     "kind": "单因素"
+    },
+    {
+     "axis": "初值",
+     "replace": "DECLARE v INT DEFAULT NULL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "数量",
+     "replace": "DECLARE a, b, c INT DEFAULT 7（多个名字）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "数量",
+     "replace": "DECLARE a, b INT（多个名字、无 DEFAULT）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法",
+     "replace": "DECLARE a1 INT DEFAULT 1, a2 INT DEFAULT 2（逗号分隔多组）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "同一块内重复声明同名变量",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "省略 DEFAULT 时初值为 NULL",
+    "多个名字共享类型与 DEFAULT（a,b,c 全为 7；无 DEFAULT 时全为 NULL）",
+    "逗号分隔多组声明报 1064；同块重复声明报 1331 Duplicate variable",
+    "定义文本保留在 ROUTINES 中"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/declare-variable.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      22,
+      23,
+      24,
+      35,
+      76,
+      77,
+      78
+     ],
+     "proves": "无 DEFAULT 初值为 NULL；DEFAULT 5/ NULL 生效；多名字共享 DEFAULT（7,7,7）与无 DEFAULT（均 NULL）；逗号多组 1064；重复声明 1331"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-DECLARE-VARIABLE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "DECLARE v INT DEFAULT (1+2)",
+   "subject": "DEFAULT 表达式与类型",
+   "preconditions": [
+    "宿主是存储过程"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE p6() BEGIN DECLARE v INT DEFAULT (1+2); DECLARE w VARCHAR(10) DEFAULT CONCAT('a','b'); DECLARE x INT DEFAULT NOW(); SET @o = CONCAT(v,',',w); END",
+   "variations": [
+    {
+     "axis": "初值",
+     "replace": "DEFAULT (SELECT 1)（标量子查询）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "初值",
+     "replace": "DEFAULT a + 1（引用前面已声明的变量）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "初值",
+     "replace": "DEFAULT p * 2（引用例程参数）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "初值",
+     "replace": "DEFAULT b（引用后面才声明的变量）",
+     "kind": "边界"
+    },
+    {
+     "axis": "初值",
+     "replace": "DEFAULT 1/0",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "类型",
+     "replace": "DECLARE s VARCHAR(10)/d DECIMAL(10,2)/dt DATE/e ENUM('a','b')/j JSON/b BLOB/u INT UNSIGNED",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "常量表达式与函数调用初值生效（v=3、w='ab'）",
+    "DEFAULT NOW() 赋给 INT 在 CALL 时报 1264 Out of range value",
+    "标量子查询、引用已声明变量、引用参数都可用",
+    "引用后面才声明的变量在 CALL 时报 1054 Unknown column",
+    "DEFAULT 1/0 在 CALL 时报 1365 Division by 0",
+    "VARCHAR/DECIMAL/DATE/ENUM/JSON/BLOB/INT UNSIGNED 均可声明并赋值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/declare-variable.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      21,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "多类型声明与赋值结果 abc|1.50|2020-01-02|b|1|4294967295；DEFAULT 表达式在 CALL 时因 NOW() 赋给 INT 报 1264；引用已声明变量得 4；引用参数得 42"
+    },
+    {
+     "run": "work/evidence/S2/declare-supp.json",
+     "seq": [
+      3,
+      4,
+      5,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "DEFAULT (SELECT 1) 可用且返回 1；引用后声明变量报 1054；DEFAULT 1/0 报 1365"
+    }
+   ],
+   "unknown": [
+    "未测：DEFAULT 表达式中引用存储函数或会话变量的行为"
+   ],
+   "branch_id": "15.6-DECLARE-VARIABLE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "声明顺序：变量 → 游标 → 处理器",
+   "subject": "DECLARE 在块内的位置",
+   "preconditions": [
+    "块内同时存在变量、游标、处理器声明"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE p11() BEGIN DECLARE c CURSOR FOR SELECT 1; DECLARE v INT; END",
+   "variations": [
+    {
+     "axis": "顺序",
+     "replace": "处理器声明之后再 DECLARE 变量",
+     "kind": "单因素"
+    },
+    {
+     "axis": "顺序",
+     "replace": "可执行语句之后再 DECLARE 变量",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "过程体直接写 DECLARE（没有 BEGIN ... END）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "名字",
+     "replace": "声明与例程参数同名的变量",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名字",
+     "replace": "未声明变量直接 SET / SELECT INTO",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "顺序",
+     "replace": "变量 → 条件 → 处理器（允许）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "顺序",
+     "replace": "变量 → 游标 → 处理器（允许）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "顺序",
+     "replace": "处理器之后声明变量（1337）与处理器之后声明游标（1338）",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "顺序",
+     "replace": "游标之后声明条件（1337）与处理器之后声明条件（1337）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "游标或处理器之后声明变量报 1337 Variable or condition declaration after cursor or handler declaration",
+    "可执行语句之后声明变量报 1064（声明必须位于块首）",
+    "过程体顶层直接 DECLARE 报 1064",
+    "与参数同名的局部变量可创建并遮蔽参数（调用 p16(1) 得到 9）",
+    "SET 未声明变量报 1193 Unknown system variable；SELECT INTO 未声明变量报 1327 Undeclared variable"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/declare-variable.json",
+     "seq": [
+      31,
+      32,
+      33,
+      34,
+      36,
+      59,
+      60
+     ],
+     "proves": "游标/处理器之后声明变量 1337；语句之后声明 1064；过程体顶层 DECLARE 1064；SET 未声明变量 1193；SELECT INTO 未声明变量 1327"
+    },
+    {
+     "run": "work/evidence/S2/declare-supp.json",
+     "seq": [
+      6,
+      7,
+      8
+     ],
+     "proves": "与参数同名的局部变量可创建并遮蔽参数，CALL p16(1) 读到 9"
+    },
+    {
+     "run": "work/evidence/F2/conditions.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      52,
+      53,
+      100,
+      101,
+      102
+     ],
+     "proves": "处理器之后声明变量 1337、游标之后声明条件 1337、处理器之后声明游标 1338；变量→条件→处理器、变量→游标→处理器、条件→处理器顺序均可创建并成功调用"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-DECLARE-VARIABLE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "作用域与名字解析",
+   "subject": "嵌套块中的变量可见性、变量与列同名、预处理语句引用",
+   "preconditions": [
+    "外层与内层块；存在与变量同名的列"
+   ],
+   "setup": [
+    "CREATE TABLE tcol(id INT PRIMARY KEY, xname VARCHAR(10)) ENGINE=InnoDB",
+    "INSERT INTO tcol VALUES (1,'bob'),(2,'alice')"
+   ],
+   "action": "CREATE PROCEDURE p18() BEGIN DECLARE v INT DEFAULT 1; BEGIN DECLARE v INT DEFAULT 99; SET @inner = v; END; SET @outer = v; END",
+   "variations": [
+    {
+     "axis": "作用域",
+     "replace": "内层块直接读写外层变量",
+     "kind": "单因素"
+    },
+    {
+     "axis": "作用域",
+     "replace": "在声明它的块之外引用变量",
+     "kind": "边界"
+    },
+    {
+     "axis": "名字解析",
+     "replace": "SELECT xname, id INTO ... FROM tcol WHERE xname = xname（变量与列同名）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名字解析",
+     "replace": "同一条 SELECT 但写 tcol2.xname（限定列名）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名字解析",
+     "replace": "PREPARE st FROM 'SELECT v'（预处理语句引用局部变量）",
+     "kind": "边界"
+    },
+    {
+     "axis": "名字",
+     "replace": "变量名大小写不同（MyVar / myvar）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "内层同名声明遮蔽外层：@inner=99，出了内层 @outer=1",
+    "内层可直接修改外层变量（1 → 11）",
+    "在声明块之外引用变量在 CALL 时报 1054",
+    "未限定 xname 被解释为变量：单行表里 SELECT 得到 'bob'（与列值 alice 无关）；多行表里 WHERE 变成恒真并报 1172",
+    "限定列名 tcol2.xname 时读到真实列值 'alice'",
+    "存储程序内 PREPARE 引用局部变量在 EXECUTE 时报 1054",
+    "变量名不区分大小写"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/declare-variable.json",
+     "seq": [
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      61,
+      62,
+      63,
+      64
+     ],
+     "proves": "内层读写外层变量得 11；同名遮蔽内 99 外 1；大小写不敏感；变量与列同名时 WHERE 恒真导致 1172；SELECT INTO 局部变量可用"
+    },
+    {
+     "run": "work/evidence/S2/declare-supp.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28
+     ],
+     "proves": "块外引用变量报 1054；PREPARE 引用局部变量报 1054；未限定列名读到变量 'bob'，限定列名读到列值 'alice'"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-DECLARE-VARIABLE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "溢出检查、字符集属性与不同宿主",
+   "subject": "变量赋值时的类型检查与宿主程序类型",
+   "preconditions": [
+    "严格模式默认开启"
+   ],
+   "setup": [
+    "CREATE TABLE ttrg(id INT PRIMARY KEY, a INT) ENGINE=InnoDB"
+   ],
+   "action": "CREATE PROCEDURE p22() BEGIN DECLARE v TINYINT; SET v = 300; SET @o = v; END",
+   "variations": [
+    {
+     "axis": "溢出",
+     "replace": "DECLARE v VARCHAR(2); SET v = 'abc'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "属性",
+     "replace": "DECLARE v VARCHAR(10) CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT 'A'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名字",
+     "replace": "DECLARE `select` INT DEFAULT 1（保留字变量名）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名字",
+     "replace": "64 字符变量名 / 65 字符变量名",
+     "kind": "边界"
+    },
+    {
+     "axis": "宿主",
+     "replace": "触发器体内 DECLARE 并改写 NEW.a",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "存储函数体内 DECLARE 并 RETURN",
+     "kind": "单因素"
+    },
+    {
+     "axis": "宿主",
+     "replace": "事件体内 DECLARE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "TINYINT 溢出在 CALL 时报 1264；VARCHAR 超长报 1406",
+    "CHARACTER SET/COLLATE 属性生效（CHARSET(v)=latin1）",
+    "反引号保留字变量名可用；64 字符变量名可创建并调用，65 字符变量名可创建（未进一步验证是否截断）",
+    "触发器、函数、事件体内都可声明局部变量，定义文本保存在 TRIGGERS/ROUTINES/EVENTS 中"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/declare-variable.json",
+     "seq": [
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75
+     ],
+     "proves": "TINYINT 溢出 1264、VARCHAR 超长 1406；latin1 字符集属性生效；保留字变量名可用；触发器/函数/事件体内声明可用并生效（触发器写入 a=5，函数返回 7）"
+    },
+    {
+     "run": "work/evidence/S2/declare-supp.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "64 字符变量名可创建并调用读到 1；65 字符变量名 CREATE 成功（未调用）"
+    }
+   ],
+   "unknown": [
+    "65 字符变量名是否被截断或与其它名字冲突未验证",
+    "未测：非严格模式（sql_mode 去掉 STRICT_TRANS_TABLES）下溢出的截断行为"
+   ],
+   "branch_id": "15.6-DECLARE-VARIABLE#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "数量",
+   "normal": [
+    "单个变量",
+    "多个同类型变量"
+   ],
+   "boundary": [
+    "与参数同名"
+   ],
+   "abnormal": [
+    "逗号分隔多组 1064",
+    "同块重复 1331"
+   ],
+   "note": "多个名字共享类型与 DEFAULT"
+  },
+  {
+   "axis": "初值",
+   "normal": [
+    "省略（NULL）",
+    "常量",
+    "表达式",
+    "函数调用",
+    "标量子查询",
+    "引用变量/参数"
+   ],
+   "boundary": [
+    "引用后声明的变量 1054"
+   ],
+   "abnormal": [
+    "DEFAULT 1/0 1365",
+    "DEFAULT NOW() 赋给 INT 1264"
+   ],
+   "note": "DEFAULT 可以是表达式"
+  },
+  {
+   "axis": "类型",
+   "normal": [
+    "INT",
+    "VARCHAR(n)",
+    "DECIMAL(p,s)",
+    "DATE",
+    "ENUM",
+    "JSON",
+    "BLOB",
+    "INT UNSIGNED"
+   ],
+   "boundary": [
+    "带 CHARACTER SET/COLLATE"
+   ],
+   "abnormal": [
+    "TINYINT 溢出 1264",
+    "VARCHAR 超长 1406"
+   ],
+   "note": "与列类型规则一致"
+  },
+  {
+   "axis": "声明位置",
+   "normal": [
+    "块首"
+   ],
+   "boundary": [
+    "与游标/处理器混排"
+   ],
+   "abnormal": [
+    "游标/处理器之后 1337",
+    "语句之后 1064",
+    "过程体顶层 1064"
+   ],
+   "note": "变量→游标→处理器"
+  },
+  {
+   "axis": "作用域与名字解析",
+   "normal": [
+    "外层可见",
+    "内层遮蔽",
+    "大小写不敏感",
+    "反引号保留字"
+   ],
+   "boundary": [
+    "块外引用 1054",
+    "与列同名"
+   ],
+   "abnormal": [
+    "PREPARE 引用局部变量 1054"
+   ],
+   "note": "未限定同名引用解释为变量"
+  },
+  {
+   "axis": "宿主",
+   "normal": [
+    "存储过程",
+    "存储函数",
+    "触发器",
+    "事件"
+   ],
+   "boundary": [
+    "事件仅保存定义"
+   ],
+   "abnormal": [
+    "无 BEGIN 包裹 1064"
+   ],
+   "note": "定义文本可从 ROUTINES/TRIGGERS/EVENTS 核对"
+  }
+ ],
+ "combinable": [
+  "与 DECLARE CURSOR / DECLARE HANDLER 组合验证声明顺序",
+  "与 SELECT ... INTO、SET、CASE/IF/循环组合使用",
+  "与 information_schema.ROUTINES、SHOW CREATE PROCEDURE、TRIGGERS、EVENTS 组合核对定义",
+  "与列名同名场景组合验证名字解析"
+ ],
+ "exclusive": [
+  "变量声明必须先于游标与处理器声明，且必须位于块首",
+  "局部变量不能被存储程序内创建的预处理语句引用",
+  "不能在同一块内重复声明同名变量",
+  "多个变量名共享同一类型与 DEFAULT，不能在一条 DECLARE 里写多组"
+ ],
+ "version_limits": [
+  "8.0.22 中 JSON、BLOB、ENUM 等类型都可作为局部变量类型",
+  "8.0.22 中 DEFAULT 允许标量子查询（实测 DEFAULT (SELECT 1) 返回 1），手册只说“可以是表达式”",
+  "8.0.22 中局部变量与例程参数同名时可创建并遮蔽参数",
+  "8.0.22 实测 65 字符变量名可创建（标识符上限手册为 64），未验证是否截断"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S2/declare-variable.json",
+   "work/evidence/S2/declare-supp.json",
+   "work/evidence/F2/conditions.json"
+  ],
+  "notes": "已实测：默认值（省略/常量/表达式/子查询/引用变量与参数）、多名字声明、类型覆盖、声明顺序 1337/1064、重复声明 1331、作用域与遮蔽、块外引用 1054、与列同名的解析、PREPARE 限制、溢出 1264/1406、字符集属性、各宿主体。未实测：非严格模式溢出、65 字符变量名截断、与 DECLARE CONDITION 混排；F2 补充声明顺序与条件/处理器混排：处理器后变量 1337、处理器后游标 1338、条件/游标/处理器顺序（conditions seq 15-19、52-53、100-102）"
+ },
+ "omissions": [
+  "未展开：非严格模式下的溢出截断",
+  "未展开：变量在游标 FETCH INTO、处理器、GET DIAGNOSTICS 中的使用",
+  "未展开：变量名与游标名、处理器条件名冲突"
+ ],
+ "next": [
+  "补测 sql_mode 去掉 STRICT_TRANS_TABLES 后的溢出行为",
+  "补测 65 字符以上变量名是否截断或冲突",
+  "与 DECLARE CURSOR / FETCH 条目合并验证变量绑定"
+ ],
+ "notes_for_integrator": "F2 已补声明顺序与 DECLARE CONDITION/DECLARE HANDLER 混排规则（conditions seq 15-19、52-53、100-102）",
+ "card": {
+  "form": "DECLARE 变量列表 类型 [DEFAULT 表达式]",
+  "aliases": "DECLARE",
+  "axes": "数量=单个|多个|多组逗号；初值=省略|常量|表达式|子查询|引用变量或参数；类型=INT|VARCHAR|DECIMAL|DATE|ENUM|JSON|BLOB|带字符集；位置=块首|游标之后|处理器之后|语句之后|过程体顶层；作用域=外层可见|内层遮蔽|块外引用|与列同名",
+  "variants": "改变数量，对比单个与多个与多组逗号；改变初值，对比省略、常量、表达式、子查询与引用后声明变量；改变位置，对比块首与游标、处理器、语句之后；改变作用域，对比遮蔽、块外引用与列同名",
+  "check": "检查初始值、CALL 结果、会话变量取值、溢出错误 1264/1406、声明顺序错误 1337/1064/1331、块外引用 1054 与定义文本",
+  "limits": "存储程序内使用；声明必须在块首且先于游标与处理器；非严格模式与超长变量名未测"
+ }
+}

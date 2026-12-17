@@ -1,0 +1,831 @@
+{
+ "id": "15.7-SHOW-TRIGGERS",
+ "name": "SHOW TRIGGERS",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.7.40",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-triggers.html",
+   "topic": "SHOW TRIGGERS [{FROM|IN} db_name] [LIKE 'pattern' | WHERE expr]；列出库内触发器；LIKE 匹配的是表名而不是触发器名；需要 TRIGGER 权限；11 个输出列的含义"
+  },
+  {
+   "section": "28.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/extended-show.html",
+   "topic": "SHOW ... WHERE 扩展（未单独引用）"
+  },
+  {
+   "section": "28.3.45",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-triggers-table.html",
+   "topic": "information_schema.TRIGGERS 与 SHOW TRIGGERS 的对应关系（CREATED 为 timestamp(2)）"
+  }
+ ],
+ "syntax": "SHOW TRIGGERS [{FROM | IN} db_name] [LIKE 'pattern' | WHERE expr]；LIKE 作用于触发表名；WHERE 作用于 11 个输出列，其中 Trigger 与 Table 是保留字，必须用反引号；不支持 ORDER BY / LIMIT；输出列固定为 Trigger, Event, Table, Statement, Timing, Created, sql_mode, Definer, character_set_client, collation_connection, Database Collation",
+ "optional_items": [
+  {
+   "item": "FROM | IN db_name",
+   "meaning": "指定库",
+   "range": "未知库 1049；无默认库且未指定库时 1046",
+   "version": "8.0.22",
+   "source": "15.7.7.40"
+  },
+  {
+   "item": "LIKE 'pattern'",
+   "meaning": "按触发表名匹配（不是触发器名）",
+   "range": "8.0.22 实测：LIKE 'trg%' 返回空集",
+   "version": "8.0.22",
+   "source": "15.7.7.40"
+  },
+  {
+   "item": "WHERE expr",
+   "meaning": "对输出列过滤",
+   "range": "8.0.22 实测：Trigger/Table 需反引号，否则 1064；Event/Timing 比较区分大小写",
+   "version": "8.0.22",
+   "source": "28.8"
+  },
+  {
+   "item": "输出列 Created",
+   "meaning": "触发器创建时间",
+   "range": "information_schema.TRIGGERS.CREATED 为 timestamp(2)；SHOW TRIGGERS 按会话时区换算",
+   "version": "8.0.22",
+   "source": "15.7.7.40"
+  },
+  {
+   "item": "TRIGGER 权限",
+   "meaning": "只返回有 TRIGGER 权限的库与表上的触发器",
+   "range": "probe 只能以 root 连接，未实测",
+   "version": "8.0.22",
+   "source": "15.7.7.40"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW TRIGGERS",
+   "subject": "默认库 d 上的三个触发器",
+   "preconditions": [
+    "USE d",
+    "t 上有 BEFORE INSERT 与 AFTER INSERT，u 上有 AFTER UPDATE"
+   ],
+   "setup": [
+    "CREATE TABLE d.t(a INT, b INT)",
+    "CREATE TABLE d.u(a INT)",
+    "CREATE TRIGGER trg_bi BEFORE INSERT ON t FOR EACH ROW SET @x=1",
+    "CREATE TRIGGER trg_ai AFTER INSERT ON t FOR EACH ROW SET @y=2",
+    "CREATE TRIGGER trg_au AFTER UPDATE ON u FOR EACH ROW SET @z=3"
+   ],
+   "action": "SHOW TRIGGERS",
+   "variations": [
+    {
+     "axis": "库限定",
+     "replace": "SHOW TRIGGERS FROM d / IN d",
+     "kind": "单因素"
+    },
+    {
+     "axis": "库限定",
+     "replace": "SHOW TRIGGERS FROM e（另一库的触发器）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "触发器体",
+     "replace": "多语句触发器体 BEGIN ... END",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "触发器名与表名同名（CREATE TRIGGER t ... ON t）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "DROP TRIGGER 后再 SHOW TRIGGERS",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "11 个输出列名与取值",
+    "行数与顺序",
+    "Statement 列对多语句体的呈现",
+    "Created 的格式"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-triggers.json",
+     "seq": [
+      7,
+      12,
+      13,
+      14,
+      15,
+      41,
+      42
+     ],
+     "proves": "无触发器时返回空集但列名完整；默认库返回 3 行；FROM/IN 等价；e 库返回其自身触发器；DROP 后列表减少"
+    },
+    {
+     "run": "work/evidence/R6/show-triggers2.json",
+     "seq": [
+      6,
+      14,
+      26,
+      29
+     ],
+     "proves": "多语句触发器体的 Statement 列为 'BEGIN SET @m=1; SET @n=2; END'；触发器可与表同名并正常列出"
+    }
+   ],
+   "unknown": [
+    "输出行顺序是否稳定（未做多次对照）"
+   ],
+   "branch_id": "15.7-SHOW-TRIGGERS#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW TRIGGERS LIKE '表名模式'",
+   "subject": "LIKE 匹配对象是表名",
+   "preconditions": [
+    "d 中 t、u 两表各有触发器"
+   ],
+   "setup": [
+    "CREATE TRIGGER trg_bi BEFORE INSERT ON t FOR EACH ROW SET @x=1"
+   ],
+   "action": "SHOW TRIGGERS LIKE 't%'",
+   "variations": [
+    {
+     "axis": "模式",
+     "replace": "SHOW TRIGGERS LIKE 'trg%'（触发器名）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW TRIGGERS LIKE 't'（精确表名）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW TRIGGERS LIKE 'u'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW TRIGGERS LIKE 'T%'（大写）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW TRIGGERS LIKE 'zz%'（空集）",
+     "kind": "边界"
+    },
+    {
+     "axis": "模式",
+     "replace": "SHOW TRIGGERS LIKE '%'",
+     "kind": "边界"
+    },
+    {
+     "axis": "组合",
+     "replace": "SHOW TRIGGERS FROM d LIKE 't'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "命中的是表名还是触发器名",
+    "大小写敏感性",
+    "空集"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-triggers.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22
+     ],
+     "proves": "LIKE 't%'/'t' 命中表 t 的两个触发器；LIKE 'trg%'（触发器名）返回空集；LIKE 'u' 命中 u 的触发器；大写模式同样命中；空集与 '%' 行为正常"
+    },
+    {
+     "run": "work/evidence/R6/show-triggers2.json",
+     "seq": [
+      23,
+      27
+     ],
+     "proves": "库限定与 LIKE 可组合；触发器与表同名时 LIKE 't' 仍按表名匹配"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-TRIGGERS#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SHOW TRIGGERS WHERE 条件",
+   "subject": "11 个输出列上的过滤",
+   "preconditions": [
+    "d 中有 trg_bi（BEFORE INSERT）与 trg_au（AFTER UPDATE）"
+   ],
+   "setup": [
+    "CREATE TRIGGER trg_bi BEFORE INSERT ON t FOR EACH ROW SET @x=1"
+   ],
+   "action": "SHOW TRIGGERS WHERE `Trigger` = 'trg_bi'",
+   "variations": [
+    {
+     "axis": "列",
+     "replace": "SHOW TRIGGERS WHERE `Table` = 't'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列",
+     "replace": "SHOW TRIGGERS WHERE Event = 'INSERT'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列",
+     "replace": "SHOW TRIGGERS WHERE Timing = 'AFTER'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列",
+     "replace": "SHOW TRIGGERS WHERE `Database Collation` = 'utf8mb4_0900_ai_ci'（带空格列名）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列",
+     "replace": "SHOW TRIGGERS WHERE Statement LIKE '%@x%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "列",
+     "replace": "SHOW TRIGGERS WHERE Definer LIKE 'root%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "比较",
+     "replace": "SHOW TRIGGERS WHERE `Table` = 'T'（大写）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "比较",
+     "replace": "SHOW TRIGGERS WHERE Event = 'insert'（小写）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "写法",
+     "replace": "SHOW TRIGGERS WHERE Table = 't'（不加反引号）",
+     "kind": "负例"
+    },
+    {
+     "axis": "写法",
+     "replace": "SHOW TRIGGERS WHERE Trigger = 'trg_bi'（不加反引号）",
+     "kind": "负例"
+    },
+    {
+     "axis": "列",
+     "replace": "SHOW TRIGGERS WHERE nosuch = 1",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "命中行",
+    "保留字列是否必须加反引号",
+    "各列比较是否区分大小写",
+    "错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-triggers.json",
+     "seq": [
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30
+     ],
+     "proves": "`Table`/`Trigger` 加反引号可用，不加反引号报 1064；Event/Timing/Definer 过滤生效；未知列报 1054；恒假返回空集"
+    },
+    {
+     "run": "work/evidence/R6/show-triggers2.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      24
+     ],
+     "proves": "反引号 Trigger/Table 过滤生效；带空格的 `Database Collation` 可过滤；Statement LIKE 生效；表名列比较不区分大小写，Event 小写不命中（区分大小写）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-TRIGGERS#B3",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/R6/show-triggers2.json",
+      "seq": 7
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "SHOW TRIGGERS WHERE 条件；动作：SHOW TRIGGERS WHERE `Trigger` = 'trg_bi'"
+    ]
+   }
+  },
+  {
+   "form": "Created 列与时区",
+   "subject": "SHOW TRIGGERS 与 SHOW CREATE TRIGGER 的 Created",
+   "preconditions": [
+    "会话 time_zone 可切换",
+    "系统时区为 CST（+08:00）"
+   ],
+   "setup": [
+    "CREATE TRIGGER d.trg_bi BEFORE INSERT ON d.t FOR EACH ROW SET @x=1"
+   ],
+   "action": "SHOW TRIGGERS",
+   "variations": [
+    {
+     "axis": "时区",
+     "replace": "SET SESSION time_zone='+08:00' 后 SHOW TRIGGERS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "时区",
+     "replace": "SET SESSION time_zone='-05:00' 后 SHOW TRIGGERS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "时区",
+     "replace": "SET SESSION time_zone='SYSTEM' 后 SHOW TRIGGERS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "同一时区下 SHOW CREATE TRIGGER",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT CAST(CREATED AS CHAR) FROM information_schema.TRIGGERS",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "Created 是否随会话时区变化",
+    "SHOW CREATE TRIGGER 的 Created 是否随会话时区变化",
+    "小数位数（timestamp(2)）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-triggers3.json",
+     "seq": [
+      6,
+      9,
+      10,
+      12,
+      13,
+      14,
+      16,
+      17,
+      20,
+      21
+     ],
+     "proves": "SHOW TRIGGERS 的 Created 随会话 time_zone 换算（+00:00→01:04，+08:00→09:04，-05:00→20:04）；SHOW CREATE TRIGGER 的 Created 在三种时区下都固定为系统时区 09:04；information_schema 的 CAST(CREATED AS CHAR) 为 2 位小数"
+    },
+    {
+     "run": "work/evidence/R6/show-triggers2.json",
+     "seq": [
+      16,
+      19,
+      20
+     ],
+     "proves": "information_schema.TRIGGERS.CREATED 列类型为 timestamp(2)；SHOW TRIGGERS 输出经客户端渲染为 6 位小数（.070000），服务端精度为 2 位"
+    }
+   ],
+   "unknown": [
+    "SHOW CREATE TRIGGER 固定使用系统时区的原因未查明（手册未说明）"
+   ],
+   "branch_id": "15.7-SHOW-TRIGGERS#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "无触发器 / 无默认库 / 未知库",
+   "subject": "空结果与错误码",
+   "preconditions": [
+    "information_schema 库没有用户触发器",
+    "c2 无默认库"
+   ],
+   "setup": [],
+   "action": "SHOW TRIGGERS FROM information_schema",
+   "variations": [
+    {
+     "axis": "会话",
+     "replace": "c2 执行 SHOW TRIGGERS（无默认库）",
+     "kind": "负例"
+    },
+    {
+     "axis": "库",
+     "replace": "SHOW TRIGGERS FROM nosuchdb",
+     "kind": "负例"
+    },
+    {
+     "axis": "库",
+     "replace": "SHOW TRIGGERS FROM D（大写）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "系统库",
+     "replace": "SHOW TRIGGERS FROM sys",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "空结果集仍带 11 个列名",
+    "1046 与 1049",
+    "SHOW TRIGGERS FROM sys 返回 2 个系统触发器（sys_config_insert_set_user、sys_config_update_set_user），Definer=mysql.sys@localhost"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-triggers.json",
+     "seq": [
+      7,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+     ],
+     "proves": "空结果保留完整列名；未知库 1049；c2 无默认库 1046；c2 指定库与大小写库名正常"
+    },
+    {
+     "run": "work/evidence/R6/show-triggers2.json",
+     "seq": [
+      30,
+      31
+     ],
+     "proves": "information_schema 库返回空集；information_schema.TRIGGERS 共 3 行，其中 2 行属于 sys 库的 sys_config 系统触发器"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch7.json",
+     "seq": [
+      13
+     ],
+     "proves": "SHOW TRIGGERS FROM sys 返回 2 个 sys_config 上的系统触发器，Definer=mysql.sys@localhost"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-TRIGGERS#B5",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/R6/show-triggers2.json",
+      "seq": 30
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "无触发器 / 无默认库 / 未知库；动作：SHOW TRIGGERS FROM information_schema"
+    ]
+   }
+  },
+  {
+   "form": "不支持的子句",
+   "subject": "语法边界",
+   "preconditions": [
+    "默认库 d"
+   ],
+   "setup": [],
+   "action": "SHOW TRIGGERS ORDER BY Trigger",
+   "variations": [
+    {
+     "axis": "子句",
+     "replace": "SHOW TRIGGERS LIMIT 1",
+     "kind": "负例"
+    },
+    {
+     "axis": "子句",
+     "replace": "SHOW TRIGGERS LIKE 't%' WHERE 1=1",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "是否 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/show-triggers.json",
+     "seq": [
+      31,
+      32,
+      33
+     ],
+     "proves": "LIKE+WHERE 同用、ORDER BY、LIMIT 均为 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-TRIGGERS#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R6/show-triggers.json",
+      "seq": 32
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R6/show-triggers.json",
+      "seq": 32
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "不支持的子句；动作：SHOW TRIGGERS ORDER BY Trigger"
+    ]
+   }
+  },
+  {
+   "form": "SHOW TRIGGERS FROM d / FROM sys（不同 DEFINER 与系统触发器）",
+   "subject": "Definer 列差异与 sys 库系统触发器",
+   "preconditions": [
+    "触发器 trg_t1/trg_t2 由 root 创建；trg_def 以 DEFINER='u_trgdef'@'localhost' 创建",
+    "记录 MySQL 8.0.22"
+   ],
+   "setup": [
+    "CREATE TRIGGER trg_t1 BEFORE INSERT ON t1 FOR EACH ROW SET NEW.id = NEW.id",
+    "CREATE DEFINER='u_trgdef'@'localhost' TRIGGER trg_def BEFORE UPDATE ON t1 FOR EACH ROW SET NEW.id = NEW.id"
+   ],
+   "action": "SHOW TRIGGERS FROM d",
+   "variations": [
+    {
+     "axis": "DEFINER",
+     "replace": "SHOW TRIGGERS FROM d 查看 trg_t1 与 trg_def 的 Definer 列",
+     "kind": "单因素"
+    },
+    {
+     "axis": "系统库",
+     "replace": "SHOW TRIGGERS FROM sys",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "Definer 列按定义时的 DEFINER 显示：trg_t1=root@localhost、trg_def=u_trgdef@localhost",
+    "SHOW TRIGGERS FROM sys 返回 2 个系统触发器 sys_config_insert_set_user / sys_config_update_set_user，Definer=mysql.sys@localhost，Statement 为多行 BEGIN...END 体",
+    "系统触发器的表为 sys_config，说明 SHOW TRIGGERS 可以列出系统库的触发器"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch7.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "trg_def 的 Definer 显示 u_trgdef@localhost；SHOW TRIGGERS FROM sys 返回 2 个 mysql.sys 定义的系统触发器"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-TRIGGERS#B7",
+   "citation": "observed"
+  },
+  {
+   "form": "CALL 包装过程（DEFINER 为只对 d.t1 有 TRIGGER 权限的账号）执行 SHOW TRIGGERS FROM d",
+   "subject": "TRIGGER 权限对行的过滤",
+   "preconditions": [
+    "u_trg2 只有 GRANT TRIGGER ON d.t1",
+    "t1、t2 都有触发器；u_trg2 对 t2 无 TRIGGER 权限"
+   ],
+   "setup": [
+    "CREATE USER 'u_trg2'@'localhost'",
+    "GRANT TRIGGER ON d.t1 TO 'u_trg2'@'localhost'",
+    "CREATE DEFINER='u_trg2'@'localhost' PROCEDURE d.w_trg() SQL SECURITY DEFINER SHOW TRIGGERS FROM d",
+    "GRANT EXECUTE ON PROCEDURE d.w_trg TO 'u_trg2'@'localhost'",
+    "CREATE USER 'u_none'@'localhost' 并建同样的包装过程"
+   ],
+   "action": "CALL d.w_trg()",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "无任何权限的 DEFINER 过程执行 SHOW TRIGGERS FROM d",
+     "kind": "边界"
+    },
+    {
+     "axis": "对照",
+     "replace": "root 执行 SHOW TRIGGERS FROM d（看到 t1 与 t2 的 3 个触发器）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "只有 t1 的 TRIGGER 权限：只看到 t1 的 trg_t1 与 trg_def 两行，t2 的 trg_t2 不显示",
+    "无任何权限：返回空结果集（0 行），errno=0",
+    "手册“returns results only for databases and tables for which you have the TRIGGER privilege”得到实测支持"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch7.json",
+     "seq": [
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "TRIGGER ON d.t1 的账号只看到 t1 的两个触发器；无权限账号空结果集"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-TRIGGERS#B8",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "过滤方式",
+   "normal": [
+    "省略",
+    "LIKE",
+    "WHERE"
+   ],
+   "boundary": [
+    "LIKE 空集",
+    "LIKE '%'",
+    "WHERE 恒假"
+   ],
+   "abnormal": [
+    "LIKE 与 WHERE 同用（1064）",
+    "ORDER BY / LIMIT（1064）"
+   ],
+   "note": "LIKE 匹配表名而非触发器名"
+  },
+  {
+   "axis": "库限定",
+   "normal": [
+    "默认库",
+    "FROM 库",
+    "IN 库"
+   ],
+   "boundary": [
+    "空库",
+    "大小写库名",
+    "sys/information_schema"
+   ],
+   "abnormal": [
+    "未知库（1049）",
+    "无默认库（1046）"
+   ],
+   "note": "库限定可与 LIKE/WHERE 组合"
+  },
+  {
+   "axis": "输出列",
+   "normal": [
+    "Trigger",
+    "Event",
+    "Table",
+    "Statement",
+    "Timing",
+    "Created",
+    "sql_mode",
+    "Definer",
+    "character_set_client",
+    "collation_connection",
+    "Database Collation"
+   ],
+   "boundary": [
+    "带空格的列名需反引号",
+    "多语句触发器体"
+   ],
+   "abnormal": [
+    "未知列（1054）",
+    "保留字列不加反引号（1064）"
+   ],
+   "note": "8.0.22 实测列集合与手册一致"
+  },
+  {
+   "axis": "比较语义",
+   "normal": [
+    "等值",
+    "LIKE",
+    "IS NOT NULL"
+   ],
+   "boundary": [
+    "表名列大小写不敏感",
+    "Event/Timing 大小写敏感"
+   ],
+   "abnormal": [
+    "显式 COLLATE 未测"
+   ],
+   "note": "表名列与事件列的大小写敏感性不同"
+  },
+  {
+   "axis": "时间与时区",
+   "normal": [
+    "会话时区 +00:00",
+    "+08:00",
+    "-05:00",
+    "SYSTEM"
+   ],
+   "boundary": [
+    "timestamp(2) 精度",
+    "客户端渲染 6 位小数"
+   ],
+   "abnormal": [
+    "SHOW CREATE TRIGGER 不随会话时区变化"
+   ],
+   "note": "SHOW TRIGGERS 按时区换算，SHOW CREATE TRIGGER 固定系统时区"
+  },
+  {
+   "axis": "对象状态",
+   "normal": [
+    "已建触发器",
+    "多表多触发器",
+    "同名触发器"
+   ],
+   "boundary": [
+    "无触发器",
+    "DROP TRIGGER 之后"
+   ],
+   "abnormal": [
+    "权限不足（未测）"
+   ],
+   "note": "DROP 后立即从列表消失"
+  }
+ ],
+ "combinable": [
+  "可与 FROM/IN 库限定、LIKE、WHERE 组合（LIKE 与 WHERE 互斥）",
+  "可与 SHOW CREATE TRIGGER、information_schema.TRIGGERS 对照",
+  "可与 DROP TRIGGER / CREATE TRIGGER 前后状态对照"
+ ],
+ "exclusive": [
+  "LIKE 与 WHERE 不能同时出现",
+  "不支持 ORDER BY 与 LIMIT",
+  "LIKE 匹配表名，不能用于匹配触发器名",
+  "只返回具备 TRIGGER 权限的库与表上的触发器（手册条款，未实测）"
+ ],
+ "version_limits": [
+  "15.7.7.40 手册页未标注 8.0.23 及之后的新增语法；本条目按 8.0.22 实测",
+  "8.0.22 实测：SHOW TRIGGERS 的 Created 按会话 time_zone 换算，而 SHOW CREATE TRIGGER 的 Created 固定为系统时区，二者不一致",
+  "8.0.22 实测：information_schema.TRIGGERS.CREATED 为 timestamp(2)，客户端渲染出的 6 位小数不代表服务端精度",
+  "8.0.22 实测：Trigger 与 Table 列在 WHERE 中是保留字，必须加反引号",
+  "8.0.22 实测：SHOW TRIGGERS 按 TRIGGER 权限过滤表和触发器（无权表不显示，全部无权为空结果集）；SHOW TRIGGERS FROM sys 可列出 sys_config 上的系统触发器"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R6/show-triggers.json",
+   "work/evidence/R6/show-triggers2.json",
+   "work/evidence/R6/show-triggers3.json",
+   "work/evidence/G2/g2-batch7.json"
+  ],
+  "notes": "覆盖输出列、LIKE 匹配对象、WHERE 各列与保留字写法、库限定、空结果、负例、Created 精度与时区；TRIGGER 权限分支与 sys 库系统触发器未单独验证 G7 新增：Definer 列差异、SHOW TRIGGERS FROM sys 的 2 个系统触发器、TRIGGER 权限过滤分支。"
+ },
+ "omissions": [
+  "已实测（G7）：只持 t1 的 TRIGGER 权限时只看到 t1 的触发器；无权限为空结果集",
+  "已实测（G7）：列出 2 个 mysql.sys 定义的系统触发器",
+  "已实测（G7）：Definer 列显示实际 DEFINER（u_trgdef@localhost）"
+ ],
+ "next": [
+  "用受限账号验证 TRIGGER 权限过滤",
+  "验证 sys 库系统触发器在 SHOW TRIGGERS 下的可见性",
+  "复核 SHOW CREATE TRIGGER 时区固定的手册依据"
+ ],
+ "notes_for_integrator": "①需要补 source/subpages.tsv：28.3.45 information_schema.TRIGGERS → information-schema-triggers-table.html、28.8 → extended-show.html；②Created 列在 SHOW TRIGGERS 与 SHOW CREATE TRIGGER 中时区处理不同，断言时不能混用；③pymysql 会把 timestamp(2) 渲染成 6 位小数，写期望值时注意 G7 补充：DEFINER 差异、sys 系统触发器、TRIGGER 权限过滤均已实测。",
+ "card": {
+  "form": "SHOW TRIGGERS [{FROM|IN} 库名] [LIKE '模式' | WHERE 条件]",
+  "aliases": "-",
+  "axes": "过滤=省略|LIKE|WHERE；库限定=默认库|FROM 库|IN 库|未知库|无默认库；对象=单表多触发器|多表|多语句体|同名触发器|无触发器；列=Trigger|Event|Table|Statement|Timing|Created|sql_mode|Definer|字符集列；时区=会话时区|SYSTEM|对照 SHOW CREATE",
+  "variants": "把过滤改为 LIKE 表名与 LIKE 触发器名，对比命中集合；把 WHERE 列由 Trigger 改为 Table、Event、Timing 与带空格的 Database Collation，对比保留字写法与大小写敏感性；把会话时区在 +00:00/+08:00/-05:00 间切换，对比 SHOW TRIGGERS 与 SHOW CREATE TRIGGER 的 Created",
+  "check": "11 个输出列名与取值、行数与顺序、LIKE 是否按表名匹配、保留字列是否 1064、未知列 1054、未知库 1049、无默认库 1046、Created 的时区与小数精度",
+  "limits": "LIKE 匹配表名不是触发器名；LIKE 与 WHERE 互斥；不支持 ORDER BY/LIMIT；Trigger 与 Table 列在 WHERE 中需反引号；需 TRIGGER 权限；Created 按会话时区换算而 SHOW CREATE TRIGGER 固定系统时区；服务端精度为 timestamp(2)"
+ }
+}

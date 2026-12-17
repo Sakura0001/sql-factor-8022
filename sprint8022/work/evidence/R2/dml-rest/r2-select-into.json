@@ -1,0 +1,216 @@
+{
+ "label": "R2 DML rest: 15.2-SELECT-INTO#B2 zero row warning, multiple row error, column count mismatch",
+ "run_id": "probe-20261216T045709Z-db113f",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-th9kqy1g/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.02
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.4
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "create-t",
+   "sql": "CREATE TABLE t(id INT PRIMARY KEY, v INT, b VARBINARY(8)) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.21
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "seed-t",
+   "sql": "INSERT INTO t VALUES (1,10,X'4100'),(2,20,X'42'),(3,10,X'43')",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 3,
+   "duration_ms": 4.21
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "preset-sentinel",
+   "sql": "SET @n=-99",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.36
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "b2-target-zero-rows",
+   "sql": "SELECT v INTO @n FROM t WHERE id=999",
+   "expect_errno": 0,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Warning",
+     1329,
+     "No data - zero rows fetched, selected, or processed"
+    ]
+   ],
+   "row_count": 0,
+   "duration_ms": 0.5,
+   "errno_ok": true
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "b2-readback-n-unchanged",
+   "sql": "SELECT @n",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     -99
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     -99
+    ]
+   ],
+   "columns": [
+    "@n"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.23,
+   "rows_ok": true
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "b2-multi-rows",
+   "sql": "SELECT v INTO @m FROM t WHERE v=10",
+   "expect_errno": 1172,
+   "expect_rows": null,
+   "errno": 1172,
+   "message": "Result consisted of more than one row",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1172,
+     "Result consisted of more than one row"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.51,
+   "errno_ok": true
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "b2-var-count-mismatch",
+   "sql": "SELECT id, v INTO @only_one FROM t WHERE id=1",
+   "expect_errno": 1222,
+   "expect_rows": null,
+   "errno": 1222,
+   "message": "The used SELECT statements have a different number of columns",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1222,
+     "The used SELECT statements have a different number of columns"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.25,
+   "errno_ok": true
+  }
+ ]
+}

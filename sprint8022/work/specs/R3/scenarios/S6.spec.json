@@ -1,0 +1,116 @@
+{
+ "label": "R3 scenario S6: ALTER TABLE 加列、改列、加索引的常见组合和错误码？",
+ "connect": {
+  "autocommit": true
+ },
+ "steps": [
+  {
+   "label": "setup.db",
+   "sql": "CREATE DATABASE r3s6",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.use",
+   "sql": "USE r3s6",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t",
+   "sql": "CREATE TABLE t(a INT PRIMARY KEY, b INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "action.seed",
+   "sql": "INSERT INTO t VALUES (1,10),(2,20)",
+   "expect_errno": 0
+  },
+  {
+   "label": "action.add_d",
+   "sql": "ALTER TABLE t ADD COLUMN d INT",
+   "expect_errno": 0
+  },
+  {
+   "label": "action.add_z",
+   "sql": "ALTER TABLE t ADD COLUMN z INT FIRST",
+   "expect_errno": 0
+  },
+  {
+   "label": "action.modify_a",
+   "sql": "ALTER TABLE t MODIFY COLUMN a BIGINT",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.columns",
+   "sql": "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE table_schema=DATABASE() AND table_name='t' ORDER BY ORDINAL_POSITION",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     "z",
+     "int",
+     "YES",
+     null
+    ],
+    [
+     "a",
+     "bigint",
+     "NO",
+     null
+    ],
+    [
+     "b",
+     "int",
+     "YES",
+     null
+    ],
+    [
+     "d",
+     "int",
+     "YES",
+     null
+    ]
+   ]
+  },
+  {
+   "label": "assert.rows",
+   "sql": "SELECT z,a,b,d FROM t ORDER BY a",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     null,
+     1,
+     10,
+     null
+    ],
+    [
+     null,
+     2,
+     20,
+     null
+    ]
+   ]
+  },
+  {
+   "label": "action.dup",
+   "sql": "ALTER TABLE t ADD COLUMN d INT",
+   "expect_errno": 1060
+  },
+  {
+   "label": "variation.instant",
+   "sql": "ALTER TABLE t ADD COLUMN c INT, ALGORITHM=INSTANT",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.c",
+   "sql": "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT FROM information_schema.COLUMNS WHERE table_schema=DATABASE() AND table_name='t' AND COLUMN_NAME='c'",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     "c",
+     "int",
+     "YES",
+     null
+    ]
+   ]
+  }
+ ]
+}

@@ -1,0 +1,22 @@
+{
+ "label": "R2 DML rest: 15.2-UPDATE-MULTI-TABLE#B4 foreign keys, #B6 UPDATE IGNORE unique conflict",
+ "session": ["CREATE DATABASE d", "USE d"],
+ "steps": [
+  {"label": "b4-create-par", "sql": "CREATE TABLE par(id INT PRIMARY KEY) ENGINE=InnoDB"},
+  {"label": "b4-create-chi", "sql": "CREATE TABLE chi(id INT PRIMARY KEY, pid INT, CONSTRAINT fk FOREIGN KEY(pid) REFERENCES par(id) ON UPDATE RESTRICT ON DELETE RESTRICT) ENGINE=InnoDB"},
+  {"label": "b4-seed-par", "sql": "INSERT INTO par VALUES (1)"},
+  {"label": "b4-seed-chi", "sql": "INSERT INTO chi VALUES (10,1)"},
+  {"label": "b4-target-fk-multitable", "sql": "UPDATE par, chi SET par.id=2, chi.pid=2 WHERE par.id=1 AND chi.pid=1", "expect_errno": 1451},
+  {"label": "b4-readback-unchanged", "sql": "SELECT (SELECT GROUP_CONCAT(id) FROM par), (SELECT GROUP_CONCAT(CONCAT(id,':',pid)) FROM chi)", "expect_rows": [["1", "10:1"]]},
+  {"label": "b4-single-parent", "sql": "UPDATE par SET id=2 WHERE id=1", "expect_errno": 1451},
+  {"label": "b4-child-invalid", "sql": "UPDATE chi SET pid=2 WHERE id=10", "expect_errno": 1452},
+  {"label": "b4-readback-after-singles", "sql": "SELECT (SELECT GROUP_CONCAT(id) FROM par), (SELECT GROUP_CONCAT(CONCAT(id,':',pid)) FROM chi)", "expect_rows": [["1", "10:1"]]},
+  {"label": "b6-create-t1u", "sql": "CREATE TABLE t1u(id INT PRIMARY KEY, v INT, UNIQUE KEY uk(v)) ENGINE=InnoDB"},
+  {"label": "b6-create-t2u", "sql": "CREATE TABLE t2u(id INT PRIMARY KEY, v INT) ENGINE=InnoDB"},
+  {"label": "b6-seed-t1u", "sql": "INSERT INTO t1u VALUES (1,10),(2,20)"},
+  {"label": "b6-seed-t2u", "sql": "INSERT INTO t2u VALUES (1,20)"},
+  {"label": "b6-target-update-ignore", "sql": "UPDATE IGNORE t1u JOIN t2u ON t1u.id=t2u.id SET t1u.v=t2u.v", "expect_errno": 0},
+  {"label": "b6-readback-t1u", "sql": "SELECT id, v FROM t1u ORDER BY id", "expect_rows": [[1, 10], [2, 20]]},
+  {"label": "b6-control-plain-update", "sql": "UPDATE t1u JOIN t2u ON t1u.id=t2u.id SET t1u.v=t2u.v", "expect_errno": 1062}
+ ]
+}

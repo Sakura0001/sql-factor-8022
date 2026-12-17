@@ -1,0 +1,1145 @@
+{
+ "id": "15.1-TRUNCATE-TABLE",
+ "name": "TRUNCATE TABLE",
+ "category": "DDL",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.1.37",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/truncate-table.html",
+   "topic": "TRUNCATE [TABLE] 语法、与 DELETE 的差异、隐式提交、自增重置、外键父表拒绝、触发器不触发、分区保留、锁要求、HANDLER 关闭、二进制日志按 DDL 记录、8.0.21 起 DATA DIRECTORY 未知目录的处理"
+  },
+  {
+   "section": "15.3.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/implicit-commit.html",
+   "topic": "TRUNCATE TABLE 属于导致隐式提交的语句"
+  },
+  {
+   "section": "15.1.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/atomic-ddl.html",
+   "topic": "支持原子 DDL 的引擎上 TRUNCATE 要么完全提交要么完全回滚"
+  }
+ ],
+ "syntax": "TRUNCATE [TABLE] tbl_name。TABLE 关键字可省略；只能写一个表（列表报 1064）；没有 IF EXISTS；对象是视图时按表查找报 1146；逻辑上等价于删表重建：清空全部行、重置 AUTO_INCREMENT 到起始值、不触发 ON DELETE 触发器、隐式提交不可回滚；被其它表外键引用的 InnoDB/NDB 表不能截断（自引用外键除外）；分区定义保留。",
+ "optional_items": [
+  {
+   "item": "TABLE",
+   "meaning": "可选关键字",
+   "range": "省略后 TRUNCATE t 仍可执行",
+   "version": "8.0.22",
+   "source": "15.1.37"
+  },
+  {
+   "item": "tbl_name",
+   "meaning": "目标表",
+   "range": "可带库名限定；不存在报 1146；视图报 1146；不能写多个表",
+   "version": "8.0.22",
+   "source": "15.1.37"
+  }
+ ],
+ "branches": [
+  {
+   "form": "TRUNCATE TABLE t",
+   "subject": "带 AUTO_INCREMENT 主键与二级索引的 InnoDB 表 t",
+   "preconditions": [
+    "表内有多行",
+    "记录清空前后的 AUTO_INCREMENT 与 SHOW INDEX"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, a INT, KEY ka(a)) ENGINE=InnoDB",
+    "INSERT INTO t(a) VALUES (1),(2),(3)"
+   ],
+   "action": "TRUNCATE TABLE t",
+   "variations": [
+    {
+     "axis": "关键字",
+     "replace": "TRUNCATE t（省略 TABLE）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "自增起始值",
+     "replace": "建表时 AUTO_INCREMENT=100，插入后 TRUNCATE 再插入",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "DELETE FROM t3 全表删除后再插入",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "TRUNCATE TABLE nosuch / TRUNCATE TABLE v（视图）/ TRUNCATE TABLE t, t2",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "清空后 COUNT(*) = 0，二级索引保留在 SHOW INDEX 中",
+    "information_schema.TABLES.AUTO_INCREMENT 在清空后可能仍显示旧值（统计信息滞后），但下一次 INSERT 的 id 从 1 重新开始",
+    "建表 AUTO_INCREMENT=100 时 TRUNCATE 也回到 1",
+    "DELETE 全表删除后自增继续增长（id=3），TRUNCATE 回到 1",
+    "不存在的表 1146、视图 1146、多表列表 1064、无 IF EXISTS（写 IF EXISTS 报 1064）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/truncate-table.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      67,
+      68,
+      69,
+      70,
+      76,
+      77
+     ],
+     "proves": "清空后行数为 0、索引保留、TABLES.AUTO_INCREMENT 显示滞后但新插入 id=1；AUTO_INCREMENT=100 的表截断后也回到 1；省略 TABLE 可用；不存在表与视图均 1146；多表列表与 IF EXISTS 1064"
+    },
+    {
+     "run": "work/evidence/S2/truncate-supp.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "DELETE 全表删除后新插入 id=3（自增不重置），TRUNCATE 后新插入 id=1"
+    },
+    {
+     "run": "work/evidence/C2/truncate-table-lifecycle.json",
+     "seq": [
+      3,
+      4,
+      7,
+      8,
+      10,
+      11,
+      14,
+      15,
+      16,
+      17,
+      49
+     ],
+     "proves": "seq 3-11 证明 TRUNCATE 清空、自增重置为 1 且不触发 INSERT 触发器；seq 14 证明省略 TABLE 关键字成功；seq 15 证明多表列表 1064；seq 16 证明缺失表 1146；seq 17 证明不支持 IF EXISTS（1064）；seq 49 证明库名限定可用"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-truncate-table.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      67,
+      68,
+      69,
+      70,
+      76,
+      77
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：清空后行数为 0、索引保留、TABLES.AUTO_INCREMENT 显示滞后但新插入 id=1；AUTO_INCREMENT=100 的表截断后也回到 1；省略 TABLE 可用；不存在表与视图均 1146；多表列表与 IF EXISTS 1064"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-truncate-supp.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：DELETE 全表删除后新插入 id=3（自增不重置），TRUNCATE 后新插入 id=1"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-truncate-table-lifecycle.json",
+     "seq": [
+      3,
+      4,
+      7,
+      8,
+      10,
+      11,
+      14,
+      15,
+      16,
+      17,
+      49
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：seq 3-11 证明 TRUNCATE 清空、自增重置为 1 且不触发 INSERT 触发器；seq 14 证明省略 TABLE 关键字成功；seq 15 证明多表列表 1064；seq 16 证明缺失表 1146；seq 17 证明不支持 IF EXISTS（1064）；seq 49 证明库名限定可用"
+    }
+   ],
+   "unknown": [
+    "未测：TRUNCATE 的 affected rows 具体数值（本工具只记录 rowcount，未逐条核对手册所说“0 rows affected”）"
+   ],
+   "branch_id": "15.1-TRUNCATE-TABLE#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S2/truncate-table.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/C2/truncate-table-lifecycle.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-truncate-table.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-truncate-table-lifecycle.json",
+      "seq": 7
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-truncate-table.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-truncate-table-lifecycle.json",
+      "seq": 7
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "TRUNCATE TABLE t"
+    ]
+   }
+  },
+  {
+   "form": "TRUNCATE TABLE t（事务中）",
+   "subject": "显式事务里的 TRUNCATE",
+   "preconditions": [
+    "会话处于 START TRANSACTION 之后，事务内对两张表有未提交的 INSERT"
+   ],
+   "setup": [
+    "CREATE TABLE t2(id INT PRIMARY KEY, a INT) ENGINE=InnoDB",
+    "START TRANSACTION",
+    "INSERT INTO t(a) VALUES (77)",
+    "INSERT INTO t2 VALUES (1,1)"
+   ],
+   "action": "TRUNCATE TABLE t",
+   "variations": [
+    {
+     "axis": "事务",
+     "replace": "ROLLBACK 之后分别查 t 与 t2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "把 TRUNCATE 换成 DELETE 后 ROLLBACK",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ROLLBACK 之后 t 为空且 t2 中事务内的行仍然存在——TRUNCATE 隐式提交了整个事务",
+    "事务内 TRUNCATE 后 ROLLBACK 不会恢复被清空的数据"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/truncate-table.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "事务内 TRUNCATE 后 ROLLBACK，t2 仍保留事务内插入的行、t 仍为空，证明隐式提交且不可回滚"
+    },
+    {
+     "run": "work/evidence/S2/truncate-supp.json",
+     "seq": [
+      33,
+      34,
+      35,
+      36
+     ],
+     "proves": "事务内 TRUNCATE 后 ROLLBACK，被清空的表仍为 0 行"
+    },
+    {
+     "run": "work/evidence/C2/truncate-table-lifecycle.json",
+     "seq": [
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43
+     ],
+     "proves": "seq 37-43 证明 TRUNCATE 前的 INSERT 已因隐式提交保留（ROLLBACK 后 ty COUNT=1），TRUNCATE 无法被 ROLLBACK 撤销"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-truncate-table.json",
+     "seq": [
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：事务内 TRUNCATE 后 ROLLBACK，t2 仍保留事务内插入的行、t 仍为空，证明隐式提交且不可回滚"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-truncate-supp.json",
+     "seq": [
+      33,
+      34,
+      35,
+      36
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：事务内 TRUNCATE 后 ROLLBACK，被清空的表仍为 0 行"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-truncate-table-lifecycle.json",
+     "seq": [
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：seq 37-43 证明 TRUNCATE 前的 INSERT 已因隐式提交保留（ROLLBACK 后 ty COUNT=1），TRUNCATE 无法被 ROLLBACK 撤销"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-TRUNCATE-TABLE#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S2/truncate-table.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-truncate-table.json",
+      "seq": 24
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-truncate-table.json",
+      "seq": 24
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "TRUNCATE TABLE t（事务中）"
+    ]
+   }
+  },
+  {
+   "form": "TRUNCATE TABLE par",
+   "subject": "被外键引用的父表 par 与自引用表 sf",
+   "preconditions": [
+    "chi 引用 par；sf 自引用"
+   ],
+   "setup": [
+    "CREATE TABLE par(id INT PRIMARY KEY) ENGINE=InnoDB",
+    "CREATE TABLE chi(id INT PRIMARY KEY, pid INT, FOREIGN KEY (pid) REFERENCES par(id)) ENGINE=InnoDB",
+    "INSERT INTO par VALUES (1)",
+    "INSERT INTO chi VALUES (1,1)"
+   ],
+   "action": "TRUNCATE TABLE par",
+   "variations": [
+    {
+     "axis": "依赖",
+     "replace": "TRUNCATE TABLE chi（子表）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "依赖",
+     "replace": "先清空子表再 TRUNCATE TABLE par",
+     "kind": "单因素"
+    },
+    {
+     "axis": "依赖",
+     "replace": "TRUNCATE TABLE sf（自引用外键）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "父表被引用时报 1701（Cannot truncate a table referenced in a foreign key constraint）",
+    "子表可以截断；即使子表已空，父表仍然报 1701",
+    "自引用外键的表可以截断",
+    "失败后父表数据保持不变"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/truncate-table.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+     ],
+     "proves": "被引用的父表 TRUNCATE 报 1701；子表可截断且为空后父表仍报 1701；自引用外键表可截断"
+    },
+    {
+     "run": "work/evidence/C2/truncate-table-lifecycle.json",
+     "seq": [
+      20,
+      21,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "seq 20-25 证明父表被引用时 TRUNCATE 报 1701 且数据保留；seq 26-27 子表可截断；seq 28-31 自引用外键表可截断"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-truncate-table.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：被引用的父表 TRUNCATE 报 1701；子表可截断且为空后父表仍报 1701；自引用外键表可截断"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-truncate-table-lifecycle.json",
+     "seq": [
+      20,
+      21,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：seq 20-25 证明父表被引用时 TRUNCATE 报 1701 且数据保留；seq 26-27 子表可截断；seq 28-31 自引用外键表可截断"
+    }
+   ],
+   "unknown": [
+    "未测：NDB 表被引用时的表现（本实例无 NDB）"
+   ],
+   "branch_id": "15.1-TRUNCATE-TABLE#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S2/truncate-table.json",
+      "seq": 32
+     },
+     {
+      "run": "work/evidence/S2/truncate-table.json",
+      "seq": 35
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-truncate-table.json",
+      "seq": 32
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-truncate-table.json",
+      "seq": 35
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-truncate-table.json",
+      "seq": 32
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-truncate-table.json",
+      "seq": 35
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "TRUNCATE TABLE par"
+    ]
+   }
+  },
+  {
+   "form": "TRUNCATE TABLE td",
+   "subject": "带 AFTER DELETE 触发器的表 td 与分区表 pt",
+   "preconditions": [
+    "td 上有 AFTER DELETE 触发器写日志表；pt 是 HASH 分区表"
+   ],
+   "setup": [
+    "CREATE TABLE trglog(id INT AUTO_INCREMENT PRIMARY KEY, note VARCHAR(20)) ENGINE=InnoDB",
+    "CREATE TABLE td(id INT PRIMARY KEY) ENGINE=InnoDB",
+    "CREATE TRIGGER td_ad AFTER DELETE ON td FOR EACH ROW INSERT INTO trglog(note) VALUES ('deleted')",
+    "INSERT INTO td VALUES (1),(2)",
+    "CREATE TABLE pt(id INT PRIMARY KEY, a INT) ENGINE=InnoDB PARTITION BY HASH(id) PARTITIONS 3",
+    "INSERT INTO pt VALUES (1,1),(2,2),(3,3),(4,4)"
+   ],
+   "action": "TRUNCATE TABLE td",
+   "variations": [
+    {
+     "axis": "触发器",
+     "replace": "DELETE FROM td WHERE id=1（对照，触发器写日志）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "触发器",
+     "replace": "TRUNCATE 后再 DELETE 一行，确认触发器仍存在",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分区",
+     "replace": "TRUNCATE TABLE pt（分区表）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "DELETE 时日志表新增 1 行；TRUNCATE 后日志表行数不变（ON DELETE 触发器不触发）",
+    "TRUNCATE 之后触发器仍然存在并在后续 DELETE 时继续写日志",
+    "分区表截断后行数为 0，PARTITIONS 中 p0/p1/p2 与 SHOW CREATE TABLE 的分区定义保留"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/truncate-table.json",
+     "seq": [
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57
+     ],
+     "proves": "DELETE 触发日志 1 行，TRUNCATE 不新增日志；TRUNCATE 后触发器仍在并能再次写日志；分区表截断后 0 行且三个 HASH 分区与定义保留"
+    },
+    {
+     "run": "work/evidence/C2/truncate-table-lifecycle.json",
+     "seq": [
+      5,
+      6,
+      7,
+      9,
+      12,
+      13,
+      18,
+      19,
+      32,
+      33,
+      34,
+      35,
+      36,
+      51,
+      52
+     ],
+     "proves": "seq 5-9 证明 AFTER INSERT 触发器在 TRUNCATE 时不触发且随后 INSERT 仍触发（触发器保留）；seq 12-13 证明触发器定义仍在；seq 18-19 证明 TRUNCATE 对视图报 1146；seq 32-36 证明分区表截断后分区定义保留（2 个分区）；seq 51-52 再次证明视图 1146"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-truncate-table.json",
+     "seq": [
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：DELETE 触发日志 1 行，TRUNCATE 不新增日志；TRUNCATE 后触发器仍在并能再次写日志；分区表截断后 0 行且三个 HASH 分区与定义保留"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-truncate-table-lifecycle.json",
+     "seq": [
+      5,
+      6,
+      7,
+      9,
+      12,
+      13,
+      18,
+      19,
+      32,
+      33,
+      34,
+      35,
+      36,
+      51,
+      52
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：seq 5-9 证明 AFTER INSERT 触发器在 TRUNCATE 时不触发且随后 INSERT 仍触发（触发器保留）；seq 12-13 证明触发器定义仍在；seq 18-19 证明 TRUNCATE 对视图报 1146；seq 32-36 证明分区表截断后分区定义保留（2 个分区）；seq 51-52 再次证明视图 1146"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.1-TRUNCATE-TABLE#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/S2/truncate-table.json",
+      "seq": 46
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-truncate-table.json",
+      "seq": 46
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-truncate-table.json",
+      "seq": 46
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "TRUNCATE TABLE td"
+    ]
+   }
+  },
+  {
+   "form": "TRUNCATE TABLE t（锁、HANDLER 与并发）",
+   "subject": "被 LOCK TABLES 锁定的表、已 HANDLER OPEN 的表，以及被另一连接事务持有的表",
+   "preconditions": [
+    "会话持有表锁或 HANDLER 句柄；另一连接在事务中读过该表"
+   ],
+   "setup": [
+    "INSERT INTO t(a) VALUES (1)",
+    "LOCK TABLES t WRITE",
+    "HANDLER t OPEN",
+    "HANDLER t READ FIRST"
+   ],
+   "action": "TRUNCATE TABLE t",
+   "variations": [
+    {
+     "axis": "锁",
+     "replace": "LOCK TABLES t READ 后 TRUNCATE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "锁",
+     "replace": "LOCK TABLES 另一张表 t2 WRITE 后 TRUNCATE t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "句柄",
+     "replace": "TRUNCATE 之后再 HANDLER t READ FIRST",
+     "kind": "单因素"
+    },
+    {
+     "axis": "并发",
+     "replace": "另一连接在事务中 SELECT 过该表时执行 TRUNCATE",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "WRITE 锁下 TRUNCATE 成功（与手册“会话持有表锁时不能截断”的表述不一致，见 version_limits）",
+    "READ 锁下报 1099；锁定了别的表时对未锁定的表 TRUNCATE 报 1100",
+    "TRUNCATE 会关闭 HANDLER 句柄，之后 HANDLER READ/CLOSE 报 1109",
+    "另一连接事务持有该表时 TRUNCATE 被阻塞（本轮被客户端读超时打断，errno=2013，非服务端错误码）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/truncate-table.json",
+     "seq": [
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66
+     ],
+     "proves": "WRITE 锁下 TRUNCATE 成功；TRUNCATE 关闭 HANDLER 句柄，后续 HANDLER READ/CLOSE 报 1109"
+    },
+    {
+     "run": "work/evidence/S2/truncate-supp.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "READ 锁下 TRUNCATE 报 1099；LOCK TABLES 锁定 t2 时对 t 执行 TRUNCATE 报 1100；数据未被清空"
+    },
+    {
+     "run": "work/evidence/S2/truncate-lock.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17
+     ],
+     "proves": "另一连接事务内读过该表时 TRUNCATE 一直等待直到客户端读超时（2013），连接被关闭后服务端最终完成清空；该 2013 是客户端超时而非服务端错误码"
+    }
+   ],
+   "unknown": [
+    "未测：服务端 lock_wait_timeout / innodb_lock_wait_timeout 到期时的真实错误码（需要更长的客户端超时）"
+   ],
+   "branch_id": "15.1-TRUNCATE-TABLE#B5",
+   "citation": "restricted"
+  },
+  {
+   "form": "TRUNCATE TABLE tt（临时表）",
+   "subject": "临时表截断与会话范围",
+   "preconditions": [
+    "会话内临时表 tt 有 1 行"
+   ],
+   "setup": [
+    "CREATE TEMPORARY TABLE tt(a INT)",
+    "INSERT INTO tt VALUES (1)"
+   ],
+   "action": "TRUNCATE TABLE tt",
+   "variations": [
+    {
+     "axis": "对象",
+     "replace": "TRY TRUNCATE TABLE 一个临时表",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法",
+     "replace": "TRUNCATE t（省略 TABLE）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语法",
+     "replace": "TRUNCATE TABLE t, t（重复表名）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "临时表可 TRUNCATE，之后 SELECT COUNT(*)=0，临时表本身仍存在",
+    "TRUNCATE t 与 TRUNCATE TABLE t 等价；TRUNCATE t, t 报 1064",
+    "临时表截断不触发隐式提交（普通表 TRUNCATE 会隐式提交，见其他分支）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/C2/truncate-table-lifecycle.json",
+     "seq": [
+      44,
+      45,
+      46,
+      47,
+      48,
+      50
+     ],
+     "proves": "seq 44-47 证明临时表可 TRUNCATE 且清空（COUNT=0）；seq 48 删除临时表；seq 50 证明重复表名列表 1064"
+    },
+    {
+     "run": "work/evidence/R1/E-ddl/repl-truncate-table-lifecycle.json",
+     "seq": [
+      44,
+      45,
+      46,
+      47,
+      48,
+      50
+     ],
+     "proves": "R1 独立实例自包含复测：对旧证据同序号步骤全部设置显式 expect_errno/expect_rows，实测均匹配。原判据：seq 44-47 证明临时表可 TRUNCATE 且清空（COUNT=0）；seq 48 删除临时表；seq 50 证明重复表名列表 1064"
+    }
+   ],
+   "unknown": [
+    "临时表 TRUNCATE 是否隐式提交未在本 run 用事务对照验证；普通表 TRUNCATE 已由 seq 37-43 证明隐式提交"
+   ],
+   "branch_id": "15.1-TRUNCATE-TABLE#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/C2/truncate-table-lifecycle.json",
+      "seq": 46
+     },
+     {
+      "run": "work/evidence/R1/E-ddl/repl-truncate-table-lifecycle.json",
+      "seq": 46
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/repl-truncate-table-lifecycle.json",
+      "seq": 46
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "TRUNCATE TABLE tt（临时表）"
+    ]
+   }
+  },
+  {
+   "form": "TRUNCATE 关键字与对象错误：省略 TABLE、IF EXISTS、多表、视图、不存在库",
+   "subject": "表 d.t 与视图 d.v 的行数与存在性",
+   "preconditions": [
+    "InnoDB 表",
+    "记录清空前后的 COUNT(*)"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE t(a INT) ENGINE=InnoDB",
+    "INSERT INTO t VALUES (1),(2)",
+    "CREATE VIEW v AS SELECT 1 AS x"
+   ],
+   "action": "TRUNCATE t（省略 TABLE）",
+   "variations": [
+    {
+     "axis": "语法",
+     "replace": "TRUNCATE TABLE t / TRUNCATE TABLE d.t",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不支持选项",
+     "replace": "TRUNCATE TABLE IF EXISTS t",
+     "kind": "非法候选（1064）"
+    },
+    {
+     "axis": "多表",
+     "replace": "TRUNCATE TABLE t, t",
+     "kind": "非法候选（1064）"
+    },
+    {
+     "axis": "对象",
+     "replace": "TRUNCATE TABLE nosuch / TRUNCATE TABLE v / TRUNCATE TABLE nodb.t",
+     "kind": "负例（1146）"
+    }
+   ],
+   "observe": [
+    "COUNT(*) 是否归零、表是否仍存在",
+    "省略 TABLE 与库名限定是否等价",
+    "1064/1146 错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-ddl/truncate-table-new.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "R1 显式断言：TRUNCATE TABLE t 与 TRUNCATE t 均清空；IF EXISTS 报 1064；多表列表报 1064；不存在表、视图与不存在库均 1146；d.t 限定名成功"
+    }
+   ],
+   "unknown": [
+    "TRUNCATE 的隐式提交、触发器、外键与锁语义在本条目其余分支验证"
+   ],
+   "citation": "behavior",
+   "branch_id": "15.1-TRUNCATE-TABLE#B7",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/truncate-table-new.json",
+      "seq": 9
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-ddl/truncate-table-new.json",
+      "seq": 9
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "TRUNCATE 关键字与对象错误：省略 TABLE、IF EXISTS、多表、视图、不存在库；动作：TRUNCATE t（省略 TABLE）"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "数据与自增",
+   "normal": [
+    "多行表",
+    "空表"
+   ],
+   "boundary": [
+    "建表带 AUTO_INCREMENT=100"
+   ],
+   "abnormal": [
+    "TABLES.AUTO_INCREMENT 显示滞后"
+   ],
+   "note": "自增重置到起始值，DELETE 不重置"
+  },
+  {
+   "axis": "依赖",
+   "normal": [
+    "无外键",
+    "子表"
+   ],
+   "boundary": [
+    "自引用外键",
+    "子表已空"
+   ],
+   "abnormal": [
+    "被引用的父表 1701"
+   ],
+   "note": "父表即使子表为空也不能截断"
+  },
+  {
+   "axis": "触发器",
+   "normal": [
+    "无触发器"
+   ],
+   "boundary": [
+    "AFTER DELETE 触发器"
+   ],
+   "abnormal": [
+    "TRUNCATE 后触发器仍存在"
+   ],
+   "note": "ON DELETE 触发器不触发但定义保留"
+  },
+  {
+   "axis": "表形态",
+   "normal": [
+    "InnoDB",
+    "MyISAM"
+   ],
+   "boundary": [
+    "分区表",
+    "含二级索引/全文索引"
+   ],
+   "abnormal": [
+    "视图 1146",
+    "多表列表 1064",
+    "IF EXISTS 1064"
+   ],
+   "note": "分区定义保留"
+  },
+  {
+   "axis": "会话上下文",
+   "normal": [
+    "自动提交"
+   ],
+   "boundary": [
+    "显式事务内",
+    "LOCK TABLES WRITE",
+    "HANDLER OPEN"
+   ],
+   "abnormal": [
+    "LOCK TABLES READ 1099",
+    "锁了别的表 1100",
+    "另一连接持锁时阻塞"
+   ],
+   "note": "隐式提交、关闭 HANDLER、并发等待"
+  },
+  {
+   "axis": "删除后状态",
+   "normal": [
+    "0 行",
+    "索引与表定义保留"
+   ],
+   "boundary": [
+    "分区定义保留"
+   ],
+   "abnormal": [
+    "失败后数据保持不变"
+   ],
+   "note": "DDL：删除后对象状态"
+  },
+  {
+   "axis": "对象与隔离",
+   "normal": [
+    "InnoDB 普通表",
+    "临时表",
+    "分区表",
+    "MyISAM 表"
+   ],
+   "boundary": [
+    "父表被引用 1701",
+    "自引用外键允许",
+    "视图 1146",
+    "多表列表 1064"
+   ],
+   "abnormal": [
+    "缺失表 1146",
+    "IF EXISTS 1064",
+    "最后列/全部分区删除无关"
+   ],
+   "note": "临时表 TRUNCATE 不触发触发器与普通表一致"
+  }
+ ],
+ "combinable": [
+  "与 DELETE 全表删除对照（自增、触发器、可回滚性）",
+  "与 information_schema.TABLES.AUTO_INCREMENT、PARTITIONS、SHOW CREATE TABLE、SHOW INDEX 组合观察",
+  "与外键、触发器、分区、LOCK TABLES、HANDLER 组合",
+  "与 START TRANSACTION/ROLLBACK 组合验证隐式提交"
+ ],
+ "exclusive": [
+  "只能截断一张表，不能写列表，也没有 IF EXISTS",
+  "被其它表外键引用的表不能截断（自引用除外），且与子表是否为空无关",
+  "TRUNCATE 不触发 ON DELETE 触发器，但触发器定义保留",
+  "TRUNCATE 不能被 ROLLBACK 撤销（隐式提交）"
+ ],
+ "version_limits": [
+  "8.0 把 TRUNCATE 映射为 DROP TABLE + CREATE TABLE，避免 5.7 大缓冲池下的自适应哈希索引 LRU 扫描问题",
+  "8.0.21 起，若表空间是用更早版本创建且位于未知目录，TRUNCATE 会在默认位置重建表空间并在错误日志写警告",
+  "8.0.22 实测：WRITE 锁下 TRUNCATE 成功，而手册写“会话持有活动表锁时不能截断”——手册表述与实测不一致，已记录待复核",
+  "8.0.22 实测：information_schema.TABLES.AUTO_INCREMENT 在 TRUNCATE 之后仍可能显示旧值，但实际下一个自增值已回到起始值"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S2/truncate-table.json",
+   "work/evidence/S2/truncate-supp.json",
+   "work/evidence/S2/truncate-lock.json",
+   "work/evidence/C2/truncate-table-lifecycle.json"
+  ],
+  "notes": "已实测：清空与自增重置（含 AUTO_INCREMENT=100 与 DELETE 对照）、隐式提交、外键 1701 与自引用、触发器不触发且保留、分区保留、MyISAM、LOCK TABLES READ/WRITE、HANDLER 关闭、对象类型与语法错误、并发阻塞（客户端超时）。手册与实测分歧：手册称持有表锁不能截断，实测 WRITE 锁可截断（truncate-table.json seq 59-60）。未实测：NDB、二进制日志语句记录、崩溃恢复原子性、服务端锁等待超时错误码 C2 新增实测：自增重置、AUTO_INCREMENT 触发器不触发且定义保留、分区定义保留、显式事务隐式提交、临时表可截断、视图 1146、IF EXISTS 1064、重复表名 1064、自引用外键允许。"
+ },
+ "omissions": [
+  "未展开：TRUNCATE 的 affected rows 精确返回值",
+  "未展开：服务端 lock_wait_timeout 到期时的错误码",
+  "未展开：崩溃恢复与原子 DDL 的实际回滚（需要 kill 实例）",
+  "未展开：二进制日志中 TRUNCATE 的记录形式（本实例 log_bin 关闭）",
+  "未测临时表 TRUNCATE 的事务边界（是否隐式提交）",
+  "未测 NDB 表与分区维护类 TRUNCATE 的差异"
+ ],
+ "next": [
+  "用更长的客户端超时重测并发阻塞并取服务端错误码",
+  "补测 TRUNCATE 期间的 SHOW WARNINGS 与 affected rows",
+  "补测分区表各分区数据文件重建后的文件层观察",
+  "用显式事务对照临时表 TRUNCATE 是否隐式提交",
+  "补测 NDB 路径（若环境可用）"
+ ],
+ "notes_for_integrator": "truncate-lock.json 中 errno=2013 是 probe 客户端读超时导致的连接断开，不是服务端返回的错误码，引用时不要当作服务端行为。另手册“持有表锁不能截断”与实测 WRITE 锁可截断的分歧需主模型复核。 C2 新增：临时表可 TRUNCATE，触发器和分区定义保留；视图报 1146、IF EXISTS 与多表列表均为 1064。",
+ "card": {
+  "form": "TRUNCATE [TABLE] t",
+  "aliases": "TRUNCATE",
+  "axes": "数据=空|多行；特性=AUTO_INCREMENT|DELETE 触发器|外键引用|分区表|全文索引；对照=DELETE 全表|TRUNCATE；上下文=自动提交|显式事务|LOCK TABLES READ|WRITE|HANDLER OPEN|另一连接持锁",
+  "variants": "比较清空后首次自动编号与 DELETE 对照；清空前后读取触发日志；被引用父表比较拒绝与残留；READ 锁与 WRITE 锁对照；截断后 HANDLER 是否失效",
+  "check": "核对表定义、行数、下次编号、触发日志、隐式提交边界、错误码 1701/1099/1100/1109/1146/1064 与分区定义是否保留",
+  "limits": "仅一次性副本，不能依赖 ROLLBACK 恢复；并发阻塞只观察到客户端超时；NDB 与崩溃恢复未测"
+ }
+}

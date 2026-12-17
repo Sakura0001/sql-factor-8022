@@ -1,0 +1,957 @@
+{
+ "id": "15.7-CACHE-INDEX",
+ "name": "CACHE INDEX",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.8.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/cache-index.html",
+   "topic": "CACHE INDEX {tbl_index_list [, ...] | tbl_name PARTITION (partition_list)} IN key_cache_name 语法；只适用于 MyISAM（含分区 MyISAM）；索引列表只是语法，实际会分配整表索引；key cache 必须已存在（否则 1284）；默认 cache 名为 default；分区可指定一个/多个/ALL；分配是服务器全局的；cache 被销毁时其索引回到默认 cache"
+  },
+  {
+   "section": "7.1.9.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/structured-system-variables.html",
+   "topic": "用 SET GLOBAL name.key_buffer_size 创建命名 key cache（8.0.22 实测该写法已弃用）"
+  },
+  {
+   "section": "10.10.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/myisam-key-cache.html",
+   "topic": "MyISAM 键缓存与 key_buffer_size（未单独引用）"
+  }
+ ],
+ "syntax": "CACHE INDEX {tbl_index_list [, tbl_index_list] ... | tbl_name PARTITION (partition_list)} IN key_cache_name；tbl_index_list: tbl_name [{INDEX|KEY} (index_name[, ...])]；partition_list: partition_name[, ...] | ALL；IN 子句必填且只能出现一次；key_cache_name 必须是标识符（不能加引号）；输出四列 Table / Op / Msg_type / Msg_text",
+ "optional_items": [
+  {
+   "item": "INDEX | KEY (index_name,...)",
+   "meaning": "语法上可限定索引，但实现会分配整表全部索引",
+   "range": "8.0.22 实测：未知索引返回 Msg_type=Error 行而不是 SQL 错误",
+   "version": "8.0.22",
+   "source": "15.7.8.2"
+  },
+  {
+   "item": "PARTITION (partition_list | ALL)",
+   "meaning": "为分区表的指定分区分配 key cache",
+   "range": "8.0.22 实测：分区 MyISAM 表无法创建（1178），只有分区 InnoDB 可建但不支持 key cache",
+   "version": "8.0.22",
+   "source": "15.7.8.2"
+  },
+  {
+   "item": "IN key_cache_name",
+   "meaning": "目标 key cache",
+   "range": "8.0.22 实测：未知 cache 报 1284；default 可不加引号；加引号是 1064",
+   "version": "8.0.22",
+   "source": "15.7.8.2"
+  },
+  {
+   "item": "多表列表",
+   "meaning": "逗号分隔的多个 tbl_index_list",
+   "range": "8.0.22 实测：同一表出现两次报 1066；列表中某项失败不影响其它项",
+   "version": "8.0.22",
+   "source": "15.7.8.2"
+  },
+  {
+   "item": "输出结果集",
+   "meaning": "每项一行或多行状态",
+   "range": "8.0.22 实测：失败项返回 Msg_type=Error 行加一条 status/Operation failed 行，语句本身 errno=0",
+   "version": "8.0.22",
+   "source": "15.7.8.2"
+  }
+ ],
+ "branches": [
+  {
+   "form": "CACHE INDEX t IN default",
+   "subject": "MyISAM 表 m1 的索引",
+   "preconditions": [
+    "m1、m2 为 MyISAM 且有索引",
+    "默认 key cache 存在"
+   ],
+   "setup": [
+    "CREATE TABLE d.m1(a INT, b INT, KEY k1(a), KEY k2(b)) ENGINE=MyISAM",
+    "CREATE TABLE d.m2(a INT, KEY k3(a)) ENGINE=MyISAM"
+   ],
+   "action": "CACHE INDEX m1 IN default",
+   "variations": [
+    {
+     "axis": "cache 名",
+     "replace": "CACHE INDEX m1 IN `default`",
+     "kind": "单因素"
+    },
+    {
+     "axis": "cache 名",
+     "replace": "CACHE INDEX m1 IN DEFAULT（大写）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表列表",
+     "replace": "CACHE INDEX m1, m2 IN default",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表名",
+     "replace": "CACHE INDEX d.m1 IN default（限定名）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "无索引的 MyISAM 表 / 含 FULLTEXT 索引的表 / 临时 MyISAM 表",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "四列输出与 Op 值",
+    "status/OK 行",
+    "表名是否带库前缀",
+    "列表顺序"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/cache-index.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      37,
+      38
+     ],
+     "proves": "MyISAM 表在 default cache 上返回 Table=d.m1、Op=assign_to_keycache、Msg_type=status、Msg_text=OK；反引号与大写 DEFAULT 等价；多表列表每表一行；临时 MyISAM 表与限定名同样成功"
+    },
+    {
+     "run": "work/evidence/R6/cache-index2.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      39
+     ],
+     "proves": "FULLTEXT 表、无索引表都可成功分配；结果行顺序与列表顺序一致（m2 在 m1 之前）"
+    }
+   ],
+   "unknown": [
+    "分配后索引是否真的使用该 cache 只能由 LOAD INDEX INTO CACHE 间接观察"
+   ],
+   "branch_id": "15.7-CACHE-INDEX#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "CACHE INDEX t IN 命名 cache",
+   "subject": "用 SET GLOBAL 创建的命名 key cache",
+   "preconditions": [
+    "root 权限"
+   ],
+   "setup": [
+    "SET GLOBAL kc1.key_buffer_size=131072"
+   ],
+   "action": "CACHE INDEX m1 IN kc1",
+   "variations": [
+    {
+     "axis": "索引列表",
+     "replace": "CACHE INDEX m1 INDEX (k1) IN kc1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "索引列表",
+     "replace": "CACHE INDEX m1 KEY (k1,k2) IN kc1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "索引列表",
+     "replace": "CACHE INDEX m1 INDEX (k1,k2) IN kc1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "混合列表",
+     "replace": "CACHE INDEX m1 INDEX (k1), m2 IN kc1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "索引列表",
+     "replace": "CACHE INDEX m1 INDEX (nosuch) IN kc1",
+     "kind": "负例"
+    },
+    {
+     "axis": "cache 名",
+     "replace": "CACHE INDEX m1 IN nosuch_cache",
+     "kind": "负例"
+    },
+    {
+     "axis": "cache 名",
+     "replace": "CACHE INDEX m1 IN 'default'（加引号）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "命名 cache 是否可用",
+    "未知 cache 的 1284",
+    "未知索引的返回形式（结果集行还是错误）",
+    "索引列表是否改变结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/cache-index.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      21,
+      42,
+      45,
+      47,
+      48
+     ],
+     "proves": "创建 kc1 后可分配；INDEX/KEY 列表形式结果相同（都是整表一行 status/OK）；未知索引返回 Msg_type=Error 'Key nosuch doesn't exist in table m1' 加 status/Operation failed 行且 errno=0；未知 cache 报 1284；cache 名加引号是 1064；kc2 同样可用"
+    }
+   ],
+   "unknown": [
+    "索引列表是否真的只影响列出的索引：手册称实现会分配整表索引，本轮只观察到结果行相同，未做缓存内容层面的验证"
+   ],
+   "branch_id": "15.7-CACHE-INDEX#B2",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/R6/cache-index.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R6/cache-index.json",
+      "seq": 47
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "CACHE INDEX t IN 命名 cache；动作：CACHE INDEX m1 IN kc1"
+    ]
+   }
+  },
+  {
+   "form": "非 MyISAM 对象与错误项",
+   "subject": "InnoDB / MEMORY / CSV / 视图 / 未知表",
+   "preconditions": [
+    "d 中有 InnoDB 表 i1、MEMORY 表 mm、CSV 表 mc、视图 v1"
+   ],
+   "setup": [
+    "CREATE TABLE d.i1(a INT, KEY k4(a)) ENGINE=InnoDB",
+    "CREATE VIEW d.v1 AS SELECT * FROM d.m1"
+   ],
+   "action": "CACHE INDEX i1 IN default",
+   "variations": [
+    {
+     "axis": "引擎",
+     "replace": "MEMORY 表 / CSV 表",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "视图 v1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "未知表 nosuchtable",
+     "kind": "负例"
+    },
+    {
+     "axis": "对象",
+     "replace": "未知库 nosuchdb.m1",
+     "kind": "负例"
+    },
+    {
+     "axis": "组合",
+     "replace": "CACHE INDEX m1, nosuchtable, m2 IN default（列表中混合错误项）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组合",
+     "replace": "CACHE INDEX i1, m2 IN default",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组合",
+     "replace": "CACHE INDEX m1, m1 IN default（重复表）",
+     "kind": "负例"
+    },
+    {
+     "axis": "组合",
+     "replace": "CACHE INDEX m1 INDEX (k1), m1 INDEX (k2) IN default",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "Msg_type 取值（note / Error / status / error）",
+    "语句 errno 是否为 0",
+    "列表中错误项是否中断后续项",
+    "重复表是否 1066"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/cache-index.json",
+     "seq": [
+      20,
+      22,
+      23,
+      24
+     ],
+     "proves": "未知表返回 Msg_type=Error 行加 status/Operation failed，errno=0；InnoDB 表返回 Msg_type=note 'The storage engine for the table doesn't support assign_to_keycache'；视图返回 Error 'd.v1 is not BASE TABLE' 加 Operation failed"
+    },
+    {
+     "run": "work/evidence/R6/cache-index2.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24,
+      28,
+      36,
+      38
+     ],
+     "proves": "混合列表中错误项不中断其它项（m1 与 m2 仍返回 OK）；重复表与同表两条索引列表都报 1066 Not unique table/alias；MEMORY 与 CSV 表返回 note 行；未知库返回 Error 'Unknown database' 加一条 Msg_type=error、Msg_text=Corrupt 的行"
+    },
+    {
+     "run": "work/evidence/R1/B-admin/cache-index-br3-br5.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10
+     ],
+     "proves": "独立复测显式断言：CACHE INDEX nosuchtable IN default 返回结果集 Error 行 + status/Operation failed 且语句 errno=0；InnoDB 表返回 note 行；视图返回 Error + Operation failed；混合列表中 m1/nosuchtable/m2 依次返回且错误项不中断其它项。（原 expected_errno=1146 已更正为 0+结果行）"
+    }
+   ],
+   "unknown": [
+    "未知库时第二条 Msg_type=error/Corrupt 行的成因未查明"
+   ],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/R6/cache-index.json",
+      "seq": 20,
+      "role": "target",
+      "expected": "expect_errno=1146",
+      "actual": "errno=0，rows=[['d.nosuchtable','assign_to_keycache','Error',\"Table 'd.nosuchtable' doesn't exist\"],['d.nosuchtable','assign_to_keycache','status','Operation failed']]",
+      "disposition": "expected_errno_corrected",
+      "basis": "官方 15.7.8.2 CACHE INDEX 以结果集报告每表结果，缺表对应 Error 行而非语句级 1146。原 run 第 20 步实测/本轮 cache-index-br3-br5.json 第 7 步显式 expect_errno=0 + expect_rows 两行均匹配；同 run 第 8-10 步复现 InnoDB note、视图 Error 与混合列表。分支文字已写 errno=0，无需改。",
+      "recheck": {
+       "run": "work/evidence/R1/B-admin/cache-index-br3-br5.json",
+       "seq": [
+        7
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.7-CACHE-INDEX#B3",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R6/cache-index.json",
+      "seq": 20
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-admin/cache-index-br3-br5.json",
+      "seq": 7
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "target_facts": [
+     "非 MyISAM 对象与错误项；动作：CACHE INDEX i1 IN default"
+    ]
+   }
+  },
+  {
+   "form": "CACHE INDEX t PARTITION (...) IN cache",
+   "subject": "分区表分支",
+   "preconditions": [
+    "8.0.22 无法创建分区 MyISAM 表（1178）",
+    "分区 InnoDB 表可建但不支持 key cache"
+   ],
+   "setup": [
+    "CREATE TABLE d.pti(c1 INT, c2 VARCHAR(50), INDEX i(c1)) ENGINE=InnoDB PARTITION BY HASH(c1) PARTITIONS 4"
+   ],
+   "action": "CACHE INDEX pti PARTITION (p0) IN default",
+   "variations": [
+    {
+     "axis": "分区列表",
+     "replace": "PARTITION (ALL)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "分区列表",
+     "replace": "PARTITION (p9)（未知分区）",
+     "kind": "负例"
+    },
+    {
+     "axis": "写法",
+     "replace": "CACHE INDEX pti IN default（省略 PARTITION）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象",
+     "replace": "非分区表加 PARTITION (p0)",
+     "kind": "负例"
+    },
+    {
+     "axis": "写法",
+     "replace": "PARTITION ()（空列表）",
+     "kind": "负例"
+    },
+    {
+     "axis": "写法",
+     "replace": "PARTITION (p0) INDEX (i)（与索引列表同用）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "分区 MyISAM 是否可建",
+    "分区 InnoDB 的返回行",
+    "未知分区与非分区表的错误行",
+    "空列表与混合写法是否 1064"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/cache-index2.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "分区 MyISAM 建表报 1178 The storage engine for the table doesn't support native partitioning；分区 InnoDB 表的整表、PARTITION (p0)、PARTITION (ALL) 形式都返回 note 行（引擎不支持）；未知分区返回 Error 'Error in list of partitions to d.pti' 加 Operation failed"
+    },
+    {
+     "run": "work/evidence/R6/cache-index.json",
+     "seq": [
+      30,
+      31,
+      32
+     ],
+     "proves": "非分区表加 PARTITION 返回 Error 'Partition management on a not partitioned table is not possible' 加 Operation failed；PARTITION () 是 1064"
+    }
+   ],
+   "unknown": [
+    "手册示例中的分区 MyISAM 场景在 8.0.22 无法构造，PARTITION 分支的真实分配语义未验证"
+   ],
+   "branch_id": "15.7-CACHE-INDEX#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "key cache 的创建与销毁",
+   "subject": "SET GLOBAL <name>.key_buffer_size",
+   "preconditions": [
+    "root 权限"
+   ],
+   "setup": [
+    "SET GLOBAL kc8.key_buffer_size=65536",
+    "CACHE INDEX m1 IN kc8"
+   ],
+   "action": "SET GLOBAL kc8.key_buffer_size=0",
+   "variations": [
+    {
+     "axis": "状态",
+     "replace": "销毁后 CACHE INDEX m1 IN kc8",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "未分配过索引的 cache 销毁后再分配",
+     "kind": "单因素"
+    },
+    {
+     "axis": "状态",
+     "replace": "销毁后 CACHE INDEX m1 IN default",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SHOW VARIABLES LIKE 'key_buffer_size'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "size=0 是否真的销毁 cache（后续分配是否 1284）",
+    "是否产生弃用警告",
+    "默认 key_buffer_size 是否变化"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/cache-index2.json",
+     "seq": [
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "命名 cache 的 key_buffer_size 置 0 之后（无论是否已分配索引），CACHE INDEX ... IN 该 cache 仍然返回 status/OK，而不是 1284；每次 SET 都产生弃用警告 1287"
+    },
+    {
+     "run": "work/evidence/R6/cache-index.json",
+     "seq": [
+      33,
+      34,
+      35,
+      43
+     ],
+     "proves": "kc1 置 0 后再分配仍成功；默认 key_buffer_size 保持 8388608"
+    },
+    {
+     "run": "work/evidence/R1/B-admin/cache-index-br3-br5.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "独立复测显式断言：SET GLOBAL kc9/kc8.key_buffer_size 置 0 后（kc9 销毁前未分配索引、kc8 销毁前已分配索引），CACHE INDEX ... IN 该 cache 仍返回 status/OK 而非 1284；CACHE INDEX m1 IN default 仍 OK；默认 key_buffer_size 保持 8388608；SET 仍产生 1287 弃用警告。（原 expected_errno=1284 已更正为 0+OK 行；size=0 是否真正销毁 cache 仍未判定，分支保持 observed）"
+    }
+   ],
+   "unknown": [
+    "手册称 cache 被销毁时其索引回到默认 cache，8.0.22 上未观察到销毁效果（可能是 size=0 不销毁，也可能是销毁后重建），需复核"
+   ],
+   "citation": "observed",
+   "review": {
+    "citation": "observed",
+    "mismatches": [
+     {
+      "run": "work/evidence/R6/cache-index.json",
+      "seq": 34,
+      "role": "target",
+      "expected": "expect_errno=1284",
+      "actual": "errno=0，rows=[['d.m1','assign_to_keycache','status','OK']]",
+      "disposition": "expected_errno_corrected",
+      "basis": "官方 15.7.8.2/7.1.9.5 称未知 cache 报 1284、cache 被销毁时索引回默认 cache；原 run cache-index.json 第 34 步在 SET GLOBAL kc1.key_buffer_size=0 之后 CACHE INDEX m1 IN kc1 仍返回 OK（errno=0）。本轮 cache-index-br3-br5.json 第 12/13 与 16/17 步分别验证未分配过索引和已分配索引的 cache 在 size=0 后仍返回 status/OK（errno=0），第 18/19 步默认 cache 与 key_buffer_size=8388608 不变。旧 expected_errno=1284 错误；但 size=0 是否真正销毁、索引是否回默认 cache 仍未判定，分支保持 observed。",
+      "recheck": {
+       "run": "work/evidence/R1/B-admin/cache-index-br3-br5.json",
+       "seq": [
+        13,
+        17
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "15.7-CACHE-INDEX#B5",
+   "claim_review": {
+    "verdict": "observed",
+    "target_steps": [
+     {
+      "run": "work/evidence/R6/cache-index.json",
+      "seq": 34
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/B-admin/cache-index-br3-br5.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R1/B-admin/cache-index-br3-br5.json",
+      "seq": 17
+     }
+    ],
+    "basis": "R1 35-branch conflict review recheck criteria (R2 re-bound to target/recheck steps)",
+    "reviewed": "r2-old-conflict",
+    "source": "review",
+    "invalidated": "behavior requires verified status"
+   }
+  },
+  {
+   "form": "库限定与无默认库",
+   "subject": "c1（有默认库）与 c2（无默认库）",
+   "preconditions": [
+    "c2 未 USE"
+   ],
+   "setup": [],
+   "action": "CACHE INDEX d.m1 IN default",
+   "variations": [
+    {
+     "axis": "会话",
+     "replace": "c2 执行 CACHE INDEX m1 IN default（无默认库）",
+     "kind": "负例"
+    },
+    {
+     "axis": "会话",
+     "replace": "c2 执行 CACHE INDEX d.m1 IN default",
+     "kind": "单因素"
+    },
+    {
+     "axis": "会话",
+     "replace": "c2 执行 CACHE INDEX nosuchdb.m1 IN default",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "1046 与结果集错误的区别",
+    "限定库名是否绕过无默认库"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/cache-index2.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28
+     ],
+     "proves": "无默认库且未限定库名时是真正的 1046 错误；限定库名时正常；未知库则返回结果集行（Error 'Unknown database' + error/Corrupt）而不是 1049"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-CACHE-INDEX#B6",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/R6/cache-index2.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R6/cache-index2.json",
+      "seq": 27
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "库限定与无默认库；动作：CACHE INDEX d.m1 IN default"
+    ]
+   }
+  },
+  {
+   "form": "语法负例",
+   "subject": "IN 子句与列表写法",
+   "preconditions": [
+    "默认库 d"
+   ],
+   "setup": [],
+   "action": "CACHE INDEX m1",
+   "variations": [
+    {
+     "axis": "子句",
+     "replace": "CACHE INDEX m1 IN（缺 cache 名）",
+     "kind": "负例"
+    },
+    {
+     "axis": "子句",
+     "replace": "CACHE INDEX m1 IN kc1 IN default（两个 IN）",
+     "kind": "负例"
+    },
+    {
+     "axis": "子句",
+     "replace": "CACHE INDEX m1 IN 'default'（字符串）",
+     "kind": "负例"
+    },
+    {
+     "axis": "子句",
+     "replace": "CACHE INDEX pt PARTITION () IN kc1（空分区列表）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "是否 1064 及报错位置"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R6/cache-index.json",
+     "seq": [
+      31,
+      39,
+      40,
+      41,
+      42
+     ],
+     "proves": "缺 IN、IN 后无 cache 名、两个 IN、字符串 cache 名、空分区列表全部是 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-CACHE-INDEX#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R6/cache-index.json",
+      "seq": 39
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R6/cache-index.json",
+      "seq": 39
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "语法负例；动作：CACHE INDEX m1"
+    ]
+   }
+  },
+  {
+   "form": "CALL 包装过程（DEFINER 为不同权限账号）执行 CACHE INDEX km IN default",
+   "subject": "CACHE INDEX 的表权限要求",
+   "preconditions": [
+    "km 为 MyISAM 表（id INT PRIMARY KEY, KEY k1）",
+    "u_ci_none 无任何表权限；u_ci_idx 只有 INDEX ON d.km；u_ci_sel 只有 SELECT ON d.km"
+   ],
+   "setup": [
+    "CREATE USER 'u_ci_none'@'localhost' / 'u_ci_idx'@'localhost' / 'u_ci_sel'@'localhost'",
+    "GRANT INDEX ON d.km TO u_ci_idx；GRANT SELECT ON d.km TO u_ci_sel",
+    "分别为三者 CREATE DEFINER=uX PROCEDURE w_X() SQL SECURITY DEFINER CACHE INDEX km IN default 并 GRANT EXECUTE ON PROCEDURE"
+   ],
+   "action": "CALL d.w_ci_none()",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "无任何表权限（只有包装过程 EXECUTE）",
+     "kind": "边界"
+    },
+    {
+     "axis": "权限",
+     "replace": "只有 INDEX ON d.km",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "只有 SELECT ON d.km",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "root 直接执行 CACHE INDEX km IN default",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "无任何表权限：报 1142 INDEX command denied to user 'u_ci_none'@'localhost' for table 'km'",
+    "只有 INDEX ON d.km：成功，返回 d.km / assign_to_keycache / status / OK",
+    "只有 SELECT ON d.km：同样成功并返回相同结果行",
+    "说明至少 INDEX 或 SELECT 权限之一即可执行 CACHE INDEX（手册 15.7.8.2 未写权限要求，错误文案点名 INDEX）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch7.json",
+     "seq": [
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75
+     ],
+     "proves": "无权限报 1142 INDEX command denied；只有 INDEX 或只有 SELECT 都能成功执行 CACHE INDEX"
+    }
+   ],
+   "unknown": [
+    "是否 INSERT/UPDATE/ALTER 等其它表权限也可执行未测"
+   ],
+   "branch_id": "15.7-CACHE-INDEX#B8",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "目标对象",
+   "normal": [
+    "MyISAM 单表",
+    "MyISAM 多表",
+    "FULLTEXT 索引表",
+    "无索引表",
+    "临时 MyISAM 表"
+   ],
+   "boundary": [
+    "限定库名",
+    "列表中混合错误项",
+    "重复表（1066）"
+   ],
+   "abnormal": [
+    "InnoDB/MEMORY/CSV（note 行）",
+    "视图（Error 行）",
+    "未知表/未知库（结果集行）"
+   ],
+   "note": "失败项多为结果集行而非 SQL 错误"
+  },
+  {
+   "axis": "索引列表",
+   "normal": [
+    "省略",
+    "INDEX (k1)",
+    "KEY (k1,k2)"
+   ],
+   "boundary": [
+    "同表两条索引列表（1066）"
+   ],
+   "abnormal": [
+    "未知索引（Error 行）"
+   ],
+   "note": "实现会分配整表索引"
+  },
+  {
+   "axis": "key cache",
+   "normal": [
+    "default",
+    "命名 cache"
+   ],
+   "boundary": [
+    "反引号/大写 DEFAULT",
+    "size=0 之后"
+   ],
+   "abnormal": [
+    "未知 cache（1284）",
+    "字符串 cache 名（1064）"
+   ],
+   "note": "命名 cache 用 SET GLOBAL name.key_buffer_size 创建（已弃用）"
+  },
+  {
+   "axis": "分区",
+   "normal": [
+    "PARTITION (p0)",
+    "PARTITION (p1,p3)",
+    "PARTITION (ALL)",
+    "省略 PARTITION"
+   ],
+   "boundary": [
+    "分区 InnoDB 表"
+   ],
+   "abnormal": [
+    "分区 MyISAM 不可建（1178）",
+    "未知分区（Error 行）",
+    "非分区表加 PARTITION（Error 行）",
+    "空列表（1064）"
+   ],
+   "note": "8.0.22 上该分支实际不可达"
+  },
+  {
+   "axis": "会话与库",
+   "normal": [
+    "有默认库",
+    "限定库名"
+   ],
+   "boundary": [
+    "无默认库（1046）"
+   ],
+   "abnormal": [
+    "未知库（结果集行）"
+   ],
+   "note": "分配是服务器全局的"
+  },
+  {
+   "axis": "输出",
+   "normal": [
+    "status/OK"
+   ],
+   "boundary": [
+    "note 行",
+    "Error 行 + status/Operation failed"
+   ],
+   "abnormal": [
+    "error/Corrupt 行"
+   ],
+   "note": "四列 Table/Op/Msg_type/Msg_text"
+  }
+ ],
+ "combinable": [
+  "可与 LOAD INDEX INTO CACHE 组合（先分配再预载）",
+  "可与 SET GLOBAL name.key_buffer_size 组合创建命名 cache",
+  "可与分区表（仅 InnoDB 可建）组合观察引擎不支持",
+  "可在多连接下执行（分配是服务器全局的）"
+ ],
+ "exclusive": [
+  "只适用于 MyISAM（含分区 MyISAM），其它引擎返回 note 行",
+  "IN 子句必填且只能出现一次",
+  "同一表在列表中只能出现一次（1066）",
+  "8.0.22 无法创建分区 MyISAM 表，PARTITION 分支不可达"
+ ],
+ "version_limits": [
+  "15.7.8.2 手册页未标注 8.0.23 及之后的新增语法；本条目按 8.0.22 实测",
+  "8.0.22 实测：分区 MyISAM 表报 1178（引擎不支持 native partitioning），手册中 CACHE INDEX ... PARTITION 的 MyISAM 示例在 8.0.22 无法复现",
+  "8.0.22 实测：失败项（未知表/未知索引/视图/非分区表加 PARTITION/未知分区）以结果集行返回，语句 errno=0；只有未知 key cache 才抛 1284",
+  "8.0.22 实测：SET GLOBAL name.key_buffer_size 产生弃用警告 1287；置 0 后 cache 名仍可被 CACHE INDEX 使用（未观察到销毁）",
+  "8.0.22 实测：CACHE INDEX 无表权限报 1142 INDEX command denied；只有 INDEX 或只有 SELECT 权限均可成功（手册未写权限要求）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R6/cache-index.json",
+   "work/evidence/R6/cache-index2.json",
+   "work/evidence/G2/g2-batch7.json"
+  ],
+  "notes": "覆盖 MyISAM 单表/多表/索引列表、命名 cache、InnoDB/MEMORY/CSV/视图/未知表与未知库、PARTITION 各写法、库限定与无默认库、语法负例；分区 MyISAM 分支与 cache 销毁语义未验证 G7 新增：权限分支（无权限 1142；INDEX/SELECT 均可）。"
+ },
+ "omissions": [
+  "未测：分区 MyISAM 的真实 PARTITION 分配（8.0.22 不可建）",
+  "未测：分配后索引是否真的使用该 cache（需配合 LOAD INDEX INTO CACHE 与状态变量）",
+  "未测：key cache 销毁后索引回到默认 cache 的行为",
+  "已实测（G7）：无权限 1142；INDEX 或 SELECT 权限之一即可"
+ ],
+ "next": [
+  "与 LOAD INDEX INTO CACHE 联测，观察 Key_blocks_* 状态变量变化",
+  "复核命名 key cache 置 0 的真实语义（是否销毁）",
+  "在 NDB 或可建分区 MyISAM 的环境验证 PARTITION 分支"
+ ],
+ "notes_for_integrator": "①8.0.22 无法创建分区 MyISAM 表（1178），手册 15.7.8.2 的 PARTITION 示例在本版本不可复现，建议在卡片 limits 中写明；②失败项以结果集行（Msg_type=Error/note/error）返回而非 SQL 错误，写断言时不能只看 errno；③需要补 source/subpages.tsv：7.1.9.5 structured-system-variables.html、10.10.2 myisam-key-cache.html G7 补充：CACHE INDEX 权限分支实测（无权限 1142，INDEX 或 SELECT 均可），错误文案点名 INDEX。",
+ "card": {
+  "form": "CACHE INDEX {表[INDEX|KEY (索引列表)] [, ...] | 表 PARTITION (分区列表|ALL)} IN key_cache_name",
+  "aliases": "-",
+  "axes": "对象=MyISAM 单表|多表|FULLTEXT 表|无索引表|临时表|InnoDB|MEMORY|CSV|视图|未知表|未知库；索引列表=省略|INDEX (k1)|KEY (k1,k2)|未知索引|同表两条；cache=default|命名 cache|反引号|未知 cache|字符串；分区=省略|PARTITION (p0)|PARTITION (p1,p3)|PARTITION (ALL)|未知分区|非分区表|空列表；会话=有默认库|限定库名|无默认库",
+  "variants": "把对象由 MyISAM 改为 InnoDB、视图、未知表与未知库，观察 note/Error/error 行与 errno 是否为 0；把 cache 由 default 改为命名 cache、未知 cache 与字符串，比较 1284 与 1064；把写法由整表改为索引列表与 PARTITION 各形式，观察结果行、1178 与 1064/1066",
+  "check": "四列 Table/Op/Msg_type/Msg_text、status/OK 与 Operation failed、errno 是否为 0（1284/1046/1064/1066 才是真错误）、列表中错误项是否中断后续项、命名 cache 是否可用、分区 MyISAM 是否可建",
+  "limits": "只适用于 MyISAM；IN 必填且唯一；同表不可重复；未知 key cache 报 1284，其余失败项以结果集行返回；8.0.22 无法创建分区 MyISAM 表（1178），PARTITION 分支实际不可达；命名 key cache 的结构化写法已弃用（1287）"
+ }
+}

@@ -1,0 +1,907 @@
+{
+ "id": "15.2-QUANTIFIED-SUBQUERY",
+ "name": "QUANTIFIED SUBQUERY",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.2.15.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/any-in-some-subqueries.html",
+   "topic": "ANY/SOME 的语义、可用比较运算符、IN 与 = ANY、NOT IN 与 <> ALL、TABLE 作为来源"
+  },
+  {
+   "section": "15.2.15.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/all-subqueries.html",
+   "topic": "ALL 的语义、空集与 NULL 的边界、<> ALL 与 NOT IN、TABLE 作为来源的两个条件"
+  },
+  {
+   "section": "15.2.15.12",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/subquery-restrictions.html",
+   "topic": "expr op {ALL|ANY|SOME} subquery 要求标量左值与列子查询、LIMIT 限制"
+  },
+  {
+   "section": "15.2.15.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/subquery-errors.html",
+   "topic": "1235（LIMIT & IN/ALL/ANY/SOME subquery）"
+  }
+ ],
+ "syntax": "operand comparison_operator {ANY | SOME | ALL} (subquery)；comparison_operator 取 = > < >= <= <> !=；ANY/SOME 表示“与子查询返回列中的任一值比较为 TRUE”，ALL 表示“与全部值比较为 TRUE”；子查询必须是列子查询（单列），左值必须是标量。",
+ "optional_items": [
+  {
+   "item": "ANY | SOME",
+   "meaning": "任一满足即为 TRUE；SOME 是 ANY 的别名",
+   "range": "必须紧跟比较运算符",
+   "version": "8.0.22",
+   "source": "15.2.15.3"
+  },
+  {
+   "item": "ALL",
+   "meaning": "全部满足才为 TRUE；空集时为 TRUE",
+   "range": "必须紧跟比较运算符",
+   "version": "8.0.22",
+   "source": "15.2.15.4"
+  },
+  {
+   "item": "比较运算符",
+   "meaning": "与子查询列比较",
+   "range": "= > < >= <= <> !=",
+   "version": "8.0.22",
+   "source": "15.2.15.3"
+  },
+  {
+   "item": "子查询来源",
+   "meaning": "右侧结果集",
+   "range": "SELECT / TABLE（单列且不依赖列表达式）",
+   "version": "8.0.22",
+   "source": "15.2.15.4"
+  },
+  {
+   "item": "内层子句",
+   "meaning": "子查询可用的成分",
+   "range": "DISTINCT、聚合、相关子查询；LIMIT 不允许",
+   "version": "8.0.22",
+   "source": "15.2.15.12"
+  }
+ ],
+ "branches": [
+  {
+   "form": "expr op ANY|SOME|ALL (SELECT v FROM u)",
+   "subject": "左侧标量与右侧子查询列",
+   "preconditions": [
+    "子查询为单列",
+    "准备空集、含 NULL、全 NULL 与混合数据"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+    "CREATE TABLE t5(z INT)",
+    "INSERT INTO t5 VALUES (1),(2)"
+   ],
+   "action": "SELECT id FROM t1 WHERE id > ANY (SELECT z FROM t5) ORDER BY id",
+   "variations": [
+    {
+     "axis": "量词",
+     "replace": "SELECT id FROM t1 WHERE id > SOME (SELECT z FROM t5) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "量词",
+     "replace": "SELECT id FROM t1 WHERE id > ALL (SELECT z FROM t5) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "等价",
+     "replace": "SELECT id FROM t1 WHERE id = ANY (SELECT z FROM t5) ORDER BY id（等同 IN）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "等价",
+     "replace": "SELECT id FROM t1 WHERE id <> ALL (SELECT z FROM t5) ORDER BY id（等同 NOT IN）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "不等价",
+     "replace": "SELECT id FROM t1 WHERE id <> ANY (SELECT z FROM t5) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "运算符",
+     "replace": "分别用 = < >= <= != 与 ANY/ALL 组合",
+     "kind": "单因素"
+    },
+    {
+     "axis": "投影位置",
+     "replace": "SELECT id, id > ANY (SELECT z FROM t5) AS f FROM t1 ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "内层去重",
+     "replace": "SELECT id FROM t1 WHERE id > ANY (SELECT DISTINCT z FROM t5) ORDER BY id",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ANY 与 SOME 是否同结果",
+    "ALL 与 ANY 的保留集合差异",
+    "= ANY 与 IN、<> ALL 与 NOT IN 是否同结果",
+    "<> ANY 是否不等于 NOT IN",
+    "七个运算符是否都被接受",
+    "投影位置的三值结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/quantified-subquery.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      35,
+      36,
+      37,
+      38,
+      39,
+      48,
+      53
+     ],
+     "proves": "> ANY 与 > SOME 都返回 2、3、4；> ALL 返回 3、4；= ANY 与 IN 同结果（1、2）；<> ALL 与 NOT IN 同结果（3、4）；<> ANY 返回全部 4 行（与 NOT IN 不同）；= < >= <= != 与 ANY/ALL 组合都被接受；投影位置返回 0/1/1/1；内层 DISTINCT 不改变结果"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-QUANTIFIED-SUBQUERY#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "空集与含 NULL 的子查询",
+   "subject": "ANY/ALL 在边界集合下的三值结果",
+   "preconditions": [
+    "空集、含 NULL、全 NULL 三种集合"
+   ],
+   "setup": [
+    "CREATE TABLE te(x INT)",
+    "CREATE TABLE tnull(z INT)",
+    "INSERT INTO tnull VALUES (1),(NULL)",
+    "CREATE TABLE tallnull(z INT)",
+    "INSERT INTO tallnull VALUES (NULL),(NULL)"
+   ],
+   "action": "SELECT 1 > ALL (SELECT x FROM te) AS c",
+   "variations": [
+    {
+     "axis": "空集对照",
+     "replace": "SELECT 1 > (SELECT x FROM te) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空集对照",
+     "replace": "SELECT 1 > ALL (SELECT MAX(x) FROM te) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "含 NULL",
+     "replace": "SELECT 1 > ANY (SELECT z FROM tnull) AS c 与 SELECT 1 > ALL (SELECT z FROM tnull) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "全 NULL",
+     "replace": "SELECT 1 > ANY (SELECT z FROM tallnull) AS c 与 SELECT 1 > ALL (SELECT z FROM tallnull) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "含 NULL 且命中",
+     "replace": "SELECT 1 = ANY (SELECT z FROM tnull) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "含 NULL 且部分满足",
+     "replace": "SELECT 3 > ALL (SELECT z FROM tnull) AS c",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空集等价",
+     "replace": "SELECT id FROM t1 WHERE id NOT IN (SELECT x FROM te) 与 id <> ALL (SELECT x FROM te) 对照",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "空集下 > ALL 是否为 TRUE",
+    "空集下标量子查询比较是否为 NULL",
+    "空集下 > ALL (SELECT MAX(x) ...) 是否为 NULL",
+    "含 NULL 与全 NULL 集合下 ANY/ALL 的三值结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/quantified-subquery.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      49,
+      50,
+      51,
+      52
+     ],
+     "proves": "空集下 1 > ALL (...) 返回 1（TRUE），1 > (SELECT x FROM te) 返回 NULL，1 > ALL (SELECT MAX(x) FROM te) 返回 NULL；含 NULL 的 tnull 下 1 > ANY 返回 NULL、1 > ALL 返回 0；全 NULL 集合下 ANY 与 ALL 都返回 NULL；1 = ANY (tnull) 返回 1；3 > ALL (tnull) 返回 NULL；空集下 NOT IN 与 <> ALL 都返回全部 4 行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-QUANTIFIED-SUBQUERY#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "expr op ANY|ALL (TABLE t) 与聚合、相关子查询",
+   "subject": "右侧来源与子查询形态",
+   "preconditions": [
+    "TABLE 作为来源要求单列且不依赖列表达式"
+   ],
+   "setup": [
+    "CREATE TABLE t5(z INT)",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)",
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))"
+   ],
+   "action": "SELECT id FROM t1 WHERE id <> ALL (TABLE t5) ORDER BY id",
+   "variations": [
+    {
+     "axis": "来源",
+     "replace": "SELECT id FROM t1 WHERE id > ANY (TABLE t5) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "聚合",
+     "replace": "SELECT id FROM t1 WHERE id > ALL (SELECT MAX(z) FROM t5) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "相关",
+     "replace": "SELECT id FROM t1 WHERE id > ANY (SELECT k FROM t2 WHERE t2.w > t1.v*10) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "受限",
+     "replace": "SELECT id FROM t1 WHERE id > ANY (SELECT z FROM t5 ORDER BY z LIMIT 1)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "受限",
+     "replace": "SELECT id FROM t1 WHERE id > ALL (SELECT z FROM t5 ORDER BY z LIMIT 1)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "运算符",
+     "replace": "SELECT 1 <=> ANY (SELECT z FROM t5) AS c",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "行构造",
+     "replace": "SELECT id FROM t1 WHERE (id,v) = ANY (SELECT x, y FROM t3)",
+     "kind": "边界"
+    },
+    {
+     "axis": "行构造",
+     "replace": "SELECT id FROM t1 WHERE (id,v) > ALL (SELECT x, y FROM t3)",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "TABLE 作为 ANY/ALL 来源是否可用",
+    "聚合与相关子查询是否可用",
+    "内层 LIMIT 的错误码",
+    "<=> 是否属于量化比较的合法运算符",
+    "行构造与 ANY/ALL 组合的实际支持范围"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/quantified-subquery.json",
+     "seq": [
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47
+     ],
+     "proves": "<=> ANY 是 1064 语法错（量化比较不含 <=>）；ANY/ALL 子查询内 LIMIT 报 1235；TABLE t5 作为 <> ALL 与 > ANY 的来源都可用；> ALL (SELECT MAX(z) ...) 返回 3、4；相关 ANY 返回 3；行构造 (id,v) = ANY (SELECT x,y FROM t3) 成功返回 1、2，而 (id,v) > ALL (...) 报 1241"
+    }
+   ],
+   "unknown": [
+    "手册 15.2.15.12 称行构造与 ALL/ANY/SOME 的组合不支持，但 8.0.22 实测 = ANY 可用；该差异需主模型复核（详见 ROW SUBQUERY 条目）"
+   ],
+   "branch_id": "15.2-QUANTIFIED-SUBQUERY#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "expr op ANY|SOME|ALL (subquery) 在空集/NULL 组合中的结果",
+   "subject": "量化比较的三值逻辑与列数错误",
+   "preconditions": [
+    "记录每个组合的实际值"
+   ],
+   "setup": [
+    "CREATE TABLE s1(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO s1 VALUES (1,10),(2,20),(3,20)",
+    "CREATE TABLE s2(id INT, w INT)",
+    "INSERT INTO s2 VALUES (1,100),(2,200)",
+    "CREATE TABLE t3(x INT)",
+    "INSERT INTO t3 VALUES (1),(3)",
+    "CREATE TABLE tn(x INT)",
+    "INSERT INTO tn VALUES (NULL),(2)",
+    "CREATE TABLE te(x INT)",
+    "CREATE TABLE p(k INT, q INT)",
+    "INSERT INTO p VALUES (1,10),(2,20)"
+   ],
+   "action": "SELECT 1 > ALL (SELECT x FROM te) AS a",
+   "variations": [
+    {
+     "axis": "ANY 空集",
+     "replace": "SELECT 1 > ANY (SELECT x FROM te) AS a",
+     "kind": "单因素"
+    },
+    {
+     "axis": "SOME 同义",
+     "replace": "SELECT 1 = SOME (SELECT x FROM t3) AS a",
+     "kind": "单因素"
+    },
+    {
+     "axis": "NULL > ALL 非空",
+     "replace": "SELECT NULL > ALL (SELECT x FROM t3) AS a",
+     "kind": "单因素"
+    },
+    {
+     "axis": "ALL 含 NULL 与较小值",
+     "replace": "SELECT 1 > ALL (SELECT x FROM tn) AS a",
+     "kind": "边界"
+    },
+    {
+     "axis": "ANY 含 NULL",
+     "replace": "SELECT 1 > ANY (SELECT x FROM tn) AS a",
+     "kind": "边界"
+    },
+    {
+     "axis": "行 = ANY",
+     "replace": "SELECT id FROM s1 WHERE (id,v) = ANY (SELECT k,q FROM p) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "标量 op 多列子查询",
+     "replace": "SELECT id FROM s1 WHERE id > ALL (SELECT id,w FROM s2)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "ANY 空集过滤",
+     "replace": "SELECT id FROM s1 WHERE id = ANY (SELECT x FROM te)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "空集下 ALL/ANY 的真值",
+    "NULL 参与时 UNKNOWN 与 FALSE 的差别",
+    "SOME 是否等同 ANY",
+    "行 = ANY 是否可用",
+    "多列子查询是否 1241"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/subquery-window-derived.json",
+     "seq": [
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76
+     ],
+     "proves": "seq68：1 > ALL(空集)=1；seq69：1 > ANY(空集)=0；seq70：1 = SOME(SELECT x FROM t3)=1（SOME 同义）；seq71：NULL > ALL(t3) 为 NULL；seq72：1 > ALL(tn{NULL,2}) 为 0（遇 1>2 为 FALSE，压过 UNKNOWN）；seq73：1 > ANY(tn) 为 NULL；seq74：行 = ANY(p) 返回 id=1,2；seq75：id > ALL (SELECT id,w FROM s2) 报 1241；seq76：id = ANY(空集) 返回空。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-QUANTIFIED-SUBQUERY#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "expr op ANY|SOME|ALL (SELECT col ...) 基础",
+   "subject": "ANY/SOME/ALL 与比较运算符",
+   "preconditions": [
+    "右侧子查询为单列，左值为标量",
+    "准备 t1(id,v) 与 t5(z=1,2)",
+    "SOME 是 ANY 的别名"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB",
+    "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+    "CREATE TABLE t5(z INT) ENGINE=InnoDB",
+    "INSERT INTO t5 VALUES (1),(2)"
+   ],
+   "action": "SELECT id FROM t1 WHERE id > ANY (SELECT z FROM t5); SELECT id FROM t1 WHERE id > SOME (SELECT z FROM t5); SELECT id FROM t1 WHERE id > ALL (SELECT z FROM t5); SELECT id FROM t1 WHERE id = ANY (SELECT z FROM t5); SELECT id FROM t1 WHERE id <> ALL (SELECT z FROM t5)",
+   "variations": [
+    {
+     "axis": "量词",
+     "replace": "SOME / ALL",
+     "kind": "单因素"
+    },
+    {
+     "axis": "等价",
+     "replace": "id = ANY (...) 与 IN 等价、id <> ALL (...) 与 NOT IN 等价",
+     "kind": "单因素"
+    },
+    {
+     "axis": "运算符",
+     "replace": ">= ALL、< ANY、<= SOME、!= ANY",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "ANY/SOME/ALL 返回的精确 id 集合",
+    "投影布尔结果的三值逻辑表达",
+    "七个比较运算符的量化组合"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/dml/quantified-subquery-basic.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "seq7 ANY 返回 [[2],[3],[4]]；seq8 SOME 与 ANY 相同；seq9 ALL 返回 [[3],[4]]；seq10 = ANY 返回 [[1],[2]]；seq11 <> ALL 返回 [[3],[4]]；seq12 布尔投影返回 [[1,0,1]]；seq13 >= ALL / < ANY / <= SOME / != ANY 返回 [[1,1,1,1]]。全部带显式 expect_errno/expect_rows 且 flags 非 False。"
+    }
+   ],
+   "unknown": [
+    "未展开半连接优化与 UPDATE/DELETE 条件下的量化比较"
+   ],
+   "branch_id": "15.2-QUANTIFIED-SUBQUERY#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "id > ANY/SOME (t5{1,2}) 返回 [[2],[3],[4]]；id > ALL 返回 [[3],[4]]；id = ANY 返回 [[1],[2]]；id <> ALL 返回 [[3],[4]]；布尔投影 [[1,0,1]]；>= ALL、< ANY、<= SOME、!= ANY 组合 [[1,1,1,1]]"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-basic.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-basic.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-basic.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-basic.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-basic.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-basic.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-basic.json",
+      "seq": 13
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-basic.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-basic.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-basic.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-basic.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-basic.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-basic.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-basic.json",
+      "seq": 13
+     }
+    ],
+    "basis": "R4 quantified-subquery-basic.json seq7-13 均以 expect_rows 精确给出 ANY/SOME/ALL、= ANY、<> ALL、布尔投影与比较运算符矩阵结果；所有 rows_ok/errno_ok 均非 False。",
+    "reviewed": "r4-content-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "空集、NULL/全 NULL、行/列数与 LIMIT/运算符边界",
+   "subject": "量化比较的三值逻辑与约束边界",
+   "preconditions": [
+    "准备空表 te、含 NULL 的 tn、全 NULL 的 tallnull 与多列 t2",
+    "行构造左值用 (id,v) 与 t3 对照"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB",
+    "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+    "CREATE TABLE t5(z INT) ENGINE=InnoDB",
+    "INSERT INTO t5 VALUES (1),(2)",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT) ENGINE=InnoDB",
+    "INSERT INTO t2 VALUES (1,100),(2,200),(3,300)",
+    "CREATE TABLE te(x INT) ENGINE=InnoDB",
+    "CREATE TABLE tn(z INT) ENGINE=InnoDB",
+    "INSERT INTO tn VALUES (1),(NULL)",
+    "CREATE TABLE tallnull(z INT) ENGINE=InnoDB",
+    "INSERT INTO tallnull VALUES (NULL),(NULL)",
+    "CREATE TABLE t3(x INT, y INT) ENGINE=InnoDB",
+    "INSERT INTO t3 VALUES (1,10),(2,20)"
+   ],
+   "action": "SELECT 1 > ALL (SELECT x FROM te) AS c; SELECT 1 > ANY (SELECT z FROM tn) AS c; SELECT id FROM t1 WHERE id > ALL (SELECT k,w FROM t2); SELECT id FROM t1 WHERE id > ANY (SELECT z FROM t5 ORDER BY z LIMIT 1); SELECT 1 <=> ANY (SELECT z FROM t5)",
+   "variations": [
+    {
+     "axis": "空集",
+     "replace": "1 > ALL / 1 > ANY / 1 > (scalar) / 1 > ALL (SELECT MAX(x))",
+     "kind": "边界"
+    },
+    {
+     "axis": "NULL",
+     "replace": "含 NULL 与全 NULL 集合的 ANY/ALL",
+     "kind": "边界"
+    },
+    {
+     "axis": "列数/行构造",
+     "replace": "多列子查询 1241；行构造 = ANY / > ALL",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "运算符/内层子句",
+     "replace": "<=> ANY 1064；内层 LIMIT 1235",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "空集下 ALL 为 TRUE、ANY 为 FALSE、标量比较为 NULL，空集聚合 MAX 为 NULL",
+    "含 NULL/全 NULL 时 ANY/ALL 的三值结果",
+    "多列子查询与行构造 > ALL 报 1241，行构造 = ANY 可用",
+    "ANY/ALL 内层 LIMIT 报 1235，<=> ANY 报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+     ],
+     "proves": "seq16 空集 1 > ALL 得 1；seq17 空集 1 > ANY 得 0；seq18 空集标量比较得 NULL；seq19 空集 MAX 聚合得 NULL；seq20 含 NULL ANY 得 NULL；seq21 含 NULL ALL 得 0；seq22/seq23 全 NULL 的 ANY/ALL 均得 NULL；seq24 NULL 左操作数得 NULL；seq25 空集 ANY 过滤返回空集；seq26 空集 NOT IN 保留全部 4 行；seq27 多列 ALL 报 1241；seq28 内层 LIMIT 报 1235；seq29 <=> ANY 报 1064；seq30 行 = ANY 返回 [1],[2]；seq31 行 > ALL 报 1241。全部带显式 expect_errno/expect_rows 且 flags 非 False。"
+    }
+   ],
+   "unknown": [
+    "未展开行构造与七个运算符 × ANY/SOME/ALL 的完整矩阵"
+   ],
+   "branch_id": "15.2-QUANTIFIED-SUBQUERY#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "空集下 1 > ALL = 1、1 > ANY = 0、标量比较 = NULL；空集 MAX 聚合比较 = NULL；含 NULL 时 ANY = NULL、ALL = 0；全 NULL 时 ANY/ALL 均 = NULL；NULL 左操作数 = NULL；空集 ANY 过滤 = []、NOT IN = 全部 4 行；多列 1241、内层 LIMIT 1235、<=> ANY 1064；行 = ANY 返回 [1],[2]，行 > ALL 报 1241"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 21
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 28
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 29
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 30
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 31
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 21
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 28
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 29
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 30
+     },
+     {
+      "run": "work/evidence/R4/dml/quantified-subquery-variation.json",
+      "seq": 31
+     }
+    ],
+    "basis": "R4 quantified-subquery-variation.json seq16-24 以 expect_rows 验证空集/NULL/全 NULL 三值结果，seq25/26 验证空集过滤与 NOT IN，seq27/28/29/31 分别以 expect_errno=1241/1235/1064/1241 验证多列、内层 LIMIT、<=> 与行 > ALL 边界，seq30 以 expect_rows 验证行 = ANY；所有 flags 非 False。",
+    "reviewed": "r4-content-dml",
+    "source": "review"
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "量词",
+   "normal": [
+    "ANY",
+    "SOME",
+    "ALL"
+   ],
+   "boundary": [
+    "空集"
+   ],
+   "abnormal": [
+    "与行构造组合"
+   ],
+   "note": "SOME 是 ANY 的别名"
+  },
+  {
+   "axis": "比较",
+   "normal": [
+    "=",
+    "<>",
+    ">",
+    "<",
+    ">=",
+    "<=",
+    "!="
+   ],
+   "boundary": [
+    "= ANY（等同 IN）",
+    "<> ALL（等同 NOT IN）"
+   ],
+   "abnormal": [
+    "<=>（语法错）",
+    "<> ANY（不等同 NOT IN）"
+   ],
+   "note": "量化比较不含 <=>"
+  },
+  {
+   "axis": "集合",
+   "normal": [
+    "空",
+    "含 NULL",
+    "全部相同",
+    "混合"
+   ],
+   "boundary": [
+    "全 NULL"
+   ],
+   "abnormal": [
+    "多列子查询"
+   ],
+   "note": "空集下 ALL 为 TRUE、标量比较为 NULL"
+  },
+  {
+   "axis": "来源",
+   "normal": [
+    "SELECT",
+    "TABLE",
+    "聚合",
+    "相关子查询"
+   ],
+   "boundary": [
+    "内层 DISTINCT"
+   ],
+   "abnormal": [
+    "内层 LIMIT（1235）"
+   ],
+   "note": "TABLE 要求单列且不依赖列表达式"
+  },
+  {
+   "axis": "位置",
+   "normal": [
+    "WHERE",
+    "投影"
+   ],
+   "boundary": [
+    "HAVING"
+   ],
+   "abnormal": [
+    "LIMIT 参数"
+   ],
+   "note": "量化比较可作为布尔表达式出现在投影中"
+  }
+ ],
+ "combinable": [
+  "可与 WHERE、投影、HAVING、JOIN ON 组合",
+  "可与相关子查询、聚合、TABLE 来源、NOT EXISTS 对照组合"
+ ],
+ "exclusive": [
+  "量化比较的子查询必须是单列（行构造左值 + 多列子查询只在 = ANY 下实测可用）",
+  "ANY/ALL/SOME 子查询内不能使用 LIMIT（1235）",
+  "量化比较不支持 <=>"
+ ],
+ "version_limits": [
+  "= ANY 等同 IN，<> ALL 等同 NOT IN，<> ANY 不等同于 NOT IN",
+  "空集下 expr op ALL (subquery) 为 TRUE，而 expr op (subquery) 为 NULL；expr op ALL (SELECT MAX(x) ...) 在空表上为 NULL",
+  "含 NULL 的集合会使 ANY/ALL 的结果变为 UNKNOWN",
+  "TABLE 作为 ANY/ALL/IN/SOME 来源自 8.0.19 起可用，要求表只有一列且子查询不依赖列表达式",
+  "ANY/ALL/SOME 子查询内不允许 LIMIT（1235）",
+  "空集下 expr op ALL 为 TRUE、expr op ANY 为 FALSE；含 NULL 且无决定性 FALSE 时结果为 UNKNOWN",
+  "标量 op ANY/ALL 要求子查询单列（多列 1241）；行构造 = ANY 可用"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/D/quantified-subquery.json",
+   "work/evidence/D/row-subquery.json",
+   "work/evidence/D2/subquery-window-derived.json",
+   "work/evidence/R4/dml/quantified-subquery-basic.json",
+   "work/evidence/R4/dml/quantified-subquery-variation.json"
+  ],
+  "notes": "覆盖 ANY/SOME/ALL 语义、与 IN/NOT IN 的等价与不等价、空集与 NULL 的三值结果、七个运算符、TABLE/聚合/相关来源、内层 LIMIT 与 <=> 负例、行构造组合；行构造与 = ANY 的组合与手册表述存在分歧，已在 unknown 标注 D2 补：ALL/ANY 空集、NULL+较小值、SOME 同义、行 = ANY、多列 1241 的逐步结果。 R4 补：ANY/SOME/ALL 与七个比较运算符基础、空集/NULL/全 NULL 三值结果、多列 1241、内层 LIMIT 1235、<=> 1064 与行构造 = ANY/>ALL。 R4 补：ANY/SOME/ALL 与七个比较运算符基础、空集/NULL/全 NULL 三值结果、多列 1241、内层 LIMIT 1235、<=> 1064 与行构造 = ANY/>ALL。"
+ },
+ "omissions": [
+  "未展开：量化比较的半连接优化与 EXPLAIN 观察",
+  "未展开：量化比较在 UPDATE/DELETE 条件中的形态",
+  "未展开：行构造与 ANY/ALL 组合的完整矩阵",
+  "R4 未展开：行构造与七个运算符 × ANY/SOME/ALL 的完整矩阵。",
+  "R4 未展开：行构造与七个运算符 × ANY/SOME/ALL 的完整矩阵。"
+ ],
+ "next": [
+  "补行构造与七个运算符 × ANY/SOME/ALL 的完整矩阵，确定 8.0.22 的真实支持范围",
+  "补量化比较的 EXPLAIN 观察",
+  "复核手册 15.2.15.12 与 15.2.15.3/15.2.15.4 的表述差异",
+  "补行构造完整矩阵与半连接 EXPLAIN（R4 未开展）。"
+ ],
+ "notes_for_integrator": "需主模型复核：手册 15.2.15.12 称行构造与 ALL/ANY/SOME 的组合不支持，但 8.0.22 实测 (id,v) = ANY (SELECT x,y FROM t3) 成功（run quantified-subquery seq 41、row-subquery seq 41），只有 > ALL 报 1241。此外 <=> ANY 是语法错，说明量化比较的运算符集合确实不含 <=>。",
+ "card": {
+  "form": "expr op {ANY|SOME|ALL} (SELECT v FROM u)",
+  "aliases": "ANY|SOME|ALL",
+  "axes": "量词=ANY|SOME|ALL；比较=等于|不等于|大于|小于|大于等于|小于等于|NULL安全等于；集合=空|含NULL|全部相同|混合；来源=SELECT|TABLE|聚合|相关；受限组合=内层LIMIT|多列子查询|行构造左值",
+  "variants": "比较 = ANY 与 IN、<> ALL 与 NOT IN、<> ANY 与 NOT IN；空集下对照 > ALL、> (SELECT ...) 与 > ALL (SELECT MAX(v) ...)；在子查询中加入 NULL 与全 NULL；把内层 SELECT 换成 TABLE t 并加入 LIMIT 作负例",
+  "check": "逐一列出三值逻辑结果和空集差异、1235/1241/1064 错误码与保留的主键集合",
+  "limits": "子查询必须是单列且左值必须是标量；内层不能用 LIMIT；不含 <=>；空集下 ALL 为 TRUE 而标量比较为 NULL；行构造 + = ANY 在 8.0.22 实测可用（与手册有分歧）"
+ }
+}

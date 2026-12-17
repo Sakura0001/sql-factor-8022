@@ -1,0 +1,1314 @@
+{
+ "label": "WITH 补充：手册允许的 WITH 位置（INSERT/REPLACE/CREATE TABLE/CREATE VIEW 的 WITH 紧邻 SELECT）、名称解析优先级、递归 CTE 与 LEFT JOIN 右操作数、INTO OUTFILE",
+ "run_id": "probe-20261215T103813Z-4a259c",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-tqp33bts/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count": 1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.73
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "setup t1",
+   "sql": "CREATE TABLE t1(a INT PRIMARY KEY, b INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 2.53
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "setup t1 rows",
+   "sql": "INSERT INTO t1 VALUES (1,10),(2,20),(3,30)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "row_count": 3,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 2.69
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "setup t2",
+   "sql": "CREATE TABLE t2(a INT, c INT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 1.58
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "setup t2 rows",
+   "sql": "INSERT INTO t2 VALUES (1,100),(2,200)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count": 2,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.48
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "insert with before select",
+   "sql": "INSERT INTO t1 WITH c AS (SELECT 7 AS a, 70 AS b) SELECT * FROM c",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count": 1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.42
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "insert with read",
+   "sql": "SELECT * FROM t1 ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     7,
+     70
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     7,
+     70
+    ]
+   ],
+   "columns": [
+    "a",
+    "b"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.34,
+   "rows_ok": true
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "replace with before select",
+   "sql": "REPLACE INTO t1 WITH c AS (SELECT 7 AS a, 77 AS b) SELECT * FROM c",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count": 2,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "replace with read",
+   "sql": "SELECT * FROM t1 WHERE a = 7",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     7,
+     77
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     7,
+     77
+    ]
+   ],
+   "columns": [
+    "a",
+    "b"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.37,
+   "rows_ok": true
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "create table with before select",
+   "sql": "CREATE TABLE t3 WITH c AS (SELECT a, b FROM t1) SELECT * FROM c",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": null,
+   "columns": [],
+   "row_count": 4,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 2.5
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "create table with read",
+   "sql": "SELECT COUNT(*) FROM t3",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     4
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     4
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.42,
+   "rows_ok": true
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "create view with before select",
+   "sql": "CREATE VIEW v1 WITH c AS (SELECT a FROM t1) SELECT * FROM c",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'WITH c AS (SELECT a FROM t1) SELECT * FROM c' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'WITH c AS (SELECT a FROM t1) SELECT * FROM c' at line 1"
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "create view with read",
+   "sql": "SELECT * FROM v1 ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ],
+    [
+     7
+    ]
+   ],
+   "errno": 1146,
+   "message": "Table 'd.v1' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.v1' doesn't exist"
+    ]
+   ],
+   "duration_ms": 0.13,
+   "rows_ok": false
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "with before insert negative",
+   "sql": "WITH c AS (SELECT 8 AS a, 80 AS b) INSERT INTO t1 SELECT * FROM c",
+   "expect_errno": 1064,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'INSERT INTO t1 SELECT * FROM c' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'INSERT INTO t1 SELECT * FROM c' at line 1"
+    ]
+   ],
+   "duration_ms": 0.08,
+   "errno_ok": true
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "two ctes join correct",
+   "sql": "WITH cte1 AS (SELECT a, b FROM t1), cte2 AS (SELECT a, c FROM t2) SELECT cte1.b, cte2.c FROM cte1 JOIN cte2 ON cte1.a = cte2.a ORDER BY cte1.b",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     10,
+     100
+    ],
+    [
+     20,
+     200
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     10,
+     100
+    ],
+    [
+     20,
+     200
+    ]
+   ],
+   "columns": [
+    "b",
+    "c"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.42,
+   "rows_ok": true
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "cte hides temporary table",
+   "sql": "CREATE TEMPORARY TABLE cte(x INT)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.35
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "cte hides temporary rows",
+   "sql": "INSERT INTO cte VALUES (111)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count": 1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "cte hides temporary read",
+   "sql": "WITH cte AS (SELECT 1 AS x) SELECT * FROM cte",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "x"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.16,
+   "rows_ok": true
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "temp table after cte",
+   "sql": "SELECT * FROM cte",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     111
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     111
+    ]
+   ],
+   "columns": [
+    "x"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.12,
+   "rows_ok": true
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "cte hides view",
+   "sql": "CREATE VIEW vv AS SELECT 5 AS x",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "cte hides view read",
+   "sql": "WITH vv AS (SELECT 1 AS x) SELECT * FROM vv",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "x"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.14,
+   "rows_ok": true
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "cte same name as base in own subquery",
+   "sql": "WITH t1 AS (SELECT * FROM t1) SELECT * FROM t1",
+   "expect_errno": 1146,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ],
+    [
+     7,
+     77
+    ]
+   ],
+   "columns": [
+    "a",
+    "b"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.15,
+   "errno_ok": false
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "cte same name as base recursive",
+   "sql": "WITH RECURSIVE t1 AS (SELECT * FROM t1) SELECT * FROM t1",
+   "expect_errno": 1146,
+   "expect_rows": null,
+   "errno": 3573,
+   "message": "Recursive Common Table Expression 't1' should contain a UNION",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3573,
+     "Recursive Common Table Expression 't1' should contain a UNION"
+    ]
+   ],
+   "duration_ms": 0.09,
+   "errno_ok": false
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "with locking clause",
+   "sql": "WITH c AS (SELECT a FROM t1) SELECT * FROM c FOR UPDATE",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ],
+    [
+     7
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ],
+    [
+     7
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.14,
+   "rows_ok": true
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "with in union both sides",
+   "sql": "WITH c AS (SELECT 1 AS x) SELECT * FROM c UNION SELECT * FROM (WITH d AS (SELECT 2 AS x) SELECT * FROM d) AS dt",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1
+    ],
+    [
+     2
+    ]
+   ],
+   "columns": [
+    "x"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.17,
+   "rows_ok": true
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "with in delete join",
+   "sql": "WITH c AS (SELECT 7 AS a) DELETE t1 FROM t1 JOIN c ON t1.a = c.a",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count": 1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "with delete read",
+   "sql": "SELECT * FROM t1 ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     30
+    ]
+   ],
+   "columns": [
+    "a",
+    "b"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.13,
+   "rows_ok": true
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "with update subquery",
+   "sql": "WITH c AS (SELECT 3 AS a) UPDATE t1 SET b = b + 1 WHERE a IN (SELECT a FROM c)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count": 1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.3
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "with update read",
+   "sql": "SELECT * FROM t1 ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     31
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1,
+     10
+    ],
+    [
+     2,
+     20
+    ],
+    [
+     3,
+     31
+    ]
+   ],
+   "columns": [
+    "a",
+    "b"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.13,
+   "rows_ok": true
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "with into outfile",
+   "sql": "WITH c AS (SELECT a, b FROM t1) SELECT * FROM c INTO OUTFILE '/tmp/mysql8022-tqp33bts/files/with.out'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": null,
+   "columns": [],
+   "row_count": 3,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "with into outfile bytes",
+   "sql": "SELECT HEX(LOAD_FILE('/tmp/mysql8022-tqp33bts/files/with.out'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "310931300A320932300A330933310A"
+    ]
+   ],
+   "columns": [
+    "HEX(LOAD_FILE('/tmp/mysql8022-tqp33bts/files/with.out'))"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "with into vars",
+   "sql": "WITH c AS (SELECT 1 AS x) SELECT * FROM c INTO @wv",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count": 1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "with into vars read",
+   "sql": "SELECT @wv",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "@wv"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.11,
+   "rows_ok": true
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "with cte limit in nonrecursive",
+   "sql": "WITH c AS (SELECT a FROM t1 ORDER BY a DESC LIMIT 2) SELECT * FROM c ORDER BY a",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.15,
+   "rows_ok": true
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "with cte inside cte derived",
+   "sql": "WITH c AS (SELECT * FROM (WITH d AS (SELECT 5 AS x) SELECT * FROM d) AS dt) SELECT * FROM c",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     5
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     5
+    ]
+   ],
+   "columns": [
+    "x"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.12,
+   "rows_ok": true
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "rec left join cte on right",
+   "sql": "WITH RECURSIVE cte (n) AS (SELECT 1 UNION ALL SELECT cte.n + 1 FROM t1 LEFT JOIN cte ON cte.n = t1.a WHERE cte.n < 3) SELECT * FROM cte",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "n"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.18,
+   "rows_ok": true
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "rec left join cte on left",
+   "sql": "WITH RECURSIVE cte (n) AS (SELECT 1 UNION ALL SELECT cte.n + 1 FROM cte LEFT JOIN t1 ON t1.a = cte.n WHERE cte.n < 3) SELECT * FROM cte",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "n"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.15,
+   "rows_ok": true
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "rec right join cte on right",
+   "sql": "WITH RECURSIVE cte (n) AS (SELECT 1 UNION ALL SELECT cte.n + 1 FROM t1 RIGHT JOIN cte ON cte.n = t1.a WHERE cte.n < 3) SELECT * FROM cte",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "n"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "rec inner join cte",
+   "sql": "WITH RECURSIVE cte (n) AS (SELECT 1 UNION ALL SELECT cte.n + 1 FROM t1 JOIN cte ON cte.n = t1.a WHERE cte.n < 3) SELECT * FROM cte",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "n"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "rec left join null producing",
+   "sql": "WITH RECURSIVE cte (n) AS (SELECT 1 UNION ALL SELECT cte.n + 1 FROM t1 LEFT JOIN cte ON cte.n = t1.a WHERE cte.n < 3) SELECT COUNT(*) FROM cte",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     3
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.14,
+   "rows_ok": true
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "rec depth 3 with left join",
+   "sql": "SET SESSION cte_max_recursion_depth = 3",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "rec left join depth limited",
+   "sql": "WITH RECURSIVE cte (n) AS (SELECT 1 UNION ALL SELECT cte.n + 1 FROM t1 LEFT JOIN cte ON cte.n = t1.a) SELECT * FROM cte",
+   "expect_errno": 3636,
+   "expect_rows": null,
+   "errno": 3576,
+   "message": "In recursive query block of Recursive Common Table Expression 'cte', the recursive table must neither be in the right argument of a LEFT JOIN, nor be forced to be non-first with join order hints",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3576,
+     "In recursive query block of Recursive Common Table Expression 'cte', the recursive table must neither be in the right argument of a LEFT JOIN, nor be forced to be non-first with join order hints"
+    ]
+   ],
+   "duration_ms": 0.09,
+   "errno_ok": false
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "rec depth reset",
+   "sql": "SET SESSION cte_max_recursion_depth = DEFAULT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count": 0,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.09
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "with explain format json",
+   "sql": "EXPLAIN FORMAT=JSON WITH c AS (SELECT a FROM t1 WHERE a > 1) SELECT * FROM c",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"0.55\"\n    },\n    \"table\": {\n      \"table_name\": \"t1\",\n      \"access_type\": \"index\",\n      \"possible_keys\": [\n        \"PRIMARY\"\n      ],\n      \"key\": \"PRIMARY\",\n      \"used_key_parts\": [\n        \"a\"\n      ],\n      \"key_length\": \"4\",\n      \"rows_examined_per_scan\": 3,\n      \"rows_produced_per_join\": 3,\n      \"filtered\": \"100.00\",\n      \"using_index\": true,\n      \"cost_info\": {\n        \"read_cost\": \"0.25\",\n        \"eval_cost\": \"0.30\",\n        \"prefix_cost\": \"0.55\",\n        \"data_read_per_join\": \"48\"\n      },\n      \"used_columns\": [\n        \"a\"\n      ],\n      \"attached_condition\": \"(`d`.`t1`.`a` > 1)\"\n    }\n  }\n}"
+    ]
+   ],
+   "columns": [
+    "EXPLAIN"
+   ],
+   "row_count": null,
+   "row_count_source": "skipped: statement raised conditions (see warnings); use affected",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Note",
+     1003,
+     "/* select#1 */ select `d`.`t1`.`a` AS `a` from `d`.`t1` where (`d`.`t1`.`a` > 1)"
+    ]
+   ],
+   "duration_ms": 0.71
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "with cte in having",
+   "sql": "SELECT a FROM t1 GROUP BY a HAVING a IN (WITH c AS (SELECT 1 AS x) SELECT x FROM c)",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.21,
+   "rows_ok": true
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "with cte in order by",
+   "sql": "SELECT a FROM t1 ORDER BY (WITH c AS (SELECT 2 AS x) SELECT x FROM c)",
+   "expect_errno": null,
+   "expect_rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "errno": 0,
+   "message": null,
+   "affected": 3,
+   "rows": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "a"
+   ],
+   "row_count": -1,
+   "row_count_source": "ROW_COUNT()",
+   "warning_count": 0,
+   "warnings": [],
+   "duration_ms": 0.13,
+   "rows_ok": true
+  }
+ ]
+}

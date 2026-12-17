@@ -1,0 +1,583 @@
+{
+ "id": "15.3-UNLOCK-TABLES",
+ "name": "UNLOCK TABLES",
+ "category": "事务与锁",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.3.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/lock-tables.html",
+   "topic": "UNLOCK {TABLE|TABLES} 释放本会话全部表锁、隐式释放时机、与事务的隐式提交边界、释放 FLUSH TABLES WITH READ LOCK 全局读锁、存储程序内不可用"
+  },
+  {
+   "section": "15.3.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/implicit-commit.html",
+   "topic": "UNLOCK TABLES 仅在持有 LOCK TABLES 表锁时隐式提交；FLUSH TABLES WITH READ LOCK 之后不提交"
+  },
+  {
+   "section": "15.3.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/lock-instance-for-backup.html",
+   "topic": "对照：UNLOCK TABLES 不释放备份锁"
+  }
+ ],
+ "syntax": "UNLOCK {TABLE | TABLES}；显式释放当前会话持有的全部表锁（同时全部释放，不能只释放一部分）；若当前持有 LOCK TABLES 取得的表锁则隐式提交活动事务；若未持有表锁（如仅持有 FLUSH TABLES WITH READ LOCK 全局读锁）则不提交；不能在存储程序中使用",
+ "optional_items": [
+  {
+   "item": "TABLE / TABLES",
+   "meaning": "同义词",
+   "range": "两者等价",
+   "version": "8.0.22",
+   "source": "15.3.6"
+  },
+  {
+   "item": "隐式释放时机",
+   "meaning": "再次 LOCK TABLES、START TRANSACTION、会话终止都会隐式执行 UNLOCK TABLES",
+   "range": "锁总是全部同时释放",
+   "version": "8.0.22",
+   "source": "15.3.6"
+  }
+ ],
+ "branches": [
+  {
+   "form": "UNLOCK TABLES",
+   "subject": "c1 持有的表锁，以及 c2 的等待",
+   "preconditions": [
+    "c1 持有 LOCK TABLES 表锁",
+    "c2 已设置 lock_wait_timeout=2"
+   ],
+   "setup": [
+    "LOCK TABLES t READ"
+   ],
+   "action": "UNLOCK TABLES",
+   "variations": [
+    {
+     "axis": "写法",
+     "replace": "UNLOCK TABLE（单数）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "锁类型",
+     "replace": "先 LOCK TABLES t WRITE 再 UNLOCK TABLES",
+     "kind": "单因素"
+    },
+    {
+     "axis": "未持锁",
+     "replace": "未持有表锁时执行 UNLOCK TABLES",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "解锁后 c2 的写/读是否恢复",
+    "未持锁时是否报错",
+    "单数写法是否等价"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/lock-tables.json",
+     "seq": [
+      9,
+      13,
+      14,
+      15
+     ],
+     "proves": "UNLOCK TABLES 后 c2 之前被阻塞的 INSERT 成功"
+    },
+    {
+     "run": "work/evidence/F1/lock-tables.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19
+     ],
+     "proves": "WRITE 锁下 c2 读被阻塞 1205，解锁后恢复"
+    },
+    {
+     "run": "work/evidence/F1/lock-tables.json",
+     "seq": [
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40
+     ],
+     "proves": "UNLOCK TABLE 单数写法可用；再次 LOCK TABLES 会隐式释放旧锁"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-UNLOCK-TABLES#B1",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/lock-tables.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/F1/lock-tables.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/F1/lock-tables.json",
+      "seq": 40
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UNLOCK TABLES"
+    ]
+   }
+  },
+  {
+   "form": "UNLOCK TABLES 的隐式提交边界",
+   "subject": "c1 事务内写入与表锁的关系",
+   "preconditions": [
+    "区分持有表锁与未持有表锁两种前置"
+   ],
+   "setup": [
+    "SET autocommit=0",
+    "LOCK TABLES t WRITE",
+    "INSERT INTO t VALUES (23)"
+   ],
+   "action": "UNLOCK TABLES",
+   "variations": [
+    {
+     "axis": "前置",
+     "replace": "未持有表锁时 UNLOCK TABLES（事务内已写入）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "前置",
+     "replace": "FLUSH TABLES WITH READ LOCK 之后 UNLOCK TABLES（手册称不提交）",
+     "kind": "候选"
+    },
+    {
+     "axis": "对照",
+     "replace": "ROLLBACK 不释放表锁",
+     "kind": "单因素"
+    },
+    {
+     "axis": "组合",
+     "replace": "FLUSH TABLES WITH READ LOCK; START TRANSACTION; INSERT 被 1223 阻止；UNLOCK TABLES",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "随后 ROLLBACK 能否撤销写入",
+    "表锁是否仍在（c2 是否仍被阻塞）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/lock-tables.json",
+     "seq": [
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65
+     ],
+     "proves": "持有表锁时 UNLOCK TABLES 隐式提交，随后的 ROLLBACK 无法撤销写入 23"
+    },
+    {
+     "run": "work/evidence/F1/lock-tables.json",
+     "seq": [
+      66,
+      67,
+      68,
+      69,
+      70
+     ],
+     "proves": "未持有表锁时 UNLOCK TABLES 不提交，写入 24 被随后的 ROLLBACK 撤销"
+    },
+    {
+     "run": "work/evidence/F1/lock-tables.json",
+     "seq": [
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58
+     ],
+     "proves": "对照：ROLLBACK 不释放表锁，c2 读仍被阻塞 1205，需 UNLOCK TABLES 才释放"
+    },
+    {
+     "run": "work/evidence/F2/tx-locks-supp.json",
+     "seq": [
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92
+     ],
+     "proves": "FLUSH TABLES WITH READ LOCK 后 START TRANSACTION，会话自身 INSERT 仍报 1223 conflicting read lock；UNLOCK TABLES 后全局读锁释放，c2 读取计数为 1；随后 ROLLBACK 无行可撤销。证明全局读锁不因 START TRANSACTION 释放且持锁会话自身写入也被阻止"
+    }
+   ],
+   "unknown": [
+    "FLUSH TABLES WITH READ LOCK 之后的 UNLOCK TABLES 是否提交未实测"
+   ],
+   "branch_id": "15.3-UNLOCK-TABLES#B2",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/lock-tables.json",
+      "seq": 62
+     },
+     {
+      "run": "work/evidence/F1/lock-tables.json",
+      "seq": 68
+     },
+     {
+      "run": "work/evidence/F1/lock-tables.json",
+      "seq": 57
+     },
+     {
+      "run": "work/evidence/F2/tx-locks-supp.json",
+      "seq": 88
+     },
+     {
+      "run": "work/evidence/F2/tx-locks-supp.json",
+      "seq": 92
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UNLOCK TABLES 的隐式提交边界"
+    ]
+   }
+  },
+  {
+   "form": "隐式 UNLOCK TABLES 的触发时机",
+   "subject": "START TRANSACTION、再次 LOCK TABLES、会话终止",
+   "preconditions": [
+    "c1 持有表锁"
+   ],
+   "setup": [
+    "LOCK TABLES t READ"
+   ],
+   "action": "START TRANSACTION（对照再次 LOCK TABLES 与 KILL 会话触发的隐式释放）",
+   "variations": [
+    {
+     "axis": "触发",
+     "replace": "再次 LOCK TABLES t2 WRITE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "触发",
+     "replace": "会话被 KILL（会话终止）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "触发",
+     "replace": "客户端正常断开",
+     "kind": "候选"
+    }
+   ],
+   "observe": [
+    "开始事务后能否写原先只读锁定的表",
+    "再次加锁后旧表是否报 1100",
+    "KILL 后其他会话是否立即恢复"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/lock-tables.json",
+     "seq": [
+      47,
+      48,
+      49,
+      50,
+      51
+     ],
+     "proves": "持 READ 锁时 START TRANSACTION 隐式释放表锁，随后 INSERT 成功"
+    },
+    {
+     "run": "work/evidence/F1/lock-tables.json",
+     "seq": [
+      36,
+      37,
+      38,
+      39
+     ],
+     "proves": "再次 LOCK TABLES 隐式释放旧锁：读旧表报 1100，c2 可写旧表"
+    },
+    {
+     "run": "work/evidence/F1/lock-tables-kill.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "持锁会话被 KILL 后表锁释放，c1 的读立即恢复"
+    }
+   ],
+   "unknown": [
+    "客户端正常断开时的释放时机未单独验证"
+   ],
+   "branch_id": "15.3-UNLOCK-TABLES#B3",
+   "citation": "restricted"
+  },
+  {
+   "form": "UNLOCK TABLES 与其他锁的关系",
+   "subject": "备份锁与全局读锁",
+   "preconditions": [
+    "c1 持有备份锁"
+   ],
+   "setup": [
+    "LOCK INSTANCE FOR BACKUP"
+   ],
+   "action": "UNLOCK TABLES",
+   "variations": [
+    {
+     "axis": "其他锁",
+     "replace": "FLUSH TABLES WITH READ LOCK 之后 UNLOCK TABLES（释放全局读锁）",
+     "kind": "候选"
+    },
+    {
+     "axis": "组合",
+     "replace": "LOCK TABLES 与备份锁同时持有后只执行 UNLOCK TABLES",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "UNLOCK TABLES 是否释放备份锁",
+    "是否提交事务"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/lock-instance.json",
+     "seq": [
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "持有备份锁时执行 UNLOCK TABLES 不释放备份锁（c2 建表仍 1205），需 UNLOCK INSTANCE"
+    }
+   ],
+   "unknown": [
+    "FLUSH TABLES WITH READ LOCK 的全局读锁释放与是否提交未实测"
+   ],
+   "branch_id": "15.3-UNLOCK-TABLES#B4",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/lock-instance.json",
+      "seq": 35
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "UNLOCK TABLES 与其他锁的关系"
+    ]
+   }
+  },
+  {
+   "form": "UNLOCK TABLES 的受限场景",
+   "subject": "存储程序内的 UNLOCK TABLES 与持锁会话的 DDL",
+   "preconditions": [
+    "需要存储过程与持锁状态"
+   ],
+   "setup": [
+    "CREATE PROCEDURE pu() BEGIN UNLOCK TABLES; END"
+   ],
+   "action": "CALL pu()（对照 LOCK TABLES READ 下 TRUNCATE/DROP 与 UNLOCK TABLES）",
+   "variations": [
+    {
+     "axis": "语境",
+     "replace": "存储过程内 LOCK TABLES（实测 1314）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "持锁操作",
+     "replace": "READ 锁下 TRUNCATE/DROP（1099）与 WRITE 锁下 TRUNCATE（成功）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "存储过程内是否报 1314",
+    "解锁前后持锁会话的 DDL 是否恢复"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/lock-tables.json",
+     "seq": [
+      79,
+      80
+     ],
+     "proves": "存储过程体内的 LOCK TABLES 报 1314（LOCK is not allowed in stored procedures），过程未创建"
+    },
+    {
+     "run": "work/evidence/F1/lock-tables-kill.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+     ],
+     "proves": "READ 锁下 TRUNCATE/DROP 报 1099，WRITE 锁下 TRUNCATE 成功；解锁后不再受限"
+    },
+    {
+     "run": "work/evidence/F2/tx-locks-supp.json",
+     "seq": [
+      81,
+      82,
+      83,
+      84
+     ],
+     "proves": "CREATE PROCEDURE p_lock 内含 LOCK TABLES 与 UNLOCK TABLES 报 1314 LOCK is not allowed in stored procedures；CREATE PROCEDURE p_unlock 内含 UNLOCK TABLES 报 1314 UNLOCK is not allowed in stored procedures；对应 CALL 报 1305 过程不存在"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.3-UNLOCK-TABLES#B5",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "前置状态",
+   "normal": [
+    "持有 READ 锁",
+    "持有 WRITE 锁",
+    "持有多个表锁"
+   ],
+   "boundary": [
+    "未持有表锁",
+    "仅持有全局读锁"
+   ],
+   "abnormal": [
+    "在已断开的连接上执行"
+   ],
+   "note": "锁总是全部同时释放"
+  },
+  {
+   "axis": "触发方式",
+   "normal": [
+    "显式 UNLOCK TABLES",
+    "UNLOCK TABLE 单数"
+   ],
+   "boundary": [
+    "再次 LOCK TABLES",
+    "START TRANSACTION",
+    "会话终止"
+   ],
+   "abnormal": [
+    "期望只释放其中一个表锁"
+   ],
+   "note": "隐式释放等价于 UNLOCK TABLES"
+  },
+  {
+   "axis": "事务边界",
+   "normal": [
+    "持有表锁时隐式提交",
+    "未持锁时不提交"
+   ],
+   "boundary": [
+    "autocommit=0 下解锁",
+    "FLUSH TABLES WITH READ LOCK 之后解锁（未测）"
+   ],
+   "abnormal": [
+    "把 UNLOCK TABLES 当作 ROLLBACK"
+   ],
+   "note": "ROLLBACK 不释放表锁"
+  },
+  {
+   "axis": "其他锁",
+   "normal": [
+    "与 LOCK INSTANCE FOR BACKUP 并存（互不影响）"
+   ],
+   "boundary": [
+    "与 FLUSH TABLES WITH READ LOCK 并存"
+   ],
+   "abnormal": [
+    "期望 UNLOCK TABLES 释放备份锁"
+   ],
+   "note": "备份锁需 UNLOCK INSTANCE"
+  }
+ ],
+ "combinable": [
+  "可与 LOCK TABLES 成对使用",
+  "可与 autocommit=0 的隐式事务组合（推荐用法：COMMIT 后再 UNLOCK TABLES）",
+  "可与备份锁并存",
+  "可释放 FLUSH TABLES WITH READ LOCK 的全局读锁"
+ ],
+ "exclusive": [
+  "不能只释放部分表锁",
+  "不释放其他会话的锁",
+  "不释放备份锁",
+  "不能在存储程序中使用",
+  "不能代替 ROLLBACK"
+ ],
+ "version_limits": [
+  "15.3.6 手册未标注 UNLOCK TABLES 在 8.0.23 及之后有新增语法项；本条目按 8.0.22 实测",
+  "UNLOCK TABLES 只在持有 LOCK TABLES 表锁时隐式提交；FLUSH TABLES WITH READ LOCK 之后不提交（手册表述，未实测）",
+  "8.0.22 实测：存储过程内 UNLOCK TABLES 创建时报 1314 UNLOCK is not allowed in stored procedures",
+  "8.0.22 实测：持有 FLUSH TABLES WITH READ LOCK 时同一会话 INSERT 报 1223 conflicting read lock；START TRANSACTION 不释放全局读锁"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F1/lock-tables.json",
+   "work/evidence/F1/lock-tables-kill.json",
+   "work/evidence/F1/lock-instance.json",
+   "work/evidence/F2/tx-locks-supp.json"
+  ],
+  "notes": "覆盖显式释放、单数写法、隐式提交边界、隐式释放时机、会话终止、与备份锁的关系；存储过程内 UNLOCK TABLES 与全局读锁场景留作候选；F2 补充：存储过程内 UNLOCK TABLES 报 1314；FLUSH TABLES WITH READ LOCK 下持锁会话自身写被 1223 阻止（tx-locks-supp seq 81-92）"
+ },
+ "omissions": [
+  "未测：FLUSH TABLES WITH READ LOCK 之后 UNLOCK TABLES 是否提交",
+  "未测：客户端正常断开时的释放时机",
+  "未测：非 root 用户的权限分支",
+  "未测：FLUSH TABLES WITH READ LOCK 之后 UNLOCK TABLES 是否提交——8.0.22 实测持全局读锁的会话自身写入即被 1223 阻止，无法在该会话内构造未提交写入来观察提交"
+ ],
+ "next": [
+  "补 FLUSH TABLES WITH READ LOCK 与 UNLOCK TABLES 的组合实测",
+  "补 UNLOCK TABLES 与 SAVEPOINT 的组合"
+ ],
+ "notes_for_integrator": "lock-tables.json 第 86 步因遗留 performance_schema 表锁报 1100，未作为结论引用；存储过程内 UNLOCK TABLES 已由 F2 实测 1314（tx-locks-supp seq 83-84）；全局读锁下持锁会话自身写入被 1223 阻止（seq 87）",
+ "card": {
+  "form": "UNLOCK {TABLE|TABLES}",
+  "aliases": "UNLOCK TABLE",
+  "axes": "前置状态=持有 READ 锁|持有 WRITE 锁|未持有表锁|仅持有全局读锁；触发方式=显式 UNLOCK TABLES|UNLOCK TABLE|再次 LOCK TABLES|START TRANSACTION|会话终止；事务边界=持有表锁时隐式提交|未持锁时不提交|autocommit=0；其他锁=与备份锁并存|与全局读锁并存",
+  "variants": "把 UNLOCK TABLES 放在持有表锁与未持有表锁两种前置下，观察后续 ROLLBACK 能否撤销写入；把释放方式由显式改为再次 LOCK TABLES、START TRANSACTION 与 KILL 会话，观察表锁是否同样消失；与备份锁并存时执行 UNLOCK TABLES，观察备份锁是否仍生效",
+  "check": "第二会话的读写是否恢复、后续 ROLLBACK 能否撤销写入、旧表是否报 1100、被 KILL 会话的错误码",
+  "limits": "释放本会话全部表锁且同时释放；持有表锁时隐式提交，未持锁时不提交；不释放备份锁与其他会话的锁；ROLLBACK 不释放表锁；存储程序内不可用"
+ }
+}

@@ -1,0 +1,1936 @@
+{
+ "label": "R1 空间集合类型补测：成员属性函数、GEOMETRYCOLLECTION 列对其它集合类型的接受度、构造函数 WKB 参数、函数存在性与 8.0.22 版本边界、CAST、MyISAM、分区、axis-order 非法值、ST_SRID setter、WKT 大小写",
+ "run_id": "probe-20261216T010549Z-191240",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-d3m79x9r/files",
+ "server_died": false,
+ "proc_handle_suspect": false,
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 1.22
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "mpoly-setup",
+   "sql": "CREATE TABLE mpoly(id INT AUTO_INCREMENT PRIMARY KEY, g MULTIPOLYGON) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 2.83
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "mpoly-setup2",
+   "sql": "INSERT INTO mpoly(g) VALUES (ST_GeomFromText('MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0)),((5 5,7 5,7 7,5 7,5 5)))')),(ST_GeomFromText('MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0),(2 2,4 2,4 4,2 4,2 2)))'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 2,
+   "duration_ms": 3.03
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "mpoly-member-props",
+   "sql": "SELECT id, ST_AsText(ST_ExteriorRing(ST_GeometryN(g,1))), ST_NumInteriorRings(ST_GeometryN(g,1)), ST_IsClosed(ST_GeometryN(g,1)), ST_AsText(ST_InteriorRingN(ST_GeometryN(g,1),1)) FROM mpoly ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     "LINESTRING(0 0,10 0,10 10,0 10,0 0)",
+     0,
+     null,
+     null
+    ],
+    [
+     2,
+     "LINESTRING(0 0,10 0,10 10,0 10,0 0)",
+     1,
+     null,
+     "LINESTRING(2 2,4 2,4 4,2 4,2 2)"
+    ]
+   ],
+   "columns": [
+    "id",
+    "ST_AsText(ST_ExteriorRing(ST_GeometryN(g,1)))",
+    "ST_NumInteriorRings(ST_GeometryN(g,1))",
+    "ST_IsClosed(ST_GeometryN(g,1))",
+    "ST_AsText(ST_InteriorRingN(ST_GeometryN(g,1),1))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.63
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "mpoly-member-props-oob",
+   "sql": "SELECT id, ST_AsText(ST_InteriorRingN(ST_GeometryN(g,1),2)), ST_NumInteriorRing(ST_GeometryN(g,1)) FROM mpoly ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     null,
+     0
+    ],
+    [
+     2,
+     null,
+     1
+    ]
+   ],
+   "columns": [
+    "id",
+    "ST_AsText(ST_InteriorRingN(ST_GeometryN(g,1),2))",
+    "ST_NumInteriorRing(ST_GeometryN(g,1))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "mpoly-isvalid",
+   "sql": "SELECT id, ST_IsValid(g), ST_AsText(ST_Validate(g)) FROM mpoly ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 2,
+   "rows": [
+    [
+     1,
+     0,
+     null
+    ],
+    [
+     2,
+     1,
+     "MULTIPOLYGON(((0 0,10 0,10 10,0 10,0 0),(2 2,4 2,4 4,2 4,2 2)))"
+    ]
+   ],
+   "columns": [
+    "id",
+    "ST_IsValid(g)",
+    "ST_AsText(ST_Validate(g))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.57
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "mpoly-exterior-on-multi",
+   "sql": "SELECT ST_AsText(ST_ExteriorRing(g)) FROM mpoly WHERE id=1",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     null
+    ]
+   ],
+   "columns": [
+    "ST_AsText(ST_ExteriorRing(g))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "gc-setup",
+   "sql": "CREATE TABLE gc(id INT AUTO_INCREMENT PRIMARY KEY, g GEOMETRYCOLLECTION) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.92
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "gc-accept-mp",
+   "sql": "INSERT INTO gc(g) VALUES (ST_GeomFromText('MULTIPOINT(1 1,2 2)'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.45
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "gc-accept-mls",
+   "sql": "INSERT INTO gc(g) VALUES (ST_GeomFromText('MULTILINESTRING((0 0,1 1))'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "gc-accept-mpoly",
+   "sql": "INSERT INTO gc(g) VALUES (ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 0)))'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "gc-accept-gc",
+   "sql": "INSERT INTO gc(g) VALUES (ST_GeomFromText('GEOMETRYCOLLECTION(POINT(1 1))'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.25
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "gc-accept-read",
+   "sql": "SELECT id, ST_AsText(g), ST_GeometryType(g), ST_NumGeometries(g), ST_Dimension(g) FROM gc ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": [
+    [
+     1,
+     "MULTIPOINT((1 1),(2 2))",
+     "MULTIPOINT",
+     2,
+     0
+    ],
+    [
+     2,
+     "MULTILINESTRING((0 0,1 1))",
+     "MULTILINESTRING",
+     1,
+     1
+    ],
+    [
+     3,
+     "MULTIPOLYGON(((0 0,1 0,1 1,0 0)))",
+     "MULTIPOLYGON",
+     1,
+     2
+    ],
+    [
+     4,
+     "GEOMETRYCOLLECTION(POINT(1 1))",
+     "GEOMCOLLECTION",
+     1,
+     0
+    ]
+   ],
+   "columns": [
+    "id",
+    "ST_AsText(g)",
+    "ST_GeometryType(g)",
+    "ST_NumGeometries(g)",
+    "ST_Dimension(g)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.29
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "gc-reject-ls",
+   "sql": "INSERT INTO gc(g) VALUES (ST_GeomFromText('LINESTRING(0 0,1 1)'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1416,
+   "message": "Cannot get geometry object from data you send to the GEOMETRY field",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1416,
+     "Cannot get geometry object from data you send to the GEOMETRY field"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "gc-reject-polygon",
+   "sql": "INSERT INTO gc(g) VALUES (ST_GeomFromText('POLYGON((0 0,1 0,1 1,0 0))'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1416,
+   "message": "Cannot get geometry object from data you send to the GEOMETRY field",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1416,
+     "Cannot get geometry object from data you send to the GEOMETRY field"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "gc-srid-mixed",
+   "sql": "CREATE TABLE gcm(g GEOMETRYCOLLECTION SRID 4326) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.07
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "gc-srid-mixed-ins",
+   "sql": "INSERT INTO gcm VALUES (ST_GeomFromText('MULTIPOINT(1 1,2 2)',4326))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.39
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "gc-srid-mixed-read",
+   "sql": "SELECT ST_AsText(g), ST_GeometryType(g), ST_SRID(g) FROM gcm",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "MULTIPOINT((1 1),(2 2))",
+     "MULTIPOINT",
+     4326
+    ]
+   ],
+   "columns": [
+    "ST_AsText(g)",
+    "ST_GeometryType(g)",
+    "ST_SRID(g)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "gc-alter-to-multi",
+   "sql": "ALTER TABLE gc MODIFY g MULTIPOINT",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1416,
+   "message": "Cannot get geometry object from data you send to the GEOMETRY field",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1416,
+     "Cannot get geometry object from data you send to the GEOMETRY field"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 1.69
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "gc-alter-to-multi-read",
+   "sql": "SELECT id, ST_AsText(g), ST_GeometryType(g) FROM gc ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": [
+    [
+     1,
+     "MULTIPOINT((1 1),(2 2))",
+     "MULTIPOINT"
+    ],
+    [
+     2,
+     "MULTILINESTRING((0 0,1 1))",
+     "MULTILINESTRING"
+    ],
+    [
+     3,
+     "MULTIPOLYGON(((0 0,1 0,1 1,0 0)))",
+     "MULTIPOLYGON"
+    ],
+    [
+     4,
+     "GEOMETRYCOLLECTION(POINT(1 1))",
+     "GEOMCOLLECTION"
+    ]
+   ],
+   "columns": [
+    "id",
+    "ST_AsText(g)",
+    "ST_GeometryType(g)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.21
+  },
+  {
+   "seq": 22,
+   "conn": "c1",
+   "label": "gc-alter-to-geo",
+   "sql": "ALTER TABLE gc MODIFY g GEOMETRY",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 4,
+   "duration_ms": 4.16
+  },
+  {
+   "seq": 23,
+   "conn": "c1",
+   "label": "gc-alter-to-geo-read",
+   "sql": "SELECT id, ST_AsText(g), ST_GeometryType(g) FROM gc ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": [
+    [
+     1,
+     "MULTIPOINT((1 1),(2 2))",
+     "MULTIPOINT"
+    ],
+    [
+     2,
+     "MULTILINESTRING((0 0,1 1))",
+     "MULTILINESTRING"
+    ],
+    [
+     3,
+     "MULTIPOLYGON(((0 0,1 0,1 1,0 0)))",
+     "MULTIPOLYGON"
+    ],
+    [
+     4,
+     "GEOMETRYCOLLECTION(POINT(1 1))",
+     "GEOMCOLLECTION"
+    ]
+   ],
+   "columns": [
+    "id",
+    "ST_AsText(g)",
+    "ST_GeometryType(g)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 24,
+   "conn": "c1",
+   "label": "gc-alter-to-gc",
+   "sql": "ALTER TABLE gc MODIFY g GEOMETRYCOLLECTION",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 4,
+   "duration_ms": 3.79
+  },
+  {
+   "seq": 25,
+   "conn": "c1",
+   "label": "gc-alter-to-gc-read",
+   "sql": "SELECT id, ST_AsText(g), ST_GeometryType(g) FROM gc ORDER BY id",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 4,
+   "rows": [
+    [
+     1,
+     "MULTIPOINT((1 1),(2 2))",
+     "MULTIPOINT"
+    ],
+    [
+     2,
+     "MULTILINESTRING((0 0,1 1))",
+     "MULTILINESTRING"
+    ],
+    [
+     3,
+     "MULTIPOLYGON(((0 0,1 0,1 1,0 0)))",
+     "MULTIPOLYGON"
+    ],
+    [
+     4,
+     "GEOMETRYCOLLECTION(POINT(1 1))",
+     "GEOMCOLLECTION"
+    ]
+   ],
+   "columns": [
+    "id",
+    "ST_AsText(g)",
+    "ST_GeometryType(g)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 26,
+   "conn": "c1",
+   "label": "ctor-mp-wkb-geom",
+   "sql": "SELECT ST_AsText(MultiPoint(ST_GeomFromWKB(X'0101000000000000000000F03F000000000000F03F')))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "MULTIPOINT((1 1))"
+    ]
+   ],
+   "columns": [
+    "ST_AsText(MultiPoint(ST_GeomFromWKB(X'0101000000000000000000F03F000000000000F03F')))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 27,
+   "conn": "c1",
+   "label": "ctor-mp-wkb-string",
+   "sql": "SELECT ST_AsText(MultiPoint(X'0101000000000000000000F03F000000000000F03F'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1367,
+   "message": "Illegal non geometric '0x0101000000000000000000f03f000000000000f03f' value found during parsing",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1367,
+     "Illegal non geometric '0x0101000000000000000000f03f000000000000f03f' value found during parsing"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 28,
+   "conn": "c1",
+   "label": "ctor-mls-wkb-string",
+   "sql": "SELECT ST_AsText(MultiLineString(X'01020000000200000000000000000000000000000000000000000000000000F03F000000000000F03F'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1367,
+   "message": "Illegal non geometric '0x01020000000200000000000000000000000000000000000000000000000000f03f000000000000f03f' value found during parsing",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1367,
+     "Illegal non geometric '0x01020000000200000000000000000000000000000000000000000000000000f03f000000000000f03f' value found during parsing"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 29,
+   "conn": "c1",
+   "label": "ctor-mpoly-wkb-string",
+   "sql": "SELECT ST_AsText(MultiPolygon(X'0103000000010000000400000000000000000000000000000000000000000000000000000000000000F03F000000000000F03F000000000000F03F0000000000000000'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1367,
+   "message": "Illegal non geometric '0x0103000000010000000400000000000000000000000000000000000000000000000000000000000000f03f000000000000f03f000000000000f03f0000000000000000' value found during parsing",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1367,
+     "Illegal non geometric '0x0103000000010000000400000000000000000000000000000000000000000000000000000000000000f03f000000000000f03f000000000000f03f0000000000000000' value found during parsing"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 30,
+   "conn": "c1",
+   "label": "wkt-mixed-paren",
+   "sql": "SELECT ST_AsText(ST_GeomFromText('MULTIPOINT(1 1,(2 2))'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3037,
+   "message": "Invalid GIS data provided to function st_geomfromtext.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3037,
+     "Invalid GIS data provided to function st_geomfromtext."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 31,
+   "conn": "c1",
+   "label": "wkt-lowercase",
+   "sql": "SELECT ST_AsText(ST_GeomFromText('multipoint(1 1,2 2)')), ST_AsText(ST_GeomFromText('MultiPolygon(((0 0,1 0,1 1,0 0)))'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "MULTIPOINT((1 1),(2 2))",
+     "MULTIPOLYGON(((0 0,1 0,1 1,0 0)))"
+    ]
+   ],
+   "columns": [
+    "ST_AsText(ST_GeomFromText('multipoint(1 1,2 2)'))",
+    "ST_AsText(ST_GeomFromText('MultiPolygon(((0 0,1 0,1 1,0 0)))'))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 32,
+   "conn": "c1",
+   "label": "wkt-space",
+   "sql": "SELECT ST_AsText(ST_GeomFromText('  MULTIPOINT ( 1 1 , 2 2 )  '))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "MULTIPOINT((1 1),(2 2))"
+    ]
+   ],
+   "columns": [
+    "ST_AsText(ST_GeomFromText('  MULTIPOINT ( 1 1 , 2 2 )  '))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 33,
+   "conn": "c1",
+   "label": "axis-bad",
+   "sql": "SELECT ST_AsText(ST_GeomFromText('MULTIPOINT(1 1)',4326,'axis-order=bad'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3559,
+   "message": "Invalid value 'bad' for option 'axis-order' in function 'st_geomfromtext'.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3559,
+     "Invalid value 'bad' for option 'axis-order' in function 'st_geomfromtext'."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 34,
+   "conn": "c1",
+   "label": "axis-bad2",
+   "sql": "SELECT ST_AsText(ST_GeomFromText('MULTIPOINT(1 1)',4326,'axis-order=lat-long'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "MULTIPOINT((1 1))"
+    ]
+   ],
+   "columns": [
+    "ST_AsText(ST_GeomFromText('MULTIPOINT(1 1)',4326,'axis-order=lat-long'))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 35,
+   "conn": "c1",
+   "label": "axis-latlong",
+   "sql": "SELECT ST_AsText(ST_GeomFromText('MULTIPOINT(10 20)',4326,'axis-order=lat-long')), ST_AsText(ST_GeomFromText('MULTIPOINT(10 20)',4326,'axis-order=srid-defined'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "MULTIPOINT((10 20))",
+     "MULTIPOINT((10 20))"
+    ]
+   ],
+   "columns": [
+    "ST_AsText(ST_GeomFromText('MULTIPOINT(10 20)',4326,'axis-order=lat-long'))",
+    "ST_AsText(ST_GeomFromText('MULTIPOINT(10 20)',4326,'axis-order=srid-defined'))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 36,
+   "conn": "c1",
+   "label": "astext-options",
+   "sql": "SELECT ST_AsText(ST_GeomFromText('MULTIPOINT(10 20)',4326),'axis-order=long-lat'), HEX(ST_AsWKB(ST_GeomFromText('MULTIPOINT(10 20)',4326),'axis-order=long-lat'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "MULTIPOINT((20 10))",
+     "010400000001000000010100000000000000000034400000000000002440"
+    ]
+   ],
+   "columns": [
+    "ST_AsText(ST_GeomFromText('MULTIPOINT(10 20)',4326),'axis-order=long-lat')",
+    "HEX(ST_AsWKB(ST_GeomFromText('MULTIPOINT(10 20)',4326),'axis-order=long-lat'))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 37,
+   "conn": "c1",
+   "label": "srid0-col",
+   "sql": "CREATE TABLE mp0(g MULTIPOINT SRID 0 NOT NULL) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.32
+  },
+  {
+   "seq": 38,
+   "conn": "c1",
+   "label": "srid0-ins",
+   "sql": "INSERT INTO mp0 VALUES (ST_GeomFromText('MULTIPOINT(1 1)',0))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 39,
+   "conn": "c1",
+   "label": "srid0-mismatch",
+   "sql": "INSERT INTO mp0 VALUES (ST_GeomFromText('MULTIPOINT(1 1)',4326))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3643,
+   "message": "The SRID of the geometry does not match the SRID of the column 'g'. The SRID of the geometry is 4326, but the SRID of the column is 0. Consider changing the SRID of the geometry or the SRID property of the column.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3643,
+     "The SRID of the geometry does not match the SRID of the column 'g'. The SRID of the geometry is 4326, but the SRID of the column is 0. Consider changing the SRID of the geometry or the SRID property of the column."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 40,
+   "conn": "c1",
+   "label": "srid-setter",
+   "sql": "SELECT ST_AsText(ST_SRID(ST_GeomFromText('MULTIPOINT(1 1)'), 4326))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "MULTIPOINT((1 1))"
+    ]
+   ],
+   "columns": [
+    "ST_AsText(ST_SRID(ST_GeomFromText('MULTIPOINT(1 1)'), 4326))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 41,
+   "conn": "c1",
+   "label": "srid-setter2",
+   "sql": "SELECT ST_SRID(ST_GeomFromText('MULTIPOINT(1 1)'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "ST_SRID(ST_GeomFromText('MULTIPOINT(1 1)'))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 42,
+   "conn": "c1",
+   "label": "cast-as-multipoint",
+   "sql": "SELECT ST_AsText(CAST(ST_GeomFromText('POINT(1 1)') AS MULTIPOINT))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'MULTIPOINT))' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'MULTIPOINT))' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 43,
+   "conn": "c1",
+   "label": "cast-as-geometry",
+   "sql": "SELECT ST_AsText(CAST(ST_GeomFromText('POINT(1 1)') AS GEOMETRY))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1064,
+   "message": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'GEOMETRY))' at line 1",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1064,
+     "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'GEOMETRY))' at line 1"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 44,
+   "conn": "c1",
+   "label": "cast-as-char",
+   "sql": "SELECT CAST(ST_GeomFromText('MULTIPOINT(1 1)') AS CHAR)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "client_note": "client decode error: 'utf-8' codec can't decode byte 0xf0 in position 24: invalid continuation byte ; retried on a raw bytes connection",
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     {
+      "hex": "000000000104000000010000000101000000000000000000f03f000000000000f03f"
+     }
+    ]
+   ],
+   "columns": [
+    "CAST(ST_GeomFromText('MULTIPOINT(1 1)') AS CHAR)"
+   ],
+   "row_count": null,
+   "row_count_source": "not measured (raw retry)",
+   "duration_ms": 0.63
+  },
+  {
+   "seq": 45,
+   "conn": "c1",
+   "label": "cast-as-json",
+   "sql": "SELECT CAST(ST_GeomFromText('MULTIPOINT(1 1)') AS JSON)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "{\"type\": \"MultiPoint\", \"coordinates\": [[1.0, 1.0]]}"
+    ]
+   ],
+   "columns": [
+    "CAST(ST_GeomFromText('MULTIPOINT(1 1)') AS JSON)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.66
+  },
+  {
+   "seq": 46,
+   "conn": "c1",
+   "label": "cast-as-binary",
+   "sql": "SELECT HEX(CAST(ST_GeomFromText('MULTIPOINT(1 1)') AS BINARY))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "000000000104000000010000000101000000000000000000F03F000000000000F03F"
+    ]
+   ],
+   "columns": [
+    "HEX(CAST(ST_GeomFromText('MULTIPOINT(1 1)') AS BINARY))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 47,
+   "conn": "c1",
+   "label": "geojson",
+   "sql": "SELECT ST_AsGeoJSON(ST_GeomFromText('MULTIPOINT(1 1,2 2)')), ST_AsGeoJSON(ST_GeomFromText('MULTIPOINT(1 1,2 2)'),2)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "{\"type\": \"MultiPoint\", \"coordinates\": [[1.0, 1.0], [2.0, 2.0]]}",
+     "{\"type\": \"MultiPoint\", \"coordinates\": [[1.0, 1.0], [2.0, 2.0]]}"
+    ]
+   ],
+   "columns": [
+    "ST_AsGeoJSON(ST_GeomFromText('MULTIPOINT(1 1,2 2)'))",
+    "ST_AsGeoJSON(ST_GeomFromText('MULTIPOINT(1 1,2 2)'),2)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 48,
+   "conn": "c1",
+   "label": "geojson-back",
+   "sql": "SELECT ST_AsText(ST_GeomFromGeoJSON(ST_AsGeoJSON(ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 0)))'))))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "MULTIPOLYGON(((0 0,0 1,1 1,0 0)))"
+    ]
+   ],
+   "columns": [
+    "ST_AsText(ST_GeomFromGeoJSON(ST_AsGeoJSON(ST_GeomFromText('MULTIPOLYGON(((0 0,1 0,1 1,0 0)))'))))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.22
+  },
+  {
+   "seq": 49,
+   "conn": "c1",
+   "label": "fn-transform",
+   "sql": "SELECT ST_AsText(ST_Transform(ST_GeomFromText('POINT(1 1)',4326), 3857))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3742,
+   "message": "Transformation to SRID 3857 is not supported.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3742,
+     "Transformation to SRID 3857 is not supported."
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.69
+  },
+  {
+   "seq": 50,
+   "conn": "c1",
+   "label": "fn-hausdorff",
+   "sql": "SELECT ST_HausdorffDistance(ST_GeomFromText('LINESTRING(0 0,1 1)'), ST_GeomFromText('POINT(0 1)'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "FUNCTION d.ST_HausdorffDistance does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "FUNCTION d.ST_HausdorffDistance does not exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 1.21
+  },
+  {
+   "seq": 51,
+   "conn": "c1",
+   "label": "fn-frechet",
+   "sql": "SELECT ST_FrechetDistance(ST_GeomFromText('LINESTRING(0 0,1 1)'), ST_GeomFromText('POINT(0 1)'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "FUNCTION d.ST_FrechetDistance does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "FUNCTION d.ST_FrechetDistance does not exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 52,
+   "conn": "c1",
+   "label": "fn-lineinterp",
+   "sql": "SELECT ST_AsText(ST_LineInterpolatePoint(ST_GeomFromText('LINESTRING(0 0,10 10)'), 0.5))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "FUNCTION d.ST_LineInterpolatePoint does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "FUNCTION d.ST_LineInterpolatePoint does not exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 53,
+   "conn": "c1",
+   "label": "fn-lineinterps",
+   "sql": "SELECT ST_AsText(ST_LineInterpolatePoints(ST_GeomFromText('LINESTRING(0 0,10 10)'), 0.5))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "FUNCTION d.ST_LineInterpolatePoints does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "FUNCTION d.ST_LineInterpolatePoints does not exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 54,
+   "conn": "c1",
+   "label": "fn-pointatdistance",
+   "sql": "SELECT ST_AsText(ST_PointAtDistance(ST_GeomFromText('LINESTRING(0 0,10 10)'), 5))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "FUNCTION d.ST_PointAtDistance does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "FUNCTION d.ST_PointAtDistance does not exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 55,
+   "conn": "c1",
+   "label": "fn-simplify",
+   "sql": "SELECT ST_AsText(ST_Simplify(ST_GeomFromText('LINESTRING(0 0,0 1,1 1,1 2)'), 1.0))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "LINESTRING(0 0,1 2)"
+    ]
+   ],
+   "columns": [
+    "ST_AsText(ST_Simplify(ST_GeomFromText('LINESTRING(0 0,0 1,1 1,1 2)'), 1.0))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 56,
+   "conn": "c1",
+   "label": "fn-collect",
+   "sql": "SELECT ST_AsText(ST_Collect(ST_GeomFromText('POINT(1 1)')))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "FUNCTION d.ST_Collect does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "FUNCTION d.ST_Collect does not exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 57,
+   "conn": "c1",
+   "label": "fn-validate",
+   "sql": "SELECT ST_AsText(ST_Validate(ST_GeomFromText('MULTIPOINT(1 1)')))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "MULTIPOINT((1 1))"
+    ]
+   ],
+   "columns": [
+    "ST_AsText(ST_Validate(ST_GeomFromText('MULTIPOINT(1 1)')))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 58,
+   "conn": "c1",
+   "label": "fn-makeenvelope",
+   "sql": "SELECT ST_AsText(ST_MakeEnvelope(0,0,1,1))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1582,
+   "message": "Incorrect parameter count in the call to native function 'ST_MakeEnvelope'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1582,
+     "Incorrect parameter count in the call to native function 'ST_MakeEnvelope'"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 59,
+   "conn": "c1",
+   "label": "fn-distancesphere",
+   "sql": "SELECT ST_Distance_Sphere(ST_GeomFromText('POINT(0 0)',4326), ST_GeomFromText('POINT(1 1)',4326))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     157249.59776850493
+    ]
+   ],
+   "columns": [
+    "ST_Distance_Sphere(ST_GeomFromText('POINT(0 0)',4326), ST_GeomFromText('POINT(1 1)',4326))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.34
+  },
+  {
+   "seq": 60,
+   "conn": "c1",
+   "label": "fn-bufferstrategy",
+   "sql": "SELECT ST_Buffer_Strategy(1)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1210,
+   "message": "Incorrect arguments to st_buffer_strategy",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1210,
+     "Incorrect arguments to st_buffer_strategy"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.39
+  },
+  {
+   "seq": 61,
+   "conn": "c1",
+   "label": "fn-numpoints",
+   "sql": "SELECT ST_NumPoints(ST_GeomFromText('LINESTRING(0 0,1 1,2 2)'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     3
+    ]
+   ],
+   "columns": [
+    "ST_NumPoints(ST_GeomFromText('LINESTRING(0 0,1 1,2 2)'))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 62,
+   "conn": "c1",
+   "label": "fn-npoints",
+   "sql": "SELECT ST_NPoints(ST_GeomFromText('LINESTRING(0 0,1 1,2 2)'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "FUNCTION d.ST_NPoints does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "FUNCTION d.ST_NPoints does not exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 63,
+   "conn": "c1",
+   "label": "fn-isvalid",
+   "sql": "SELECT ST_IsValid(ST_GeomFromText('MULTIPOINT(1 1)'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1
+    ]
+   ],
+   "columns": [
+    "ST_IsValid(ST_GeomFromText('MULTIPOINT(1 1)'))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 64,
+   "conn": "c1",
+   "label": "fn-swapxy",
+   "sql": "SELECT ST_AsText(ST_SwapXY(ST_GeomFromText('MULTIPOINT(1 2,3 4)')))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "MULTIPOINT((2 1),(4 3))"
+    ]
+   ],
+   "columns": [
+    "ST_AsText(ST_SwapXY(ST_GeomFromText('MULTIPOINT(1 2,3 4)')))"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 65,
+   "conn": "c1",
+   "label": "fn-collect-agg",
+   "sql": "SELECT ST_AsText(ST_Collect(g)) FROM (SELECT ST_GeomFromText('POINT(1 1)') AS g UNION ALL SELECT ST_GeomFromText('POINT(2 2)')) AS t",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1305,
+   "message": "FUNCTION d.ST_Collect does not exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1305,
+     "FUNCTION d.ST_Collect does not exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 66,
+   "conn": "c1",
+   "label": "myisam-cartesian",
+   "sql": "CREATE TABLE mpm(g MULTIPOINT NOT NULL SRID 0) ENGINE=MyISAM",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.88
+  },
+  {
+   "seq": 67,
+   "conn": "c1",
+   "label": "myisam-index",
+   "sql": "ALTER TABLE mpm ADD SPATIAL INDEX(g)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 3.22
+  },
+  {
+   "seq": 68,
+   "conn": "c1",
+   "label": "myisam-ins",
+   "sql": "INSERT INTO mpm VALUES (ST_GeomFromText('MULTIPOINT(1 1,2 2)',0))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.45
+  },
+  {
+   "seq": 69,
+   "conn": "c1",
+   "label": "myisam-explain",
+   "sql": "EXPLAIN SELECT COUNT(*) FROM mpm WHERE MBRContains(ST_GeomFromText('POLYGON((0 0,3 0,3 3,0 3,0 0))'), g)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     1,
+     "SIMPLE",
+     "mpm",
+     null,
+     "system",
+     "g",
+     null,
+     null,
+     null,
+     1,
+     100.0,
+     null
+    ]
+   ],
+   "columns": [
+    "id",
+    "select_type",
+    "table",
+    "partitions",
+    "type",
+    "possible_keys",
+    "key",
+    "key_len",
+    "ref",
+    "rows",
+    "filtered",
+    "Extra"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 1,
+   "warnings": [
+    [
+     "Note",
+     1003,
+     "/* select#1 */ select count(0) AS `COUNT(*)` from dual where true"
+    ]
+   ],
+   "row_count": -1,
+   "duration_ms": 0.62
+  },
+  {
+   "seq": 70,
+   "conn": "c1",
+   "label": "myisam-geo",
+   "sql": "CREATE TABLE mpm2(g MULTIPOINT NOT NULL SRID 4326) ENGINE=MyISAM",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1178,
+   "message": "The storage engine for the table doesn't support geographic spatial reference systems",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1178,
+     "The storage engine for the table doesn't support geographic spatial reference systems"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.26
+  },
+  {
+   "seq": 71,
+   "conn": "c1",
+   "label": "myisam-geo-ins",
+   "sql": "INSERT INTO mpm2 VALUES (ST_GeomFromText('MULTIPOINT(1 1)',4326))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.mpm2' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.mpm2' doesn't exist"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 72,
+   "conn": "c1",
+   "label": "myisam-nosrid",
+   "sql": "CREATE TABLE mpm3(g MULTIPOINT NOT NULL) ENGINE=MyISAM",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 0.82
+  },
+  {
+   "seq": 73,
+   "conn": "c1",
+   "label": "myisam-nosrid-ins",
+   "sql": "INSERT INTO mpm3 VALUES (ST_GeomFromText('MULTIPOINT(1 1)',4326))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.32
+  },
+  {
+   "seq": 74,
+   "conn": "c1",
+   "label": "partition-spatial",
+   "sql": "CREATE TABLE mpp(g MULTIPOINT NOT NULL SRID 0) ENGINE=InnoDB PARTITION BY KEY(g) PARTITIONS 2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1178,
+   "message": "The storage engine for the table doesn't support GEOMETRY",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1178,
+     "The storage engine for the table doesn't support GEOMETRY"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.28
+  },
+  {
+   "seq": 75,
+   "conn": "c1",
+   "label": "partition-spatial2",
+   "sql": "CREATE TABLE mpp2(id INT, g MULTIPOINT) ENGINE=InnoDB PARTITION BY HASH(id) PARTITIONS 2",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1178,
+   "message": "The storage engine for the table doesn't support GEOMETRY",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1178,
+     "The storage engine for the table doesn't support GEOMETRY"
+    ]
+   ],
+   "row_count": -1,
+   "row_count_source": "GET DIAGNOSTICS",
+   "duration_ms": 0.23
+  },
+  {
+   "seq": 76,
+   "conn": "c1",
+   "label": "generated-stored",
+   "sql": "CREATE TABLE mpg(g MULTIPOINT, wkt TEXT AS (ST_AsText(g)) STORED) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.82
+  },
+  {
+   "seq": 77,
+   "conn": "c1",
+   "label": "generated-stored-ins",
+   "sql": "INSERT INTO mpg(g) VALUES (ST_GeomFromText('MULTIPOINT(1 1,2 2)'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 78,
+   "conn": "c1",
+   "label": "generated-stored-read",
+   "sql": "SELECT wkt FROM mpg",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "MULTIPOINT((1 1),(2 2))"
+    ]
+   ],
+   "columns": [
+    "wkt"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.16
+  },
+  {
+   "seq": 79,
+   "conn": "c1",
+   "label": "json-col-geo",
+   "sql": "CREATE TABLE mpj(j JSON, g MULTIPOINT) ENGINE=InnoDB",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 0,
+   "duration_ms": 1.28
+  },
+  {
+   "seq": 80,
+   "conn": "c1",
+   "label": "json-col-ins",
+   "sql": "INSERT INTO mpj VALUES (CAST(ST_GeomFromText('MULTIPOINT(1 1)') AS JSON), ST_GeomFromText('MULTIPOINT(1 1)'))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": 1,
+   "duration_ms": 0.45
+  },
+  {
+   "seq": 81,
+   "conn": "c1",
+   "label": "json-col-read",
+   "sql": "SELECT j, ST_AsText(g) FROM mpj",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 0,
+   "message": null,
+   "affected": 1,
+   "rows": [
+    [
+     "{\"type\": \"MultiPoint\", \"coordinates\": [[1.0, 1.0]]}",
+     "MULTIPOINT((1 1))"
+    ]
+   ],
+   "columns": [
+    "j",
+    "ST_AsText(g)"
+   ],
+   "row_count_source": "GET DIAGNOSTICS",
+   "warning_count": 0,
+   "warnings": [],
+   "row_count": -1,
+   "duration_ms": 0.15
+  }
+ ]
+}

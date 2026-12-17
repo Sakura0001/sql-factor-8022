@@ -1,0 +1,128 @@
+{
+ "label": "R3 scenario S8: INSERT 写默认值、生成列、自增和冲突更新怎么写？",
+ "connect": {
+  "autocommit": true
+ },
+ "steps": [
+  {
+   "label": "setup.db",
+   "sql": "CREATE DATABASE r3s8",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.use",
+   "sql": "USE r3s8",
+   "expect_errno": 0
+  },
+  {
+   "label": "setup.t",
+   "sql": "CREATE TABLE t(id INT PRIMARY KEY AUTO_INCREMENT, v INT NOT NULL DEFAULT 7, s VARCHAR(10) DEFAULT 'x', KEY k(v)) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "action.t_insert",
+   "sql": "INSERT INTO t(v) VALUES (1)",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.t_row",
+   "sql": "SELECT id, v, s FROM t ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1,
+     1,
+     "x"
+    ]
+   ]
+  },
+  {
+   "label": "assert.last_id",
+   "sql": "SELECT LAST_INSERT_ID()",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "label": "action.t_arity",
+   "sql": "INSERT INTO t(v) VALUES (1,2)",
+   "expect_errno": 1136
+  },
+  {
+   "label": "setup.g",
+   "sql": "CREATE TABLE g(id INT PRIMARY KEY, v INT, gc INT AS (v*2) STORED) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "action.g_default",
+   "sql": "INSERT INTO g(id,v,gc) VALUES (1, 5, DEFAULT)",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.g_row",
+   "sql": "SELECT id, v, gc FROM g ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1,
+     5,
+     10
+    ]
+   ]
+  },
+  {
+   "label": "action.g_explicit",
+   "sql": "INSERT INTO g(id,v,gc) VALUES (2, 6, 99)",
+   "expect_errno": 3105
+  },
+  {
+   "label": "setup.u",
+   "sql": "CREATE TABLE u(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+   "expect_errno": 0
+  },
+  {
+   "label": "action.u_seed",
+   "sql": "INSERT INTO u VALUES (1,10)",
+   "expect_errno": 0
+  },
+  {
+   "label": "action.u_odku",
+   "sql": "INSERT INTO u VALUES (1,20) ON DUPLICATE KEY UPDATE v=v+1",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.u_row1",
+   "sql": "SELECT id,v FROM u ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1,
+     11
+    ]
+   ]
+  },
+  {
+   "label": "variation.u_new",
+   "sql": "INSERT INTO u VALUES (2,20) ON DUPLICATE KEY UPDATE v=v+1",
+   "expect_errno": 0
+  },
+  {
+   "label": "assert.u_rows",
+   "sql": "SELECT id,v FROM u ORDER BY id",
+   "expect_errno": 0,
+   "expect_rows": [
+    [
+     1,
+     11
+    ],
+    [
+     2,
+     20
+    ]
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1120 @@
+{
+ "id": "13-FLOAT",
+ "name": "FLOAT",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "13.1.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/numeric-type-syntax.html",
+   "topic": "DECIMAL/FLOAT/DOUBLE/BIT 的语法骨架、M/D/p 的含义、UNSIGNED 与 ZEROFILL 的弃用说明"
+  },
+  {
+   "section": "13.1.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/numeric-type-attributes.html",
+   "topic": "UNSIGNED 对浮点与定点只禁负值不扩上界、ZEROFILL 隐含 UNSIGNED、AUTO_INCREMENT 规则"
+  },
+  {
+   "section": "13.1.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/out-of-range-and-overflow.html",
+   "topic": "严格模式越界报错、非严格模式裁剪到端点、表达式溢出"
+  },
+  {
+   "section": "13.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/storage-requirements.html",
+   "topic": "DECIMAL 每 9 位十进制打包 4 字节、FLOAT 4 字节、DOUBLE 8 字节、BIT(M) 约 (M+7)/8 字节"
+  },
+  {
+   "section": "13.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/other-vendor-data-types.html",
+   "topic": "FIXED/NUMERIC/DEC、FLOAT4/FLOAT8 等其他厂商类型映射"
+  },
+  {
+   "section": "7.1.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/sql-mode.html",
+   "topic": "STRICT_TRANS_TABLES、REAL_AS_FLOAT、NO_UNSIGNED_SUBTRACTION 等 sql_mode 取值"
+  },
+  {
+   "section": "13.1.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/floating-point-types.html",
+   "topic": "FLOAT 单精度 4 字节、FLOAT(p) 只决定存储类型、FLOAT(M,D) 非标准扩展及弃用、浮点近似性"
+  },
+  {
+   "section": "B.3.4.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/problems-with-float.html",
+   "topic": "浮点比较与精确值断言的问题"
+  },
+  {
+   "section": "14.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/cast-functions.html",
+   "topic": "CAST AS FLOAT[(p)]（8.0.17 新增）与 CAST AS DOUBLE（8.0.17 新增）；p 0..24 为 FLOAT、25..53 为 DOUBLE"
+  }
+ ],
+ "syntax": "FLOAT[(p)] [UNSIGNED] [ZEROFILL] 或 FLOAT(M,D) [UNSIGNED] [ZEROFILL]。p 为二进制精度：0..24 → FLOAT（4 字节），25..53 → DOUBLE（8 字节），p>53 非法；M 为总位数、D 为小数位数（非标准扩展，8.0.17 起弃用）。省略 p/M/D 时按硬件允许范围存储，单精度约 7 位十进制有效。UNSIGNED 只禁负值不扩上界（8.0.17 起弃用）；AUTO_INCREMENT 对 FLOAT/DOUBLE 自 8.0.17 起弃用。",
+ "optional_items": [
+  {
+   "item": "(p)",
+   "meaning": "二进制精度，只用于选择 FLOAT 或 DOUBLE",
+   "range": "0..24 → FLOAT；25..53 → DOUBLE；54 报 1063",
+   "version": "8.0.22",
+   "source": "13.1.1 / 13.1.4"
+  },
+  {
+   "item": "(M,D)",
+   "meaning": "总位数与小数位数，存储时按 D 舍入",
+   "range": "M>=D 否则 1427；非标准扩展",
+   "version": "8.0.17 起弃用但可用（1681 警告）",
+   "source": "13.1.1 / 13.1.4"
+  },
+  {
+   "item": "UNSIGNED",
+   "meaning": "禁止负值，上界不变",
+   "range": "可用但自 8.0.17 起弃用",
+   "version": "8.0.22（弃用未移除）",
+   "source": "13.1.1 / 13.1.6"
+  },
+  {
+   "item": "ZEROFILL",
+   "meaning": "读取时 0 左补并自动加 UNSIGNED",
+   "range": "可用但自 8.0.17 起弃用",
+   "version": "8.0.22（弃用未移除）",
+   "source": "13.1.1 / 13.1.6"
+  },
+  {
+   "item": "AUTO_INCREMENT",
+   "meaning": "自增列，需索引",
+   "range": "对 FLOAT/DOUBLE 自 8.0.17 起弃用",
+   "version": "8.0.22（弃用未移除，3856 警告）",
+   "source": "13.1.6"
+  }
+ ],
+ "branches": [
+  {
+   "form": "FLOAT",
+   "subject": "表 f0 与 f24 的列 a",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "读回同时取 CAST(a AS CHAR) 与 a+0"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE f24(a FLOAT(24)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO f24 VALUES (16777216),(16777217),(0.1),(0),(NULL)",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "FLOAT（不写 p）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO f0 VALUES (1e39)",
+     "kind": "越界负例"
+    },
+    {
+     "axis": "读回",
+     "replace": "CAST(16777217 AS FLOAT) 与 CAST(16777217 AS DOUBLE) 对照",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "COLUMN_TYPE 与 NUMERIC_PRECISION",
+    "16777216 与 16777217 是否落成同一个值",
+    "CAST(a AS CHAR) 与 a+0 的差异",
+    "0.1 的读回值与等值比较"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/float.json",
+     "seq": [
+      3,
+      4,
+      12,
+      13,
+      43,
+      44
+     ],
+     "proves": "FLOAT(24) 列写入 16777216 与 16777217 后读回同一个值：CAST(a AS CHAR) 为 '16777200'（MySQL 自身 float→字符串只保留约 6 位有效数字），a+0 为 16777216；CAST(16777217 AS DOUBLE) 保留 16777217"
+    },
+    {
+     "run": "work/evidence/A/float.json",
+     "seq": [
+      39,
+      40
+     ],
+     "proves": "0.1 存入 FLOAT 后 a=0.1 为 0、a=0.100000001490116119384765625 为 1；SUM 读回 33554432.1"
+    },
+    {
+     "run": "work/evidence/R1/E-types/numeric-float-double.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+     ],
+     "proves": "R1 numeric-float-double 第3-8步：FLOAT 列 COLUMN_TYPE=float/NUMERIC_PRECISION=12；16777216 与 16777217 均落 16777200.0，CAST AS CHAR 为 '16777200' 而 a+0 为 16777216；0.1 与 0.100000001490116119384765625 比较为 0/1"
+    }
+   ],
+   "unknown": [
+    "CAST(FLOAT AS CHAR) 只保留 6 位有效数字这一行为手册未在 13.1.4 写明，属实测观察；断言精确值时不能依赖 CAST 文本"
+   ],
+   "branch_id": "13-FLOAT#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "FLOAT 列 COLUMN_TYPE=float、NUMERIC_PRECISION=12；16777216 与 16777217 都存为 16777216（CAST AS CHAR=16777200）；0.1 读回 0.1，但 a=0.1 为 0、a=0.100000001490116119384765625 为 1"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/float.json",
+      "seq": 12
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 3
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 4
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 5
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 8
+     }
+    ],
+    "basis": "R1/E-types/numeric-float-double.json 第3-8步 expect 证明 FLOAT 元数据、写入与读回、16777216/16777217 同值、CAST 与 a+0 差异及 0.1 比较。旧 A/float 第12步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "FLOAT(p) 跨 24 切换存储类型",
+   "subject": "表 f24、f25、f53、fp0 的列 a 与非法声明 f54",
+   "preconditions": [
+    "同一实例内分别建表",
+    "记录 information_schema 元数据"
+   ],
+   "setup": [
+    "CREATE TABLE f24(a FLOAT(24)) ENGINE=InnoDB",
+    "CREATE TABLE f25(a FLOAT(25)) ENGINE=InnoDB",
+    "CREATE TABLE f53(a FLOAT(53)) ENGINE=InnoDB",
+    "CREATE TABLE fp0(a FLOAT(0)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO f25 VALUES (16777216),(16777217)",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "FLOAT(54)",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "FLOAT(0)",
+     "kind": "边界"
+    },
+    {
+     "axis": "输入",
+     "replace": "把同一对 2^24 边界值写入 FLOAT(24) 与 FLOAT(25)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "DATA_TYPE 是否跨 24 从 float 变 double",
+    "FLOAT(25)/FLOAT(53) 是否保留 16777217",
+    "FLOAT(54) 的错误码",
+    "FLOAT(0) 的实际类型"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/float.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      14,
+      15
+     ],
+     "proves": "FLOAT(24) 的 DATA_TYPE=float，FLOAT(25) 与 FLOAT(53) 的 DATA_TYPE=double；FLOAT(25) 保留 16777216 与 16777217 两个不同值；FLOAT(54) 报 1063；FLOAT(0) 仍是 float"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/float-double-rest.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+     ],
+     "proves": "R2 复测：FLOAT(24) 为 float/float，FLOAT(25)/FLOAT(53) 为 double/double，FLOAT(0) 为 float/float；FLOAT(54) 报 1063；FLOAT(25) 保留 16777216 与 16777217"
+    }
+   ],
+   "unknown": [
+    "13.1.1 说 p 为 0..24 → FLOAT、25..53 → DOUBLE，13.1.4 说 0..23 → FLOAT、24..53 → DOUBLE，两处对 24 的归属不一致；实测 24 落 float，需主模型复核手册表述"
+   ],
+   "branch_id": "13-FLOAT#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "FLOAT(24) 为 float/float，FLOAT(25)/FLOAT(53) 为 double/double，FLOAT(0) 为 float/float；FLOAT(54) 报 1063；FLOAT(25) 保留 16777216 与 16777217"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/float.json",
+      "seq": 14
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/float-double-rest.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R2/types-rest/float-double-rest.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R2/types-rest/float-double-rest.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R2/types-rest/float-double-rest.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R2/types-rest/float-double-rest.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R2/types-rest/float-double-rest.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R2/types-rest/float-double-rest.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R2/types-rest/float-double-rest.json",
+      "seq": 15
+     }
+    ],
+    "basis": "R2/types-rest/float-double-rest.json 第12步 expect_rows 证明跨 24 的存储类型切换与 FLOAT(0) 类型，第13步 expect_errno=1063 证明 FLOAT(54) 被拒，第14-15步 expect 证明 FLOAT(25) 保留 16777217；旧 A/float 第14步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "FLOAT(M,D)（弃用语法）",
+   "subject": "表 fmd 的列 a 与非法声明 fbad",
+   "preconditions": [
+    "记录 1681 弃用警告"
+   ],
+   "setup": [
+    "CREATE TABLE fmd(a FLOAT(7,4)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO fmd VALUES (999.00009),(999.99994),(-999.9999)",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "FLOAT(4,7)",
+     "kind": "负例"
+    },
+    {
+     "axis": "声明",
+     "replace": "FLOAT(7,4) UNSIGNED",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "写入 999.99995 观察舍入到 1000.0000 是否越界",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "建表 1681 弃用警告",
+    "SHOW CREATE TABLE 是否保留 float(7,4)",
+    "写入后的舍入结果",
+    "M<D 的错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/float.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "FLOAT(7,4) 建表带 1681 弃用警告且列定义保留 float(7,4)；999.00009→999.0001、999.99994→999.9999、-999.9999 原样；FLOAT(4,7) 报 1427"
+    },
+    {
+     "run": "work/evidence/R2/types-rest/float-double-rest.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "R2 复测：FLOAT(7,4) 建表成功并给 Warning 1681，SHOW CREATE 保留 float(7,4)；999.00009/999.99994/-999.9999 读回 999.0001/999.9999/-999.9999；FLOAT(4,7) 报 1427"
+    }
+   ],
+   "unknown": [
+    "999.99995 舍入到 1000.0000 的越界行为未在本轮执行"
+   ],
+   "branch_id": "13-FLOAT#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "FLOAT(7,4) 建表成功并给 Warning 1681，SHOW CREATE 保留 float(7,4)；999.00009/999.99994/-999.9999 读回 999.0001/999.9999/-999.9999；FLOAT(4,7) 报 1427"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/float.json",
+      "seq": 24
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R2/types-rest/float-double-rest.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R2/types-rest/float-double-rest.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R2/types-rest/float-double-rest.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R2/types-rest/float-double-rest.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R2/types-rest/float-double-rest.json",
+      "seq": 20
+     }
+    ],
+    "basis": "R2/types-rest/float-double-rest.json 第17步 expect_rows 证明 SHOW CREATE 保留 float(7,4)（建表步输出 Warning 1681），第18-19步 expect 证明写入与舍入读回，第20步 expect_errno=1427 证明 M<D 被拒；旧 A/float 第24步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "FLOAT 越界（严格 / 非严格 / 字面量）",
+   "subject": "表 f0 的列 a",
+   "preconditions": [
+    "先严格模式，再 SET SESSION sql_mode=''"
+   ],
+   "setup": [
+    "CREATE TABLE f0(a FLOAT) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO f0 VALUES (1e39)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO f0 VALUES (-1e39)",
+     "kind": "越界负例"
+    },
+    {
+     "axis": "语境",
+     "replace": "sql_mode='' 后写入 1e39 与 -1e39",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO f0 VALUES ('abc')",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "严格模式 1264",
+    "非严格模式裁剪到的端点值",
+    "文本输入的错误码（1265 而非 1366）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/float.json",
+     "seq": [
+      16,
+      17,
+      18,
+      19,
+      20,
+      41,
+      42
+     ],
+     "proves": "1e39 与 -1e39 在严格模式报 1264；非严格模式裁剪为 ±3.40282e38 并给 1264 警告；文本 'abc' 在严格模式报 1265 Data truncated（与整数列的 1366 不同）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-FLOAT#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/A/float.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/A/float.json",
+      "seq": 42
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/A/float.json",
+      "seq": 16
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "FLOAT 越界（严格 / 非严格 / 字面量）；动作：INSERT INTO f0 VALUES (1e39)"
+    ]
+   }
+  },
+  {
+   "form": "FLOAT4 / REAL 与 REAL_AS_FLOAT",
+   "subject": "表 al 的列 a(FLOAT4)、b(REAL) 与表 al2 的列 a(REAL)",
+   "preconditions": [
+    "先默认 sql_mode，再开启 REAL_AS_FLOAT"
+   ],
+   "setup": [
+    "CREATE TABLE al(a FLOAT4, b REAL) ENGINE=InnoDB"
+   ],
+   "action": "SET SESSION sql_mode='STRICT_TRANS_TABLES,REAL_AS_FLOAT'",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "REAL_AS_FLOAT 开启后重建 REAL 列",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "关闭 REAL_AS_FLOAT 后再建 REAL 列",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "FLOAT4 的 DATA_TYPE",
+    "默认模式下 REAL 的 DATA_TYPE",
+    "REAL_AS_FLOAT 开启后 REAL 的 DATA_TYPE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/float.json",
+     "seq": [
+      33,
+      34,
+      35,
+      36,
+      37
+     ],
+     "proves": "FLOAT4 映射为 float，默认模式下 REAL 为 double；开启 REAL_AS_FLOAT 后新建的 REAL 列变为 float"
+    },
+    {
+     "run": "work/evidence/R1/E-types/numeric-float-double.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "R1 numeric-float-double 第9-14步：FLOAT4→float、REAL→double；REAL_AS_FLOAT 下新建 REAL→float，表信息与 DATA_TYPE 均显式 expect_rows"
+    }
+   ],
+   "unknown": [
+    "已建表的 REAL 列是否随 sql_mode 改变未测（实测只覆盖新建表）"
+   ],
+   "branch_id": "13-FLOAT#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/A/float.json",
+      "seq": 35
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 11
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 11
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "FLOAT4 / REAL 与 REAL_AS_FLOAT；动作：SET SESSION sql_mode='STRICT_TRANS_TABLES,REAL_AS_FLOAT'"
+    ]
+   }
+  },
+  {
+   "form": "FLOAT UNSIGNED 与 FLOAT AUTO_INCREMENT（弃用属性）",
+   "subject": "表 fu 的列 a 与表 fai 的列 a",
+   "preconditions": [
+    "记录 1681 与 3856 弃用警告"
+   ],
+   "setup": [
+    "CREATE TABLE fu(a FLOAT UNSIGNED) ENGINE=InnoDB",
+    "CREATE TABLE fai(a FLOAT AUTO_INCREMENT PRIMARY KEY) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO fu VALUES (-1)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO fai VALUES (NULL),(NULL)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "FLOAT ZEROFILL",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "UNSIGNED 列写负值的错误码",
+    "AUTO_INCREMENT 是否仍生成 1、2",
+    "两条弃用警告的编号与文本"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/float.json",
+     "seq": [
+      27,
+      28,
+      29,
+      30,
+      31,
+      32
+     ],
+     "proves": "FLOAT UNSIGNED 建表带 1681 弃用警告且写 -1 报 1264；FLOAT AUTO_INCREMENT 建表带 3856 弃用警告，写入两次 NULL 得到 1、2"
+    }
+   ],
+   "unknown": [
+    "FLOAT ZEROFILL 的补零宽度未单独实测"
+   ],
+   "branch_id": "13-FLOAT#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/A/float.json",
+      "seq": 29
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/A/float.json",
+      "seq": 29
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "FLOAT UNSIGNED 与 FLOAT AUTO_INCREMENT（弃用属性）；动作：INSERT INTO fu VALUES (-1)"
+    ]
+   }
+  },
+  {
+   "form": "FLOAT 的 NaN/Inf 输入、FLOAT(7,4) 舍入越界与 ZEROFILL 读回",
+   "subject": "表 fnd(a FLOAT)、fmd(a FLOAT(7,4))、fz(a FLOAT(7,3) ZEROFILL)",
+   "preconditions": [
+    "先默认严格模式，再切 sql_mode=''"
+   ],
+   "setup": [
+    "CREATE TABLE fnd(a FLOAT)",
+    "CREATE TABLE fmd(a FLOAT(7,4))",
+    "CREATE TABLE fz(a FLOAT(7,3) ZEROFILL)"
+   ],
+   "action": "INSERT INTO fnd VALUES ('NaN')",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO fnd VALUES ('Inf')",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "sql_mode='' 后写入 'NaN' 与 'Inf'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO fmd VALUES (999.99995) 与 (999.99994)",
+     "kind": "边界"
+    },
+    {
+     "axis": "声明",
+     "replace": "FLOAT(7,3) ZEROFILL 写入 1.5 后 CAST 读回",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "'NaN'/'Inf' 严格模式报 1265，非严格模式落 0.0 并给 1265 警告",
+    "999.99995 舍入到 1000.0000 触发 1264；999.99994 落 999.9999",
+    "FLOAT ZEROFILL 读回 CAST 文本 '001.500'（长度 7 含小数点）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/numeric-deep.json",
+     "seq": [
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109,
+      110
+     ],
+     "proves": "seq 97-99 FLOAT 列严格模式下写入 'NaN'/'Inf' 都报 1265 且不写行；seq 100-102 非严格模式两者落 0.0 并给 1265 警告；seq 104-107 FLOAT(7,4) 建表带 1681 警告，999.99995 报 1264，999.99994 落 999.9999；seq 108-110 FLOAT(7,3) ZEROFILL 读取 CAST 为 '001.500'、a+0=1.5"
+    },
+    {
+     "run": "work/evidence/R1/E-types/numeric-float-double.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28
+     ],
+     "proves": "R1 numeric-float-double 第15-28步：严格模式 'NaN'/'Inf' 报 1265，非严格落 0.0；FLOAT(7,4) 999.99995 报 1264、999.99994 落 999.9999；FLOAT(7,3) ZEROFILL 读回 '001.500'"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-FLOAT#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "FLOAT 严格写 'NaN'/'Inf' 报 1265，sql_mode='' 下写入并读回 0.0；FLOAT(7,4) 写 999.99995 报 1264、999.99994 读回 999.9999；FLOAT(7,3) ZEROFILL 读回 CAST='001.500'"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/numeric-deep.json",
+      "seq": 98
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 21
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 22
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 28
+     }
+    ],
+    "basis": "R1/E-types/numeric-float-double.json 第15-28步 expect 证明 NaN/Inf 严格 1265、非严格 0.0、FLOAT(7,4) 舍入 1264/999.9999、FLOAT(7,3) ZEROFILL 读回 001.500。旧 A/numeric-deep 第98步仅作执行记录。",
+    "reviewed": "r2-rest-types",
+    "source": "review"
+   }
+  },
+  {
+   "form": "REAL_AS_FLOAT 只影响新建列；CAST AS FLOAT(p) 的 p 边界",
+   "subject": "表 rl（先建 REAL）、rl2（模式切换后建 REAL）与 CAST 表达式",
+   "preconditions": [
+    "REAL_AS_FLOAT 在会话内切换",
+    "会话恢复默认 sql_mode"
+   ],
+   "setup": [
+    "CREATE TABLE rl(a REAL)"
+   ],
+   "action": "SET SESSION sql_mode='REAL_AS_FLOAT'",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "开启 REAL_AS_FLOAT 后 CREATE TABLE rl2(a REAL)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表达式",
+     "replace": "SELECT CAST(16777217 AS FLOAT(24)), CAST(16777217 AS FLOAT(25))",
+     "kind": "边界"
+    },
+    {
+     "axis": "表达式",
+     "replace": "SELECT CAST(1 AS FLOAT(54))",
+     "kind": "负例"
+    },
+    {
+     "axis": "表达式",
+     "replace": "SELECT CAST('1' AS DOUBLE), CAST('1.5e2' AS DOUBLE)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "已建 REAL 列的 DATA_TYPE 不随 REAL_AS_FLOAT 改变（保持 double）；新建 REAL 列为 float",
+    "CAST AS FLOAT(24) 按单精度舍入，FLOAT(25) 为 double 精度",
+    "CAST AS FLOAT(54) 报 1426；CAST AS DOUBLE 可用"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/numeric-deep.json",
+     "seq": [
+      111,
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119
+     ],
+     "proves": "seq 111 建 rl(a REAL)；seq 112 设 REAL_AS_FLOAT 后 seq 113 查 information_schema 仍为 double；seq 114-115 新建 rl2(a REAL) 为 float；seq 116 恢复默认；seq 117 CAST FLOAT(24) 得 16777200.0、FLOAT(25) 得 16777217.0；seq 118 CAST FLOAT(54) 报 1426；seq 119 CAST AS DOUBLE 可解析"
+    },
+    {
+     "run": "work/evidence/R1/E-types/numeric-float-double.json",
+     "seq": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "R1 numeric-float-double 第29-38步：已建 REAL 列在 REAL_AS_FLOAT 下保持 double，新建 REAL 为 float；CAST AS FLOAT(24) 16777217 得 16777200.0，FLOAT(25) 保持 16777217.0；CAST AS FLOAT(54) 报 1426；CAST AS DOUBLE 三种输入可用"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-FLOAT#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/A/numeric-deep.json",
+      "seq": 112
+     },
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 31
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 31
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "REAL_AS_FLOAT 只影响新建列；CAST AS FLOAT(p) 的 p 边界；动作：SET SESSION sql_mode='REAL_AS_FLOAT'"
+    ]
+   }
+  },
+  {
+   "form": "FLOAT 与 DECIMAL 精度对照（16777217）",
+   "subject": "表 fl_dec 的列 a FLOAT、b DECIMAL(10,2)",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE fl_dec(a FLOAT, b DECIMAL(10,2)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO fl_dec VALUES (1.5,1.5),(16777217,16777217)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "16777217（单精度 2^24 以上）",
+     "kind": "精度边界"
+    },
+    {
+     "axis": "读回",
+     "replace": "CAST(a AS CHAR)、CAST(b AS CHAR)、a=b",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "FLOAT 把 16777217 落为 16777216，CAST AS CHAR 得 '16777200'",
+    "DECIMAL(10,2) 保留 16777217.00，CAST AS CHAR 得 '16777217.00'",
+    "a=b 对 1.5 为 1、对 16777217 为 0"
+   ],
+   "status": "verified",
+   "citation": "behavior",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-types/numeric-float-double.json",
+     "seq": [
+      39,
+      40,
+      41
+     ],
+     "proves": "R1 numeric-float-double 第39-41步：FLOAT/DECIMAL 同值写入与读回对照，显式 expect_rows"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-FLOAT#B9",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 40
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-types/numeric-float-double.json",
+      "seq": 40
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "FLOAT 与 DECIMAL 精度对照（16777217）；动作：INSERT INTO fl_dec VALUES (1.5,1.5),(16777217,16777217)"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "省略",
+    "FLOAT(24)",
+    "FLOAT(25)",
+    "FLOAT(53)",
+    "FLOAT4",
+    "REAL"
+   ],
+   "boundary": [
+    "FLOAT(0)",
+    "FLOAT(23)/FLOAT(24) 边界",
+    "FLOAT(7,4)"
+   ],
+   "abnormal": [
+    "FLOAT(54)",
+    "FLOAT(4,7)",
+    "REAL_AS_FLOAT 切换"
+   ],
+   "note": "p 决定存储类型；M,D 非标准且已弃用"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "0",
+    "0.1",
+    "-0.1",
+    "16777216",
+    "16777217",
+    "NULL"
+   ],
+   "boundary": [
+    "1e38",
+    "3.402823466e38",
+    "999.00009",
+    "999.99994"
+   ],
+   "abnormal": [
+    "1e39",
+    "-1e39",
+    "'abc'",
+    "NaN/Inf（未测）"
+   ],
+   "note": "近似值比较不能直接用等号"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "a+0",
+    "CAST(a AS CHAR)",
+    "a IS NULL",
+    "SUM"
+   ],
+   "boundary": [
+    "CAST 只保留约 6 位有效数字",
+    "与高精度字面量等值比较"
+   ],
+   "abnormal": [
+    "把 FLOAT 当精确值断言"
+   ],
+   "note": "读回同时记录数值与文本两条路径"
+  },
+  {
+   "axis": "语境",
+   "normal": [
+    "严格模式",
+    "非严格模式"
+   ],
+   "boundary": [
+    "UNSIGNED",
+    "AUTO_INCREMENT",
+    "REAL_AS_FLOAT"
+   ],
+   "abnormal": [
+    "文本输入报 1265 而非 1366"
+   ],
+   "note": "弃用属性仍可用但会返回警告"
+  }
+ ],
+ "combinable": [
+  "可与 PRIMARY KEY / UNIQUE / 索引、DEFAULT、CHECK、生成列组合",
+  "可与 UNSIGNED / ZEROFILL / AUTO_INCREMENT 组合（均已弃用）",
+  "可与 DECIMAL/DOUBLE 混合运算（结果为近似值）"
+ ],
+ "exclusive": [
+  "FLOAT(M,D) 与 FLOAT(p) 是两套互斥写法，不能混用",
+  "FLOAT 的 p 与 DECIMAL 的 M/D 语义完全不同",
+  "REAL 在 REAL_AS_FLOAT 下指 FLOAT，否则指 DOUBLE"
+ ],
+ "version_limits": [
+  "8.0.17 起 FLOAT(M,D)、浮点 UNSIGNED、浮点 AUTO_INCREMENT 弃用但 8.0.22 仍可用",
+  "8.0.22：FLOAT(p) 跨 24 切换存储类型",
+  "13.9 的 FLOAT4 映射在 8.0.22 有效",
+  "REAL_AS_FLOAT 决定 REAL 的实际类型",
+  "8.0.22 实测 CAST AS FLOAT(54) 报 1426（Too-big precision 54 specified for 'CAST'. Maximum is 53.），列声明 FLOAT(54) 报 1063"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/A/float.json",
+   "work/evidence/A/numeric-deep.json",
+   "work/evidence/R1/E-types/numeric-float-double.json"
+  ],
+  "notes": "覆盖 FLOAT、FLOAT(p) 跨 24、FLOAT(M,D)、越界在严格与非严格、文本输入、FLOAT4/REAL/REAL_AS_FLOAT、UNSIGNED、AUTO_INCREMENT、2^24 精度与 CAST 文本。手册与实测差异：① 13.1.1 与 13.1.4 对 FLOAT(24) 归属的表述不一致，实测 24 → float；② 13.1.4 未写 CAST(FLOAT AS CHAR) 只保留约 6 位有效数字，实测 '16777200'；③ 文本输入报 1265 而非整数的 1366。 深化：新增 numeric-deep：NaN/Inf、999.99995 舍入越界、FLOAT ZEROFILL、REAL_AS_FLOAT 对已建列、CAST AS FLOAT(p)/DOUBLE。 R1 E-types 补强：B1/B5/B7/B8 追加显式 expect 的 R1 复测并升级为 behavior，新增 B9（FLOAT 与 DECIMAL 精度对照）。"
+ },
+ "omissions": [
+  "未测：LOAD DATA、FLOAT 与 DECIMAL 混合运算的精度"
+ ],
+ "next": [
+  "复核手册 13.1.1 与 13.1.4 关于 p=24 的表述",
+  "补测 FLOAT 与 DECIMAL 混合运算的精度",
+  "补测 LOAD DATA 写入 FLOAT 的越界路径"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：7.1.11 sql-mode.html、B.3.4.8 problems-with-float.html。13.1.1 与 13.1.4 的 p 边界表述冲突建议由主模型统一。 深化：新增 2 条 FLOAT 分支与 numeric-deep 证据；原 unknown 中 NaN/Inf、ZEROFILL、已建 REAL 列已补测。",
+ "card": {
+  "form": "FLOAT[(p)] [UNSIGNED] [ZEROFILL] 或 FLOAT(M,D) [UNSIGNED] [ZEROFILL]；映射 FLOAT4；REAL 取决于 REAL_AS_FLOAT",
+  "aliases": "FLOAT4",
+  "axes": "位精度=省略|0|23|24|25|53|54；近似值=0.1|-0.1|16777216|16777217|999.00009|1e39|文本；读回=a+0|CAST AS CHAR|IS NULL|SUM|等值比较；声明属性=无|UNSIGNED|ZEROFILL|AUTO_INCREMENT|M,D；模式=默认|REAL_AS_FLOAT",
+  "variants": "FLOAT(24) 与 FLOAT(25) 写入相邻大整数后比较是否可区分；把声明改成 FLOAT(7,4) 观察舍入与弃用警告；同一越界值在严格模式与非严格模式对照；启用 REAL_AS_FLOAT 后重建 REAL 列并对照 FLOAT4；向 FLOAT 列写入 'NaN'/'Inf' 与 999.99995；切换 REAL_AS_FLOAT 后比较已建 REAL 列与新建 REAL 列；用 CAST AS FLOAT(24/25/54) 查 p 边界",
+  "check": "检查实际 DATA_TYPE、与高精度基准的绝对或相对误差、CAST 文本与 a+0 的差异、超界诊断（1264/1265/1063/1427）与警告（1681/3856）",
+  "limits": "p 是二进制精度选择，跨 24 切换存储类型；FLOAT(M,D)、浮点 UNSIGNED 与浮点 AUTO_INCREMENT 自 8.0.17 起弃用但 8.0.22 仍可用；近似值不可用等号断言，CAST 文本只保留约 6 位有效数字；'NaN'/'Inf' 严格模式 1265、非严格模式落 0.0；FLOAT(7,4) 写入 999.99995 报 1264（舍入越界）；FLOAT ZEROFILL 的 CAST 文本含小数点占位（'001.500'）；REAL_AS_FLOAT 只影响之后新建的列；CAST AS FLOAT(54) 报 1426"
+ }
+}

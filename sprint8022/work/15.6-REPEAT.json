@@ -1,0 +1,402 @@
+{
+ "id": "15.6-REPEAT",
+ "name": "REPEAT",
+ "category": "复合语句",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.6.5.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/repeat.html",
+   "topic": "[begin_label:] REPEAT statement_list UNTIL search_condition END REPEAT [end_label] 语法；循环体重复执行直到条件为真；REPEAT 至少进入循环体一次；循环体由一条或多条以分号结束的语句组成；可带标签"
+  },
+  {
+   "section": "15.6.5.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/while.html",
+   "topic": "WHILE 先判断条件再执行，条件一开始就为假时一次都不执行（与 REPEAT 对照）"
+  },
+  {
+   "section": "15.6.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/statement-labels.html",
+   "topic": "REPEAT 的标签规则与 end_label 约束"
+  }
+ ],
+ "syntax": "[begin_label:] REPEAT statement_list UNTIL search_condition END REPEAT [end_label]。循环体先执行一次，再求值 UNTIL 条件；条件为真时离开循环，否则回到循环体开头重复；因此循环体至少执行一次；循环体由一条或多条以分号结尾的语句组成（不能为空）；UNTIL 条件可以是任意表达式（含变量、子查询）；可带标签，可用 LEAVE 提前离开、用 ITERATE 回到循环体开头（此时本轮 UNTIL 不求值）。",
+ "optional_items": [
+  {
+   "item": "UNTIL search_condition",
+   "meaning": "离开条件",
+   "range": "必填（省略报 1064）；在循环体之后求值；为 NULL 时永不成立；可以是变量或子查询表达式",
+   "version": "8.0.22",
+   "source": "15.6.5.6"
+  },
+  {
+   "item": "begin_label / end_label",
+   "meaning": "循环标签",
+   "range": "begin_label 后必须跟冒号；end_label 不一致报 1310",
+   "version": "8.0.22",
+   "source": "15.6.2"
+  },
+  {
+   "item": "statement_list",
+   "meaning": "循环体",
+   "range": "至少一条语句；空循环体（REPEAT UNTIL 1 END REPEAT 或 REPEAT ; UNTIL 1 END REPEAT）报 1064",
+   "version": "8.0.22",
+   "source": "15.6.5.6"
+  }
+ ],
+ "branches": [
+  {
+   "form": "REPEAT SET i = i + 1; UNTIL i >= n END REPEAT",
+   "subject": "计数循环（后置条件）",
+   "preconditions": [
+    "宿主是存储过程",
+    "用计数器验证执行次数"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE pr2(n INT) BEGIN DECLARE i INT DEFAULT 0; REPEAT SET i = i + 1; UNTIL i >= n END REPEAT; SET @i2 = i; END",
+   "variations": [
+    {
+     "axis": "条件",
+     "replace": "UNTIL 1（条件一开始就成立）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "n=1 / n=0 / n=-5",
+     "kind": "边界"
+    },
+    {
+     "axis": "条件",
+     "replace": "UNTIL 用变量 lim",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "UNTIL 用子查询 (SELECT COUNT(*) FROM t)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "UNTIL 变量为 NULL（永不成立，带 LEAVE 保护）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "n=3 时循环体执行 3 次；n=1、n=0、n=-5 时都只执行 1 次（至少进入一次）",
+    "UNTIL 1 时循环体仍执行一次",
+    "UNTIL 可以用变量或子查询表达式",
+    "UNTIL 条件为 NULL 时永不退出，靠 LEAVE 保护在第 5 轮离开",
+    "条件在循环体之后求值：循环体里更新的变量会被 UNTIL 看到"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/repeat.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55
+     ],
+     "proves": "UNTIL 1 时循环体执行一次；计数循环 n=3/1/0/-5 分别得到 3/1/1/1；后置求值（i=3、c=3）；UNTIL 为 NULL 时靠 LEAVE 在 i=5 离开；UNTIL 用变量得 3；UNTIL 用子查询得 3；SHOW CREATE PROCEDURE 保留定义"
+    }
+   ],
+   "unknown": [
+    "未测：UNTIL 条件抛错（除零等）时的行为"
+   ],
+   "branch_id": "15.6-REPEAT#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "rp: REPEAT ... UNTIL ... END REPEAT rp",
+   "subject": "标签、LEAVE、ITERATE 与嵌套",
+   "preconditions": [
+    "循环带标签"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "CREATE PROCEDURE pr8() BEGIN DECLARE i INT DEFAULT 0; rp: REPEAT SET i = i + 1; IF i >= 2 THEN LEAVE rp; END IF; UNTIL i >= 100 END REPEAT rp; SET @i8 = i; END",
+   "variations": [
+    {
+     "axis": "终止",
+     "replace": "用 LEAVE 提前离开（UNTIL 永不成立）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "跳转",
+     "replace": "循环体内 ITERATE rp（跳过本轮 UNTIL 求值）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "嵌套",
+     "replace": "双层 REPEAT 嵌套",
+     "kind": "单因素"
+    },
+    {
+     "axis": "标签",
+     "replace": "end_label 与 begin_label 不一致",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "语法",
+     "replace": "缺 UNTIL / 空循环体 / 缺 END REPEAT",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "LEAVE 可在 UNTIL 尚未成立时提前离开（i=2）",
+    "ITERATE 回到循环体开头，本轮 UNTIL 不求值：c 从 3 一直累加到 10 才由 UNTIL 退出",
+    "双层嵌套：外层 2 轮、内层每轮 2 次，total=4，退出时 i=2、j=2",
+    "end_label 不一致报 1310；缺 UNTIL、空循环体（两种写法）、缺 END REPEAT 都报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/repeat.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      40
+     ],
+     "proves": "缺 UNTIL 1064；空循环体两种写法 1064；缺 END REPEAT 1064；标签 + LEAVE 在 i=2 离开；双层嵌套得到 i=2/j=2/total=4；ITERATE 版本得到 i=10/c=10（证明 ITERATE 跳过 UNTIL 求值）；end_label 不一致 1310"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.6-REPEAT#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "REPEAT 在函数与触发器体内",
+   "subject": "不同宿主中的 REPEAT",
+   "preconditions": [
+    "宿主是存储函数或触发器"
+   ],
+   "setup": [
+    "CREATE TABLE trep(id INT PRIMARY KEY, a INT) ENGINE=InnoDB"
+   ],
+   "action": "CREATE FUNCTION fr1(n INT) RETURNS INT DETERMINISTIC BEGIN DECLARE i INT DEFAULT 0; REPEAT SET i = i + 1; UNTIL i >= n END REPEAT; RETURN i; END",
+   "variations": [
+    {
+     "axis": "宿主",
+     "replace": "触发器体内 REPEAT 累积后写 NEW.a",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "同语义的 WHILE 版本（条件为假时零次执行）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "函数内 REPEAT 计数后 RETURN，fr1(4) 返回 4",
+    "触发器体内 REPEAT 三轮后写 NEW.a=3",
+    "与 WHILE 的对照：同样条件为 NULL 时 WHILE 循环体零次执行（while.json seq 10-12 得到 0），而 REPEAT（UNTIL NOT NULL）永不退出（while.json seq 13-14 被客户端读超时打断）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/S2/repeat.json",
+     "seq": [
+      41,
+      42,
+      43,
+      44,
+      45,
+      46
+     ],
+     "proves": "函数内 REPEAT 返回 4；触发器体内 REPEAT 后 NEW.a=3"
+    },
+    {
+     "run": "work/evidence/S2/repeat.json",
+     "seq": [
+      35,
+      36,
+      37
+     ],
+     "proves": "对照用的 WHILE 版本（条件恒真 + LEAVE）在第 3 轮离开，说明 WHILE 侧可以用 LEAVE 控制轮数；WHILE 零次进入的对照见 15.6-WHILE 条目"
+    },
+    {
+     "run": "work/evidence/S2/while.json",
+     "seq": [
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     "proves": "条件为 NULL 时 WHILE 零次执行（@c2=0）；对照用的 REPEAT（UNTIL NOT NULL）永不退出，被 probe 客户端 30 秒读超时打断（2013）"
+    }
+   ],
+   "unknown": [
+    "while.json seq 14 的 2013 是客户端读超时而非服务端错误码，仅用于说明 REPEAT 与 WHILE 的差异"
+   ],
+   "branch_id": "15.6-REPEAT#B3",
+   "citation": "restricted"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "条件",
+   "normal": [
+    "变量比较",
+    "常量",
+    "表达式",
+    "子查询"
+   ],
+   "boundary": [
+    "条件一开始就成立",
+    "条件为 NULL"
+   ],
+   "abnormal": [
+    "缺 UNTIL 1064"
+   ],
+   "note": "条件在循环体之后求值"
+  },
+  {
+   "axis": "执行次数",
+   "normal": [
+    "1 次",
+    "N 次"
+   ],
+   "boundary": [
+    "n=0 / 负数仍执行 1 次"
+   ],
+   "abnormal": [
+    "UNTIL 为 NULL 时永不退出"
+   ],
+   "note": "至少执行一次"
+  },
+  {
+   "axis": "循环体",
+   "normal": [
+    "单条语句",
+    "多条语句",
+    "嵌套 REPEAT"
+   ],
+   "boundary": [
+    "循环体里更新 UNTIL 用到的变量"
+   ],
+   "abnormal": [
+    "空循环体 1064",
+    "缺 END REPEAT 1064"
+   ],
+   "note": "statement_list 不能为空"
+  },
+  {
+   "axis": "标签与跳转",
+   "normal": [
+    "带标签 + LEAVE",
+    "ITERATE"
+   ],
+   "boundary": [
+    "ITERATE 跳过 UNTIL 求值"
+   ],
+   "abnormal": [
+    "end_label 不一致 1310"
+   ],
+   "note": "标签规则同 15.6.2"
+  },
+  {
+   "axis": "宿主",
+   "normal": [
+    "存储过程",
+    "存储函数",
+    "触发器"
+   ],
+   "boundary": [
+    "事件体（未测）"
+   ],
+   "abnormal": [
+    "与 WHILE 零次进入的差异"
+   ],
+   "note": "函数需 RETURN"
+  }
+ ],
+ "combinable": [
+  "与 WHILE/LOOP 对照（进入次数与条件位置）",
+  "与 LEAVE / ITERATE 组合",
+  "与 DECLARE 局部变量、子查询条件组合",
+  "与函数 RETURN、触发器 NEW 赋值组合",
+  "与 SIGNAL/DECLARE HANDLER 组合：循环体内 SIGNAL 可被处理器捕获或传播（见 15.6-SIGNAL/15.6-DECLARE-HANDLER 条目）"
+ ],
+ "exclusive": [
+  "REPEAT 的条件在循环体之后求值，循环体至少执行一次",
+  "UNTIL 是必需子句，不能省略",
+  "循环体不能为空",
+  "ITERATE 会跳过本轮 UNTIL 求值"
+ ],
+ "version_limits": [
+  "8.0.22 中缺 UNTIL、空循环体（两种写法）、缺 END REPEAT 都在创建时报 1064",
+  "8.0.22 中 UNTIL 条件为 NULL 时循环永不退出（需 LEAVE 或计数器保护）",
+  "8.0.22 中 REPEAT 内 ITERATE 回到循环体开头，本轮 UNTIL 不求值"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/S2/repeat.json",
+   "work/evidence/S2/while.json",
+   "work/evidence/F2/signal.json"
+  ],
+  "notes": "已实测：最小形式、计数循环（n=3/1/0/-5）、后置求值、UNTIL 用变量与子查询、UNTIL 为 NULL、标签与 LEAVE、双层嵌套、ITERATE 跳过 UNTIL、end_label 1310、三种语法错误 1064、函数与触发器宿主。未实测：事件宿主、UNTIL 条件抛错、WHILE 零次进入的直接对照（已在 while.json seq 10-14 实测：WHILE 零次执行、REPEAT 永不退出）"
+ },
+ "omissions": [
+  "未展开：事件体内的 REPEAT",
+  "未展开：UNTIL 条件抛错时的行为",
+  "未展开：与游标 + NOT FOUND 处理器的组合"
+ ],
+ "next": [
+  "补测 UNTIL 条件含除零等错误时的行为",
+  "与 15.6-WHILE 条目合并做零次进入与至少一次的对照表"
+ ],
+ "notes_for_integrator": "-",
+ "card": {
+  "form": "REPEAT 语句 UNTIL 条件 END REPEAT",
+  "aliases": "REPEAT LOOP",
+  "axes": "条件=初始成立|迭代后成立|变量|子查询|NULL；层级=单层|嵌套；终止=UNTIL 成立|LEAVE|ITERATE；语法=UNTIL 齐全|缺 UNTIL|空循环体|缺 END REPEAT；宿主=过程|函数|触发器",
+  "variants": "改变条件，对比初始成立、迭代后成立与 NULL；改变终止方式，对比 UNTIL、LEAVE 与 ITERATE；改变层级，对比单层与嵌套；改变语法，对比缺 UNTIL、空循环体与缺 END REPEAT",
+  "check": "对比 WHILE 的进入次数、记录循环体执行次数与计数器、错误码 1064/1310、ITERATE 是否跳过 UNTIL 求值",
+  "limits": "存储程序内使用；循环体至少执行一次；UNTIL 不可省略；条件为 NULL 时需 LEAVE 保护避免死循环"
+ }
+}

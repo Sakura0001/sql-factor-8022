@@ -1,0 +1,48 @@
+{
+  "id": "q06",
+  "title": "BEFORE UPDATE 读取 OLD 与赋值 NEW 分开检索",
+  "intent": "同一时机（BEFORE UPDATE）下，读取 OLD/NEW 的触发器与对 NEW 赋值的触发器必须能分开检索：用例级 deep-trigger 等级区分，步骤级用触发器定义 SQL 的正则再确认一次。",
+  "hit": {
+    "args": [
+      "--case-cond", "fac.T-type-binary.deep-trigger=lvl.T-type-binary.deep-trigger.trg-before-update-read-old-new",
+      "--step-cond", "sql~OLD\\.b",
+      "--step-cond", "sql~BEFORE UPDATE",
+      "--with-steps"
+    ],
+    "must_include": ["cas.T-type-binary.trg-before-update-read-old-new.1063"],
+    "must_exclude": [
+      "cas.T-type-binary.trg-before-update-assign-new.1067",
+      "cas.T-type-binary.trg-after-update-read-old-new.1064"
+    ],
+    "expect_empty": false,
+    "step_facts": [
+      {"step_id_endswith": ".s04", "phase": "define"}
+    ]
+  },
+  "miss": {
+    "args": [
+      "--case-cond", "fac.T-type-binary.deep-trigger=lvl.T-type-binary.deep-trigger.trg-before-update-read-old-new",
+      "--step-cond", "sql~SET\\s+NEW\\.b"
+    ],
+    "must_exclude": ["cas.T-type-binary.trg-before-update-read-old-new.1063"],
+    "expect_empty": true,
+    "empty_reason_contains": "没有步骤满足步骤判据"
+  },
+  "extra": [
+    {
+      "name": "BEFORE UPDATE 赋值 NEW",
+      "args": [
+        "--case-cond", "fac.T-type-binary.deep-trigger=lvl.T-type-binary.deep-trigger.trg-before-update-assign-new",
+        "--step-cond", "sql~SET\\s+NEW\\.b",
+        "--with-steps"
+      ],
+      "must_include": ["cas.T-type-binary.trg-before-update-assign-new.1067"],
+      "must_exclude": ["cas.T-type-binary.trg-before-update-read-old-new.1063"],
+      "expect_empty": false
+    }
+  ],
+  "reverse": {"case_ids": ["cas.T-type-binary.trg-before-update-read-old-new.1063"]},
+  "exclusion_basis": "读 OLD 的用例其触发器定义里没有 SET NEW.b，因此加上该步骤判据后交集为空；反之赋值 NEW 的用例只由 trg-before-update-assign-new 等级命中，两侧互不包含。",
+  "cannot_conclude": "只能推出这两个用例中触发器定义被接受、触发一次、log 中记录的 OLD/NEW 值；不能推出 BEFORE UPDATE 触发器对生成列的读写规则（相关用例登记为 conflict），也不能由「触发器创建成功」推出触发器体在所有时机都有效。",
+  "notes": "本库索引中没有 atom-trigger-timing / atom-trigger-io 两个原子因子（gap 中零候选），因此本题只能用 deep-trigger 复合等级 + 步骤级 SQL 判据表达；原子级触发器维度属于已知缺口。"
+}

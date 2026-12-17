@@ -1,0 +1,506 @@
+{
+ "id": "15.7-SHOW-PROCEDURE-STATUS",
+ "name": "SHOW PROCEDURE STATUS",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.7.7.28",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/show-procedure-status.html",
+   "topic": "SHOW PROCEDURE STATUS [LIKE 'pattern' | WHERE expr]；MySQL 扩展；返回例程特征（库、名、类型、创建者、创建与修改时间、字符集信息）；权限要求；LIKE 与 WHERE 的含义；character_set_client / collation_connection / Database Collation 三列的来源；与 information_schema.ROUTINES 的关系"
+  },
+  {
+   "section": "28.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/extended-show.html",
+   "topic": "WHERE 扩展引用 SHOW 输出列名，保留字或含空格的列名要加反引号"
+  }
+ ],
+ "syntax": "SHOW PROCEDURE STATUS [LIKE 'pattern' | WHERE expr]。返回服务器上所有库（不是当前默认库）的存储过程特征，没有 FROM/IN 库限定子句。LIKE 按 Name 列匹配；WHERE 引用 SHOW 输出列名；LIKE 与 WHERE 互斥。输出列：Db、Name、Type、Definer、Modified、Created、Security_type、Comment、character_set_client、collation_connection、`Database Collation`。",
+ "optional_items": [
+  {
+   "item": "LIKE 'pattern'",
+   "meaning": "按 Name 列做模式匹配",
+   "range": "'p%'、'%1'、转义下划线；匹配按 Name 列排序规则（实测 utf8mb4_0900_ai_ci 下大小写不敏感）",
+   "version": "8.0.22",
+   "source": "15.7.7.28 / 28.8"
+  },
+  {
+   "item": "WHERE expr",
+   "meaning": "按 SHOW 输出列名过滤",
+   "range": "可用列：Db、Name、Type、Definer、Modified、Created、Security_type、Comment、character_set_client、collation_connection、`Database Collation`（含空格需反引号）；information_schema 的 ROUTINE_TYPE 等列名报 1054",
+   "version": "8.0.22",
+   "source": "28.8"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SHOW PROCEDURE STATUS（无过滤）",
+   "subject": "实例上全部存储过程（含 sys 库）",
+   "preconditions": [
+    "隔离实例",
+    "d 库已创建 p1、p2"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "CREATE DATABASE d2",
+    "USE d",
+    "CREATE PROCEDURE p1() BEGIN SELECT 1; END",
+    "CREATE PROCEDURE p2(IN a INT, OUT b INT) BEGIN SET b = a*2; END"
+   ],
+   "action": "SHOW PROCEDURE STATUS",
+   "variations": [
+    {
+     "axis": "过滤",
+     "replace": "SHOW PROCEDURE STATUS LIKE 'p%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "过滤",
+     "replace": "SHOW PROCEDURE STATUS WHERE Db='d'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "类型",
+     "replace": "WHERE Type='PROCEDURE' 与 WHERE Type='FUNCTION'（后者应为空）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "库限定",
+     "replace": "SHOW PROCEDURE STATUS FROM d / IN d",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "不支持子句",
+     "replace": "ORDER BY Name / LIMIT 1 / LIKE 与 WHERE 同现",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "WHERE 列",
+     "replace": "SHOW PROCEDURE STATUS WHERE `Database Collation`='utf8mb4_0900_ai_ci' AND Db='d'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "数据库排序规则",
+     "replace": "在 utf8mb4_bin 库创建过程 zzproc 后 SHOW PROCEDURE STATUS LIKE 'ZZPROC' 与 LIKE 'zzproc'",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "8.0.22 的输出列集合（实测 11 列，含 character_set_client、collation_connection、`Database Collation`）",
+    "是否跨所有库返回（含 sys 库 mysql.sys 定义的过程），与当前默认库无关",
+    "WHERE Type='FUNCTION' 是否为空结果集（与 SHOW FUNCTION STATUS 互斥）",
+    "FROM/IN、ORDER BY、LIMIT、LIKE+WHERE 是否都被拒绝",
+    "`Database Collation`（含空格列名）在 WHERE 中可用，能与 Db 条件 AND 组合",
+    "utf8mb4_bin 库中的过程 zzproc 在 LIKE 'ZZPROC' 与 LIKE 'zzproc' 下都命中（LIKE 匹配不受库排序规则影响）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/routines-code-status.json",
+     "seq": [
+      40,
+      41,
+      42,
+      43,
+      44
+     ],
+     "proves": "无过滤时返回 11 列并包含 sys 库过程（create_synonym_db 等）；LIKE 'p%' 命中 d.p1、d.p2 与 sys 库 ps_setup_* 过程；WHERE Type='PROCEDURE' 返回过程行；WHERE Type='FUNCTION' 返回空结果集；FROM d 报 1064"
+    },
+    {
+     "run": "work/evidence/R5/routines-status-extra.json",
+     "seq": [
+      27,
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "WHERE Db='d' 返回 d.p1 一行；LIKE 与 WHERE 同现报 1064；ORDER BY Name 与 LIMIT 1 都报 1064"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch5.json",
+     "seq": [
+      80,
+      81,
+      82
+     ],
+     "proves": "WHERE `Database Collation` 在过程状态查询中可用；utf8mb4_bin 库的过程 LIKE 大小写不敏感"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-PROCEDURE-STATUS#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "Modified / Created / Security_type / Comment 随 ALTER 的变化",
+   "subject": "d.p1 与 d.f1 在 ALTER 前后",
+   "preconditions": [
+    "CREATE 与 ALTER 之间有时间间隔（本轮用 SELECT SLEEP(1.2) 制造）"
+   ],
+   "setup": [
+    "CREATE PROCEDURE p1() BEGIN SELECT 1; END",
+    "SELECT SLEEP(1.2)",
+    "ALTER PROCEDURE p1 COMMENT 'pc1'"
+   ],
+   "action": "SHOW PROCEDURE STATUS LIKE 'p1'",
+   "variations": [
+    {
+     "axis": "对象状态",
+     "replace": "ALTER FUNCTION f1 COMMENT 'c1'（对照函数）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象状态",
+     "replace": "ALTER FUNCTION f1 SQL SECURITY INVOKER（改 Security_type）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "WHERE Modified > Created AND Db='d'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对象状态",
+     "replace": "DROP DATABASE d2（含其过程 p2）之后",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "ALTER 后 Modified 是否晚于 Created（实测相差 1 秒）",
+    "Comment 列是否更新为 ALTER 指定的值",
+    "ALTER ... SQL SECURITY INVOKER 后 Security_type 是否变为 INVOKER 且 Modified 再次更新",
+    "WHERE Modified > Created 是否可用",
+    "DROP DATABASE 之后其过程是否从输出中消失"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/routines-status-extra.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      26,
+      29,
+      30,
+      31
+     ],
+     "proves": "CREATE 后隔 1.2 秒 ALTER，Modified（01:09:51）晚于 Created（01:09:50），Comment 变为 'c1'；过程 p1 同样 Modified 01:09:52 晚于 Created 01:09:51、Comment='pc1'；再 ALTER ... SQL SECURITY INVOKER 后 Security_type 变为 INVOKER 且 Modified 更新为 01:09:52；WHERE Modified > Created AND Db='d' 只命中被 ALTER 过的 f1；DROP DATABASE d2 后其过程 p2 从输出中消失"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-PROCEDURE-STATUS#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "Definer 与字符集三列（character_set_client / collation_connection / `Database Collation`）",
+   "subject": "以他人为 DEFINER 创建的例程、在 latin1 会话下创建的例程",
+   "preconditions": [
+    "root 具备 SET_USER_ID/SUPER，可指定任意 DEFINER"
+   ],
+   "setup": [
+    "CREATE DEFINER='u1'@'localhost' FUNCTION f3(x INT) RETURNS INT DETERMINISTIC RETURN x",
+    "SET NAMES latin1",
+    "CREATE FUNCTION f4(x INT) RETURNS INT DETERMINISTIC RETURN x"
+   ],
+   "action": "SHOW FUNCTION STATUS WHERE Name IN ('f2','f3')",
+   "variations": [
+    {
+     "axis": "DEFINER",
+     "replace": "DEFINER 账户尚不存在时创建（Note 1449）",
+     "kind": "边界"
+    },
+    {
+     "axis": "DEFINER",
+     "replace": "DROP USER 'u1'@'localhost' 之后再看（例程仍保留 Definer）",
+     "kind": "边界"
+    },
+    {
+     "axis": "字符集",
+     "replace": "SET NAMES latin1 后创建（character_set_client / collation_connection 变化）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "字符集",
+     "replace": "SET NAMES utf8mb4 后创建（对照）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "WHERE `Database Collation`='utf8mb4_0900_ai_ci' AND Db='d'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "条件",
+     "replace": "WHERE character_set_client='latin1'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "SELECT ... FROM information_schema.ROUTINES（LAST_ALTERED / CREATED）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "Definer 列是否显示指定账户（实测 u1@localhost），DEFINER 不存在时是否仍成功（Note 1449）",
+    "删除 DEFINER 账户后例程是否仍显示该 Definer",
+    "character_set_client / collation_connection 是否记录创建时会话值（latin1 / latin1_swedish_ci），而 `Database Collation` 保持库排序规则",
+    "含空格的列名 `Database Collation` 在 WHERE 中是否可用",
+    "与 information_schema.ROUTINES 的 LAST_ALTERED / CREATED 是否一致"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R5/routines-status-extra.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      32,
+      33,
+      34
+     ],
+     "proves": "指定不存在的 DEFINER 创建成功并带 Note 1449；随后 CREATE USER 'u1'@'localhost' 带 Warning 4005；f2/f3 的 Definer 列均为 u1@localhost；SET NAMES latin1 后创建的 f4 显示 character_set_client='latin1'、collation_connection='latin1_swedish_ci'，而 Database Collation 仍为 utf8mb4_0900_ai_ci；utf8mb4 下创建的 f5 三列都是 utf8mb4；WHERE `Database Collation`=... 与 WHERE character_set_client='latin1' 都能正常过滤；DROP USER 后 f2/f3 仍显示 Definer=u1@localhost；information_schema.ROUTINES 的 LAST_ALTERED/CREATED 与 SHOW 的 Modified/Created 一致"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-PROCEDURE-STATUS#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "权限分支：非 DEFINER 账户查看他人过程",
+   "subject": "权限不足或仅有例程权限的账户",
+   "preconditions": [
+    "需要可切换账号的探针"
+   ],
+   "setup": [
+    "（本轮未执行）"
+   ],
+   "action": "SHOW PROCEDURE STATUS",
+   "variations": [
+    {
+     "axis": "权限",
+     "replace": "无任何例程相关权限的账户",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "有 SHOW_ROUTINE 的账户",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "在例程所在库有 CREATE ROUTINE / ALTER ROUTINE / EXECUTE 的账户",
+     "kind": "候选"
+    },
+    {
+     "axis": "权限",
+     "replace": "SHOW_ROUTINE ON *.* 的 DEFINER 过程执行 SHOW PROCEDURE STATUS LIKE 'p1'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "全局 SELECT 的 DEFINER 过程",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "CREATE ROUTINE ON d.* 的 DEFINER 过程",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "ALTER ROUTINE ON d.* 的 DEFINER 过程",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "EXECUTE ON PROCEDURE d.p1 的 DEFINER 过程",
+     "kind": "单因素"
+    },
+    {
+     "axis": "权限",
+     "replace": "无任何过程对象权限的 DEFINER 过程",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "是过滤掉他人例程还是报错",
+    "是否只能看到自己 DEFINER 的例程",
+    "SHOW_ROUTINE、全局 SELECT、CREATE ROUTINE、ALTER ROUTINE、EXECUTE ON PROCEDURE d.p1 五种权限均能看到 p1 行（11 列完整）",
+    "无任何对象权限的 u_ps_none 返回空结果集（0 行），errno=0，不报权限错误",
+    "与 SHOW FUNCTION STATUS 的权限行为一致：按行过滤，不是整条语句拒绝"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch5.json",
+     "seq": [
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95,
+      96,
+      97,
+      98,
+      99,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109,
+      110,
+      111
+     ],
+     "proves": "五种被允许权限的账号都能看到 p1 行；无对象权限的账号得到空结果集（errno 0）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SHOW-PROCEDURE-STATUS#B4",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "过滤方式",
+   "normal": [
+    "省略",
+    "LIKE",
+    "WHERE"
+   ],
+   "boundary": [
+    "LIKE 无匹配",
+    "WHERE 1=0"
+   ],
+   "abnormal": [
+    "LIKE 与 WHERE 同现",
+    "FROM/IN 库限定",
+    "ORDER BY",
+    "LIMIT",
+    "未知列名"
+   ],
+   "note": "LIKE 与 WHERE 互斥；没有库限定子句"
+  },
+  {
+   "axis": "WHERE 列",
+   "normal": [
+    "Db",
+    "Name",
+    "Type",
+    "Security_type",
+    "Comment"
+   ],
+   "boundary": [
+    "`Database Collation`（含空格）",
+    "Modified > Created",
+    "character_set_client"
+   ],
+   "abnormal": [
+    "ROUTINE_TYPE（information_schema 名）",
+    "no_such_col"
+   ],
+   "note": "WHERE 用 SHOW 列名"
+  },
+  {
+   "axis": "对象状态",
+   "normal": [
+    "刚创建",
+    "ALTER 之后"
+   ],
+   "boundary": [
+    "库被 DROP",
+    "DEFINER 账户被删除"
+   ],
+   "abnormal": [
+    "无权限访问的他人例程"
+   ],
+   "note": "Modified 随 ALTER 更新"
+  },
+  {
+   "axis": "创建时会话",
+   "normal": [
+    "utf8mb4 会话",
+    "latin1 会话"
+   ],
+   "boundary": [
+    "DEFINER 指向他人或不存在的账户"
+   ],
+   "abnormal": [
+    "无"
+   ],
+   "note": "影响 character_set_client / collation_connection / Definer 三列"
+  }
+ ],
+ "combinable": [
+  "可与 SHOW FUNCTION STATUS 配对（同列集合，Type 取值不同）",
+  "可与 information_schema.ROUTINES / PARAMETERS 对照",
+  "可与 SHOW CREATE PROCEDURE 对照（定义文本 vs 元数据）"
+ ],
+ "exclusive": [
+  "与 SHOW FUNCTION STATUS 互斥：各自只列一种 Type（实测 WHERE Type='FUNCTION' 在过程版本返回空）",
+  "LIKE 与 WHERE 不能同现"
+ ],
+ "version_limits": [
+  "8.0.22 实测 SHOW PROCEDURE STATUS 输出 11 列，含 character_set_client、collation_connection、`Database Collation`，与滚动手册 15.7.7.28 的示例一致，未见 8.0.23+ 才有的列",
+  "手册 15.7.7.28 要求：必须是例程 DEFINER 本人，或有 SHOW_ROUTINE 权限，或有全局 SELECT 权限，或在包含该例程的作用域上有 CREATE ROUTINE / ALTER ROUTINE / EXECUTE 权限",
+  "8.0.22 实测：SHOW PROCEDURE STATUS 无对象权限时返回空结果集而非报错；LIKE 大小写不敏感不受库排序规则影响；`Database Collation` 可用于 WHERE"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R5/routines-code-status.json",
+   "work/evidence/R5/routines-status-extra.json",
+   "work/evidence/G2/g2-batch5.json"
+  ],
+  "notes": "已实测：11 列列集合、跨库返回（含 sys）、LIKE/WHERE 过滤与 1054/1064、Type 列互斥、Modified/Created/Comment/Security_type 随 ALTER 的变化（带 1.2 秒间隔）、DEFINER 列与 DEFINER 账户缺失/被删、字符集三列随创建会话变化、`Database Collation` 反引号 WHERE、DROP DATABASE 后消失、与 ROUTINES 对照。未实测：权限分支。手册与实测未发现分歧。 G5 新增：权限过滤（无权限空集）、Database Collation WHERE、utf8mb4_bin 库 LIKE 仍不区分大小写。"
+ },
+ "omissions": [
+  "已实测（G5）：五种允许权限可见，无对象权限为空结果集",
+  "已实测（G5）：`Database Collation` 可在 WHERE 中使用",
+  "已实测（G5）：utf8mb4_bin 库中 LIKE 仍大小写不敏感"
+ ],
+ "next": [
+  "若探针支持切换账号，补权限分支与 DEFINER 过滤行为"
+ ],
+ "notes_for_integrator": "卡片原 check 写“区分空结果与 NULL”，实测该语句空结果集 errno 0、无 NULL 行；建议改为“区分空结果集与错误码”。 G5 补充：过程状态权限过滤按行（无权限空集），LIKE 与库排序规则无关，Database Collation WHERE 可用。",
+ "card": {
+  "form": "SHOW PROCEDURE STATUS [LIKE 模式 或 WHERE 条件]",
+  "aliases": "-",
+  "axes": "过滤=省略|LIKE|WHERE；WHERE列=Db|Name|Type|Security_type|含空格列|未知列；对象状态=刚创建|已ALTER|库已DROP|DEFINER已删；会话=utf8mb4|latin1",
+  "variants": "把省略改为 LIKE 与 WHERE 并比较命中行；ALTER 例程后重查 Modified/Created/Comment/Security_type；在 latin1 会话下创建例程比较字符集三列；把 Type 条件换成另一种类型看是否为空集",
+  "check": "记录 11 个输出列名、命中行数、Modified 与 Created 的先后、Definer 与字符集三列取值、错误码（1054/1064）",
+  "limits": "没有 FROM/IN 库限定；LIKE 与 WHERE 互斥；WHERE 只能用 SHOW 列名；需 DEFINER 本人、SHOW_ROUTINE、全局 SELECT 或相应例程权限"
+ }
+}

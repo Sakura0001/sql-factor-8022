@@ -1,0 +1,936 @@
+{
+ "id": "15.5-PREPARE",
+ "name": "PREPARE",
+ "category": "预处理",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.5.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/prepare.html",
+   "topic": "PREPARE stmt_name FROM preparable_stmt 语法、名称不区分大小写、来源为字符串字面量或用户变量、占位符限制、同名隐式释放、会话作用域、存储程序内行为、8.0.22 参数类型在准备时确定"
+  },
+  {
+   "section": "15.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/sql-prepared-statements.html",
+   "topic": "可准备语句清单、不可准备的诊断语句、嵌套与多语句限制、存储过程可用而函数与触发器不可用、元数据变更触发重新准备、max_prepared_stmt_count"
+  },
+  {
+   "section": "27.8",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/stored-program-restrictions.html",
+   "topic": "SQL 预处理可在存储过程而不在函数/触发器；SIGNAL/RESIGNAL/GET DIAGNOSTICS 不可预处理但在存储程序内允许；BEGIN 与事务语句限制"
+  }
+ ],
+ "syntax": "PREPARE stmt_name FROM preparable_stmt；preparable_stmt 为字符串字面量或用户变量，内容必须是单条语句；? 只能出现在数据值位置，不能用于关键字或标识符，且不应放在引号内；语句名不区分大小写；同名已存在时先隐式释放旧语句，若新语句有错则报错且该名字不再存在；作用域为创建它的会话",
+ "optional_items": [
+  {
+   "item": "stmt_name",
+   "meaning": "预处理语句名，会话内唯一",
+   "range": "不区分大小写；同名重复 PREPARE 会隐式释放旧语句",
+   "version": "8.0.22",
+   "source": "15.5.1"
+  },
+  {
+   "item": "字符串字面量来源",
+   "meaning": "直接给出语句文本",
+   "range": "必须是单条语句；多语句报 1064",
+   "version": "8.0.22",
+   "source": "15.5.1"
+  },
+  {
+   "item": "用户变量来源",
+   "meaning": "FROM @var，变量内容为语句文本",
+   "range": "变量为 NULL 时报 1064",
+   "version": "8.0.22",
+   "source": "15.5.1"
+  },
+  {
+   "item": "? 占位符",
+   "meaning": "参数标记，执行时由 EXECUTE ... USING 绑定",
+   "range": "不能用于关键字、标识符；引号内的 ? 是字面量；可用于 LIMIT 与 CALL 参数",
+   "version": "8.0.22",
+   "source": "15.5.1"
+  },
+  {
+   "item": "参数类型推导",
+   "meaning": "参数类型在首次准备时确定并在该语句后续执行中保持（除非重新准备）",
+   "range": "8.0.22 起的行为；类型不匹配可能触发自动重新准备",
+   "version": "8.0.22",
+   "source": "15.5.1"
+  }
+ ],
+ "branches": [
+  {
+   "form": "PREPARE s1 FROM 'SELECT a FROM t WHERE a = ?'",
+   "subject": "c1 的预处理语句 s1 与表 d.t",
+   "preconditions": [
+    "c1 已 USE d",
+    "d.t(a INT, b VARCHAR(20)) 有 3 行"
+   ],
+   "setup": [
+    "CREATE TABLE t(a INT, b VARCHAR(20)) ENGINE=InnoDB",
+    "INSERT INTO t VALUES (1,'x'),(2,'y'),(3,'z')"
+   ],
+   "action": "PREPARE s1 FROM 'SELECT a FROM t WHERE a = ?'",
+   "variations": [
+    {
+     "axis": "来源",
+     "replace": "PREPARE s3 FROM @sql（用户变量）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "占位符",
+     "replace": "两个占位符 'SELECT SQRT(POW(?,2) + POW(?,2)) AS h'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "占位符",
+     "replace": "无占位符 'SELECT COUNT(*) FROM t'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "PREPARE 是否成功",
+    "EXECUTE 是否返回预期行",
+    "用户变量来源是否等价",
+    "多占位符是否按顺序绑定"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     "proves": "字符串字面量来源的 PREPARE 成功，EXECUTE USING @v 分别返回 2 与 3"
+    },
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      10,
+      11,
+      12
+     ],
+     "proves": "两个占位符按顺序绑定，SQRT(POW(3,2)+POW(4,2)) 返回 5.0"
+    },
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      13,
+      14,
+      15
+     ],
+     "proves": "用户变量来源的 PREPARE 与字面量来源等价，无占位符语句可直接 EXECUTE"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.5-PREPARE#B1",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/ps-basic.json",
+      "seq": 5
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "PREPARE s1 FROM 'SELECT a FROM t WHERE a = ?'"
+    ]
+   }
+  },
+  {
+   "form": "PREPARE 的名称语义",
+   "subject": "语句名的大小写与同名覆盖",
+   "preconditions": [
+    "c1 已有同名语句"
+   ],
+   "setup": [
+    "PREPARE s1 FROM 'SELECT a FROM t WHERE a = ?'"
+   ],
+   "action": "PREPARE S4 FROM 'SELECT 1'",
+   "variations": [
+    {
+     "axis": "名称",
+     "replace": "EXECUTE s4（用小写名执行大写名准备的语句）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "同名",
+     "replace": "PREPARE s1 FROM 'SELECT 99'（同名覆盖）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "同名",
+     "replace": "PREPARE s1 FROM 'SELECT FROM'（同名但新语句有错）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "名称是否区分大小写",
+    "同名覆盖后执行的是新语句",
+    "新语句有错时是否报错且该名字不再存在"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      16,
+      17
+     ],
+     "proves": "语句名不区分大小写（PREPARE S4 后 EXECUTE s4 成功）"
+    },
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      18,
+      19,
+      20,
+      21
+     ],
+     "proves": "同名 PREPARE 隐式释放旧语句并执行新语句；新语句有错时报 1064 且该名字不再存在（EXECUTE 报 1243）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.5-PREPARE#B2",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/ps-basic.json",
+      "seq": 16
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "PREPARE 的名称语义；动作：PREPARE S4 FROM 'SELECT 1'"
+    ]
+   }
+  },
+  {
+   "form": "PREPARE 的来源限制",
+   "subject": "语句文本的合法来源",
+   "preconditions": [
+    "c1 无同名语句"
+   ],
+   "setup": [],
+   "action": "PREPARE s23 FROM (SELECT 'SELECT 1')",
+   "variations": [
+    {
+     "axis": "来源",
+     "replace": "PREPARE s24 FROM @sql2（@sql2 为 NULL）",
+     "kind": "边界"
+    },
+    {
+     "axis": "来源",
+     "replace": "PREPARE s11 FROM 'SELECT 1; SELECT 2'（多语句）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "非字面量/非变量来源是否报 1064",
+    "NULL 变量是否报 1064",
+    "多语句是否报 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      45,
+      58,
+      59,
+      60
+     ],
+     "proves": "多语句文本报 1064；子查询来源报 1064；用户变量为 NULL 时报 1064"
+    },
+    {
+     "run": "work/evidence/F2/prepared-supp.json",
+     "seq": [
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      69
+     ],
+     "proves": "用户变量文本 'SELECT 1;'（尾随分号）可 PREPARE；'SELECT 1; SELECT 2' 报 1064；数值用户变量作来源报 1064；存储过程内用局部变量作来源（PREPARE st FROM s）报 1064"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.5-PREPARE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "占位符的可用与不可用位置",
+   "subject": "PREPARE 语句文本中的 ?",
+   "preconditions": [
+    "d.t 存在"
+   ],
+   "setup": [],
+   "action": "PREPARE s5 FROM 'SELECT * FROM ?'",
+   "variations": [
+    {
+     "axis": "位置",
+     "replace": "PREPARE s6 FROM 'SELECT ? FROM t'（SELECT 列表中的值位置）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "PREPARE s6b FROM 'SELECT a FROM t WHERE a ? 1'（运算符位置）",
+     "kind": "负例"
+    },
+    {
+     "axis": "位置",
+     "replace": "PREPARE s8 FROM \"SELECT '?' AS q\"（引号内）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "位置",
+     "replace": "PREPARE s17 FROM 'SELECT a FROM t ORDER BY a LIMIT ?'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "值位置",
+     "replace": "PREPARE lim1 FROM 'SELECT a FROM t ORDER BY a LIMIT ?' 并 EXECUTE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "标识符位置",
+     "replace": "PREPARE o1 FROM 'SELECT a FROM t ORDER BY ?'（8.0.22 可准备，? 按常量求值）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "标识符位置",
+     "replace": "PREPARE g1 FROM 'SELECT a FROM t GROUP BY ?'（PREPARE 时因 only_full_group_by 报 1055）",
+     "kind": "边界"
+    },
+    {
+     "axis": "标识符位置",
+     "replace": "PREPARE tb1 FROM 'SELECT * FROM ?'（表名位置报 1064）",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "表名/运算符位置的 ? 是否报 1064",
+    "SELECT 列表中的 ? 是否被接受",
+    "引号内的 ? 是否为字面量",
+    "LIMIT 是否可用占位符"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      55,
+      56,
+      57
+     ],
+     "proves": "表名位置与运算符位置的 ? 报 1064；SELECT 列表中的 ? 被接受；引号内的 ? 返回字面量 '?'；LIMIT 占位符可执行并返回前 2 行"
+    },
+    {
+     "run": "work/evidence/F2/prepared-supp.json",
+     "seq": [
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79
+     ],
+     "proves": "PREPARE o1 FROM 'SELECT a FROM t ORDER BY ?' 成功并用 @v=1 执行得到按常量排序的两行；PREPARE g1 ... GROUP BY ? 在 PREPARE 时报 1055 only_full_group_by；PREPARE tb1 ... FROM ? 报 1064；SELECT ? FROM t 与 LIMIT ? 可准备并执行；INSERT/UPDATE/DELETE 的 ? 标记可执行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.5-PREPARE#B4",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/ps-basic.json",
+      "seq": 22
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "占位符的可用与不可用位置；动作：PREPARE s5 FROM 'SELECT * FROM ?'"
+    ]
+   }
+  },
+  {
+   "form": "可准备与不可准备的语句类型",
+   "subject": "语句类别与嵌套限制",
+   "preconditions": [
+    "c1 无同名语句"
+   ],
+   "setup": [],
+   "action": "PREPARE s13 FROM 'SHOW WARNINGS'",
+   "variations": [
+    {
+     "axis": "语句类型",
+     "replace": "PREPARE s14 FROM 'XA RECOVER' / PREPARE s15 FROM 'START TRANSACTION'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句类型",
+     "replace": "PREPARE s13b FROM 'SHOW COUNT(*) WARNINGS'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句类型",
+     "replace": "PREPARE s15b FROM 'COMMIT'（可准备）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "嵌套",
+     "replace": "PREPARE s12 FROM \"PREPARE x FROM 'SELECT 1'\"（嵌套 PREPARE/EXECUTE/DEALLOCATE）",
+     "kind": "负例"
+    },
+    {
+     "axis": "语句类型",
+     "replace": "PREPARE s_commit FROM 'COMMIT' 与 PREPARE s_rollback FROM 'ROLLBACK'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语句类型",
+     "replace": "字符串带尾随分号 'SELECT 1;'",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "不可准备语句是否报 1295",
+    "可准备语句（COMMIT）是否成功并可执行",
+    "嵌套预处理语句是否报 1295"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-basic.json",
+     "seq": [
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54
+     ],
+     "proves": "嵌套 PREPARE/EXECUTE/DEALLOCATE、SHOW WARNINGS、SHOW COUNT(*) WARNINGS、XA RECOVER、START TRANSACTION 均报 1295；COMMIT 可准备并可执行"
+    },
+    {
+     "run": "work/evidence/F2/prepared-supp.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58
+     ],
+     "proves": "8.0.22 实测：SIGNAL/RESIGNAL/GET DIAGNOSTICS/LOCK TABLES/UNLOCK TABLES/LOAD DATA/ALTER VIEW/CREATE TRIGGER/CREATE PROCEDURE/嵌套 PREPARE/EXECUTE/DEALLOCATE/SHOW WARNINGS/SHOW ERRORS/含 @@warning_count 或 @@error_count 的语句/START TRANSACTION/XA RECOVER 均报 1295；COMMIT 与 ROLLBACK 可准备；尾随分号可准备"
+    }
+   ],
+   "unknown": [
+    "手册列出的其余可准备语句未逐条验证"
+   ],
+   "branch_id": "15.5-PREPARE#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "PREPARE 的作用域与存储程序",
+   "subject": "会话、存储过程、函数与触发器",
+   "preconditions": [
+    "c2 为独立会话",
+    "存在存储过程 pp/pp2/pp3"
+   ],
+   "setup": [
+    "CREATE PROCEDURE pp() BEGIN PREPARE sp1 FROM 'SELECT 42'; END"
+   ],
+   "action": "CALL pp()（过程内 PREPARE sp1，对照 CREATE FUNCTION / CREATE TRIGGER 内的 PREPARE 与 KILL 会话后的释放）",
+   "variations": [
+    {
+     "axis": "作用域",
+     "replace": "过程外 EXECUTE sp1（过程结束后仍存在）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "作用域",
+     "replace": "另一会话 EXECUTE sc（不可见）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "语境",
+     "replace": "过程内引用局部变量或过程参数",
+     "kind": "负例"
+    },
+    {
+     "axis": "语境",
+     "replace": "存储函数或触发器内 PREPARE",
+     "kind": "负例"
+    },
+    {
+     "axis": "生命周期",
+     "replace": "会话被 KILL 后 Prepared_stmt_count 变化",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "过程内准备的语句是否在过程外可执行",
+    "跨会话是否可见",
+    "引用局部变量/参数是否报 1054",
+    "函数与触发器是否报 1336",
+    "会话终止后计数是否减少"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-scope.json",
+     "seq": [
+      8,
+      9,
+      10
+     ],
+     "proves": "存储过程内准备的语句在过程结束后仍可执行（返回 42）"
+    },
+    {
+     "run": "work/evidence/F1/ps-scope.json",
+     "seq": [
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+     ],
+     "proves": "过程内引用局部变量或过程参数的 PREPARE 在 CALL 时报 1054，语句未创建（EXECUTE 报 1243）"
+    },
+    {
+     "run": "work/evidence/F1/ps-scope.json",
+     "seq": [
+      17,
+      18
+     ],
+     "proves": "存储函数与触发器内的 PREPARE 报 1336（Dynamic SQL is not allowed in stored function or trigger）"
+    },
+    {
+     "run": "work/evidence/F1/ps-scope.json",
+     "seq": [
+      19,
+      20,
+      23,
+      24,
+      25,
+      26
+     ],
+     "proves": "另一会话无法执行本会话的预处理语句（1243）；会话被 KILL 后 Prepared_stmt_count 由 2 降为 1"
+    },
+    {
+     "run": "work/evidence/F2/prepared-supp.json",
+     "seq": [
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95
+     ],
+     "proves": "存储过程内 PREPARE/EXECUTE/DEALLOCATE 成功；过程内 DEALLOCATE 后 EXECUTE 报 1243；存储函数与触发器内 PREPARE 或 EXECUTE 均报 1336 Dynamic SQL is not allowed in stored function or trigger"
+    }
+   ],
+   "unknown": [
+    "事件（EVENT）内的 PREPARE 未测"
+   ],
+   "branch_id": "15.5-PREPARE#B6",
+   "citation": "restricted"
+  },
+  {
+   "form": "上限与重新准备",
+   "subject": "max_prepared_stmt_count 与元数据变更",
+   "preconditions": [
+    "c1 为 root",
+    "记录 @@max_prepared_stmt_count（默认 16382）"
+   ],
+   "setup": [
+    "SET GLOBAL max_prepared_stmt_count = 1"
+   ],
+   "action": "PREPARE m2 FROM 'SELECT 2'",
+   "variations": [
+    {
+     "axis": "上限",
+     "replace": "先 PREPARE m1 再 PREPARE m2（超限）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "上限",
+     "replace": "DEALLOCATE PREPARE m1 后再 PREPARE m2",
+     "kind": "单因素"
+    },
+    {
+     "axis": "重新准备",
+     "replace": "ALTER TABLE 加列后再次 EXECUTE 已准备语句",
+     "kind": "单因素"
+    },
+    {
+     "axis": "重新准备",
+     "replace": "DROP TABLE 后再次 EXECUTE",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "超限是否报 1461",
+    "释放后是否可再准备",
+    "元数据变更后执行是否仍成功",
+    "表删除后是否报 1146"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F1/ps-scope.json",
+     "seq": [
+      6,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35
+     ],
+     "proves": "max_prepared_stmt_count=1 时第二个 PREPARE 报 1461，释放后成功；默认值为 16382"
+    },
+    {
+     "run": "work/evidence/F1/ps-scope.json",
+     "seq": [
+      36,
+      37,
+      38,
+      39,
+      48,
+      49
+     ],
+     "proves": "ALTER TABLE 加列后已准备语句仍可执行（自动重新准备），DROP TABLE 后执行报 1146"
+    },
+    {
+     "run": "work/evidence/F2/prepared-supp.json",
+     "seq": [
+      106,
+      107,
+      108,
+      109,
+      110,
+      111
+     ],
+     "proves": "PREPARE sel_t FROM 'SELECT * FROM t' 执行后 ALTER TABLE 加列，再次 EXECUTE 自动返回新列；DROP TABLE 后 EXECUTE 报 1146"
+    }
+   ],
+   "unknown": [
+    "参数类型变化触发的自动重新准备未单独验证（见 EXECUTE 条目的类型推导分支）"
+   ],
+   "branch_id": "15.5-PREPARE#B7",
+   "citation": "pending",
+   "claim_review": {
+    "verdict": "pending",
+    "target_steps": [
+     {
+      "run": "work/evidence/F1/ps-scope.json",
+      "seq": 31
+     },
+     {
+      "run": "work/evidence/F1/ps-scope.json",
+      "seq": 33
+     }
+    ],
+    "criteria_steps": [],
+    "basis": "no independent criterion on target steps; pending review",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "上限与重新准备；动作：PREPARE m2 FROM 'SELECT 2'"
+    ]
+   }
+  },
+  {
+   "form": "8.0.22 参数类型推导：PREPARE addp FROM 'SELECT ? + 1 AS r'",
+   "subject": "首次 PREPARE 时确定 ? 的派生类型，后续 EXECUTE 使用不同实际类型时的结果",
+   "preconditions": [
+    "8.0.22 起参数类型在首次准备时确定并保持除非重新准备",
+    "记录 sql_mode 与 collation_connection"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d"
+   ],
+   "action": "PREPARE addp FROM 'SELECT ? + 1 AS r'",
+   "variations": [
+    {
+     "axis": "实际类型",
+     "replace": "SET @s='5'; EXECUTE addp USING @s",
+     "kind": "单因素"
+    },
+    {
+     "axis": "实际类型",
+     "replace": "SET @s='abc'; EXECUTE addp USING @s",
+     "kind": "边界"
+    },
+    {
+     "axis": "字符串运算符",
+     "replace": "PREPARE strp FROM 'SELECT CONCAT(?, ''x'') AS r'; SET @s='a'; EXECUTE strp USING @s; SET @s=5; EXECUTE strp USING @s",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "SELECT ? + 1 将 ? 的派生类型按另一操作数 1 确定为数值，@s='5' 返回 6，@s='abc' 返回 1 并产生 1292 警告",
+    "CONCAT 将 ? 按字符串处理：'a' 得 ax，5 得 5x"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/F2/prepared-supp.json",
+     "seq": [
+      96,
+      97,
+      98,
+      99,
+      100
+     ],
+     "proves": "PREPARE addp FROM 'SELECT ? + 1 AS r'：@s='5' 返回 6；@s='abc' 返回 1 并产生 Warning 1292 Truncated incorrect INTEGER value: 'abc'"
+    },
+    {
+     "run": "work/evidence/F2/prepared-supp.json",
+     "seq": [
+      101,
+      102,
+      103,
+      104,
+      105
+     ],
+     "proves": "PREPARE strp FROM 'SELECT CONCAT(?, ''x'') AS r'：@s='a' 返回 ax；@s=5 返回 5x"
+    }
+   ],
+   "unknown": [
+    "未直接观察自动重新准备的发生（仅观察不同实际类型下的结果与警告）；未测试数值/字符串以外类型（日期、二进制、NULL）的派生规则"
+   ],
+   "branch_id": "15.5-PREPARE#B8",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "语句来源",
+   "normal": [
+    "字符串字面量",
+    "用户变量"
+   ],
+   "boundary": [
+    "变量内容由 CONCAT 拼出表名"
+   ],
+   "abnormal": [
+    "子查询来源（1064）",
+    "NULL 变量（1064）",
+    "多语句文本（1064）"
+   ],
+   "note": "文本必须是单条语句"
+  },
+  {
+   "axis": "占位符位置",
+   "normal": [
+    "WHERE 值位置",
+    "SELECT 列表值位置",
+    "LIMIT"
+   ],
+   "boundary": [
+    "CALL 的 IN/OUT 参数"
+   ],
+   "abnormal": [
+    "表名位置（1064）",
+    "运算符/关键字位置（1064）",
+    "引号内（按字面量处理）"
+   ],
+   "note": "占位符只能出现在数据值位置"
+  },
+  {
+   "axis": "语句名",
+   "normal": [
+    "新名称",
+    "大小写不同写法"
+   ],
+   "boundary": [
+    "同名覆盖"
+   ],
+   "abnormal": [
+    "同名但新语句有错（名字消失）"
+   ],
+   "note": "名称不区分大小写"
+  },
+  {
+   "axis": "作用域与语境",
+   "normal": [
+    "会话内",
+    "存储过程内（过程结束后保留）"
+   ],
+   "boundary": [
+    "跨会话不可见",
+    "会话终止后释放"
+   ],
+   "abnormal": [
+    "存储函数/触发器内（1336）",
+    "过程内引用局部变量或参数（1054）"
+   ],
+   "note": "作用域为创建它的会话"
+  },
+  {
+   "axis": "可准备性",
+   "normal": [
+    "SELECT/INSERT/UPDATE/DELETE",
+    "COMMIT",
+    "CALL"
+   ],
+   "boundary": [
+    "DDL 与管理语句"
+   ],
+   "abnormal": [
+    "SHOW WARNINGS 类（1295）",
+    "XA 语句（1295）",
+    "START TRANSACTION（1295）",
+    "嵌套 PREPARE/EXECUTE/DEALLOCATE（1295）"
+   ],
+   "note": "不可准备语句统一报 1295"
+  },
+  {
+   "axis": "上限与重新准备",
+   "normal": [
+    "默认 max_prepared_stmt_count=16382"
+   ],
+   "boundary": [
+    "上限=1 时第二个 PREPARE（1461）",
+    "元数据变更后自动重新准备"
+   ],
+   "abnormal": [
+    "表被删除后执行（1146）"
+   ],
+   "note": "释放后可继续准备"
+  }
+ ],
+ "combinable": [
+  "可与 EXECUTE / DEALLOCATE PREPARE / DROP PREPARE 组成完整流程",
+  "可与存储过程组合（过程内准备、过程外执行）",
+  "可与用户变量、CONCAT 动态拼装表名",
+  "可与 CALL 的 IN/OUT 占位符组合"
+ ],
+ "exclusive": [
+  "不能在存储函数或触发器中使用",
+  "不能引用存储过程的参数或局部变量",
+  "不能嵌套（PREPARE/EXECUTE/DEALLOCATE 不可作为被准备语句）",
+  "不支持多语句文本",
+  "不能跨会话共享"
+ ],
+ "version_limits": [
+  "15.5.1 手册明确：Beginning with MySQL 8.0.22，参数类型在首次准备时确定并在后续 EXECUTE 中保持（除非重新准备）——该行为正好落在目标版本",
+  "15.5 手册未标注 PREPARE 在 8.0.23 及之后有新增语法项；本条目按 8.0.22 实测",
+  "max_prepared_stmt_count 默认 16382（8.0.22 实例实测），设为 0 可禁止预处理语句（未实测）",
+  "8.0.22 实测：PREPARE 'COMMIT' 与 'ROLLBACK' 可准备；'START TRANSACTION' 报 1295；'SELECT 1;' 带尾随分号可准备，多语句报 1064",
+  "8.0.22 实测：ORDER BY ? 可准备并执行（按常量排序），GROUP BY ? 在 PREPARE 时受 only_full_group_by 影响报 1055，表名位置 ? 报 1064",
+  "8.0.22 实测：SELECT ? + 1 对字符串 '5' 返回 6、'abc' 返回 1 并告警 1292；CONCAT(?, 'x') 接受字符串与整数"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/F1/ps-basic.json",
+   "work/evidence/F1/ps-scope.json",
+   "work/evidence/F2/prepared-supp.json"
+  ],
+  "notes": "覆盖来源、名称语义、占位符位置、可准备性、作用域与存储程序、上限与重新准备；ps-basic.json 第 76 步的 Prepared_stmt_count=1 来自未释放的 s6；F2 补充：不可准备语句清单 1295、COMMIT/ROLLBACK 可准备、尾随分号、ORDER BY/GROUP BY/表名/LIMIT 占位符、过程内动态 SQL、函数/触发器 1336、8.0.22 参数类型推导与元数据重新准备（prepared-supp seq 17-111）"
+ },
+ "omissions": [
+  "未测：事件（EVENT）内的 PREPARE",
+  "未测：max_prepared_stmt_count=0 的禁止效果",
+  "未测：手册列出的其余可准备语句逐条验证",
+  "未测：参数类型变化触发的自动重新准备"
+ ],
+ "next": [
+  "补参数类型变化触发重新准备的实测",
+  "补 max_prepared_stmt_count=0 的行为",
+  "补可准备语句清单的逐条抽检"
+ ],
+ "notes_for_integrator": "占位符在 SELECT 列表中可用（run ps-basic.json seq 23 返回 errno 0），与“占位符不能用于标识符”的表述需要区分：值位置的 ? 合法，标识符/关键字位置的 ? 报 1064；F2 补充：SIGNAL/RESIGNAL/GET DIAGNOSTICS/LOCK TABLES/UNLOCK TABLES/LOAD DATA/ALTER VIEW/CREATE TRIGGER/CREATE PROCEDURE/嵌套预处理/SHOW/@@warning_count/START TRANSACTION/XA RECOVER 均 1295；COMMIT 与 ROLLBACK 可准备；8.0.22 参数类型推导已实测（prepared-supp）",
+ "card": {
+  "form": "PREPARE 语句名 FROM 语句文本",
+  "aliases": "-",
+  "axes": "语句来源=字符串字面量|用户变量|CONCAT 拼装|子查询|NULL 变量|多语句；占位符位置=WHERE 值|SELECT 列表|LIMIT|CALL 参数|表名|运算符|引号内；语句名=新名称|大小写不同|同名覆盖|同名但新语句有错；作用域=会话内|存储过程内|跨会话|会话终止；可准备性=SELECT/DML|COMMIT|CALL|SHOW WARNINGS 类|XA 语句|嵌套预处理；上限=默认 16382|上限 1|元数据变更；标识符占位符=ORDER BY 可准备|GROUP BY 1055|表名 1064；参数类型推导=数值运算|字符串 CONCAT",
+  "variants": "把来源由字符串字面量改为用户变量、NULL 变量与多语句文本，观察是否报 1064；把占位符放到表名、运算符、SELECT 列表、LIMIT 与引号内，观察 1064 与字面量行为；把语句名改为同名覆盖与同名错误语句，观察旧语句是否被隐式释放；把语境由会话改为存储过程、函数与触发器，观察保留、1054 与 1336",
+  "check": "PREPARE 是否成功、EXECUTE 结果、错误码 1064/1295/1243/1336/1054/1461、同名覆盖后执行的是新语句、Prepared_stmt_count 变化",
+  "limits": "文本必须是单条语句；? 只能用于数据值位置且引号内为字面量；名称不区分大小写；同名先隐式释放；作用域为会话；函数与触发器内不可用（1336）；不可准备语句报 1295；受 max_prepared_stmt_count 限制；COMMIT/ROLLBACK 可准备而 START TRANSACTION 报 1295；尾随分号可准备；ORDER BY ? 可执行、GROUP BY ? 受 only_full_group_by 报 1055、表名 ? 报 1064；8.0.22 参数类型首次准备时确定"
+ }
+}

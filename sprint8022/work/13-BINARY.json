@@ -1,0 +1,877 @@
+{
+ "id": "13-BINARY",
+ "name": "BINARY",
+ "category": "数据类型",
+ "target": "8.0.22",
+ "batch": 4,
+ "manual": [
+  {
+   "section": "13.3.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/string-type-syntax.html",
+   "topic": "字符串类型语法：CHAR/VARCHAR/BINARY/VARBINARY/BLOB/TEXT/ENUM/SET 的写法、字符长度与字节长度的区别、CHARACTER SET/COLLATE、CHARACTER SET binary 的转换、BINARY 属性自 8.0.17 起弃用、ASCII/UNICODE 自 8.0.28 起弃用"
+  },
+  {
+   "section": "13.3.2",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/char.html",
+   "topic": "CHAR 与 VARCHAR 的存储与读回差异、尾部空格处理、超长截断与严格模式、PAD_CHAR_TO_FULL_LENGTH、排序规则的 pad 属性"
+  },
+  {
+   "section": "13.3.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/binary-varbinary.html",
+   "topic": "BINARY/VARBINARY 的字节语义、0x00 补齐与不剥离、比较与唯一键、与 CHAR BINARY 的区别"
+  },
+  {
+   "section": "12.3.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/charset-column.html",
+   "topic": "列字符集与排序规则的推导规则"
+  },
+  {
+   "section": "12.8.5",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/charset-binary-collations.html",
+   "topic": "binary 字符集的 binary 排序规则与 _bin 排序规则的区别"
+  },
+  {
+   "section": "12.10.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/charset-unicode-sets.html",
+   "topic": "UCA 9.0.0 及以上排序规则的 NO PAD 属性"
+  },
+  {
+   "section": "28.3.6",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-collations-table.html",
+   "topic": "INFORMATION_SCHEMA.COLLATIONS 的 PAD_ATTRIBUTE 列"
+  },
+  {
+   "section": "10.4.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/column-count-limit.html",
+   "topic": "行大小上限 65535 字节与列数限制"
+  },
+  {
+   "section": "15.1.20.7",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/silent-column-changes.html",
+   "topic": "建表时 MySQL 可能静默改变列类型"
+  },
+  {
+   "section": "13.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/other-vendor-data-types.html",
+   "topic": "CHARACTER VARYING、LONG VARCHAR 等其他厂商类型映射"
+  },
+  {
+   "section": "7.1.11",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/sql-mode.html",
+   "topic": "PAD_CHAR_TO_FULL_LENGTH 与严格模式"
+  },
+  {
+   "section": "14.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/cast-functions.html",
+   "topic": "CAST(expr AS BINARY[(N)]) 与 BINARY 运算符（BINARY 运算符自 8.0.27 弃用，8.0.22 仍可用且无警告）"
+  }
+ ],
+ "syntax": "BINARY[(M)]；M 为字节长度，范围 0..255，省略为 1（13.3.3 写“省略时默认为 1”）。列使用 binary 字符集与排序规则，比较与排序按字节数值。存储时右补 0x00 到 M 字节，读回不剥离任何字节。CHAR BYTE 是 BINARY 的别名；CHAR(M) CHARACTER SET binary 也会变成 BINARY(M)。",
+ "optional_items": [
+  {
+   "item": "(M)",
+   "meaning": "字节长度",
+   "range": "0..255；省略=1；256 报 1074",
+   "version": "8.0.22",
+   "source": "13.3.1 / 13.3.3"
+  },
+  {
+   "item": "无 CHARACTER SET / COLLATE",
+   "meaning": "BINARY 固定使用 binary 字符集与排序规则",
+   "range": "写 CHARACTER SET 属非法声明",
+   "version": "8.0.22",
+   "source": "13.3.3"
+  },
+  {
+   "item": "DEFAULT / NOT NULL / 索引",
+   "meaning": "列级约束；唯一索引上仅尾部 0x00 不同的值会冲突",
+   "range": "见 13.6、13.3.3",
+   "version": "8.0.22",
+   "source": "13.3.3 / 13.6"
+  },
+  {
+   "item": "CHAR BYTE 同义写法",
+   "meaning": "CHAR BYTE 是 BINARY 的别名；CHAR(M) BYTE 等价 BINARY(M)",
+   "range": "M=0..255",
+   "version": "8.0.22 可用",
+   "source": "13.3.1 / 13.3.3"
+  }
+ ],
+ "branches": [
+  {
+   "form": "BINARY(4)",
+   "subject": "表 b4 的列 a",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "读回用 HEX(a) 与 OCTET_LENGTH(a)，不要直接读原始字节"
+   ],
+   "setup": [
+    "CREATE DATABASE d",
+    "USE d",
+    "CREATE TABLE b4(a BINARY(4)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO b4 VALUES (X'41'),('a '),('a\\0'),(X'41424344'),(NULL)",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "BINARY（省略 M）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "a = 'a'、a = 'a\\0\\0'、a = 'a\\0\\0\\0' 的比较（3 字节 vs 4 字节字面量）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "a = X'61000000' 与 a = 'a\\0\\0\\0' 的等长比较",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "LENGTH(a) 与 OCTET_LENGTH(a)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "短值是否被 0x00 右补到 M 字节",
+    "读回是否保留全部字节",
+    "与不带填充的字面量 'a' 比较是否为假",
+    "与少一个 0x00 的 3 字节字面量 'a\\0\\0' 比较是否为假（实测 0）",
+    "与等长的 4 字节字面量 'a\\0\\0\\0' 或 X'61000000' 比较是否为真（实测 1）",
+    "NULL 行的比较结果是否为 SQL NULL（不能概括为 0）",
+    "COUNT(*) 与 COUNT(a)"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/binary.json",
+     "seq": [
+      3,
+      4,
+      5,
+      6,
+      10,
+      11,
+      12,
+      13
+     ],
+     "proves": "BINARY 省略 M 时为 binary(1)、CHARACTER_SET_NAME 为 NULL；BINARY(4) 写入 X'41'、'a '、'a\\0'、X'41424344' 后 HEX 分别为 41000000、61200000、61000000、41424344，OCTET_LENGTH 恒为 4；原始第 12 步记录 a='a' 对所有非 NULL 行为 0、a='a\\0\\0' 对所有非 NULL 行为 0（含 HEX=61000000 的行），NULL 行的比较结果为 NULL；COUNT(*)=5、COUNT(a)=4。旧预期若写成 61000000 对两个尾随零为 1，与原始记录相反，已在本轮更正。"
+    },
+    {
+     "run": "work/evidence/R1/A/binary-varbinary-formal.json",
+     "seq": [
+      8,
+      9,
+      10,
+      11
+     ],
+     "proves": "独立复测显式断言：BINARY(4) 写入同一批值后，对 HEX=61000000 行 a='a\\0\\0'（3 字节字面量）为 0，a='a\\0\\0\\0'（4 字节字面量）为 1，a=X'61000000' 为 1，a='a' 为 0；NULL 行的 a IS NULL=1 且各比较为 NULL；非 NULL 行 OCTET_LENGTH 恒 4。"
+    }
+   ],
+   "unknown": [
+    "驱动把 BINARY 值按字节返回，直接 SELECT 可能触发解码问题，需用 HEX 包装",
+    "BINARY 比较按实际字节进行，不把较短字面量自动右补到列长度；正确对照需使用与列等长的字面量或 X'...'；该结论已由 R1 复测确认"
+   ],
+   "citation": "behavior",
+   "review": {
+    "citation": "behavior",
+    "mismatches": [
+     {
+      "run": "work/evidence/A/binary.json",
+      "seq": 12,
+      "role": "target",
+      "kind": "proves_text_error",
+      "issue": "旧 proves 把 HEX=61000000 对 a='a\\0\\0' 写成 1，原始第 12 步与独立复测均为 0；正确的 1 来自 4 字节字面量 a='a\\0\\0\\0'。",
+      "resolution": "corrected_claim_with_recheck",
+      "basis": "原始第 12 步 rows 与复审 recheck.json 第 6 步一致；R1 新运行 binary-varbinary-formal.json 第 9 步显式断言行 ['61000000',0,1]",
+      "recheck": {
+       "run": "work/evidence/R1/A/binary-varbinary-formal.json",
+       "seq": [
+        9,
+        10
+       ]
+      }
+     }
+    ],
+    "updated": "2026-12-16"
+   },
+   "branch_id": "13-BINARY#B1",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "BINARY(4) 写入 X'41'、'a '、'a\\0'、X'41424344'、NULL 后 HEX/长度读回",
+     "HEX=61000000 对 3 字节字面量 'a\\0\\0' 比较为 0，对 4 字节字面量 'a\\0\\0\\0' 比较为 1，NULL 比较为 NULL"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/A/binary.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/A/binary.json",
+      "seq": 12
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/A/binary-varbinary-formal.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R1/A/binary-varbinary-formal.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R1/A/binary-varbinary-formal.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R1/A/binary-varbinary-formal.json",
+      "seq": 11
+     }
+    ],
+    "basis": "R1-A 独立复测显式断言的 HEX/长度、61000000 对 'a\\0\\0'=0 与 'a\\0\\0\\0'=1、NULL 行为；旧 A/binary.json #12 仅作执行记录，不再充当唯一判据。",
+    "reviewed": "r2-old-conflict",
+    "source": "review"
+   }
+  },
+  {
+   "form": "BINARY(0) / BINARY(255) / BINARY(256)",
+   "subject": "表 bz、b255、b256 的列 a",
+   "preconditions": [
+    "同一实例内分别建表"
+   ],
+   "setup": [
+    "CREATE TABLE bz(a BINARY(0)) ENGINE=InnoDB",
+    "CREATE TABLE b255(a BINARY(255)) ENGINE=InnoDB"
+   ],
+   "action": "CREATE TABLE b256(a BINARY(256)) ENGINE=InnoDB",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO bz VALUES (X''),(NULL)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO bz VALUES ('a')",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "BINARY(256) 的错误码（1074）",
+    "BINARY(0) 可存的值",
+    "BINARY(255) 的 CHARACTER_OCTET_LENGTH"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/binary.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      19,
+      20,
+      21
+     ],
+     "proves": "BINARY(256) 报 1074（max = 255）；BINARY(0) 可建，只能存空字节串与 NULL，写入 'a' 报 1406；BINARY(255) 的 CHARACTER_OCTET_LENGTH=255"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-BINARY#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "BINARY 超长（严格 / 非严格）",
+   "subject": "表 b4 的列 a",
+   "preconditions": [
+    "先默认严格模式，再 sql_mode=''"
+   ],
+   "setup": [
+    "CREATE TABLE b4(a BINARY(4)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO b4 VALUES (X'4142434445')",
+   "variations": [
+    {
+     "axis": "语境",
+     "replace": "sql_mode='' 后重放",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "写入恰好 4 字节 X'41424344'",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "严格模式的错误码（1406）",
+    "非严格模式的警告码（1265）与截断后的 HEX",
+    "截断是否保留前 4 字节"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/binary.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17
+     ],
+     "proves": "严格模式下 5 字节写入 BINARY(4) 报 1406；非严格模式截断为 41424344 并给 1265 警告"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-BINARY#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "BINARY 的比较、排序与唯一键",
+   "subject": "表 b4、bu、bi 的列 a",
+   "preconditions": [
+    "记录 HEX 与比较结果",
+    "唯一索引用于验证仅尾部 0x00 不同的值"
+   ],
+   "setup": [
+    "CREATE TABLE bu(a BINARY(3), UNIQUE KEY(a)) ENGINE=InnoDB",
+    "CREATE TABLE bi(a BINARY(4), KEY(a)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO bu VALUES ('a')",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "INSERT INTO bu VALUES ('a\\0')",
+     "kind": "负例"
+    },
+    {
+     "axis": "读回",
+     "replace": "ORDER BY a 观察 0x00 与空格的先后",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "a > 'a' 的比较结果",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "唯一索引上 'a' 与 'a\\0' 是否冲突",
+    "0x00 是否排在空格之前",
+    "补齐后的值与短字面量的比较结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/binary.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      34,
+      35,
+      36
+     ],
+     "proves": "BINARY(3) 唯一索引上先写 'a' 再写 'a\\0' 报 1062 Duplicate entry 'a'，表内只有 610000 一行；ORDER BY 结果为 41000000 < 41424344 < 61000000 < 61200000，0x00 排在 0x20 之前；补齐后的 61000000 与 61200000 都大于 'a'；索引列排序与表排序一致"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-BINARY#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "BINARY 与 CHAR BINARY / CHARACTER SET binary / CHAR BYTE 的区分",
+   "subject": "表 cb、cba、ccb 的列",
+   "preconditions": [
+    "同一实例内分别建表"
+   ],
+   "setup": [
+    "CREATE TABLE cb(a CHAR BYTE, b CHAR(4) BYTE) ENGINE=InnoDB",
+    "CREATE TABLE cba(a CHAR(4) BINARY) ENGINE=InnoDB",
+    "CREATE TABLE ccb(a CHAR(4) CHARACTER SET binary) ENGINE=InnoDB"
+   ],
+   "action": "SELECT column_name, COLUMN_TYPE, DATA_TYPE, CHARACTER_SET_NAME FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='cb'",
+   "variations": [
+    {
+     "axis": "声明",
+     "replace": "CHAR(4) BINARY（BINARY 属性）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "声明",
+     "replace": "CHAR(4) CHARACTER SET binary",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "HEX(CAST(a AS CHAR)) 与 HEX(a) 对照",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "CHAR BYTE 与 CHAR(4) BYTE 的实际类型",
+    "CHAR(4) BINARY 是否仍是非二进制串但用 _bin 排序规则",
+    "CHAR(4) CHARACTER SET binary 是否变成 BINARY",
+    "CAST 到 CHAR 是否改变字节"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/binary.json",
+     "seq": [
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      37,
+      38
+     ],
+     "proves": "CHAR BYTE → binary(1)、CHAR(4) BYTE → binary(4)，CHARACTER_SET_NAME 为 NULL；CHAR(4) BINARY 仍是 char(4) 但排序规则为 utf8mb4_bin，并带 1287 弃用警告；CHAR(4) CHARACTER SET binary 变成 binary(4)；HEX(CAST(a AS CHAR)) 与 HEX(a) 相同"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-BINARY#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "BINARY 的 LOAD DATA 写入",
+   "subject": "表 lbin(a BINARY(4))、CAST 表达式",
+   "preconditions": [
+    "server 端 LOAD DATA，文件 one.txt 内容 a\\n",
+    "默认严格模式"
+   ],
+   "setup": [
+    "CREATE TABLE lbin(v BINARY(4))"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/one.txt' INTO TABLE lbin",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "SELECT HEX(CAST('ab' AS BINARY(4))), OCTET_LENGTH(CAST('ab' AS BINARY(4))), OCTET_LENGTH(CAST('ab' AS BINARY))",
+     "kind": "边界"
+    },
+    {
+     "axis": "输入",
+     "replace": "LOAD 后再查 OCTET_LENGTH",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "LOAD 'a' 进 BINARY(4) 得 61000000（右侧 0x00 补到 4 字节，OCTET_LENGTH=4）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/string-deep2.json",
+     "seq": [
+      28,
+      29,
+      30
+     ],
+     "proves": "seq 28 建 BINARY(4)；seq 29 LOAD one.txt（内容 a）；seq 30 HEX=61000000、OCTET_LENGTH=4；补充证据 string-deep seq 9：CAST('ab' AS BINARY(4))=61620000/4 字节而 CAST('ab' AS BINARY) 为 2 字节"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-BINARY#B6",
+   "citation": "observed"
+  },
+  {
+   "form": "CAST AS BINARY(N) 的右补零与 CAST AS BINARY/CHAR 对照",
+   "subject": "CAST 表达式（无需表）",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例"
+   ],
+   "setup": [],
+   "action": "SELECT HEX(CAST('ab' AS BINARY(4))), OCTET_LENGTH(CAST('ab' AS BINARY(4))), OCTET_LENGTH(CAST('ab' AS BINARY))",
+   "variations": [
+    {
+     "axis": "表达式",
+     "replace": "SELECT HEX(CAST('ab' AS CHAR(4))), CHAR_LENGTH(CAST('ab' AS CHAR(4)))",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表达式",
+     "replace": "SELECT HEX(CAST('ab' AS BINARY))",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "CAST AS BINARY(4) 把 'ab' 右补 0x00 到 4 字节（61620000，OCTET_LENGTH=4）",
+    "CAST AS BINARY 不补齐（OCTET_LENGTH=2）",
+    "CAST AS CHAR(4) 返回 'ab'、CHAR_LENGTH=2（不保留 CHAR 列的右空格补齐）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/A/string-deep.json",
+     "seq": [
+      9,
+      10
+     ],
+     "proves": "seq 9：CAST('ab' AS BINARY(4)) 的 HEX=61620000、OCTET_LENGTH=4，CAST('ab' AS BINARY) 的 OCTET_LENGTH=2；seq 10：CAST('ab' AS CHAR(4)) 的 HEX=6162、CHAR_LENGTH=2"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-BINARY#B7",
+   "citation": "observed"
+  },
+  {
+   "form": "BINARY(4) 空串 X''",
+   "subject": "表 b4e 的列 a",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "读回用 HEX(a) 与 OCTET_LENGTH(a)"
+   ],
+   "setup": [
+    "CREATE TABLE b4e(a BINARY(4)) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO b4e VALUES (X''),(NULL)",
+   "variations": [
+    {
+     "axis": "输入",
+     "replace": "同时写入 NULL 对照",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "a = X'00000000' 等长比较",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "X'' 是否右补到 4 字节：HEX=00000000、OCTET_LENGTH=4",
+    "NULL 行是否保留：HEX 为 NULL、a IS NULL=1",
+    "空串补齐后是否等于 X'00000000'"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/binary/binary-facts.json",
+     "seq": [
+      14,
+      15,
+      16
+     ],
+     "proves": "R4 新运行在隔离 8.0.22 上建 b4e 并写 X'' 与 NULL；第 16 步显式 expect_rows 读回 [NULL,NULL,1,NULL] 与 ['00000000',4,0,1]：X'' 右补为 4 个 0x00 且等于 X'00000000'，NULL 行保留。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-BINARY#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "BINARY(4) 写入 X'' 后右补为 00000000（OCTET_LENGTH=4），与 X'00000000' 等长比较为 1",
+     "NULL 行保留：HEX= NULL、a IS NULL=1"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R4/binary/binary-facts.json",
+      "seq": 16
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R4/binary/binary-facts.json",
+      "seq": 16
+     }
+    ],
+    "basis": "R4 隔离 8.0.22 新运行第 16 步对同一表 b4e、同一写入值有显式 expect_rows；旧候选 B07 只有未测记录，不用 BINARY(0) 的结果外推。",
+    "reviewed": "R4-binary",
+    "source": "review"
+   }
+  },
+  {
+   "form": "BINARY(4) 前缀索引 KEY(a(2))",
+   "subject": "表 bpi 的列 a 与索引 a",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE bpi(a BINARY(4), KEY(a(2))) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO bpi VALUES (X'41424344'),(X'41424345'),(X'41000000'),(X'41200000')",
+   "variations": [
+    {
+     "axis": "元数据",
+     "replace": "查 information_schema.statistics 的 SUB_PART",
+     "kind": "单因素"
+    },
+    {
+     "axis": "读回",
+     "replace": "ORDER BY a 按完整字节排序",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "前缀索引 KEY(a(2)) 可建且 SUB_PART=2、NON_UNIQUE=1",
+    "相同 2 字节前缀的 41424344 与 41424345 两行可共存",
+    "读回按完整 4 字节排序"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/binary/binary-facts.json",
+     "seq": [
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "R4 新运行建 bpi(a BINARY(4), KEY(a(2)))，写入 4 行；第 19 步显式 expect_rows 读回 41000000、41200000、41424344、41424345；第 20 步显式断言 statistics 中 COLUMN_NAME=a、SUB_PART=2、NON_UNIQUE=1。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-BINARY#B9",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "BINARY(4) 前缀索引 KEY(a(2)) 可建，statistics.SUB_PART=2（非唯一）",
+     "含相同 2 字节前缀的两行 41424344/41424345 均可插入，读回 HEX 按完整字节排序为 41000000 < 41200000 < 41424344 < 41424345"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R4/binary/binary-facts.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R4/binary/binary-facts.json",
+      "seq": 20
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R4/binary/binary-facts.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R4/binary/binary-facts.json",
+      "seq": 20
+     }
+    ],
+    "basis": "R4 隔离 8.0.22 新运行对同一表 bpi 的读回与索引元数据都有显式 expect_rows；普通索引 A/binary.json#34-36 是不同事实，不作为本事实判据。",
+    "reviewed": "R4-binary",
+    "source": "review"
+   }
+  },
+  {
+   "form": "BINARY 生成列 VIRTUAL 与 STORED",
+   "subject": "表 gbv、gbs 的列 a 与生成列 g",
+   "preconditions": [
+    "MySQL 8.0.22 隔离实例",
+    "默认严格 sql_mode",
+    "InnoDB"
+   ],
+   "setup": [
+    "CREATE TABLE gbv(a BINARY(4), g BINARY(4) GENERATED ALWAYS AS (a) VIRTUAL) ENGINE=InnoDB",
+    "CREATE TABLE gbs(a BINARY(4), g BINARY(4) GENERATED ALWAYS AS (a) STORED) ENGINE=InnoDB"
+   ],
+   "action": "INSERT INTO gbv(a) VALUES ('a')",
+   "variations": [
+    {
+     "axis": "生成列存储",
+     "replace": "同一写入到 STORED 表 gbs",
+     "kind": "单因素"
+    },
+    {
+     "axis": "元数据",
+     "replace": "查 information_schema.columns 的 EXTRA 与 GENERATION_EXPRESSION",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "VIRTUAL 生成列 g 读回 HEX=61000000、OCTET_LENGTH=4",
+    "STORED 生成列 g 读回 HEX=61000000、OCTET_LENGTH=4",
+    "EXTRA 区分 VIRTUAL GENERATED 与 STORED GENERATED，GENERATION_EXPRESSION=`a`"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R4/binary/binary-facts.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27
+     ],
+     "proves": "R4 新运行分别建 VIRTUAL 表 gbv 与 STORED 表 gbs，写入 ('a')；第 25/26 步显式 expect_rows 读回两表均为 HEX(a)=61000000、HEX(g)=61000000、OCTET_LENGTH(g)=4；第 27 步显式断言 EXTRA 为 VIRTUAL GENERATED / STORED GENERATED 且 GENERATION_EXPRESSION=`a`。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "13-BINARY#B10",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "BINARY(4) 的 VIRTUAL 生成列 g 读回 HEX=61000000、长度 4",
+     "BINARY(4) 的 STORED 生成列 g 读回 HEX=61000000、长度 4",
+     "information_schema 的 EXTRA 区分 VIRTUAL GENERATED 与 STORED GENERATED"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R4/binary/binary-facts.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R4/binary/binary-facts.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R4/binary/binary-facts.json",
+      "seq": 27
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R4/binary/binary-facts.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R4/binary/binary-facts.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R4/binary/binary-facts.json",
+      "seq": 27
+     }
+    ],
+    "basis": "R4 隔离 8.0.22 新运行对 VIRTUAL 与 STORED 两表分别有显式 expect_rows，并用 information_schema 的 EXTRA 区分；旧候选 B16 的 work omissions 只说明未测，不能由 combinable 代替实测。",
+    "reviewed": "R4-binary",
+    "source": "review"
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "声明",
+   "normal": [
+    "省略",
+    "BINARY(4)",
+    "BINARY(255)",
+    "CHAR BYTE",
+    "CHARACTER SET binary"
+   ],
+   "boundary": [
+    "BINARY(0)",
+    "BINARY(1)"
+   ],
+   "abnormal": [
+    "BINARY(256)",
+    "BINARY CHARACTER SET x"
+   ],
+   "note": "M 是字节数；列固定 binary 字符集与排序规则"
+  },
+  {
+   "axis": "输入",
+   "normal": [
+    "X'41'",
+    "'a '",
+    "'a\\0'",
+    "X'41424344'",
+    "NULL"
+   ],
+   "boundary": [
+    "X''",
+    "恰好 M 字节",
+    "M+1 字节"
+   ],
+   "abnormal": [
+    "X'4142434445'",
+    "BINARY(0) 写 'a'"
+   ],
+   "note": "短值右补 0x00；超长在严格模式报 1406"
+  },
+  {
+   "axis": "读回",
+   "normal": [
+    "HEX(a)",
+    "OCTET_LENGTH(a)",
+    "LENGTH(a)",
+    "a IS NULL",
+    "COUNT(a)",
+    "ORDER BY a"
+   ],
+   "boundary": [
+    "与短字面量比较",
+    "与补齐字面量比较",
+    "CAST(a AS CHAR)"
+   ],
+   "abnormal": [
+    "直接读原始字节可能触发驱动解码问题"
+   ],
+   "note": "所有字节都参与比较与排序"
+  },
+  {
+   "axis": "语境",
+   "normal": [
+    "严格模式",
+    "非严格模式"
+   ],
+   "boundary": [
+    "唯一索引",
+    "普通索引排序"
+   ],
+   "abnormal": [
+    "仅尾部 0x00 不同的值在唯一索引上冲突"
+   ],
+   "note": "0x00 与空格在比较中不同，0x00 排在空格之前"
+  }
+ ],
+ "combinable": [
+  "可与 PRIMARY KEY / UNIQUE / 索引（含前缀索引）、DEFAULT、CHECK、生成列组合",
+  "可与 VARBINARY/BLOB 相互比较（都按字节）",
+  "可作为 UUID_TO_BIN 等二进制函数的存储列"
+ ],
+ "exclusive": [
+  "BINARY 与 CHAR BINARY 不同：前者是二进制串，后者是非二进制串加 _bin 排序规则",
+  "BINARY 与 VARBINARY 的长度语义不同：BINARY 补齐、VARBINARY 不补齐",
+  "BINARY 没有 CHARACTER SET / COLLATE 属性"
+ ],
+ "version_limits": [
+  "8.0.22：M 范围 0..255，省略为 1，256 报 1074",
+  "8.0.22：存储右补 0x00、读回不剥离",
+  "8.0.17 起 BINARY 属性（CHAR BINARY）弃用但可用",
+  "13.3.1 的 CHAR BYTE 兼容别名在 8.0.22 有效"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/A/binary.json",
+   "work/evidence/A/string-deep2.json",
+   "work/evidence/A/string-deep.json"
+  ],
+  "notes": "覆盖声明（省略/0/4/255/256）、0x00 补齐与读回、比较（含手册示例的 c='a' 与 c='a\\0\\0'）、排序、唯一键冲突、超长在严格与非严格、CHAR BYTE/CHAR BINARY/CHARACTER SET binary 三种区分。手册与实测一致，未发现分歧。 深化：新增 string-deep/string-deep2：BINARY 的 LOAD DATA 与 CAST AS BINARY(N)。"
+ },
+ "omissions": [
+  "未测：唯一前缀索引的冲突/长度边界、BINARY 生成列表达式/索引与分区组合、BINARY 列作为分区键、BINARY 与 BLOB 的比较/索引前缀规则"
+ ],
+ "next": [
+  "补测 BINARY 唯一前缀索引冲突、生成列表达式/索引组合与分区键语境",
+  "补测 BINARY 与 BLOB 的比较行为"
+ ],
+ "notes_for_integrator": "需要补 source/subpages.tsv：12.8.5 charset-binary-collations.html、10.4.7 column-count-limit.html、15.1.20.7 silent-column-changes.html。 深化：新增 BINARY 分支与 2 个 string run 证据。",
+ "card": {
+  "form": "BINARY[(M)]；CHAR BYTE 为别名；CHAR(M) CHARACTER SET binary 等价",
+  "aliases": "CHAR BYTE",
+  "axes": "声明=省略|0|1|4|255|256|CHAR BYTE|CHARACTER SET binary；输入=X'41'|'a '|'a\\0'|X'41424344'|X''|NULL|超长；读回=HEX|OCTET_LENGTH|LENGTH|IS NULL|COUNT|ORDER BY|与3字节字面量比较|与4字节等长字面量比较|NULL比较；语境=严格|非严格|唯一索引|普通索引",
+  "variants": "BINARY(4) 写入 X'41' 与 X'4100' 对照补齐；同一输入改用 VARBINARY(4) 对照不补齐；把声明改为 BINARY(1) 后写入 4 字节；在 BINARY(3) 唯一索引上先后写 'a' 与 'a\\0' 观察 1062；把 CHAR(4) BINARY 与 CHAR(4) CHARACTER SET binary 与 BINARY(4) 三者对照；用 LOAD DATA 写入 'a' 到 BINARY(4) 观察补齐；用 CAST AS BINARY(4) 与 CAST AS BINARY 比较长度",
+  "check": "记录行数、HEX、OCTET_LENGTH、LENGTH、比较结果、排序顺序、警告与错误码（1406/1265/1074/1062）及是否写入",
+  "limits": "M 为字节长度，上限 255，256 报 1074；存储右补 0x00、读回不剥离；所有字节参与比较与排序，0x00 排在空格之前；比较按实际存储字节进行，不把较短字面量自动右补：BINARY(4) 的 61000000 与 'a\\0\\0'（3 字节）比较为 0、与 'a\\0\\0\\0'（4 字节）比较为 1，NULL 行比较为 NULL；唯一索引上仅尾部 0x00 不同的值冲突；与 CHAR BINARY（_bin 排序规则）不同；LOAD DATA 写入 BINARY(M) 时按右侧 0x00 补齐到 M 字节；CAST('ab' AS BINARY(4)) 得 4 字节 61620000，CAST('ab' AS BINARY) 为原长 2 字节"
+ }
+}

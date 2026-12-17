@@ -1,0 +1,2092 @@
+{
+ "id": "15.2-LOAD-DATA",
+ "name": "LOAD DATA",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 3,
+ "manual": [
+  {
+   "section": "15.2.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/load-data.html",
+   "topic": "LOAD DATA 完整语法与子句书写顺序、非 LOCAL 与 LOCAL 的文件位置/权限/错误处理差异、输入字符集、字段与行处理、列清单与用户变量、SET 子句、列值赋值（限制性与非限制性）、分区、并发修饰符、结果信息串、复制注意事项"
+  },
+  {
+   "section": "15.2.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/load-data.html",
+   "topic": "FIELDS/COLUMNS 的 TERMINATED/ENCLOSED/ESCAPED BY、LINES 的 STARTING/TERMINATED BY、IGNORE n LINES、NULL 与 \\N、空字段与缺失字段、定长格式"
+  }
+ ],
+ "syntax": "LOAD DATA [LOW_PRIORITY | CONCURRENT] [LOCAL] INFILE 'file_name' [REPLACE | IGNORE] INTO TABLE tbl_name [PARTITION (p[,p]...)] [CHARACTER SET charset_name] [{FIELDS | COLUMNS} [TERMINATED BY 'string'] [[OPTIONALLY] ENCLOSED BY 'char'] [ESCAPED BY 'char']] [LINES [STARTING BY 'string'] [TERMINATED BY 'string']] [IGNORE number {LINES | ROWS}] [(col_name_or_user_var[, ...])] [SET col_name={expr | DEFAULT}[, ...]]。子句顺序固定：文件 → REPLACE/IGNORE → INTO TABLE → PARTITION → CHARACTER SET → FIELDS → LINES → IGNORE n LINES → 列清单 → SET（列清单写在 FIELDS 之后，否则 1064）。",
+ "optional_items": [
+  {
+   "item": "LOW_PRIORITY / CONCURRENT",
+   "meaning": "并发修饰符",
+   "range": "只对表级锁引擎有意义；CONCURRENT 用于满足并发插入条件的 MyISAM 表",
+   "version": "8.0.22",
+   "source": "15.2.9"
+  },
+  {
+   "item": "LOCAL",
+   "meaning": "由客户端读文件并传给服务器",
+   "range": "需要服务器 local_infile=ON 且客户端允许；不需要 FILE 权限；不受 secure_file_priv 约束；效果等同 IGNORE（除非同时写 REPLACE）",
+   "version": "8.0.22",
+   "source": "15.2.9"
+  },
+  {
+   "item": "REPLACE / IGNORE",
+   "meaning": "唯一键冲突处理",
+   "range": "都不写时遇到重复键报错并忽略文件剩余部分",
+   "version": "8.0.22",
+   "source": "15.2.9"
+  },
+  {
+   "item": "PARTITION (...)",
+   "meaning": "限定可插入分区",
+   "range": "任一行无法落入列出分区则整句报 1748",
+   "version": "8.0.22",
+   "source": "15.2.9"
+  },
+  {
+   "item": "CHARACTER SET",
+   "meaning": "输入文件字符集",
+   "range": "默认取 character_set_database；binary 表示不转换；不支持 ucs2/utf16/utf16le/utf32",
+   "version": "8.0.22",
+   "source": "15.2.9"
+  },
+  {
+   "item": "FIELDS | COLUMNS",
+   "meaning": "字段分隔与引用",
+   "range": "TERMINATED BY 可多字符；ENCLOSED BY 与 ESCAPED BY 非空时必须单字符；三个子句至少给一个；参数只能含 ASCII",
+   "version": "8.0.22",
+   "source": "15.2.9"
+  },
+  {
+   "item": "LINES",
+   "meaning": "行前缀与行结束符",
+   "range": "STARTING BY 跳过前缀及之前内容（无前缀的整行被跳过）；TERMINATED BY 可多字符（如 '\\r\\n'）",
+   "version": "8.0.22",
+   "source": "15.2.9"
+  },
+  {
+   "item": "IGNORE n LINES | ROWS",
+   "meaning": "跳过文件开头若干行",
+   "range": "被跳过的行不参与列清单与 SET 处理",
+   "version": "8.0.22",
+   "source": "15.2.9"
+  },
+  {
+   "item": "列清单",
+   "meaning": "输入字段与列/用户变量的映射",
+   "range": "可只写部分列；可用 @var 接住字段；必须与输入字段顺序一致",
+   "version": "8.0.22",
+   "source": "15.2.9"
+  },
+  {
+   "item": "SET",
+   "meaning": "赋值与预处理",
+   "range": "左侧只能是列名；右侧可用标量子查询但不能选被加载的表；定长格式下不能用用户变量",
+   "version": "8.0.22",
+   "source": "15.2.9"
+  }
+ ],
+ "branches": [
+  {
+   "form": "LOAD DATA INFILE 't.csv' INTO TABLE t FIELDS TERMINATED BY ','",
+   "subject": "表 t 的行（逗号分隔文本）",
+   "preconditions": [
+    "secure_file_priv 指向文件所在目录（或为空）",
+    "非 LOCAL 需要 FILE 权限",
+    "记录 sql_mode 与 character_set_database"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT PRIMARY KEY, v INT) ENGINE=InnoDB",
+    "files: t.csv = '1,10\\n2,20\\n3,30\\n'"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/t.csv' INTO TABLE t FIELDS TERMINATED BY ','",
+   "variations": [
+    {
+     "axis": "字段分隔",
+     "replace": "省略 FIELDS 子句（默认制表符）读 t.tsv",
+     "kind": "单因素"
+    },
+    {
+     "axis": "同义写法",
+     "replace": "COLUMNS TERMINATED BY ','",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行数",
+     "replace": "IGNORE 1 LINES 跳过标题行",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行前缀",
+     "replace": "LINES STARTING BY 'xxx'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行结束符",
+     "replace": "LINES TERMINATED BY '\\r\\n'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "书写顺序",
+     "replace": "把列清单写在 FIELDS 之前",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "affected 与实际写入行",
+    "跳过/未匹配的行是否未写入",
+    "默认格式下 t.tsv 的两列是否正确",
+    "列清单顺序错误时的 errno"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      31,
+      32
+     ],
+     "proves": "逗号分隔文件写入 3 行，读回 (1,10),(2,20),(3,30)"
+    },
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      33,
+      34
+     ],
+     "proves": "省略 FIELDS 时按默认制表符解析 t.tsv，写入 2 行"
+    },
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      45,
+      46,
+      47,
+      48
+     ],
+     "proves": "COLUMNS 与 FIELDS 同义；IGNORE 1 LINES 跳过标题行后写入 2 行"
+    },
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      49,
+      50,
+      58,
+      59
+     ],
+     "proves": "LINES STARTING BY 'xxx' 只导入含前缀的两行（第三行整行被跳过）；LINES TERMINATED BY '\\r\\n' 正确解析 CRLF 文件"
+    },
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      89
+     ],
+     "proves": "列清单写在 FIELDS 之前报 1064 语法错误"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-data.json",
+     "seq": [
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ],
+     "proves": "R1 显式断言：逗号分隔文件写 3 行；省略 FIELDS 按制表符读 2 行；COLUMNS 同义；IGNORE 1 LINES 跳过标题行"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-LOAD-DATA#B1",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "LOAD DATA INFILE ... FIELDS TERMINATED BY ',' 写入 3 行并读回 (1,10),(2,20),(3,30)",
+     "省略 FIELDS 默认制表符格式写入 2 行；COLUMNS 与 FIELDS 同义；IGNORE 1 LINES 跳过标题行"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/load-data-basic.json",
+      "seq": 31
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 35
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 36
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 37
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 38
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 39
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 40
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 41
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 42
+     }
+    ],
+    "basis": "R1 r1-load-data.json 显式断言：seq35 目标 LOAD DATA 显式 expect_errno=0，seq36 读回 expect_rows=[[1,10],[2,20],[3,30]]；seq37/38 省略 FIELDS 写 2 行；seq39/40 COLUMNS 同义；seq41/42 IGNORE 1 LINES。旧 E/load-data-basic 第31-50步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD DATA INFILE 'quoted.csv' INTO TABLE q FIELDS TERMINATED BY ',' ENCLOSED BY '\"' (id,v)",
+   "subject": "带引号与转义的字段值",
+   "preconditions": [
+    "ENCLOSED BY 与 ESCAPED BY 非空时必须单字符",
+    "OPTIONALLY 对输入解释无影响"
+   ],
+   "setup": [
+    "files: quoted.csv = '\"1\",\"a,b\"\\n\"2\",\"c\"\"d\"\\n'",
+    "CREATE TABLE q_enc(id INT, v VARCHAR(10)) ENGINE=InnoDB"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/quoted.csv' INTO TABLE q_enc FIELDS TERMINATED BY ',' ENCLOSED BY '\"' (id,v)",
+   "variations": [
+    {
+     "axis": "引号",
+     "replace": "OPTIONALLY ENCLOSED BY '\"'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "转义",
+     "replace": "FIELDS ESCAPED BY ''（空转义符）读 nulls.tsv",
+     "kind": "单因素"
+    },
+    {
+     "axis": "NULL",
+     "replace": "默认格式下 \\N 读作 NULL、空字段读作空串",
+     "kind": "单因素"
+    },
+    {
+     "axis": "定长",
+     "replace": "FIELDS TERMINATED BY '' ENCLOSED BY ''（定长格式，INT 宽 11）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "字段内的逗号与双写引号是否还原",
+    "OPTIONALLY 与否结果是否相同",
+    "\\N 是否变成 NULL、空字段是否变成空串",
+    "空转义符下 \\N 是否变成字面量",
+    "定长格式是否按列宽切分"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      51,
+      52,
+      53
+     ],
+     "proves": "ENCLOSED BY 与 OPTIONALLY ENCLOSED BY 都把 '\"a,b\"' 读成 a,b、把 '\"c\"\"d\"' 读成 c\"d"
+    },
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      54,
+      55
+     ],
+     "proves": "默认格式下 \\N 读作 NULL、空字段读作空串、text 原样写入"
+    },
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      56,
+      57
+     ],
+     "proves": "FIELDS ESCAPED BY '' 时 \\N 变成字面量字符串 '\\N'"
+    },
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      68,
+      69
+     ],
+     "proves": "FIELDS TERMINATED BY '' ENCLOSED BY '' 的定长格式按 INT 宽 11 切分，写入 (1,10),(2,20)"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-data.json",
+     "seq": [
+      43,
+      44,
+      45,
+      46,
+      47,
+      48
+     ],
+     "proves": "R1 显式断言：ENCLOSED BY 与 OPTIONALLY ENCLOSED BY 都把带逗号/双引号字段读成 a,b 与 c\"d；默认格式下 \\N 为 NULL、空字段为空串"
+    }
+   ],
+   "unknown": [
+    "多字节字符集下的定长格式（手册称不可用）未测"
+   ],
+   "branch_id": "15.2-LOAD-DATA#B2",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "ENCLOSED BY '\"' 与 OPTIONALLY ENCLOSED BY '\"' 都把带逗号/双引号字段读成 a,b 与 c\"d",
+     "默认格式下 \\N 读作 NULL、空字段读作空串"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/load-data-basic.json",
+      "seq": 51
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 43
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 44
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 45
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 46
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 47
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 48
+     }
+    ],
+    "basis": "R1 r1-load-data.json 显式断言：seq43/44 目标与 OPTIONALLY 变体显式 expect_errno=0，seq45/46 读回 expect_rows=[[1,\"a,b\"],[2,\"c\\\"d\"]]；seq47/48 默认格式 \\N 为 NULL、空字段为空串。旧 E/load-data-basic 第51-57步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD DATA INFILE 't.csv' INTO TABLE f_var FIELDS TERMINATED BY ',' (id,@v) SET v=@v*10, s='x'",
+   "subject": "列清单里的用户变量与 SET 预处理",
+   "preconditions": [
+    "SET 左侧只能是列名",
+    "SET 右侧的标量子查询不能选被加载的表"
+   ],
+   "setup": [
+    "CREATE TABLE f_var(id INT, v INT NOT NULL DEFAULT 5, s VARCHAR(10) DEFAULT 'z') ENGINE=InnoDB",
+    "CREATE TRIGGER trg_bi BEFORE INSERT ON f_var FOR EACH ROW INSERT INTO log(id,v) VALUES (NEW.id, NEW.v)"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/t.csv' INTO TABLE f_var FIELDS TERMINATED BY ',' (id,@v) SET v=@v*10, s='x'",
+   "variations": [
+    {
+     "axis": "丢弃字段",
+     "replace": "(id,@dummy,v) 把中间字段接进用户变量且不赋值",
+     "kind": "单因素"
+    },
+    {
+     "axis": "常量赋值",
+     "replace": "(id,v) SET s='const'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "子查询",
+     "replace": "SET s=(SELECT MAX(v) FROM f_const)（选被加载的表）",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "未列出的列",
+     "replace": "列清单里不写 s，观察是否取列默认值",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "用户变量运算后的列值",
+    "被丢弃字段是否不影响结果",
+    "SET 常量是否覆盖列默认值",
+    "子查询选被加载表时的 errno（1093）",
+    "未列出列是否取列默认值",
+    "BEFORE INSERT 触发器是否逐行触发"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      60,
+      61,
+      62
+     ],
+     "proves": "(id,@v) SET v=@v*10, s='x' 写入 (1,100,'x'),(2,200,'x'),(3,300,'x')，BEFORE INSERT 触发器记录 3 行"
+    },
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      63,
+      64,
+      65,
+      66
+     ],
+     "proves": "(id,@dummy,v) 丢弃中间字段后写入 (1,10)，未列出的 s 取列默认值 'z'；SET s='const' 覆盖默认值"
+    },
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      67
+     ],
+     "proves": "SET 右侧子查询选被加载的表报 1093"
+    },
+    {
+     "run": "work/evidence/E2/load-replace-extra.json",
+     "seq": [
+      23,
+      24,
+      25
+     ],
+     "proves": "SET 子查询引用被加载表列 1054；用户变量绕行成功"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-data.json",
+     "seq": [
+      49,
+      50,
+      51,
+      52,
+      53
+     ],
+     "proves": "R1 显式断言：(id,@v) SET 写入 (1,100,'x') 等；@dummy 丢弃中间字段；SET 子查询引用被加载表报 1093"
+    }
+   ],
+   "unknown": [
+    "SET 右侧用标量子查询选被加载表自身列（8.0.22 报 1054，见本条目 SET 子查询分支）"
+   ],
+   "branch_id": "15.2-LOAD-DATA#B3",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "(id,@v) SET v=@v*10,s='x' 写入 (1,100,'x'),(2,200,'x'),(3,300,'x')",
+     "(id,@dummy,v) 丢弃中间字段写入 (1,10,'z')；SET 右侧子查询选被加载表报 1093"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/load-data-basic.json",
+      "seq": 60
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 49
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 50
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 51
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 52
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 53
+     }
+    ],
+    "basis": "R1 r1-load-data.json 显式断言：seq49 目标 SET 加载 expect_errno=0，seq50 读回 expect_rows=[[1,100,'x'],[2,200,'x'],[3,300,'x']]；seq51/52 丢弃字段与默认值；seq53 子查询引用被加载表 expect_errno=1093。旧 E/load-data-basic 第60-67步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD DATA INFILE 'bad.csv' INTO TABLE m FIELDS TERMINATED BY ','",
+   "subject": "非法值、NULL 入 NOT NULL、越界、字段过多过少",
+   "preconditions": [
+    "限制性解释 = 严格 sql_mode 且无 IGNORE/LOCAL",
+    "非限制性解释 = 非严格模式，或有 IGNORE，或有 LOCAL（且无 REPLACE）"
+   ],
+   "setup": [
+    "CREATE TABLE m(id INT, v INT) ENGINE=InnoDB",
+    "CREATE TABLE n(id INT PRIMARY KEY, v INT NOT NULL) ENGINE=InnoDB",
+    "files: bad.csv = '1,10\\nx,20\\n'，bad2.csv = '1,10\\nx,20\\n3,30\\n'，nullnotnull.csv = '1,\\\\N\\n'，range.csv = '1,99999999999999999999\\n'"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/bad.csv' INTO TABLE m FIELDS TERMINATED BY ','",
+   "variations": [
+    {
+     "axis": "修饰",
+     "replace": "加 IGNORE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "模式",
+     "replace": "SET SESSION sql_mode=''",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "\\N 写入 NOT NULL 列",
+     "kind": "单因素"
+    },
+    {
+     "axis": "输入",
+     "replace": "越界值",
+     "kind": "单因素"
+    },
+    {
+     "axis": "字段数",
+     "replace": "字段过少 / 字段过多",
+     "kind": "边界"
+    },
+    {
+     "axis": "位置",
+     "replace": "非法行在文件中间",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "限制性解释下是否报错并中止（errno 1366/1263/1264/1261/1262）",
+    "出错时已读入的行是否全部回滚",
+    "非限制性解释下写入的值与警告",
+    "字段过少时缺失列取列默认值还是隐式默认值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/load-data-modes.json",
+     "seq": [
+      9,
+      10,
+      11,
+      12
+     ],
+     "proves": "严格模式下非法值报 1366 且整句不写入（表为空），非法行在中间时后续行也不写入"
+    },
+    {
+     "run": "work/evidence/E/load-data-modes.json",
+     "seq": [
+      13,
+      14,
+      39,
+      40
+     ],
+     "proves": "加 IGNORE 或把 sql_mode 置空后同一文件写入 2 行并给 1366 警告，非法值转成 0"
+    },
+    {
+     "run": "work/evidence/E/load-data-modes.json",
+     "seq": [
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "\\N 入 NOT NULL 在限制性下报 1263、IGNORE 下写 0 并给警告；越界在限制性下报 1264、IGNORE 下截到 2147483647"
+    },
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "字段过少报 1261、字段过多报 1262，且两张表都没有写入任何行"
+    },
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      39,
+      40,
+      41,
+      42,
+      43,
+      44
+     ],
+     "proves": "IGNORE 下缺失字段写入隐式默认值（v=0、s=''，而不是列默认值 5/'z'）并给 1261 警告；显式空字段同样写入空串"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-data.json",
+     "seq": [
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62
+     ],
+     "proves": "R1 显式断言：严格模式非法值报 1366 且表空；加 IGNORE 写入 2 行并转 0；\\N 入 NOT NULL 报 1263/IGNORE 写 0；字段过少 1261、过多 1262"
+    }
+   ],
+   "unknown": [
+    "手册称缺失字段的列取其默认值，实测取的是隐式默认值（0 与空串），需主模型复核"
+   ],
+   "branch_id": "15.2-LOAD-DATA#B4",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "严格模式下非法值报 1366 且整句不写入（COUNT(*)=0）；加 IGNORE 写入 2 行并转 0",
+     "\\N 入 NOT NULL 报 1263、IGNORE 写 0；字段过少 1261、过多 1262"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/load-data-modes.json",
+      "seq": 9
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 54
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 55
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 56
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 57
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 58
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 59
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 60
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 61
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 62
+     }
+    ],
+    "basis": "R1 r1-load-data.json 显式断言：seq54 目标严格非法值 expect_errno=1366，seq55 COUNT(*)=0；seq56/57 IGNORE 写 2 行并读回 [[0,20],[1,10]]；seq58/59/60 \\N 入 NOT NULL 的 1263 与 IGNORE 写 0；seq61/62 字段过少 1261、过多 1262。旧 E 运行无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD DATA INFILE 'dup.csv' REPLACE INTO TABLE u FIELDS TERMINATED BY ','",
+   "subject": "u(id INT PRIMARY KEY, v INT UNIQUE) 的冲突行",
+   "preconditions": [
+    "u 已有 (1,10),(2,20)",
+    "REPLACE 先删后插，affected = 删除数 + 插入数"
+   ],
+   "setup": [
+    "CREATE TABLE u(id INT PRIMARY KEY, v INT, UNIQUE KEY uk(v)) ENGINE=InnoDB",
+    "INSERT INTO u VALUES (1,10),(2,20)",
+    "files: dup.csv = '1,99\\n3,30\\n'，dup2.csv = '2,99\\n4,40\\n'，dup3.csv = '1,1\\n5,50\\n'"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/dup.csv' REPLACE INTO TABLE u FIELDS TERMINATED BY ','",
+   "variations": [
+    {
+     "axis": "冲突策略",
+     "replace": "IGNORE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "冲突策略",
+     "replace": "都不写",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "分区",
+     "replace": "INTO TABLE pt PARTITION (p0) 加载不匹配行",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "并发修饰符",
+     "replace": "LOW_PRIORITY / CONCURRENT",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected（删除数 + 插入数）",
+    "被替换/被跳过的行",
+    "无修饰符时是否报错并忽略文件剩余部分",
+    "分区不匹配的 errno（1748）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      73,
+      74
+     ],
+     "proves": "REPLACE 加载 2 行（1 行冲突）affected=3，结果为 (1,99),(2,20),(3,30)"
+    },
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      75,
+      76
+     ],
+     "proves": "IGNORE 跳过冲突行并给 1062 警告，affected=1，结果新增 (4,40)"
+    },
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      77,
+      78
+     ],
+     "proves": "无修饰符时遇到重复键报 1062，文件剩余部分被忽略（第三行的 id=5 未写入）"
+    },
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      79,
+      80,
+      81,
+      82
+     ],
+     "proves": "分区不匹配报 1748 且分区表为空；LOW_PRIORITY 与 CONCURRENT 在 InnoDB 上被接受并写入 2 行"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-data.json",
+     "seq": [
+      18,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73
+     ],
+     "proves": "R1 显式断言：REPLACE 冲突 affected=3；IGNORE 跳过冲突新增 (5,50)；无修饰符遇重复键报 1062 且后续行不写入；分区不匹配 1748；LOW_PRIORITY/CONCURRENT 各写 2 行"
+    }
+   ],
+   "unknown": [
+    "MyISAM 上 CONCURRENT 的并发插入效果未测",
+    "LOAD DATA 与外键检查（SET foreign_key_checks=0）未测"
+   ],
+   "branch_id": "15.2-LOAD-DATA#B5",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "LOAD DATA ... REPLACE 遇 1 行冲突后读回 [[1,99],[2,20],[3,30],[4,40]]",
+     "IGNORE 跳过冲突新增 (5,50)；无修饰符遇重复键报 1062；分区不匹配报 1748；LOW_PRIORITY/CONCURRENT 各写 2 行"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/load-data-basic.json",
+      "seq": 73
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 63
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 64
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 65
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 66
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 67
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 68
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 69
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 70
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 71
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 72
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 73
+     }
+    ],
+    "basis": "R1 r1-load-data.json 显式断言：seq63 目标 REPLACE 加载 expect_errno=0，seq64 读回 expect_rows=[[1,99],[2,20],[3,30],[4,40]]；seq65/66 IGNORE 追加 (5,50)；seq67/68 无修饰符重复键 expect_errno=1062 且 COUNT(*)=5；seq69/70 分区不匹配 1748 且 partition 表空；seq71/72 LOW_PRIORITY/CONCURRENT 成功，seq73 计数 4。旧 E/load-data-basic 第73-82步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD DATA LOCAL INFILE 't.csv' INTO TABLE m FIELDS TERMINATED BY ','",
+   "subject": "客户端读文件的 LOCAL 变体",
+   "preconditions": [
+    "服务器 local_infile=ON 且客户端启用 local_infile",
+    "LOCAL 等同 IGNORE（除非同时写 REPLACE）",
+    "LOCAL 的错误处理是非限制性的"
+   ],
+   "setup": [
+    "SET GLOBAL local_infile=ON",
+    "files: t.csv、dup.csv、bad.csv"
+   ],
+   "action": "LOAD DATA LOCAL INFILE '@FILEDIR@/t.csv' INTO TABLE m FIELDS TERMINATED BY ','",
+   "variations": [
+    {
+     "axis": "冲突策略",
+     "replace": "LOCAL + REPLACE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "冲突策略",
+     "replace": "LOCAL 不带 REPLACE（等同 IGNORE）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "非法值",
+     "replace": "LOCAL 加载 bad.csv（严格模式下也不报错）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "开关",
+     "replace": "SET GLOBAL local_infile=OFF 后再执行",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "文件",
+     "replace": "LOCAL 指向不存在的文件",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "是否写入成功",
+    "重复键是否被跳过并给警告",
+    "REPLACE 是否覆盖 LOCAL 的 IGNORE 效果",
+    "非法值是否只给警告",
+    "local_infile 关闭时的 errno（3948）",
+    "文件不存在时的 errno（1017）"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/load-data-modes.json",
+     "seq": [
+      21,
+      22,
+      23,
+      24
+     ],
+     "proves": "SET GLOBAL local_infile=ON 后 LOCAL 加载成功写入 2 行"
+    },
+    {
+     "run": "work/evidence/E/load-data-modes.json",
+     "seq": [
+      25,
+      26,
+      27,
+      28
+     ],
+     "proves": "LOCAL 遇到重复键按 IGNORE 处理（跳过并给 1062 警告，affected=1）；加 REPLACE 后按先删后插处理（affected=4）"
+    },
+    {
+     "run": "work/evidence/E/load-data-modes.json",
+     "seq": [
+      29,
+      30
+     ],
+     "proves": "LOCAL 加载含非法值的文件只给 1366 警告并继续写入"
+    },
+    {
+     "run": "work/evidence/E/load-data-modes.json",
+     "seq": [
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37
+     ],
+     "proves": "LOCAL 文件不存在报 1017；local_infile=OFF 时报 3948，重新打开后恢复成功"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-data-local.json",
+     "seq": [
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+     ],
+     "proves": "R1 显式断言：打开 local_infile 后 LOCAL 加载 3 行；遇到重复键默认跳过、加 REPLACE 替换；非法值给警告继续写入；文件缺失 1017；关闭 local_infile 报 3948，重开后恢复"
+    }
+   ],
+   "unknown": [
+    "LOCAL 不受 secure_file_priv 约束这一点未用目录外文件验证（工具只能写运行私有目录）",
+    "LOCAL 在服务器端临时目录空间不足时的失败未测"
+   ],
+   "branch_id": "15.2-LOAD-DATA#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "SET GLOBAL local_infile=ON 后 LOAD DATA LOCAL INFILE 写入 3 行并读回 (1,10),(2,20),(3,30)",
+     "LOCAL 遇重复键默认跳过并给 1062 警告；REPLACE 替换冲突行；非法值给警告继续写入；文件缺失 1017；local_infile=OFF 报 3948，重开后恢复"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/load-data-modes.json",
+      "seq": 23
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data-local.json",
+      "seq": 6
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data-local.json",
+      "seq": 7
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data-local.json",
+      "seq": 8
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data-local.json",
+      "seq": 9
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data-local.json",
+      "seq": 10
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data-local.json",
+      "seq": 11
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data-local.json",
+      "seq": 12
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data-local.json",
+      "seq": 13
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data-local.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data-local.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data-local.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data-local.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data-local.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data-local.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data-local.json",
+      "seq": 20
+     }
+    ],
+    "basis": "R1 r1-load-data-local.json 显式断言：seq7 目标 LOCAL 加载 expect_errno=0，seq8 读回 expect_rows=[[1,10],[2,20],[3,30]]；seq9-12 重复键默认跳过与 REPLACE；seq13/14 非法值警告继续；seq15/16 errno1017；seq18 errno3948，seq20 重开成功。旧 E/load-data-modes 第21-37步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD DATA INFILE 'utf8.csv' INTO TABLE c CHARACTER SET utf8mb4 FIELDS TERMINATED BY ',' (id,v)",
+   "subject": "输入字符集与列字节",
+   "preconditions": [
+    "默认取 character_set_database",
+    "binary 表示不转换",
+    "SET NAMES 与 character_set_client 不影响文件解释"
+   ],
+   "setup": [
+    "files: utf8.csv = '1,é\\n'",
+    "CREATE TABLE c_utf8(id INT, v VARCHAR(10)) ENGINE=InnoDB",
+    "CREATE TABLE c_latin1(id INT, v VARCHAR(10)) ENGINE=InnoDB"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/utf8.csv' INTO TABLE c_utf8 CHARACTER SET utf8mb4 FIELDS TERMINATED BY ',' (id,v)",
+   "variations": [
+    {
+     "axis": "字符集",
+     "replace": "CHARACTER SET latin1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "字符集",
+     "replace": "CHARACTER SET binary",
+     "kind": "单因素"
+    },
+    {
+     "axis": "字符集",
+     "replace": "CHARACTER SET utf16（手册称不支持）",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "列的 HEX 值",
+    "同一文件在不同 CHARACTER SET 下的字节差异"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      70,
+      71,
+      72
+     ],
+     "proves": "同一 UTF-8 文件在 CHARACTER SET utf8mb4 下存 C3A9，在 latin1 下存 C383C2A9"
+    },
+    {
+     "run": "work/evidence/E2/version-misc-extra.json",
+     "seq": [
+      42,
+      43
+     ],
+     "proves": "CHARACTER SET binary 原样保留字节 C3A9"
+    },
+    {
+     "run": "work/evidence/E2/load-replace-extra.json",
+     "seq": [
+      9,
+      10
+     ],
+     "proves": "utf16/ucs2 被接受但内容误读报 1366"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-data.json",
+     "seq": [
+      74,
+      75,
+      76
+     ],
+     "proves": "R1 显式断言：同一 UTF-8 文件 utf8mb4 下 HEX C3A9、latin1 下 C383C2A9"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-LOAD-DATA#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "同一 UTF-8 文件在 CHARACTER SET utf8mb4 下存 HEX C3A9，在 latin1 下存 C383C2A9"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/load-data-basic.json",
+      "seq": 70
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 74
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 75
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 76
+     }
+    ],
+    "basis": "R1 r1-load-data.json 显式断言：seq74/75 两种 CHARACTER SET 加载 expect_errno=0；seq76 SELECT HEX 读回 expect_rows=[[\"C3A9\",\"C383C2A9\"]]。旧 E/load-data-basic 第70-72步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD DATA INFILE 'nope.csv' / '/tmp/nope.csv' / 't.csv'",
+   "subject": "文件位置与权限",
+   "preconditions": [
+    "secure_file_priv 指向运行私有目录",
+    "非 LOCAL 需要 FILE 权限"
+   ],
+   "setup": [
+    "记录 @@secure_file_priv"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/nope.csv' INTO TABLE t FIELDS TERMINATED BY ','",
+   "variations": [
+    {
+     "axis": "路径",
+     "replace": "绝对路径在 secure_file_priv 目录之外",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "路径",
+     "replace": "相对路径（无前导目录）",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "往返",
+     "replace": "SELECT ... INTO OUTFILE 写出后再 LOAD DATA 读回",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "文件不存在的 errno（13）",
+    "目录外与相对路径的 errno（1290）",
+    "OUTFILE/LOAD DATA 往返后的行是否一致"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      86,
+      87,
+      88
+     ],
+     "proves": "文件不存在报 13（Can't get stat of ...）；secure_file_priv 目录之外与相对路径都报 1290"
+    },
+    {
+     "run": "work/evidence/E/load-data-basic.json",
+     "seq": [
+      83,
+      84,
+      85
+     ],
+     "proves": "SELECT INTO OUTFILE 写出 3 行后用同样 FIELDS 子句读回，得到相同的三行"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-data.json",
+     "seq": [
+      80,
+      81,
+      82,
+      83,
+      84,
+      85
+     ],
+     "proves": "R1 显式断言：缺失文件报 13；secure_file_priv 外/相对路径报 1290；OUTFILE 后同名 FIELDS 读回 3 行"
+    }
+   ],
+   "unknown": [
+    "FILE 权限不足时的错误码未测（探针以高权限账号连接）",
+    "secure_file_priv 为空时的相对路径解析未测"
+   ],
+   "branch_id": "15.2-LOAD-DATA#B8",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "文件不存在报 errno 13；secure_file_priv 目录外路径与相对路径都报 1290",
+     "SELECT INTO OUTFILE 写出后同名 FIELDS 读回三行"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E/load-data-basic.json",
+      "seq": 86
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 80
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 81
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 82
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 83
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 84
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 85
+     }
+    ],
+    "basis": "R1 r1-load-data.json 显式断言：seq80 目标缺失文件 expect_errno=13；seq81/82 越界/相对路径 expect_errno=1290；seq83/84 OUTFILE/LOAD 往返 expect_errno=0；seq85 读回 expect_rows=[[1,10,'z'],[2,20,'z'],[3,30,'z']]。旧 E 第83-88步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD DATA INFILE '@FILEDIR@/t.csv' INTO TABLE t COLUMNS TERMINATED BY ','",
+   "subject": "COLUMNS 同义词、IGNORE n ROWS 与 ESCAPED BY 空",
+   "preconditions": [
+    "t(id INT, v INT) 空表；文件 t.csv 两行；esc.csv 一行 \\N"
+   ],
+   "setup": [
+    "CREATE TABLE t(id INT, v INT) ENGINE=InnoDB"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/t.csv' INTO TABLE t COLUMNS TERMINATED BY ','",
+   "variations": [
+    {
+     "axis": "跳行",
+     "replace": "LOAD DATA INFILE '@FILEDIR@/t.csv' INTO TABLE t FIELDS TERMINATED BY ',' IGNORE 1 ROWS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "转义",
+     "replace": "LOAD DATA INFILE '@FILEDIR@/esc.csv' INTO TABLE esc FIELDS TERMINATED BY ',' ESCAPED BY '' (v)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected 与行内容",
+    "IGNORE 1 ROWS 是否跳过首行",
+    "空 ESCAPED BY 下 \\N 是否按字面存储"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/load-replace-extra.json",
+     "seq": [
+      4,
+      5,
+      6,
+      7,
+      30,
+      31
+     ],
+     "proves": "COLUMNS 与 FIELDS 同义，两次各写 2 行；IGNORE 1 ROWS 只写 1 行；ESCAPED BY '' 时 \\N 存为字面两字符 HEX 5C4E"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-data.json",
+     "seq": [
+      86,
+      87,
+      88,
+      89,
+      90,
+      91
+     ],
+     "proves": "R1 显式断言：COLUMNS 同义写 3 行；IGNORE 1 ROWS 只写 2 行；ESCAPED BY 空串时字面 \\N 的 HEX 为 5C4E"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-LOAD-DATA#B9",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "COLUMNS 与 FIELDS 同义加载写入 3 行并读回 (1,10),(2,20),(3,30)",
+     "IGNORE 1 ROWS 跳过首行只写 2 行；ESCAPED BY '' 时 \\N 存为字面 HEX 5C4E"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/load-replace-extra.json",
+      "seq": 5
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 86
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 87
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 88
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 89
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 90
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 91
+     }
+    ],
+    "basis": "R1 r1-load-data.json 显式断言：seq86 目标 COLUMNS 语法 expect_errno=0，seq87 读回 3 行；seq88/89 IGNORE 1 ROWS 写 2 行；seq90/91 ESCAPED BY '' 读回 HEX 5C4E。旧 E2 第4-7、30-31步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD DATA INFILE '@FILEDIR@/bin.csv' INTO TABLE bin CHARACTER SET binary FIELDS TERMINATED BY ',' (v,n)",
+   "subject": "CHARACTER SET binary 与 utf16/ucs2 的实际行为",
+   "preconditions": [
+    "bin(v VARBINARY(10), n INT)；文件含 UTF-8 é 与 1"
+   ],
+   "setup": [
+    "CREATE TABLE bin(v VARBINARY(10), n INT) ENGINE=InnoDB"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/bin.csv' INTO TABLE bin CHARACTER SET binary FIELDS TERMINATED BY ',' (v,n)",
+   "variations": [
+    {
+     "axis": "字符集",
+     "replace": "LOAD DATA INFILE '@FILEDIR@/t.csv' INTO TABLE c CHARACTER SET utf16 FIELDS TERMINATED BY ','",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "字符集",
+     "replace": "LOAD DATA INFILE '@FILEDIR@/t.csv' INTO TABLE c CHARACTER SET ucs2 FIELDS TERMINATED BY ','",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "binary 下 HEX(v) 是否保留原字节",
+    "utf16/ucs2 的错误码与是否被接受为字符集名"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/version-misc-extra.json",
+     "seq": [
+      42,
+      43
+     ],
+     "proves": "CHARACTER SET binary 不做转换，é 以 C3A9 原样存入 VARBINARY"
+    },
+    {
+     "run": "work/evidence/E2/load-replace-extra.json",
+     "seq": [
+      9,
+      10
+     ],
+     "proves": "指定 utf16/ucs2 时语句被解析但文件被按该编码误解，整数列报 1366，而非“字符集不支持”专用错误"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-data.json",
+     "seq": [
+      77,
+      78,
+      79
+     ],
+     "proves": "R1 显式断言：CHARACTER SET binary 原样存入 C3A9；CHARACTER SET utf16 解析失败报 1366"
+    }
+   ],
+   "unknown": [
+    "手册称无法加载 ucs2/utf16/utf16le/utf32 文件；8.0.22 实测没有专门拒绝，只是按指定字符集解读导致转换错误"
+   ],
+   "branch_id": "15.2-LOAD-DATA#B10",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "LOAD DATA ... CHARACTER SET binary 将 UTF-8 字节原样存入 VARBINARY，HEX(v),n 读回 [\"C3A9\",1]",
+     "指定 CHARACTER SET utf16 时文件被误读，整数列报 1366"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/version-misc-extra.json",
+      "seq": 42
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 77
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 78
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 79
+     }
+    ],
+    "basis": "R1 r1-load-data.json 显式断言：seq77 目标 binary 加载 expect_errno=0；seq78 读回 expect_rows=[[\"C3A9\",1]]；seq79 utf16 加载 expect_errno=1366。旧 E2 第42/43步与 load-replace-extra 第9/10步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD DATA INFILE '@FILEDIR@/fixed.txt' INTO TABLE fixt FIELDS TERMINATED BY '' ENCLOSED BY ''",
+   "subject": "定长格式与 TEXT 列、用户变量",
+   "preconditions": [
+    "fixt(id INT, t TEXT)；fixed.txt 为 11+11 字符定长行",
+    "fixed 表(id INT, v INT)"
+   ],
+   "setup": [
+    "CREATE TABLE fixt(id INT, t TEXT) ENGINE=InnoDB"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/fixed.txt' INTO TABLE fixt FIELDS TERMINATED BY '' ENCLOSED BY ''",
+   "variations": [
+    {
+     "axis": "映射",
+     "replace": "LOAD DATA INFILE '@FILEDIR@/fixed.txt' INTO TABLE fixed FIELDS TERMINATED BY '' ENCLOSED BY '' (id,@v) SET v=@v*2",
+     "kind": "负例候选"
+    }
+   ],
+   "observe": [
+    "TEXT 列读到的定长字段与是否带填充空格",
+    "用户变量映射的错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/version-misc-extra.json",
+     "seq": [
+      48,
+      49
+     ],
+     "proves": "定长格式加载 TEXT 列未报错，读回 t='          2'（保留定长填充）"
+    },
+    {
+     "run": "work/evidence/E2/load-replace-extra.json",
+     "seq": [
+      19
+     ],
+     "proves": "定长格式配合用户变量报 1409 Can't load value from file with fixed size rows to variable"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-data.json",
+     "seq": [
+      92,
+      93,
+      94
+     ],
+     "proves": "R1 显式断言：定长格式读入 (1,'          2')；定长行配用户变量报 1409"
+    }
+   ],
+   "unknown": [
+    "手册列“定长格式与 BLOB/TEXT 列不支持”，8.0.22 实测 TEXT 列可加载但按定长宽度取文本；不要写成报错"
+   ],
+   "branch_id": "15.2-LOAD-DATA#B11",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "LOAD DATA ... FIELDS TERMINATED BY '' ENCLOSED BY '' 定长格式写入 TEXT 列并读回 (1,'          2')",
+     "定长格式配合用户变量报 1409"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/version-misc-extra.json",
+      "seq": 48
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 92
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 93
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 94
+     }
+    ],
+    "basis": "R1 r1-load-data.json 显式断言：seq92 目标定长加载 expect_errno=0；seq93 读回 expect_rows=[[1,\"          2\"]]；seq94 定长行映射用户变量 expect_errno=1409。旧 E2 第48/49步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD DATA INFILE '@FILEDIR@/sub.csv' INTO TABLE sub FIELDS TERMINATED BY ',' (id,@v) SET v=@v+(SELECT x FROM lookup WHERE lookup.id=sub.id)",
+   "subject": "SET 标量子查询引用被加载表列与用户变量绕行",
+   "preconditions": [
+    "sub(id,v) 空；lookup(id,x) 有 (1,100),(2,200)；sub.csv 两行"
+   ],
+   "setup": [
+    "CREATE TABLE lookup(id INT, x INT) ENGINE=InnoDB",
+    "CREATE TABLE sub(id INT, v INT) ENGINE=InnoDB"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/sub.csv' INTO TABLE sub FIELDS TERMINATED BY ',' (id,@v) SET v=@v+(SELECT x FROM lookup WHERE lookup.id=sub.id)",
+   "variations": [
+    {
+     "axis": "写法",
+     "replace": "LOAD DATA INFILE '@FILEDIR@/sub.csv' INTO TABLE sub FIELDS TERMINATED BY ',' (@id,@v) SET id=@id, v=@v+(SELECT x FROM lookup WHERE lookup.id=@id)",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "第一条的 errno 与列名",
+    "用户变量绕行后的行值 105/207"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/load-replace-extra.json",
+     "seq": [
+      23,
+      24,
+      25
+     ],
+     "proves": "8.0.22 在 SET 子查询 WHERE 中引用被加载表的列报 1054 Unknown column 'sub.id'；改用 @id 用户变量后成功载入 (1,105),(2,207)"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-data.json",
+     "seq": [
+      32,
+      95,
+      96,
+      97
+     ],
+     "proves": "R1 显式断言：SET 子查询 WHERE 引用被加载表列报 1054；改用 @id 用户变量成功载入 (1,15),(2,27)"
+    }
+   ],
+   "unknown": [
+    "MySQL 8.0.29 发布说明修复了此问题（Bug #33714885）；8.0.22 只能使用用户变量绕行"
+   ],
+   "branch_id": "15.2-LOAD-DATA#B12",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "SET 子查询 WHERE 引用被加载表列 sub.id 报 1054 Unknown column 'sub.id'",
+     "改用 @id 用户变量后成功载入 (1,15),(2,27)"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/load-replace-extra.json",
+      "seq": 23
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 95
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 96
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 97
+     }
+    ],
+    "basis": "R1 r1-load-data.json 显式断言：seq95 目标 LOAD ... SET 子查询引用 sub.id expect_errno=1054；seq96 用户变量绕行 expect_errno=0；seq97 读回 expect_rows=[[1,15],[2,27]]。旧 E2 第23-25步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD DATA INFILE '@FILEDIR@/pct.txt' INTO TABLE ln FIELDS TERMINATED BY ',' LINES TERMINATED BY '%%'",
+   "subject": "多字符行终止符",
+   "preconditions": [
+    "ln(id,v)；pct.txt 使用 %% 分隔两行"
+   ],
+   "setup": [
+    "CREATE TABLE ln(id INT, v INT) ENGINE=InnoDB"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/pct.txt' INTO TABLE ln FIELDS TERMINATED BY ',' LINES TERMINATED BY '%%'",
+   "variations": [
+    {
+     "axis": "行终止符",
+     "replace": "LINES TERMINATED BY '\\n' 与 CRLF 对照",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected 与两行值"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/E2/version-misc-extra.json",
+     "seq": [
+      45,
+      46
+     ],
+     "proves": "LINES TERMINATED BY '%%' 正确拆出 (1,11),(2,22) 两行"
+    },
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-data.json",
+     "seq": [
+      98,
+      99
+     ],
+     "proves": "R1 显式断言：LINES TERMINATED BY '%%' 正确拆出 (1,11),(2,22)"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-LOAD-DATA#B13",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "LINES TERMINATED BY '%%' 正确拆出两行，读回 (1,11),(2,22)"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/E2/version-misc-extra.json",
+      "seq": 45
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 98
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 99
+     }
+    ],
+    "basis": "R1 r1-load-data.json 显式断言：seq98 目标多字符行终止符加载 expect_errno=0；seq99 读回 expect_rows=[[1,11],[2,22]]。旧 E2 第45/46步无显式预期。",
+    "reviewed": "r2-rest-dml",
+    "source": "review"
+   }
+  },
+  {
+   "form": "LOAD DATA INFILE '@FILEDIR@/header.csv' INTO TABLE f_ign1 FIELDS TERMINATED BY ',' IGNORE 1 LINES (id,v)",
+   "subject": "LOAD DATA 跳过标题行",
+   "preconditions": [
+    "f_ign1(id INT, v INT)",
+    "文件 header.csv 首行为 id,v"
+   ],
+   "setup": [
+    "CREATE TABLE f_ign1(id INT, v INT)"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/header.csv' INTO TABLE f_ign1 FIELDS TERMINATED BY ',' IGNORE 1 LINES (id,v)",
+   "variations": [
+    {
+     "axis": "IGNORE 1 ROWS",
+     "replace": "IGNORE 1 ROWS 同义写法",
+     "kind": "单因素"
+    },
+    {
+     "axis": "去掉 IGNORE",
+     "replace": "不跳过标题行（首行将转入 INT 列）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected=2",
+    "SELECT id,v FROM f_ign1 ORDER BY id",
+    "标题行是否被跳过"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-data.json",
+     "seq": [
+      41,
+      42,
+      88,
+      89
+     ],
+     "proves": "R1 显式断言：IGNORE 1 LINES 与 IGNORE 1 ROWS 都跳过标题行，写入 (1,10),(2,20)"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-LOAD-DATA#B14",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 41
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 42
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 41
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 42
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "LOAD DATA INFILE '@FILEDIR@/header.csv' INTO TABLE f_ign1 FIELDS TERMINATED BY ',' IGNORE 1 LINES (id,v)"
+    ]
+   }
+  },
+  {
+   "form": "LOAD DATA INFILE '@FILEDIR@/crlf.csv' INTO TABLE f_crlf FIELDS TERMINATED BY ',' LINES TERMINATED BY '\\r\\n'",
+   "subject": "LOAD DATA 的 CRLF 行分隔",
+   "preconditions": [
+    "f_crlf(id INT, v INT)",
+    "文件 crlf.csv 用 CRLF 换行"
+   ],
+   "setup": [
+    "CREATE TABLE f_crlf(id INT, v INT)"
+   ],
+   "action": "LOAD DATA INFILE '@FILEDIR@/crlf.csv' INTO TABLE f_crlf FIELDS TERMINATED BY ',' LINES TERMINATED BY '\\r\\n'",
+   "variations": [
+    {
+     "axis": "默认行分隔",
+     "replace": "省略 LINES TERMINATED BY",
+     "kind": "单因素"
+    },
+    {
+     "axis": "LF 文件",
+     "replace": "同一文件用 \\n 行分隔",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "affected=2",
+    "SELECT id,v FROM f_crlf ORDER BY id",
+    "末列是否残留 \\r"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R1/E-dml/r1-load-data.json",
+     "seq": [
+      100,
+      101
+     ],
+     "proves": "R1 显式断言：LINES TERMINATED BY \\r\\n 正确解析 CRLF 文件并写入 (1,10),(2,20)"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-LOAD-DATA#B15",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 100
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 101
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 100
+     },
+     {
+      "run": "work/evidence/R1/E-dml/r1-load-data.json",
+      "seq": 101
+     }
+    ],
+    "basis": "target step has explicit expect_errno/expect_rows and matched",
+    "reviewed": "auto-r2",
+    "source": "rule",
+    "target_facts": [
+     "LOAD DATA INFILE '@FILEDIR@/crlf.csv' INTO TABLE f_crlf FIELDS TERMINATED BY ',' LINES TERMINATED BY '\\r\\n'"
+    ]
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "文件端",
+   "normal": [
+    "服务器端 INFILE",
+    "LOCAL INFILE"
+   ],
+   "boundary": [
+    "secure_file_priv 目录内/外",
+    "相对路径"
+   ],
+   "abnormal": [
+    "文件不存在",
+    "local_infile 关闭"
+   ],
+   "note": "LOCAL 需要服务器与客户端双方开启"
+  },
+  {
+   "axis": "字段格式",
+   "normal": [
+    "TERMINATED BY 逗号",
+    "默认制表符",
+    "ENCLOSED BY",
+    "ESCAPED BY"
+   ],
+   "boundary": [
+    "空 ENCLOSED/ESCAPED",
+    "定长格式",
+    "多字符 TERMINATED BY"
+   ],
+   "abnormal": [
+    "列清单写在 FIELDS 之前",
+    "分隔符互为前缀"
+   ],
+   "note": "FIELDS 必须先于列清单"
+  },
+  {
+   "axis": "行格式",
+   "normal": [
+    "\\n",
+    "\\r\\n",
+    "STARTING BY"
+   ],
+   "boundary": [
+    "IGNORE n LINES",
+    "空行结束符"
+   ],
+   "abnormal": [
+    "无前缀行整行跳过"
+   ],
+   "note": "STARTING BY 会跳过前缀及之前内容"
+  },
+  {
+   "axis": "空值与缺失",
+   "normal": [
+    "\\N",
+    "空字段",
+    "ENCLOSED 的 NULL 字面量"
+   ],
+   "boundary": [
+    "缺失字段",
+    "空 ESCAPED BY"
+   ],
+   "abnormal": [
+    "\\N 入 NOT NULL"
+   ],
+   "note": "缺失字段实测取隐式默认值而非列默认值"
+  },
+  {
+   "axis": "冲突策略",
+   "normal": [
+    "REPLACE",
+    "IGNORE",
+    "LOCAL（等同 IGNORE）"
+   ],
+   "boundary": [
+    "LOCAL + REPLACE"
+   ],
+   "abnormal": [
+    "都不写"
+   ],
+   "note": "无修饰符时报错并忽略文件剩余部分"
+  },
+  {
+   "axis": "解释限制性",
+   "normal": [
+    "严格 + 无修饰（限制性）",
+    "IGNORE/LOCAL/非严格（非限制性）"
+   ],
+   "boundary": [
+    "字段过多/过少"
+   ],
+   "abnormal": [
+    "非法值",
+    "越界",
+    "NULL 入 NOT NULL"
+   ],
+   "note": "限制性下错误中止且整句回滚"
+  },
+  {
+   "axis": "映射与预处理",
+   "normal": [
+    "全列",
+    "列清单子集",
+    "用户变量",
+    "SET 表达式"
+   ],
+   "boundary": [
+    "丢弃字段",
+    "SET 常量"
+   ],
+   "abnormal": [
+    "SET 子查询选被加载表",
+    "定长格式用用户变量"
+   ],
+   "note": "SET 子查询选被加载表报 1093"
+  },
+  {
+   "axis": "对象",
+   "normal": [
+    "InnoDB 表"
+   ],
+   "boundary": [
+    "分区表 + PARTITION",
+    "触发器"
+   ],
+   "abnormal": [
+    "分区不匹配"
+   ],
+   "note": "分区不匹配报 1748"
+  },
+  {
+   "axis": "字符集",
+   "normal": [
+    "utf8mb4",
+    "latin1",
+    "binary"
+   ],
+   "boundary": [
+    "空字符集参数"
+   ],
+   "abnormal": [
+    "utf16/ucs2/utf16le/utf32 文件"
+   ],
+   "note": "binary 不转换；utf16/ucs2 在 8.0.22 不报专门错误而是误读"
+  },
+  {
+   "axis": "定长格式",
+   "normal": [
+    "INT/FLOAT 固定宽度"
+   ],
+   "boundary": [
+    "TEXT 列带填充",
+    "用户变量"
+   ],
+   "abnormal": [
+    "BLOB/TEXT（手册不支持）"
+   ],
+   "note": "TEXT 实测可加载；用户变量 1409"
+  }
+ ],
+ "combinable": [
+  "可与 PARTITION、CHARACTER SET、触发器、SELECT INTO OUTFILE 往返组合",
+  "可与 REPLACE/IGNORE/LOCAL 组合",
+  "可与 COLUMNS/FIELDS 同义、IGNORE n ROWS、多字符行终止符、ESCAPED BY 空、SET 标量子查询组合"
+ ],
+ "exclusive": [
+  "FIELDS 必须写在 LINES 之前，且两者都必须在列清单与 SET 之前",
+  "定长格式不支持 BLOB/TEXT 列与用户变量（手册）"
+ ],
+ "version_limits": [
+  "refman/8.0 的 load-data.html 未标注 8.0.23 及之后新增语法",
+  "LOAD DATA 被视为语句复制不安全；binlog_format=STATEMENT 时从库会建未加密临时文件",
+  "不支持加载 ucs2/utf16/utf16le/utf32 字符集的数据文件",
+  "LOAD DATA 的 SET 子查询若在 WHERE 中引用被加载表的列，8.0.22 报 1054 Unknown column（8.0.29 修复，Bug #33714885）；可用用户变量绕行（E2 load-replace seq 23-25）",
+  "定长格式（FIELDS/ENCLOSED 都为空）下 TEXT 列在 8.0.22 实测可加载并保留填充，手册仍将其列为不支持；用户变量定长映射报 1409（E2 version-misc seq 48-49；load-replace seq 19）",
+  "CHARACTER SET utf16/ucs2 在 8.0.22 被接受为字符集名但按该编码误读文件，通常报 1366 转换错误而非“不支持字符集”（E2 load-replace seq 9-10）",
+  "LINES TERMINATED BY 可用多字符串（如 '%%'），E2 version-misc seq 45-46"
+ ],
+ "exclusions": [
+  {
+   "feature": "LOAD DATA 的 SET 子查询引用被加载表列",
+   "introduced": "8.0.29",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-29.html",
+   "note": "8.0.22 报 1054 Unknown column 'sub.id'（E2 load-replace seq 23）；8.0.29 修复 Bug #33714885，需用户变量绕行"
+  },
+  {
+   "feature": "不可见列 INVISIBLE 的隐式列映射",
+   "introduced": "8.0.23",
+   "source": "https://dev.mysql.com/doc/relnotes/mysql/8.0/en/news-8-0-23.html",
+   "note": "8.0.22 无 INVISIBLE 列语法（1064）"
+  }
+ ],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/E/load-data-basic.json",
+   "work/evidence/E/load-data-modes.json",
+   "work/evidence/E2/load-replace-extra.json",
+   "work/evidence/E2/version-misc-extra.json",
+   "work/evidence/R1/E-dml/r1-load-data.json",
+   "work/evidence/R1/E-dml/r1-load-data-local.json"
+  ],
+  "notes": "服务端 INFILE 与 LOCAL 两条路径都真实执行；覆盖格式子句、IGNORE n LINES、STARTING BY、ENCLOSED/ESCAPED、NULL/空/缺失字段、定长格式、字符集、列清单与 SET、REPLACE/IGNORE/无修饰、分区、修饰符、OUTFILE 往返、触发器、文件位置负例、限制性与非限制性解释；FILE 权限不足、MyISAM CONCURRENT、binary/utf16 字符集、定长格式与 BLOB/TEXT 未测；E2 新增覆盖 COLUMNS/IGNORE ROWS/ESCAPED BY 空、binary 与 utf16/ucs2、定长+TEXT/用户变量、SET 子查询及用户变量绕行、多字符行终止符"
+ },
+ "omissions": [
+  "未测：FILE 权限不足时的错误码（探针以高权限账号连接）",
+  "未测：MyISAM 上 CONCURRENT 与 LOW_PRIORITY 的并发效果",
+  "未测：SET 右侧标量子查询选其它表的合法形式（本条目已测选被加载表自身列 1054）",
+  "未测：secure_file_priv 为空时的相对路径解析",
+  "未测：结果信息串（Records/Deleted/Skipped/Warnings）的客户端取值"
+ ],
+ "next": [
+  "补 FILE 权限不足分支（需低权限账号）",
+  "补 MyISAM CONCURRENT/LOW_PRIORITY 并发",
+  "替换 probe 账号或扩展连接参数以测权限"
+ ],
+ "notes_for_integrator": "需要复核：手册称缺失字段的列取其默认值，实测 8.0.22 取隐式默认值（0/空串），见 load-data-basic.json seq 39-42。另：子句书写顺序固定，列清单写在 FIELDS 之前报 1064；LOAD DATA 的 affected 在 REPLACE 下等于删除数+插入数。 E2 补充：SET 子查询引用被加载表列在 8.0.22 报 1054（8.0.29 修复），用户变量可用；定长+TEXT 实测可加载；binary 不转换、utf16/ucs2 误读报 1366（E2 load-replace seq 9-10,19,23-25,30-31,48-49；version-misc seq 42-46,48-49）。",
+ "card": {
+  "form": "LOAD DATA [LOW_PRIORITY|CONCURRENT] [LOCAL] INFILE 'f' [REPLACE|IGNORE] INTO TABLE t [PARTITION (p)] [CHARACTER SET cs] [FIELDS|COLUMNS [TERMINATED BY s] [[OPTIONALLY] ENCLOSED BY c] [ESCAPED BY c]] [LINES [STARTING BY s] [TERMINATED BY s]] [IGNORE n LINES] [(col|@var,...)] [SET col=expr,...]",
+  "aliases": "LOAD DATA INFILE|LOAD DATA LOCAL INFILE",
+  "axes": "文件端=服务器|LOCAL|目录外|相对路径|文件不存在；字段格式=逗号|制表符|引号|转义|定长|多字符分隔；行格式=LF|CRLF|STARTING BY|IGNORE n LINES；空值=反斜杠N|空字段|缺失字段|ENCLOSED的NULL；冲突=默认|IGNORE|REPLACE|LOCAL加REPLACE；解释=严格限制性|IGNORE非限制性|LOCAL非限制性|非严格模式；映射=全列|列子集|用户变量|SET表达式|SET子查询；对象=InnoDB|分区表|带触发器；字符集行为=binary 不转换|utf16/ucs2 误读；定长格式=数值列|TEXT 列|用户变量",
+  "variants": "用同一夹具比较 LF 与 CRLF 行尾；空字段、反斜杠 N 与缺失字段三者对照；跳过标题行并用 @v 经 SET 运算后写入；重复键在默认/IGNORE/REPLACE/LOCAL 四种策略下对照；同一文件分别用 CHARACTER SET utf8mb4 与 latin1 加载后比 HEX；把列清单挪到 FIELDS 之前作负例；用 CHARACTER SET binary 加载 UTF-8 字节并比 HEX；用 SET 子查询引用被加载表列作负例，再改用户变量绕行；用定长格式加载 TEXT 列与用户变量；用多字符 LINES TERMINATED BY",
+  "check": "检查源记录数、跳过记录、列的 HEX 与 NULL、转换警告、分区归属、affected（REPLACE 下为删除数加插入数）与出错后表内是否为空；核对 HEX 是否转换、1054/1409/1366 错误码与定长填充",
+  "limits": "子句顺序固定（FIELDS/LINES 在列清单之前，否则 1064）；非 LOCAL 需 FILE 权限并受 secure_file_priv 约束；LOCAL 需双方开启 local_infile（关闭时 3948）且等同 IGNORE；缺失字段实测取隐式默认值；限制性解释下出错整句回滚；不支持 ucs2/utf16/utf16le/utf32 文件；SET 子查询引用被加载表列在 8.0.22 为 1054（8.0.29 修复）；定长+TEXT 实测可加载；utf16/ucs2 不专门拒绝而误读"
+ }
+}

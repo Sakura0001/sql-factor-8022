@@ -1,0 +1,448 @@
+{
+ "label": "C-DROP-SPATIAL-REFERENCE-SYSTEM 补测：自定义 SRS 的创建与删除、被列引用时 3716、删除列后可删",
+ "run_id": "probe-20261215T101420Z-28fccc",
+ "tool": "tools/probe.py",
+ "server": {
+  "version": "8.0.22",
+  "environment": {
+   "c1": [
+    "8.0.22",
+    "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION",
+    "+00:00",
+    "utf8mb4",
+    "8.0.22",
+    2
+   ]
+  },
+  "mysqld_sha256": "e4d95450e84d2639c7b75309baa3518157816917cc789032cdc03b3814487a8c",
+  "distribution": "mysql-8.0.22-macos10.15-x86_64",
+  "network": "disabled (--skip-networking, private unix socket)"
+ },
+ "files_dir": "/tmp/mysql8022-dd8t7yt2/files",
+ "steps": [
+  {
+   "seq": 1,
+   "conn": "c1",
+   "label": "session",
+   "sql": "CREATE DATABASE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.52
+  },
+  {
+   "seq": 2,
+   "conn": "c1",
+   "label": "session",
+   "sql": "USE d",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 3,
+   "conn": "c1",
+   "label": "create-srs",
+   "sql": "CREATE SPATIAL REFERENCE SYSTEM 100000 NAME 'Greek copy' DEFINITION 'GEOGCS[\"Greek\",DATUM[\"Greek\",SPHEROID[\"Bessel 1841\",6377397.155,299.1528128]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.017453292519943278]]'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3517,
+   "message": "Can't parse the spatial reference system definition of SRID 100000.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3517,
+     "Can't parse the spatial reference system definition of SRID 100000."
+    ]
+   ],
+   "duration_ms": 1.71
+  },
+  {
+   "seq": 4,
+   "conn": "c1",
+   "label": "is-srs",
+   "sql": "SELECT SRS_ID, SRS_NAME, SRS_ORGANIZATION, SRS_ORGANIZATION_COORDSYS_ID FROM information_schema.ST_SPATIAL_REFERENCE_SYSTEMS WHERE SRS_ID=100000",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1054,
+   "message": "Unknown column 'SRS_ORGANIZATION' in 'field list'",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1054,
+     "Unknown column 'SRS_ORGANIZATION' in 'field list'"
+    ]
+   ],
+   "duration_ms": 0.38
+  },
+  {
+   "seq": 5,
+   "conn": "c1",
+   "label": "table-with-srid",
+   "sql": "CREATE TABLE g(id INT, pt POINT NOT NULL SRID 100000)",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3548,
+   "message": "There's no spatial reference system with SRID 100000.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3548,
+     "There's no spatial reference system with SRID 100000."
+    ]
+   ],
+   "duration_ms": 0.27
+  },
+  {
+   "seq": 6,
+   "conn": "c1",
+   "label": "show-g",
+   "sql": "SHOW CREATE TABLE g",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.g' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.g' doesn't exist"
+    ]
+   ],
+   "duration_ms": 0.19
+  },
+  {
+   "seq": 7,
+   "conn": "c1",
+   "label": "st-geometry-columns",
+   "sql": "SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, SRS_ID FROM information_schema.ST_GEOMETRY_COLUMNS WHERE SRS_ID=100000",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "TABLE_SCHEMA",
+    "TABLE_NAME",
+    "COLUMN_NAME",
+    "SRS_ID"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 1.91
+  },
+  {
+   "seq": 8,
+   "conn": "c1",
+   "label": "drop-used-srs",
+   "sql": "DROP SPATIAL REFERENCE SYSTEM 100000",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3548,
+   "message": "There's no spatial reference system with SRID 100000.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3548,
+     "There's no spatial reference system with SRID 100000."
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 9,
+   "conn": "c1",
+   "label": "drop-used-srs-ife",
+   "sql": "DROP SPATIAL REFERENCE SYSTEM IF EXISTS 100000",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     3519,
+     "There's no spatial reference system with SRID 100000."
+    ]
+   ],
+   "duration_ms": 0.13
+  },
+  {
+   "seq": 10,
+   "conn": "c1",
+   "label": "insert-point",
+   "sql": "INSERT INTO g VALUES (1, ST_GeomFromText('POINT(1 1)', 100000))",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.g' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.g' doesn't exist"
+    ]
+   ],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 11,
+   "conn": "c1",
+   "label": "drop-column",
+   "sql": "ALTER TABLE g DROP COLUMN pt",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 1146,
+   "message": "Table 'd.g' doesn't exist",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     1146,
+     "Table 'd.g' doesn't exist"
+    ]
+   ],
+   "duration_ms": 0.2
+  },
+  {
+   "seq": 12,
+   "conn": "c1",
+   "label": "st-geometry-after",
+   "sql": "SELECT COUNT(*) FROM information_schema.ST_GEOMETRY_COLUMNS WHERE SRS_ID=100000",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.51
+  },
+  {
+   "seq": 13,
+   "conn": "c1",
+   "label": "drop-srs-after-column",
+   "sql": "DROP SPATIAL REFERENCE SYSTEM 100000",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3548,
+   "message": "There's no spatial reference system with SRID 100000.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3548,
+     "There's no spatial reference system with SRID 100000."
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 14,
+   "conn": "c1",
+   "label": "is-final",
+   "sql": "SELECT COUNT(*) FROM information_schema.ST_SPATIAL_REFERENCE_SYSTEMS WHERE SRS_ID=100000",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     0
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.17
+  },
+  {
+   "seq": 15,
+   "conn": "c1",
+   "label": "create-dup",
+   "sql": "CREATE SPATIAL REFERENCE SYSTEM 100000 NAME 'again' DEFINITION 'GEOGCS[\"Greek\",DATUM[\"Greek\",SPHEROID[\"Bessel 1841\",6377397.155,299.1528128]],PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.017453292519943278]]'",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3517,
+   "message": "Can't parse the spatial reference system definition of SRID 100000.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3517,
+     "Can't parse the spatial reference system definition of SRID 100000."
+    ]
+   ],
+   "duration_ms": 0.15
+  },
+  {
+   "seq": 16,
+   "conn": "c1",
+   "label": "is-again",
+   "sql": "SELECT SRS_ID, SRS_NAME FROM information_schema.ST_SPATIAL_REFERENCE_SYSTEMS WHERE SRS_ID=100000",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": [],
+   "columns": [
+    "SRS_ID",
+    "SRS_NAME"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 0.14
+  },
+  {
+   "seq": 17,
+   "conn": "c1",
+   "label": "drop-again",
+   "sql": "DROP SPATIAL REFERENCE SYSTEM 100000",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3548,
+   "message": "There's no spatial reference system with SRID 100000.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3548,
+     "There's no spatial reference system with SRID 100000."
+    ]
+   ],
+   "duration_ms": 0.11
+  },
+  {
+   "seq": 18,
+   "conn": "c1",
+   "label": "srs-total",
+   "sql": "SELECT COUNT(*) FROM information_schema.ST_SPATIAL_REFERENCE_SYSTEMS",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     5152
+    ]
+   ],
+   "columns": [
+    "COUNT(*)"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [],
+   "duration_ms": 13.49
+  },
+  {
+   "seq": 19,
+   "conn": "c1",
+   "label": "drop-twice",
+   "sql": "DROP SPATIAL REFERENCE SYSTEM 100000",
+   "expect_errno": null,
+   "expect_rows": null,
+   "errno": 3548,
+   "message": "There's no spatial reference system with SRID 100000.",
+   "rows": null,
+   "columns": null,
+   "warnings": [
+    [
+     "Error",
+     3548,
+     "There's no spatial reference system with SRID 100000."
+    ]
+   ],
+   "duration_ms": 0.18
+  },
+  {
+   "seq": 20,
+   "conn": "c1",
+   "label": "drop-twice-ife",
+   "sql": "DROP SPATIAL REFERENCE SYSTEM IF EXISTS 100000",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 0,
+   "rows": null,
+   "columns": [],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     3519,
+     "There's no spatial reference system with SRID 100000."
+    ]
+   ],
+   "duration_ms": 0.12
+  },
+  {
+   "seq": 21,
+   "conn": "c1",
+   "label": "warn-twice",
+   "sql": "SHOW WARNINGS",
+   "expect_errno": null,
+   "expect_rows": null,
+   "affected": 1,
+   "rows": [
+    [
+     "Warning",
+     3519,
+     "There's no spatial reference system with SRID 100000."
+    ]
+   ],
+   "columns": [
+    "Level",
+    "Code",
+    "Message"
+   ],
+   "errno": 0,
+   "message": null,
+   "warnings": [
+    [
+     "Warning",
+     3519,
+     "There's no spatial reference system with SRID 100000."
+    ]
+   ],
+   "duration_ms": 0.13
+  }
+ ]
+}

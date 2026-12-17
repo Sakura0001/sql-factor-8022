@@ -1,0 +1,422 @@
+{
+ "id": "15.7-SET-DEFAULT-ROLE",
+ "name": "SET DEFAULT ROLE",
+ "category": "管理",
+ "target": "8.0.22",
+ "manual": [
+  {
+   "section": "15.7.1.9",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/set-default-role.html",
+   "topic": "SET DEFAULT ROLE {NONE | ALL | role [, role] ...} TO user [, user] ...；为 TO 后每个用户定义默认激活角色；是 ALTER USER ... DEFAULT ROLE 的替代写法，但可一次设多个用户；不能写 CURRENT_USER；设置他人默认角色需 CREATE USER 或 mysql.default_roles UPDATE 权限，设自己只需角色已授予；角色在语句执行时必须存在且已授予该账户"
+  },
+  {
+   "section": "8.2.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/using-roles.html",
+   "topic": "默认角色、SET ROLE DEFAULT、角色激活"
+  },
+  {
+   "section": "8.2.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/account-names.html",
+   "topic": "账户名格式，省略 host 默认 %"
+  }
+ ],
+ "syntax": "SET DEFAULT ROLE {NONE | ALL | role [, role] ...} TO user [, user] ...；role/user 形如 'name' 或 'name'@'host'（省略 host 为 '%'）。",
+ "optional_items": [
+  {
+   "item": "NONE",
+   "meaning": "默认角色设为空",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.1.9"
+  },
+  {
+   "item": "ALL",
+   "meaning": "默认角色设为该账户已授予的全部角色",
+   "range": "8.0.22 实测",
+   "version": "8.0.22",
+   "source": "15.7.1.9"
+  },
+  {
+   "item": "role [, role] ...",
+   "meaning": "指定默认角色列表，必须存在且已授予",
+   "range": "未授予报 3530",
+   "version": "8.0.22",
+   "source": "15.7.1.9"
+  },
+  {
+   "item": "TO user [, user] ...",
+   "meaning": "一次设置多个用户；不能写 CURRENT_USER()",
+   "range": "8.0.22 实测 CURRENT_USER() 报 1064",
+   "version": "8.0.22",
+   "source": "15.7.1.9"
+  }
+ ],
+ "branches": [
+  {
+   "form": "SET DEFAULT ROLE {NONE|ALL|role...} TO user",
+   "subject": "默认角色设置",
+   "preconditions": [
+    "用户与角色存在",
+    "角色已授予用户"
+   ],
+   "setup": [
+    "CREATE USER 'u2'@'%' IDENTIFIED BY 'x'",
+    "CREATE ROLE 'r1'",
+    "GRANT 'r1' TO 'u2'@'%' WITH ADMIN OPTION"
+   ],
+   "action": "SET DEFAULT ROLE 'r1' TO 'u2'@'%'",
+   "variations": [
+    {
+     "axis": "NONE",
+     "replace": "SET DEFAULT ROLE NONE TO 'u2'@'%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "ALL",
+     "replace": "SET DEFAULT ROLE ALL TO 'u2'@'%'",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多用户",
+     "replace": "SET DEFAULT ROLE 'ra' TO 'p1b'@'localhost', 'p2b'@'localhost'（成功）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多角色",
+     "replace": "SET DEFAULT ROLE 'r1', 'r2' TO ...（文档语法，未单独执行）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "SHOW CREATE USER 的 DEFAULT ROLE 回显",
+    "NONE 后不再回显",
+    "ALL 后回显全部已授予角色"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      72,
+      73
+     ],
+     "proves": "SET DEFAULT ROLE NONE 与 ALL 成功"
+    },
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      42,
+      43,
+      44,
+      45,
+      47,
+      48
+     ],
+     "proves": "给两个用户同时设置默认角色成功；ALL 设置成功并在 SHOW CREATE USER 回显"
+    }
+   ],
+   "unknown": [
+    "8.0.22 实测 SET DEFAULT ROLE 'ra' TO 两个用户后，第二个用户的 SHOW CREATE USER 出现 DEFAULT ROLE `ra`@`%`,`ra`@`%` 重复（evidence accounts3 seq 45）；第一个用户无重复；随后 SET DEFAULT ROLE ALL 恢复为单条（seq 48）。是否为 8.0.22 缺陷待复核"
+   ],
+   "branch_id": "15.7-SET-DEFAULT-ROLE#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "SET DEFAULT ROLE 角色未授予 / 不存在 / 用户不存在",
+   "subject": "依赖条件",
+   "preconditions": [
+    "角色存在但未授予，或角色不存在，或用户不存在"
+   ],
+   "setup": [
+    "CREATE USER 'u2'@'%'",
+    "CREATE ROLE 'r1'"
+   ],
+   "action": "SET DEFAULT ROLE 'r1' TO 'u2'@'%'",
+   "variations": [
+    {
+     "axis": "未授予",
+     "replace": "授权前执行报 3530",
+     "kind": "负例"
+    },
+    {
+     "axis": "角色不存在",
+     "replace": "SET DEFAULT ROLE 'nosuchrole' TO 'u2'@'%'（3530）",
+     "kind": "负例"
+    },
+    {
+     "axis": "用户不存在",
+     "replace": "SET DEFAULT ROLE 'r1' TO 'nosuch'@'%'（3530）",
+     "kind": "负例"
+    },
+    {
+     "axis": "多用户含未授予",
+     "replace": "SET DEFAULT ROLE 'r1' TO 'u2'@'%', 'u1'@'localhost'（3530，整条失败）",
+     "kind": "负例"
+    }
+   ],
+   "observe": [
+    "错误码 3530",
+    "失败时是否部分生效"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      71,
+      74,
+      75,
+      76
+     ],
+     "proves": "角色未授予、角色不存在、用户不存在均报 3530；多用户含未授予时整条失败（u2 也未设置）"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SET-DEFAULT-ROLE#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "SET DEFAULT ROLE ... TO CURRENT_USER()",
+   "subject": "CURRENT_USER 不可用",
+   "preconditions": [
+    "root 连接"
+   ],
+   "setup": [],
+   "action": "SET DEFAULT ROLE 'ra' TO CURRENT_USER()",
+   "variations": [
+    {
+     "axis": "用 ALTER USER 代替",
+     "replace": "ALTER USER CURRENT_USER() DEFAULT ROLE 'ra'（8.0.22 可用）",
+     "kind": "对照"
+    }
+   ],
+   "observe": [
+    "语法错误 1064"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      46
+     ],
+     "proves": "SET DEFAULT ROLE 'ra' TO CURRENT_USER() 在 8.0.22 报 1064，与手册“不能指定 CURRENT_USER”一致"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.7-SET-DEFAULT-ROLE#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "SET DEFAULT ROLE 与 ALTER USER DEFAULT ROLE 的关系",
+   "subject": "替代语法与差异",
+   "preconditions": [
+    "已授予角色"
+   ],
+   "setup": [
+    "CREATE USER 'p2b'@'localhost'",
+    "CREATE ROLE 'ra'",
+    "GRANT 'ra' TO 'p2b'@'localhost'"
+   ],
+   "action": "ALTER USER 'p2b'@'localhost' DEFAULT ROLE ALL",
+   "variations": [
+    {
+     "axis": "ALTER USER DEFAULT ROLE NONE",
+     "replace": "ALTER USER 'p2b'@'localhost' DEFAULT ROLE NONE 后 SHOW CREATE USER 不再显示 DEFAULT ROLE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "ALTER USER 单用户限制",
+     "replace": "ALTER USER 只能一个账户；SET DEFAULT ROLE 可多个账户",
+     "kind": "单因素"
+    },
+    {
+     "axis": "SET DEFAULT ROLE 不支持 CURRENT_USER",
+     "replace": "SET DEFAULT ROLE ... TO CURRENT_USER() 1064",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "两种语句均反映在 SHOW CREATE USER 的 DEFAULT ROLE"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/G1/accounts.json",
+     "seq": [
+      37,
+      38,
+      39,
+      40
+     ],
+     "proves": "ALTER USER DEFAULT ROLE 需角色已授予，成功后 SHOW CREATE USER 回显"
+    },
+    {
+     "run": "work/evidence/G1/accounts3.json",
+     "seq": [
+      49,
+      50,
+      51,
+      52
+     ],
+     "proves": "ALTER USER DEFAULT ROLE ALL 与 NONE 在 SHOW CREATE USER 中反映"
+    }
+   ],
+   "unknown": [
+    "ALTER USER CURRENT_USER() DEFAULT ROLE 的写法未单独执行（只验证 CURRENT_USER() 用于 COMMENT/ACCOUNT）"
+   ],
+   "branch_id": "15.7-SET-DEFAULT-ROLE#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "SET DEFAULT ROLE 权限与登录时激活",
+   "subject": "权限与生效时机",
+   "preconditions": [
+    "为他人设置需 CREATE USER 或 mysql.default_roles UPDATE；为自己设置需角色已授予；默认角色在下次连接或 SET ROLE DEFAULT 时生效"
+   ],
+   "setup": [],
+   "action": "SET DEFAULT ROLE 'r1' TO 'u2'@'%'",
+   "variations": [
+    {
+     "axis": "权限不足",
+     "replace": "未执行",
+     "kind": "未执行"
+    },
+    {
+     "axis": "登录激活",
+     "replace": "需要以目标用户重新连接（probe 不支持）",
+     "kind": "未执行"
+    }
+   ],
+   "observe": [
+    "重新连接后的 CURRENT_ROLE()"
+   ],
+   "status": "candidate",
+   "evidence": [],
+   "unknown": [
+    "未以目标用户重新连接验证默认角色自动激活"
+   ],
+   "branch_id": "15.7-SET-DEFAULT-ROLE#B5",
+   "citation": "candidate"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "角色集合",
+   "normal": [
+    "角色列表",
+    "ALL"
+   ],
+   "boundary": [
+    "NONE",
+    "多角色"
+   ],
+   "abnormal": [
+    "角色未授予/不存在（3530）"
+   ],
+   "note": "ALL 取已授予角色全集"
+  },
+  {
+   "axis": "目标用户",
+   "normal": [
+    "单用户",
+    "多用户"
+   ],
+   "boundary": [
+    "多用户含未授予（整条失败）"
+   ],
+   "abnormal": [
+    "CURRENT_USER()（1064）",
+    "用户不存在（3530）"
+   ],
+   "note": "SET DEFAULT ROLE 不支持 CURRENT_USER()"
+  },
+  {
+   "axis": "依赖条件",
+   "normal": [
+    "角色存在且已授予"
+   ],
+   "boundary": [
+    "刚 GRANT 后设置"
+   ],
+   "abnormal": [
+    "角色未授予（3530）",
+    "用户不存在（3530）"
+   ],
+   "note": "每次执行都校验授予关系"
+  },
+  {
+   "axis": "语句关系",
+   "normal": [
+    "SET DEFAULT ROLE",
+    "ALTER USER ... DEFAULT ROLE"
+   ],
+   "boundary": [
+    "ALTER USER 只能单用户",
+    "SET DEFAULT ROLE 支持多用户"
+   ],
+   "abnormal": [
+    "ALTER USER CURRENT_USER 可用而 SET DEFAULT ROLE 不可用"
+   ],
+   "note": "两者最终都存于默认角色表"
+  },
+  {
+   "axis": "权限与生效",
+   "normal": [
+    "root"
+   ],
+   "boundary": [
+    "默认角色下次连接生效"
+   ],
+   "abnormal": [
+    "权限不足（未测）"
+   ],
+   "note": "登录激活未测"
+  }
+ ],
+ "combinable": [
+  "可与 CREATE USER/CREATE ROLE、GRANT/REVOKE、ALTER USER、SET ROLE、SHOW CREATE USER 组合",
+  "与 information_schema 的默认角色表对照（未测具体表）"
+ ],
+ "exclusive": [
+  "角色必须已授予目标用户（3530）",
+  "TO 后不能写 CURRENT_USER()",
+  "ALTER USER 只能一次设置一个用户，SET DEFAULT ROLE 可多用户",
+  "用户不存在也报 3530（与 DROP USER 的 1396 不同）"
+ ],
+ "version_limits": [
+  "8.0.22 实测：支持 NONE/ALL/角色列表、多用户；CURRENT_USER() 报 1064；未授予报 3530",
+  "8.0.22 观察到多用户设置时第二个用户 DEFAULT ROLE 重复现象，待复核",
+  "手册未描述 8.0.23+ 新语法；未发现需排除项"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/G1/accounts.json",
+   "work/evidence/G1/accounts3.json",
+   "work/evidence/G1/accounts2.json"
+  ],
+  "notes": "覆盖对象集合、多用户、未授予/不存在 3530、CURRENT_USER 1064、与 ALTER USER 的对照；登录激活与权限不足未测"
+ },
+ "omissions": [
+  "未以目标用户重新连接验证默认角色自动激活",
+  "未验证权限不足场景",
+  "未验证多角色列表设置",
+  "未复核多用户设置后第二个用户 DEFAULT ROLE 重复的原因"
+ ],
+ "next": [
+  "用目标用户重新连接观察 CURRENT_ROLE()",
+  "复核 SET DEFAULT ROLE 多用户时重复 DEFAULT ROLE 现象",
+  "用受限账户验证设置他人默认角色的权限"
+ ],
+ "notes_for_integrator": "①SET DEFAULT ROLE 角色必须已授予且存在，否则 3530（不缺角色也不缺用户时都是 3530）；②不能用 CURRENT_USER()，ALTER USER 可以；③8.0.22 观察到一次多用户设置后第二个用户 DEFAULT ROLE 重复显示的现象，写断言前需在独立实例复核；④默认角色的实际激活需下次连接或 SET ROLE DEFAULT 验证。",
+ "card": {
+  "form": "SET DEFAULT ROLE {NONE|ALL|role [, role] ...} TO user [, user] ...",
+  "aliases": "-",
+  "axes": "角色集合=角色列表|ALL|NONE；目标=单用户|多用户|多用户含未授予；依赖=已授予|未授予|角色不存在|用户不存在；语句=SET DEFAULT ROLE|ALTER USER DEFAULT ROLE；目标写法=显式用户|CURRENT_USER()",
+  "variants": "把角色集合在角色列表/ALL/NONE 间切换，观察 SHOW CREATE USER 的 DEFAULT ROLE；把目标改为多个用户（含未授予），观察 3530 与原子性；把目标写法改为 CURRENT_USER() 观察 1064；对未授予角色的用户执行观察 3530；与 ALTER USER ... DEFAULT ROLE 对照",
+  "check": "SHOW CREATE USER 的 DEFAULT ROLE 回显、错误 1064/3530、多用户失败是否部分生效、重复 DEFAULT ROLE 现象",
+  "limits": "角色必须存在且已授予；不能用 CURRENT_USER()；设置他人需 CREATE USER 或 mysql.default_roles UPDATE 权限；默认角色在下次连接或 SET ROLE DEFAULT 时生效；8.0.22 多用户设置观察到 DEFAULT ROLE 重复回显"
+ }
+}

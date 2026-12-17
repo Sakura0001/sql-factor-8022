@@ -1,0 +1,77 @@
+{
+  "id": "q03",
+  "title": "严格 UPDATE 超长且被拒，找得到原值和拒绝后状态",
+  "intent": "用例级限定 UPDATE + 严格模式，实体级要求输入为超长值；步骤级以 errno=1406 的被拒步骤为锚点，要求它之前与之后各有一条 read 步骤（原值与拒绝后状态）。",
+  "hit": {
+    "args": [
+      "--case-cond",
+      "fac.T-type-binary.atom-operation=lvl.T-type-binary.atom-operation.update",
+      "--case-cond",
+      "fac.shared.session-sql-mode=lvl.shared.session-sql-mode.strict",
+      "--binding-cond",
+      "input:fac.T-type-binary.atom-length-relation=lvl.T-type-binary.atom-length-relation.overlong",
+      "--step-anchor",
+      "errno=1406",
+      "--step-cond",
+      "pre:phase=read",
+      "--step-cond",
+      "post:phase=read",
+      "--with-steps"
+    ],
+    "must_include": [
+      "cas.T-type-binary.update-overlong-strict.1030"
+    ],
+    "expect_empty": false,
+    "step_facts": [
+      {
+        "step_id_endswith": ".s03",
+        "phase": "read",
+        "rows_contains": "41420000"
+      },
+      {
+        "step_id_endswith": ".s04",
+        "phase": "write",
+        "errno": 1406
+      },
+      {
+        "step_id_endswith": ".s05",
+        "phase": "read",
+        "rows_contains": "41420000"
+      }
+    ]
+  },
+  "miss": {
+    "args": [
+      "--case-cond",
+      "fac.T-type-binary.atom-operation=lvl.T-type-binary.atom-operation.update",
+      "--case-cond",
+      "fac.shared.session-sql-mode=lvl.shared.session-sql-mode.strict",
+      "--binding-cond",
+      "input:fac.T-type-binary.atom-length-relation=lvl.T-type-binary.atom-length-relation.overlong",
+      "--step-anchor",
+      "sql~^UPDATE",
+      "--step-mode",
+      "anchor",
+      "--step-cond",
+      "errno=none",
+      "--step-cond",
+      "phase=write"
+    ],
+    "must_exclude": [
+      "cas.T-type-binary.update-overlong-strict.1030"
+    ],
+    "expect_empty": false,
+    "must_include": [
+      "cas.T-type-binary.txn-update-statement-failure-strict.1976"
+    ],
+    "note": "fix-03 任务 17 新增的显式事务用例里包含一条成功的 UPDATE 步骤，因此「UPDATE 成功」的对照查询现在会命中该用例；被拒用例 1030 仍然必须被排除。"
+  },
+  "reverse": {
+    "case_ids": [
+      "cas.T-type-binary.update-overlong-strict.1030"
+    ]
+  },
+  "exclusion_basis": "把「被拒」换成「UPDATE 语句成功（errno=none）」后，被拒用例 cas.T-type-binary.update-overlong-strict.1030 不再出现；同条件下只保留含成功 UPDATE 步骤的事务用例 1976。",
+  "cannot_conclude": "只能推出该 BINARY(4) 单行 UPDATE 在严格模式下以 1406 被拒且原值 41420000 保持不变；不能推出多行 UPDATE 中首/中/尾行超长的行为、显式事务内的回滚语义，也不能推出非严格模式截断后的状态。",
+  "notes": "锚点用 errno=1406，pre:/post: 以该步骤的 seq 为界，因此「原值」与「拒绝后状态」分别由 s03 与 s05 提供，不是同一个步骤。"
+}

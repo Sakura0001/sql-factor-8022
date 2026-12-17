@@ -1,0 +1,547 @@
+{
+ "id": "15.7-ALTER-RESOURCE-GROUP",
+ "name": "ALTER RESOURCE GROUP",
+ "category": "管理",
+ "target": "8.0.22",
+ "batch": 1,
+ "manual": [
+  {
+   "section": "15.7.2.1",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/alter-resource-group.html",
+   "topic": "ALTER 只能改 VCPU / THREAD_PRIORITY / ENABLE|DISABLE，未指定属性保持原值；FORCE 只能配合 DISABLE；名字与类型不可改；权限与不写 binlog"
+  },
+  {
+   "section": "7.1.16",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/resource-groups.html",
+   "topic": "资源组属性（名字/类型创建后固定；VCPU、THREAD_PRIORITY、启用状态可改）、默认组 SYS_default/USR_default 不可删除不可改、平台限制、information_schema.RESOURCE_GROUPS 与 performance_schema.threads 的观察方式"
+  },
+  {
+   "section": "28.3.26",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/information-schema-resource-groups-table.html",
+   "topic": "information_schema.RESOURCE_GROUPS 的列定义（列名以本次实测为准）"
+  }
+ ],
+ "syntax": "ALTER RESOURCE GROUP group_name [VCPU [=] vcpu_spec [, vcpu_spec] ...] [THREAD_PRIORITY [=] N] [ENABLE|DISABLE [FORCE]]；vcpu_spec: {N | M - N}。不出现任何属性子句时语句仍合法（实测 a-min 返回 3658 而非 1064）；TYPE 子句在 ALTER 中不存在（实测 1064）；8.0.22 解析器接受 ALTER ... ENABLE FORCE 与裸 FORCE、VCPU 重复/重叠/带空格范围/前导零（最终在 macOS 平台检查处 3658），而 TYPE 与 VCPU=-1、THREAD_PRIORITY +5 / =5.0 为 1064",
+ "optional_items": [
+  {
+   "item": "VCPU [=] vcpu_spec",
+   "meaning": "改 CPU 亲和性",
+   "range": "同 CREATE",
+   "version": "8.0.22",
+   "source": "15.7.2.1"
+  },
+  {
+   "item": "THREAD_PRIORITY [=] N",
+   "meaning": "改线程优先级",
+   "range": "同 CREATE，按组类型分档",
+   "version": "8.0.22",
+   "source": "15.7.2.1"
+  },
+  {
+   "item": "ENABLE | DISABLE",
+   "meaning": "改启用状态；DISABLE 后新线程不能再分配到该组",
+   "range": "DISABLE 时可加 FORCE",
+   "version": "8.0.22",
+   "source": "15.7.2.1"
+  },
+  {
+   "item": "FORCE",
+   "meaning": "仅与 DISABLE 一起使用：把组内已有线程迁到各自默认组（系统线程→SYS_default，用户线程→USR_default）",
+   "range": "手册语法骨架中 FORCE 只能跟在 DISABLE 后",
+   "version": "8.0.22",
+   "source": "15.7.2.1"
+  },
+  {
+   "item": "默认组 SYS_default / USR_default",
+   "meaning": "属性不可修改、组不可删除",
+   "range": "手册 7.1.16 明确；macOS 上 ALTER USR_default 在平台检查处报 3658，未执行到默认组校验",
+   "version": "8.0.22",
+   "source": "7.1.16"
+  },
+  {
+   "item": "ENABLE FORCE / 裸 FORCE 的解析",
+   "meaning": "手册语法骨架只写 DISABLE [FORCE]；8.0.22 解析器接受 ENABLE FORCE 与裸 FORCE",
+   "range": "macOS 实测 3658 而非 1064（平台检查先于语义校验）；支持平台上的实际语义未验证",
+   "version": "8.0.22",
+   "source": "15.7.2.1"
+  },
+  {
+   "item": "平台限制警告 4560",
+   "meaning": "FreeBSD/Solaris 及未授予 CAP_SYS_NICE 的 Linux 上优先级修改被忽略，ALTER 返回 Warning 4560 'Attribute thread_priority is ignored (using default value).'",
+   "range": "手册 7.1.16；macOS 资源组不可用（3658），本次未观察到 4560",
+   "version": "8.0.22",
+   "source": "7.1.16"
+  }
+ ],
+ "branches": [
+  {
+   "form": "ALTER RESOURCE GROUP rg1 THREAD_PRIORITY = 5",
+   "subject": "已存在资源组 rg1 的可变属性",
+   "preconditions": [
+    "rg1 已存在",
+    "RESOURCE_GROUP_ADMIN",
+    "平台支持资源组（本次 macOS 不支持）"
+   ],
+   "setup": [
+    "CREATE RESOURCE GROUP rg1 TYPE = USER VCPU = 0"
+   ],
+   "action": "ALTER RESOURCE GROUP rg1 THREAD_PRIORITY = 5",
+   "variations": [
+    {
+     "axis": "属性",
+     "replace": "ALTER RESOURCE GROUP rg1 VCPU = 0-1",
+     "kind": "单因素"
+    },
+    {
+     "axis": "属性",
+     "replace": "ALTER RESOURCE GROUP rg1 DISABLE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "属性",
+     "replace": "ALTER RESOURCE GROUP rg1 DISABLE FORCE",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空属性",
+     "replace": "ALTER RESOURCE GROUP rg1（不带任何属性子句）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "errno 与 message（平台不支持时统一 3658）",
+    "未指定的属性是否保持原值（需读 RESOURCE_GROUPS 前后对比）",
+    "DISABLE 后 SET RESOURCE GROUP 是否被拒",
+    "DISABLE FORCE 后组内线程的 RESOURCE_GROUP 列是否变为默认组"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "proves": "8.0.22 macOS 上不带属性、VCPU、THREAD_PRIORITY、DISABLE、DISABLE FORCE 五种 ALTER 形式都通过解析并被平台检查以 3658 拒绝"
+    },
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      41,
+      42
+     ],
+     "proves": "组不存在、对默认组 USR_default 改属性同样返回 3658，说明存在性与默认组保护检查在平台检查之后，本实例无法验证其错误码"
+    }
+   ],
+   "unknown": [
+    "成功路径、属性保持语义、DISABLE FORCE 的线程迁移效果全部未实测"
+   ],
+   "branch_id": "15.7-ALTER-RESOURCE-GROUP#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "解析层校验：TYPE 不可改、FORCE 的位置",
+   "subject": "ALTER 中不存在的子句与 FORCE 的写法",
+   "preconditions": [
+    "任何平台"
+   ],
+   "setup": [],
+   "action": "ALTER RESOURCE GROUP rg1 TYPE = SYSTEM",
+   "variations": [
+    {
+     "axis": "TYPE",
+     "replace": "ALTER RESOURCE GROUP rg1 TYPE = USER（同样应被拒）",
+     "kind": "负例"
+    },
+    {
+     "axis": "FORCE",
+     "replace": "ALTER RESOURCE GROUP rg1 ENABLE FORCE",
+     "kind": "边界"
+    },
+    {
+     "axis": "FORCE",
+     "replace": "ALTER RESOURCE GROUP rg1 FORCE（无 ENABLE/DISABLE）",
+     "kind": "边界"
+    },
+    {
+     "axis": "属性",
+     "replace": "ALTER RESOURCE GROUP rg1 VCPU = abc",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "VCPU 记法",
+     "replace": "ALTER RESOURCE GROUP rg1 VCPU 0-3, 9（省略 =）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "VCPU 记法",
+     "replace": "ALTER RESOURCE GROUP rg1 VCPU = 0 - 3（带空格范围）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "VCPU 记法",
+     "replace": "ALTER RESOURCE GROUP rg1 VCPU = 0,0（重复 CPU）",
+     "kind": "边界"
+    },
+    {
+     "axis": "VCPU 记法",
+     "replace": "ALTER RESOURCE GROUP rg1 VCPU = 0-3,2-4（重叠范围）",
+     "kind": "边界"
+    },
+    {
+     "axis": "VCPU 记法",
+     "replace": "ALTER RESOURCE GROUP rg1 VCPU = 07（前导零）",
+     "kind": "边界"
+    },
+    {
+     "axis": "优先级记法",
+     "replace": "ALTER RESOURCE GROUP rg1 THREAD_PRIORITY +5 / = 5.0",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "优先级记法",
+     "replace": "ALTER RESOURCE GROUP rg1 THREAD_PRIORITY = -1（USER 组越过下限；解析通过，平台检查先到）",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "TYPE 是否 1064（解析层不存在该子句）",
+    "ENABLE FORCE / 裸 FORCE 是否被解析层接受",
+    "若被接受，其语义是否与手册一致（手册只允许 DISABLE FORCE）",
+    "8.0.22 实测：省略 = 的 VCPU 0-3, 9 被接受；VCPU = 0 - 3（带空格范围）被接受；重复 CPU 0,0、重叠范围 0-3,2-4、前导零 07 均通过解析（本平台统一 3658，不能据此断言取值合法）",
+    "VCPU = -1、THREAD_PRIORITY +5、THREAD_PRIORITY = 5.0 为 1064；THREAD_PRIORITY = -1 通过解析（USER 组下限需在支持平台验证）",
+    "ENABLE FORCE、裸 FORCE 与 ENABLE/DISABLE 一样通过解析并返回 3658，说明 8.0.22 解析层未禁止 FORCE 紧跟 ENABLE 或单独出现"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      43
+     ],
+     "proves": "ALTER RESOURCE GROUP ... TYPE = SYSTEM 报 1064，near 指向 'TYPE = SYSTEM'，证明类型在 ALTER 中不是可解析的子句（与手册“名字和类型创建后不可改”一致）"
+    },
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      39,
+      40
+     ],
+     "proves": "ENABLE FORCE 与裸 FORCE 都没有报 1064，而是返回 3658；即解析层接受了这两种写法，但其语义在支持平台上是否被拒绝未验证（手册语法骨架把 FORCE 限定在 DISABLE 之后）"
+    },
+    {
+     "run": "work/evidence/G2/g2-batch1.json",
+     "seq": [
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46
+     ],
+     "proves": "VCPU 省略=/带空格范围/重复/重叠/前导零均通过解析（3658）；THREAD_PRIORITY +5 与 5.0 为 1064；VCPU=-1 为 1064；THREAD_PRIORITY=-1、ENABLE FORCE、裸 FORCE、DISABLE FORCE、ENABLE 均通过解析（3658）"
+    }
+   ],
+   "unknown": [
+    "ENABLE FORCE / 裸 FORCE 在支持平台上是报语法错、报语义错还是被接受，属未决项，需主模型复核手册语法骨架与 8.0.22 解析器是否一致"
+   ],
+   "branch_id": "15.7-ALTER-RESOURCE-GROUP#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "受限对象与负例（需支持平台验证）",
+   "subject": "不存在的组、默认组、越档优先级、DISABLE 后的线程分配",
+   "preconditions": [
+    "Linux 实例"
+   ],
+   "setup": [
+    "CREATE RESOURCE GROUP rg1 TYPE = USER"
+   ],
+   "action": "ALTER RESOURCE GROUP nosuch VCPU = 0",
+   "variations": [
+    {
+     "axis": "对象",
+     "replace": "ALTER RESOURCE GROUP USR_default THREAD_PRIORITY = 1",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "优先级",
+     "replace": "对 USER 组设 THREAD_PRIORITY = -1",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "VCPU",
+     "replace": "VCPU = 99999（超出 CPU 数）",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "状态",
+     "replace": "DISABLE 之后执行 SET RESOURCE GROUP rg1 FOR <thread>",
+     "kind": "负例候选"
+    },
+    {
+     "axis": "并发",
+     "replace": "组内有线程时执行不带 FORCE 的 DISABLE",
+     "kind": "边界"
+    },
+    {
+     "axis": "小写关键字",
+     "replace": "drop resource group rg1（全部小写）",
+     "kind": "单因素"
+    },
+    {
+     "axis": "名称",
+     "replace": "SET RESOURCE GROUP rg1 FOR 1, 1（重复线程 ID 解析）",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "错误码与报文",
+    "默认组属性是否真的不可改",
+    "DISABLE（不带 FORCE）时已有线程是否继续运行、新线程是否被拒"
+   ],
+   "status": "candidate",
+   "evidence": [
+    {
+     "run": "work/evidence/G2/g2-batch1.json",
+     "seq": [
+      51,
+      52,
+      53,
+      54
+     ],
+     "proves": "SET RESOURCE GROUP rg1 FOR 1, 1 通过解析（3658）；FOR 1, 尾逗号 1064；SET RESOURCE GROUP 缺组名 1064；DROP RESOURCE GROUP 小写关键字通过解析（3658）"
+    }
+   ],
+   "unknown": [
+    "全部未实测（macOS 平台 3658）"
+   ],
+   "branch_id": "15.7-ALTER-RESOURCE-GROUP#B3",
+   "citation": "candidate"
+  },
+  {
+   "form": "ALTER 的可观察面（元数据与计数器）",
+   "subject": "information_schema.RESOURCE_GROUPS 与 Com_alter_resource_group",
+   "preconditions": [
+    "root"
+   ],
+   "setup": [],
+   "action": "SHOW STATUS LIKE 'Com_%resource_group'",
+   "variations": [
+    {
+     "axis": "观察对象",
+     "replace": "SELECT * FROM information_schema.RESOURCE_GROUPS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "观察对象",
+     "replace": "SELECT THREAD_ID, TYPE, RESOURCE_GROUP FROM performance_schema.THREADS",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照",
+     "replace": "执行多条被拒绝的 ALTER 之后再读计数器",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "失败语句是否让 Com_alter_resource_group 自增（本实例实测不自增）",
+    "RESOURCE_GROUPS 是否仍为空",
+    "THREADS.RESOURCE_GROUP 是否仍为 NULL"
+   ],
+   "status": "observed",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/rg-syntax-matrix.json",
+     "seq": [
+      2,
+      60,
+      61,
+      62
+     ],
+     "proves": "执行前后的 Com_alter_resource_group 都是 0，RESOURCE_GROUPS 始终为空，当前线程 RESOURCE_GROUP 始终为 NULL"
+    }
+   ],
+   "unknown": [
+    "成功 ALTER 后计数器与元数据的变化未实测"
+   ],
+   "branch_id": "15.7-ALTER-RESOURCE-GROUP#B4",
+   "citation": "observed"
+  }
+ ],
+ "factors": [
+  {
+   "axis": "属性",
+   "normal": [
+    "VCPU",
+    "THREAD_PRIORITY",
+    "DISABLE",
+    "ENABLE"
+   ],
+   "boundary": [
+    "不带任何属性子句"
+   ],
+   "abnormal": [
+    "TYPE（1064）",
+    "未知属性名"
+   ],
+   "note": "未指定的属性保持原值"
+  },
+  {
+   "axis": "FORCE",
+   "normal": [
+    "DISABLE FORCE"
+   ],
+   "boundary": [
+    "ENABLE FORCE",
+    "裸 FORCE"
+   ],
+   "abnormal": [
+    "DISABLE 之外的 FORCE 组合"
+   ],
+   "note": "解析层接受后两种写法，语义待验证"
+  },
+  {
+   "axis": "对象",
+   "normal": [
+    "已存在的用户组"
+   ],
+   "boundary": [
+    "空组",
+    "有线程的组"
+   ],
+   "abnormal": [
+    "不存在的组",
+    "默认组 USR_default/SYS_default"
+   ],
+   "note": "默认组属性不可改"
+  },
+  {
+   "axis": "取值",
+   "normal": [
+    "合法 VCPU 列表",
+    "合法优先级"
+   ],
+   "boundary": [
+    "CPU 数-1",
+    "USER 19",
+    "SYSTEM -20"
+   ],
+   "abnormal": [
+    "越界 VCPU",
+    "越档优先级",
+    "非整数（1064）"
+   ],
+   "note": "取值检查在平台检查之后，本实例不可见"
+  },
+  {
+   "axis": "状态迁移",
+   "normal": [
+    "ENABLE → DISABLE",
+    "DISABLE → ENABLE"
+   ],
+   "boundary": [
+    "DISABLE 时组内有线程"
+   ],
+   "abnormal": [
+    "对已 DISABLE 的组再次 DISABLE"
+   ],
+   "note": "DISABLE 不带 FORCE 时已有线程继续运行"
+  },
+  {
+   "axis": "VCPU 记法",
+   "normal": [
+    "0-3,9",
+    "0 - 3（带空格）",
+    "0,0（重复）",
+    "0-3,2-4（重叠）",
+    "07（前导零）"
+   ],
+   "boundary": [
+    "省略 = 的 VCPU 子句"
+   ],
+   "abnormal": [
+    "-1（1064）",
+    "abc（1064）"
+   ],
+   "note": "8.0.22 解析器对重复/重叠/前导零不报语法错；取值范围语义需在支持平台判定"
+  },
+  {
+   "axis": "优先级记法",
+   "normal": [
+    "THREAD_PRIORITY = 5",
+    "THREAD_PRIORITY 5（省略=）"
+   ],
+   "boundary": [
+    "THREAD_PRIORITY = -1（USER 组下限）",
+    "SYSTEM 组 1（上限）"
+   ],
+   "abnormal": [
+    "+5（1064）",
+    "5.0（1064）",
+    "abc（1064）"
+   ],
+   "note": "支持平台上 USER 组负值为语义错误，本平台先报 3658"
+  }
+ ],
+ "combinable": [
+  "与 CREATE/DROP RESOURCE GROUP 组成生命周期",
+  "DISABLE 后需 SET RESOURCE GROUP 验证是否还能分配线程",
+  "可用 performance_schema.THREADS 观察 FORCE 迁移结果"
+ ],
+ "exclusive": [
+  "不能改组名与类型（只能 DROP 重建）",
+  "默认组属性不可改",
+  "ALTER RESOURCE GROUP 不写 binlog、不复制",
+  "macOS 与线程池插件环境不可用"
+ ],
+ "version_limits": [
+  "资源组能力与平台相关：手册 7.1.16「Resource Group Restrictions」写明 macOS 上资源组不可用（无绑定 CPU 到线程的 API），本次实测实例为 macOS（arm64，10 个逻辑 CPU），所有资源组语句都被 3658 拒绝",
+  "安装线程池插件（thread pool）时资源组不可用",
+  "FreeBSD 与 Solaris 上线程优先级不生效；Windows 上 -20..19 映射到 5 个优先级档；Linux 上可能需要 CAP_SYS_NICE 或 setcap",
+  "CREATE/ALTER/DROP RESOURCE GROUP 需要 RESOURCE_GROUP_ADMIN 权限；SET RESOURCE GROUP 与 RESOURCE_GROUP 提示需要 RESOURCE_GROUP_ADMIN 或 RESOURCE_GROUP_USER",
+  "资源组定义存放在数据字典 resource_groups 表中，重启后保留；管理语句不写 binlog、不复制",
+  "组名不区分大小写，最长 64 字符，创建后名字与类型不可修改",
+  "默认组 SYS_default / USR_default 不可 DROP，属性不可 ALTER（手册 7.1.16）",
+  "FreeBSD/Solaris 与 Linux 无 CAP_SYS_NICE 时 THREAD_PRIORITY 仅产生 Warning 4560 并被忽略；Windows 上 -20..-10→HIGHEST、-9..-1→ABOVE_NORMAL、0→NORMAL、1..10→BELOW_NORMAL、11..19→LOWEST；macOS 完全不可用（本次 3658）",
+  "8.0.22 解析器接受 ALTER ... ENABLE FORCE 与裸 FORCE（与手册语法骨架 DISABLE [FORCE] 不一致，平台检查先于语义校验）；VCPU=-1、THREAD_PRIORITY +5/5.0 为 1064（G2）"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/R3/rg-syntax-matrix.json",
+   "work/evidence/R3/_rg-explore.json",
+   "work/evidence/G2/g2-batch1.json"
+  ],
+  "notes": "只验证了解析层（TYPE 子句 1064、FORCE 位置被解析器接受）与 macOS 统一 3658；成功路径与全部语义负例未实测。 G2 新增：资源组解析层记法矩阵（重复/重叠/前导零/带空格范围/优先级写法/FORCE 位置）；支持平台语义仍未测。"
+ },
+ "omissions": [
+  "未实测：属性保持语义、DISABLE/DISABLE FORCE 的线程迁移",
+  "未实测：不存在的组、默认组、越档优先级的错误码",
+  "未实测：RESOURCE_GROUP_ADMIN 权限缺失分支"
+ ],
+ "next": [
+  "在 Linux 8.0.22 上验证 ENABLE FORCE / 裸 FORCE 的真实行为并与手册语法骨架对照",
+  "验证 DISABLE 后 SET RESOURCE GROUP 的拒绝错误码"
+ ],
+ "notes_for_integrator": "需要复核：手册 15.7.2.1 语法骨架写 [ENABLE|DISABLE [FORCE]]，但 8.0.22 解析器接受 ENABLE FORCE 与裸 FORCE（rg-syntax-matrix.json seq 39/40 未报 1064）；语义是否被接受需在支持平台确认。 G2 补充：8.0.22 解析器接受 ENABLE FORCE/裸 FORCE；VCPU 重复/重叠/带空格/省略 = 均通过解析；默认组与警告 4560/Windows 映射来自手册 7.1.16。默认组不可修改/不可删除应作为互斥条件。",
+ "card": {
+  "form": "ALTER RESOURCE GROUP 组 [VCPU [=] 列表] [THREAD_PRIORITY [=] N] [ENABLE|DISABLE [FORCE]]",
+  "aliases": "-",
+  "axes": "属性=VCPU|THREAD_PRIORITY|ENABLE|DISABLE|不带属性；FORCE=不带|DISABLE FORCE|ENABLE FORCE|裸 FORCE；对象=用户组|默认组|不存在的组",
+  "variants": "只改 THREAD_PRIORITY 与只改 VCPU 对照未指定属性是否保持；DISABLE 与 DISABLE FORCE 对照组内线程去向；把 TYPE 写进 ALTER 观察 1064",
+  "check": "记录 errno、RESOURCE_GROUPS 前后行对比、performance_schema.THREADS 的 RESOURCE_GROUP 变化与 Com_alter_resource_group",
+  "limits": "需 RESOURCE_GROUP_ADMIN；名字与类型不可改；FORCE 手册只允许配 DISABLE；macOS 实测统一 3658；不写 binlog"
+ }
+}

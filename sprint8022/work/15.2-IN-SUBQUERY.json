@@ -1,0 +1,886 @@
+{
+ "id": "15.2-IN-SUBQUERY",
+ "name": "IN SUBQUERY",
+ "category": "DML",
+ "target": "8.0.22",
+ "batch": 2,
+ "manual": [
+  {
+   "section": "15.2.15.3",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/any-in-some-subqueries.html",
+   "topic": "IN 是 = ANY 的别名、NOT IN 是 <> ALL 的别名、SOME 是 ANY 的别名、TABLE 作为 IN 来源的条件"
+  },
+  {
+   "section": "15.2.15.4",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/all-subqueries.html",
+   "topic": "NOT IN 与 <> ALL 的等价、空集与 NULL 的边界情况"
+  },
+  {
+   "section": "15.2.15.12",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/subquery-restrictions.html",
+   "topic": "行构造 [NOT] IN table_subquery 的支持范围与 IN 子查询内 LIMIT 的限制"
+  },
+  {
+   "section": "15.2.15.10",
+   "url": "https://dev.mysql.com/doc/refman/8.0/en/subquery-errors.html",
+   "topic": "1235（LIMIT & IN/ALL/ANY/SOME subquery）与 1241（列数）"
+  }
+ ],
+ "syntax": "expr [NOT] IN (subquery) 与 row_constructor [NOT] IN (subquery)；用于子查询时 IN 是 = ANY 的别名，NOT IN 是 <> ALL 的别名；IN 可以带表达式列表而 = ANY 不能；子查询返回多列时左侧必须是同列数的行构造。",
+ "optional_items": [
+  {
+   "item": "NOT",
+   "meaning": "取反，等价于 <> ALL",
+   "range": "省略 | NOT",
+   "version": "8.0.22",
+   "source": "15.2.15.3、15.2.15.4"
+  },
+  {
+   "item": "左侧",
+   "meaning": "被比较的值",
+   "range": "标量表达式 | 行构造 (expr, ...)",
+   "version": "8.0.22",
+   "source": "15.2.15.12"
+  },
+  {
+   "item": "右侧来源",
+   "meaning": "子查询的结果集",
+   "range": "SELECT / TABLE（单列）/ VALUES / UNION",
+   "version": "8.0.22",
+   "source": "15.2.15.3"
+  },
+  {
+   "item": "内层子句",
+   "meaning": "子查询可用的成分",
+   "range": "ORDER BY、DISTINCT、UNION、GROUP BY；LIMIT 不允许",
+   "version": "8.0.22",
+   "source": "15.2.15.12"
+  }
+ ],
+ "branches": [
+  {
+   "form": "expr IN (SELECT v FROM u) 与 expr = ANY (...)",
+   "subject": "左侧标量值与右侧子查询列",
+   "preconditions": [
+    "准备命中、未命中、NULL 与重复数据"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+    "CREATE TABLE t5(z INT)",
+    "INSERT INTO t5 VALUES (1),(2)"
+   ],
+   "action": "SELECT id FROM t1 WHERE id IN (SELECT z FROM t5) ORDER BY id",
+   "variations": [
+    {
+     "axis": "等价写法",
+     "replace": "SELECT id FROM t1 WHERE id = ANY (SELECT z FROM t5) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "取反",
+     "replace": "SELECT id FROM t1 WHERE id NOT IN (SELECT z FROM t5) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "取反等价",
+     "replace": "SELECT id FROM t1 WHERE id <> ALL (SELECT z FROM t5) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表达式列表",
+     "replace": "SELECT id FROM t1 WHERE id IN (1,2) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表达式列表",
+     "replace": "SELECT id FROM t1 WHERE id = ANY (1,2)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "重复值",
+     "replace": "SELECT id FROM t1 WHERE id IN (SELECT x FROM t4) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "内层排序",
+     "replace": "SELECT id FROM t1 WHERE id IN (SELECT z FROM t5 ORDER BY z DESC) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "投影位置",
+     "replace": "SELECT id, id IN (SELECT z FROM t5) AS f FROM t1 ORDER BY id",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "IN 与 = ANY 是否同结果",
+    "NOT IN 与 <> ALL 是否同结果",
+    "IN 与 = ANY 在表达式列表上的差异",
+    "子查询内重复值是否影响结果",
+    "内层 ORDER BY 无 LIMIT 是否影响结果",
+    "投影位置的三值结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/in-subquery.json",
+     "seq": [
+      22,
+      23,
+      24,
+      25,
+      31,
+      42,
+      43,
+      44,
+      48
+     ],
+     "proves": "IN 与 = ANY 都返回 1、2；NOT IN 与 <> ALL 都返回 3、4；IN (1,2) 表达式列表可用而 = ANY (1,2) 是 1064 语法错；子查询含重复值不影响结果；内层 ORDER BY 无 LIMIT 不影响结果；投影位置的 IN 返回 1/1/0/0"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-IN-SUBQUERY#B1",
+   "citation": "observed"
+  },
+  {
+   "form": "expr [NOT] IN (含 NULL 或为空的子查询)",
+   "subject": "NULL 与空集对 IN/NOT IN 的影响",
+   "preconditions": [
+    "子查询与左侧都可能含 NULL"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "CREATE TABLE tnull(z INT)",
+    "INSERT INTO tnull VALUES (1),(NULL)",
+    "CREATE TABLE te(x INT)"
+   ],
+   "action": "SELECT id FROM t1 WHERE id IN (SELECT z FROM tnull) ORDER BY id",
+   "variations": [
+    {
+     "axis": "取反",
+     "replace": "SELECT id FROM t1 WHERE id NOT IN (SELECT z FROM tnull) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空集",
+     "replace": "SELECT id FROM t1 WHERE id IN (SELECT x FROM te) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空集",
+     "replace": "SELECT id FROM t1 WHERE id NOT IN (SELECT x FROM te) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "全 NULL",
+     "replace": "SELECT id FROM t1 WHERE id IN (SELECT NULL) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "全 NULL",
+     "replace": "SELECT id FROM t1 WHERE id NOT IN (SELECT NULL) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "左侧 NULL",
+     "replace": "SELECT id, v FROM t1 WHERE v IN (SELECT z FROM t5) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "对照 NOT EXISTS",
+     "replace": "SELECT id FROM t1 WHERE NOT EXISTS (SELECT 1 FROM tnull WHERE tnull.z=t1.id) ORDER BY id",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "子查询含 NULL 时 IN 是否仍能命中",
+    "子查询含 NULL 时 NOT IN 是否恒为空集",
+    "空集下 IN 与 NOT IN 的结果",
+    "左侧为 NULL 的行是否被选中",
+    "NOT IN 与 NOT EXISTS 在含 NULL 时是否等价"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/in-subquery.json",
+     "seq": [
+      26,
+      27,
+      28,
+      29,
+      30,
+      40,
+      41,
+      46,
+      47,
+      50
+     ],
+     "proves": "子查询含 NULL 时 IN 仍返回 id=1，而 NOT IN 返回空集；空集下 IN 返回空集、NOT IN 返回全部 4 行；IN (SELECT NULL) 与 NOT IN (SELECT NULL) 都返回空集；左侧为 NULL 的行不被选中；NOT EXISTS 在同样数据下返回 2、3、4，与 NOT IN 的空集不同"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-IN-SUBQUERY#B2",
+   "citation": "observed"
+  },
+  {
+   "form": "row_constructor [NOT] IN (SELECT x, y FROM u)",
+   "subject": "行构造与多列子查询",
+   "preconditions": [
+    "子查询列数必须与行构造一致"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "CREATE TABLE t3(x INT, y INT)",
+    "INSERT INTO t3 VALUES (1,10),(2,20)"
+   ],
+   "action": "SELECT id, v FROM t1 WHERE (id,v) IN (SELECT x, y FROM t3) ORDER BY id",
+   "variations": [
+    {
+     "axis": "取反",
+     "replace": "SELECT id, v FROM t1 WHERE (id,v) NOT IN (SELECT x, y FROM t3) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "标量左值",
+     "replace": "SELECT id FROM t1 WHERE id IN (SELECT k, w FROM t2)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "来源",
+     "replace": "SELECT id FROM t1 WHERE id IN (TABLE t5) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "来源",
+     "replace": "SELECT id FROM t1 WHERE id IN (TABLE t2)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "来源",
+     "replace": "SELECT id FROM t1 WHERE id IN (SELECT z FROM t5 UNION SELECT x FROM t3) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "受限组合",
+     "replace": "SELECT id FROM t1 WHERE id IN (SELECT z FROM t5 ORDER BY z LIMIT 1)",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "行 IN 是否按整行匹配",
+    "标量左值配多列子查询的错误码",
+    "TABLE 作为 IN 来源的列数要求",
+    "UNION 作为 IN 来源是否可用",
+    "IN 子查询内 LIMIT 的错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/in-subquery.json",
+     "seq": [
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      45,
+      49
+     ],
+     "proves": "行 IN 返回 (1,10)、(2,20)，行 NOT IN 返回 (3,10)、(4,NULL)；标量左值配多列子查询报 1241；TABLE 单列可用、TABLE 多列报 1241；UNION 作为 IN 来源可用；IN 子查询内 LIMIT 报 1235 'LIMIT & IN/ALL/ANY/SOME subquery'；HAVING 中使用 IN 子查询可用"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-IN-SUBQUERY#B3",
+   "citation": "observed"
+  },
+  {
+   "form": "expr [NOT] IN (VALUES ROW(...), ROW(...))",
+   "subject": "VALUES 作为 IN 的来源",
+   "preconditions": [
+    "多行 VALUES 与单行 VALUES 的行为不同，需分别观察"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO t1 VALUES (1,10),(2,20),(3,10),(4,NULL)"
+   ],
+   "action": "SELECT id FROM t1 WHERE id IN (VALUES ROW(1), ROW(2)) ORDER BY id",
+   "variations": [
+    {
+     "axis": "行数",
+     "replace": "SELECT id FROM t1 WHERE id IN (VALUES ROW(1)) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行数",
+     "replace": "SELECT id FROM t1 WHERE id IN (VALUES ROW(1), ROW(2), ROW(3)) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "等价写法",
+     "replace": "SELECT id FROM t1 WHERE id = ANY (VALUES ROW(1), ROW(2)) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "派生表改写",
+     "replace": "SELECT id FROM t1 WHERE id IN (SELECT * FROM (VALUES ROW(1), ROW(2)) AS vv) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "逐行括号",
+     "replace": "SELECT id FROM t1 WHERE id IN ((VALUES ROW(1)), (VALUES ROW(2))) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "取反",
+     "replace": "SELECT id FROM t1 WHERE id NOT IN (VALUES ROW(1), ROW(2)) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "含 NULL",
+     "replace": "SELECT id FROM t1 WHERE id IN (VALUES ROW(1), ROW(NULL)) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多列",
+     "replace": "SELECT id FROM t1 WHERE id IN (VALUES ROW(1,10), ROW(2,20))",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "执行计划",
+     "replace": "EXPLAIN SELECT id FROM t1 WHERE id IN (VALUES ROW(1), ROW(2))",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "多行 VALUES 直接作为 IN 来源时返回的行集合是否正确",
+    "单行 VALUES 是否正确",
+    "派生表改写与逐行括号是否正确",
+    "EXPLAIN 备注中的改写形态",
+    "多列 VALUES 的错误码"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D/in-values-source.json",
+     "seq": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      14,
+      15,
+      17,
+      21,
+      22
+     ],
+     "proves": "8.0.22 中 id IN (VALUES ROW(1), ROW(2)) 返回全部 4 行（不是预期的 1、2），三行 VALUES 同样返回全部 4 行，而单行 VALUES ROW(1) 正确返回 1；= ANY (VALUES ROW(1), ROW(2)) 同样返回全部 4 行；NOT IN (VALUES ROW(1), ROW(2)) 返回空集；改写为 IN (SELECT * FROM (VALUES ...) AS vv) 或 IN ((VALUES ROW(1)), (VALUES ROW(2))) 都正确返回 1、2；多列 VALUES 报 1241；EXPLAIN 备注显示改写为 <in_optimizer>(t1.id, <exists>(values row(1),row(2)))，即多行 VALUES 的 IN 被改写成不带相关条件的 EXISTS"
+    },
+    {
+     "run": "work/evidence/D/values-scalar-crash-boundary.json",
+     "seq": [
+      11
+     ],
+     "proves": "另一组数据（t1 含 1、2、3）下 IN (VALUES ROW(1), ROW(2)) 同样返回全部 3 行"
+    }
+   ],
+   "unknown": [
+    "多行 VALUES 直接用于 IN/= ANY 时结果集错误（返回全部行）的现象在两次独立运行中复现，但根因（改写丢失相关条件）与是否属于缺陷需主模型复核；不要把该写法当作正确断言的来源"
+   ],
+   "branch_id": "15.2-IN-SUBQUERY#B4",
+   "citation": "observed"
+  },
+  {
+   "form": "expr [NOT] IN (subquery) 在 UPDATE/DELETE 与空集/NULL/多列中的形态",
+   "subject": "IN 子查询的写语句与错误边界",
+   "preconditions": [
+    "记录空集、NULL、列数错误与影响行数"
+   ],
+   "setup": [
+    "CREATE TABLE s1(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO s1 VALUES (1,10),(2,20),(3,20)",
+    "CREATE TABLE s2(id INT, w INT)",
+    "INSERT INTO s2 VALUES (1,100),(2,200)",
+    "CREATE TABLE t3(x INT)",
+    "INSERT INTO t3 VALUES (1),(3)",
+    "CREATE TABLE tn(x INT)",
+    "INSERT INTO tn VALUES (NULL),(2)",
+    "CREATE TABLE te(x INT)",
+    "CREATE TABLE ud1(id INT PRIMARY KEY, v INT)",
+    "INSERT INTO ud1 VALUES (1,10),(2,20),(3,10)",
+    "CREATE TABLE ud2(id INT, w INT)",
+    "INSERT INTO ud2 VALUES (1,100),(2,200)"
+   ],
+   "action": "UPDATE ud1 SET v=v+1 WHERE id IN (SELECT x FROM t3)",
+   "variations": [
+    {
+     "axis": "空子查询 IN",
+     "replace": "SELECT id FROM s1 WHERE id IN (SELECT x FROM te)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "空子查询 NOT IN",
+     "replace": "SELECT id FROM s1 WHERE id NOT IN (SELECT x FROM te) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "NOT IN 含 NULL",
+     "replace": "SELECT id FROM s1 WHERE id NOT IN (SELECT x FROM tn)",
+     "kind": "单因素"
+    },
+    {
+     "axis": "多列子查询",
+     "replace": "SELECT id FROM s1 WHERE id IN (SELECT id,w FROM s2)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "相关 IN",
+     "replace": "SELECT id FROM s1 WHERE id IN (SELECT id FROM s2 WHERE w>150) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "行构造 NOT IN",
+     "replace": "SELECT id FROM s1 WHERE (id,v) NOT IN (SELECT k,q FROM p) ORDER BY id",
+     "kind": "单因素"
+    }
+   ],
+   "observe": [
+    "空集/含 NULL 的 IN 与 NOT IN 结果",
+    "多列子查询是否 1241",
+    "UPDATE 的 IN 子查询影响行数",
+    "行构造 NOT IN 的结果"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/D2/subquery-window-derived.json",
+     "seq": [
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      108,
+      109
+     ],
+     "proves": "seq60：IN 空子查询返回空；seq61：NOT IN 空集返回全部 1,2,3；seq62：NOT IN 含 NULL 的 tn 返回空；seq63：IN 子查询返回 id=1,2；seq64：IN (SELECT id,w ...) 报 1241；seq65：id IN (SELECT x FROM t3) 返回 id=1,3；seq66：行构造 NOT IN p 返回 id=3；seq67：相关 IN 返回 id=2；seq108/109：UPDATE ud1 ... WHERE id IN (SELECT x FROM t3) 修改 id=1,3 两行。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-IN-SUBQUERY#B5",
+   "citation": "observed"
+  },
+  {
+   "form": "非相关 IN 子查询：`expr [NOT] IN (SELECT col FROM t)`",
+   "subject": "IN/NOT IN 与 NULL、空集、左侧 NULL 的语义",
+   "preconditions": [
+    "准备命中、未命中、含 NULL 子查询与空表",
+    "隔离实例 mysql-8.0.22"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)",
+    "INSERT INTO t2 VALUES (1,100),(2,200),(3,300)",
+    "CREATE TABLE t3(x INT, y INT)",
+    "INSERT INTO t3 VALUES (1,10),(2,20)",
+    "CREATE TABLE t5(z INT)",
+    "INSERT INTO t5 VALUES (1),(2)",
+    "CREATE TABLE tnull(z INT)",
+    "INSERT INTO tnull VALUES (1),(NULL)",
+    "CREATE TABLE te(x INT)"
+   ],
+   "action": "SELECT id FROM t1 WHERE id IN (SELECT z FROM t5) ORDER BY id",
+   "variations": [
+    {
+     "axis": "取反",
+     "replace": "SELECT id FROM t1 WHERE id NOT IN (SELECT z FROM t5) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "等价写法",
+     "replace": "SELECT id FROM t1 WHERE id = ANY (SELECT z FROM t5) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "等价写法",
+     "replace": "SELECT id FROM t1 WHERE id <> ALL (SELECT z FROM t5) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "含 NULL 子查询",
+     "replace": "SELECT id FROM t1 WHERE id IN (SELECT z FROM tnull) ORDER BY id",
+     "kind": "边界"
+    },
+    {
+     "axis": "NOT IN 含 NULL",
+     "replace": "SELECT id FROM t1 WHERE id NOT IN (SELECT z FROM tnull) ORDER BY id",
+     "kind": "边界"
+    },
+    {
+     "axis": "空集",
+     "replace": "SELECT id FROM t1 WHERE id IN (SELECT x FROM te) ORDER BY id",
+     "kind": "边界"
+    },
+    {
+     "axis": "空集",
+     "replace": "SELECT id FROM t1 WHERE id NOT IN (SELECT x FROM te) ORDER BY id",
+     "kind": "边界"
+    },
+    {
+     "axis": "左侧 NULL",
+     "replace": "SELECT id, v FROM t1 WHERE v IN (SELECT z FROM t5) ORDER BY id",
+     "kind": "边界"
+    }
+   ],
+   "observe": [
+    "IN 与 NOT IN 的命中集合",
+    "含 NULL 子查询时 NOT IN 是否为空集",
+    "空集时 IN/NOT IN 的结果",
+    "左侧值为 NULL 时是否命中"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/subquery/in.json",
+     "seq": [
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22
+     ],
+     "proves": "seq14 IN 返回 1,2；seq15 NOT IN 返回 3,4；seq16/17 =ANY 与 <>ALL 结果分别与 IN/NOT IN 相同；seq18 IN 含 NULL 返回 1；seq19 NOT IN 含 NULL 返回空集；seq20 空集 IN 为空集；seq21 空集 NOT IN 返回全部 4 行；seq22 左侧 v 为 NULL 不命中。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-IN-SUBQUERY#B6",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "id IN (SELECT z FROM t5) 返回 1,2；NOT IN 返回 3,4，= ANY 与 <> ALL 结果相同",
+     "子查询含 NULL 时 IN 仍返回 1，NOT IN 返回空集",
+     "子查询空集时 IN 返回空集，NOT IN 返回全部 4 行",
+     "左侧值为 NULL 时 IN 不命中"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 14
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 14
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 15
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 16
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 17
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 18
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 19
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 20
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 21
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 22
+     }
+    ],
+    "basis": "R3 新建独立可复跑运行，seq14-22 均有显式 expect_rows 且 rows_ok=true。",
+    "reviewed": "r3-content-subquery",
+    "source": "review"
+   }
+  },
+  {
+   "form": "IN 子查询的相关、列数与行构造变化",
+   "subject": "相关 IN、列数 1241、LIMIT 1235、行构造 IN、NOT EXISTS 对照与表达式列表",
+   "preconditions": [
+    "记录错误码与结果",
+    "隔离实例 mysql-8.0.22"
+   ],
+   "setup": [
+    "CREATE TABLE t1(id INT PRIMARY KEY, v INT, s VARCHAR(10))",
+    "INSERT INTO t1 VALUES (1,10,'a'),(2,20,'b'),(3,10,'c'),(4,NULL,'d')",
+    "CREATE TABLE t2(k INT PRIMARY KEY, w INT)",
+    "INSERT INTO t2 VALUES (1,100),(2,200),(3,300)",
+    "CREATE TABLE t3(x INT, y INT)",
+    "INSERT INTO t3 VALUES (1,10),(2,20)",
+    "CREATE TABLE t5(z INT)",
+    "INSERT INTO t5 VALUES (1),(2)",
+    "CREATE TABLE tnull(z INT)",
+    "INSERT INTO tnull VALUES (1),(NULL)",
+    "CREATE TABLE te(x INT)"
+   ],
+   "action": "SELECT id FROM t1 WHERE id IN (SELECT k FROM t2 WHERE t2.w > t1.v*10) ORDER BY id",
+   "variations": [
+    {
+     "axis": "子查询列数",
+     "replace": "SELECT id FROM t1 WHERE id IN (SELECT k,w FROM t2)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "内层 LIMIT",
+     "replace": "SELECT id FROM t1 WHERE id IN (SELECT z FROM t5 ORDER BY z LIMIT 1)",
+     "kind": "非法候选"
+    },
+    {
+     "axis": "行构造",
+     "replace": "SELECT id, v FROM t1 WHERE (id,v) IN (SELECT x,y FROM t3) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "NOT EXISTS 对照",
+     "replace": "SELECT id FROM t1 WHERE NOT EXISTS (SELECT 1 FROM tnull WHERE tnull.z=t1.id) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表达式列表",
+     "replace": "SELECT id FROM t1 WHERE id IN (1,2) ORDER BY id",
+     "kind": "单因素"
+    },
+    {
+     "axis": "表达式列表",
+     "replace": "SELECT id FROM t1 WHERE id = ANY (1,2)",
+     "kind": "非法候选"
+    }
+   ],
+   "observe": [
+    "相关 IN 是否按外层列过滤",
+    "标量左值配多列子查询是否 1241",
+    "IN 子查询内 LIMIT 是否 1235",
+    "行构造 IN 是否返回多列行",
+    "含 NULL 的 NOT IN 与 NOT EXISTS 是否不同",
+    "IN 列表与 = ANY 列表的差异"
+   ],
+   "status": "verified",
+   "evidence": [
+    {
+     "run": "work/evidence/R3/subquery/in.json",
+     "seq": [
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29
+     ],
+     "proves": "seq23 相关 IN 返回 id=3；seq24 标量左值配多列子查询报 1241；seq25 IN 子查询内 LIMIT 报 1235；seq26 行构造 IN 返回 (1,10),(2,20)；seq27 同一 NULL 表上 NOT EXISTS 返回 2,3,4；seq28 IN (1,2) 返回 1,2；seq29 = ANY (1,2) 报 1064。"
+    }
+   ],
+   "unknown": [],
+   "branch_id": "15.2-IN-SUBQUERY#B7",
+   "citation": "behavior",
+   "claim_review": {
+    "verdict": "behavior",
+    "target_facts": [
+     "相关 IN 按外层 v 过滤内层 k 后返回 id=3",
+     "标量左值配多列子查询报 1241，IN 子查询内 LIMIT 报 1235",
+     "行构造 IN 返回 (1,10),(2,20)",
+     "含 NULL 的 NOT IN 为空集，而 NOT EXISTS 返回 2,3,4",
+     "IN 表达式列表可用，= ANY (1,2) 报 1064"
+    ],
+    "target_steps": [
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 23
+     }
+    ],
+    "criteria_steps": [
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 23
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 24
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 25
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 26
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 27
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 28
+     },
+     {
+      "run": "work/evidence/R3/subquery/in.json",
+      "seq": 29
+     }
+    ],
+    "basis": "R3 新建独立可复跑运行，seq23-29 均有显式 expect_errno/expect_rows 且匹配。",
+    "reviewed": "r3-content-subquery",
+    "source": "review"
+   }
+  }
+ ],
+ "factors": [
+  {
+   "axis": "左值",
+   "normal": [
+    "命中",
+    "未命中"
+   ],
+   "boundary": [
+    "NULL"
+   ],
+   "abnormal": [
+    "行构造列数与子查询不符"
+   ],
+   "note": "左侧 NULL 不会被选中"
+  },
+  {
+   "axis": "右侧",
+   "normal": [
+    "空集",
+    "非空",
+    "重复"
+   ],
+   "boundary": [
+    "含 NULL",
+    "全 NULL"
+   ],
+   "abnormal": [
+    "多列（1241）",
+    "内层 LIMIT（1235）"
+   ],
+   "note": "含 NULL 的 NOT IN 恒为空集"
+  },
+  {
+   "axis": "写法",
+   "normal": [
+    "IN",
+    "NOT IN",
+    "= ANY",
+    "<> ALL"
+   ],
+   "boundary": [
+    "表达式列表"
+   ],
+   "abnormal": [
+    "= ANY (表达式列表)",
+    "多行 VALUES 直接作为来源"
+   ],
+   "note": "IN 可带列表而 = ANY 不能"
+  },
+  {
+   "axis": "宽度",
+   "normal": [
+    "单列",
+    "行构造多列"
+   ],
+   "boundary": [
+    "TABLE 单列"
+   ],
+   "abnormal": [
+    "TABLE 多列",
+    "标量左值配多列"
+   ],
+   "note": "TABLE 作为 IN 来源要求单列"
+  },
+  {
+   "axis": "位置",
+   "normal": [
+    "WHERE",
+    "HAVING",
+    "投影"
+   ],
+   "boundary": [
+    "相关 IN"
+   ],
+   "abnormal": [
+    "内层 ORDER BY+LIMIT"
+   ],
+   "note": "IN 子查询内不允许 LIMIT"
+  }
+ ],
+ "combinable": [
+  "可与 WHERE、HAVING、投影、JOIN ON、UPDATE/DELETE 条件组合",
+  "可与行构造、NOT EXISTS、相关子查询、UNION、TABLE/VALUES 来源组合"
+ ],
+ "exclusive": [
+  "IN 子查询内不能使用 LIMIT（1235）",
+  "标量左值不能配多列子查询（1241）",
+  "TABLE 作为 IN 来源时必须只有一列"
+ ],
+ "version_limits": [
+  "用于子查询时 IN 是 = ANY 的别名，NOT IN 是 <> ALL 的别名；SOME 是 ANY 的别名",
+  "IN 可以带表达式列表，= ANY 不能",
+  "TABLE 作为 IN/ANY/SOME 来源自 8.0.19 起可用且要求表只有一列",
+  "行构造 [NOT] IN table_subquery 支持多行多列；行构造与 ALL/ANY/SOME 的组合见 ROW SUBQUERY 条目",
+  "IN 子查询内不允许 LIMIT（1235）",
+  "IN 子查询的右侧列数必须为 1（多列报 1241）；行构造 IN 允许两列且按对应列比较",
+  "IN/NOT IN 在 UPDATE/DELETE 条件的用法与 SELECT 相同"
+ ],
+ "exclusions": [],
+ "verification": {
+  "status": "partial",
+  "runs": [
+   "work/evidence/D/in-subquery.json",
+   "work/evidence/D/in-values-source.json",
+   "work/evidence/D/values-scalar-crash-boundary.json",
+   "work/evidence/D2/subquery-window-derived.json",
+   "work/evidence/R3/subquery/in.json"
+  ],
+  "notes": "覆盖 IN/= ANY 与 NOT IN/<> ALL 等价、表达式列表差异、NULL 与空集、行构造 IN、TABLE 与 UNION 来源、内层 LIMIT 限制、HAVING 与投影位置；另发现多行 VALUES 直接作为 IN/= ANY 来源时结果集错误（返回全部行），已在 unknown 标注并附 EXPLAIN 备注 D2 补：IN/NOT IN 空集与 NULL、多列子查询 1241、行构造 IN/NOT IN、UPDATE 中 IN 子查询影响行数。；R3 subquery/in.json 新建 29 步（基础与变化各 1 个 behavior 分支）。"
+ },
+ "omissions": [
+  "未展开：IN 子查询的半连接优化与 EXPLAIN 观察",
+  "未展开：IN 子查询在 UPDATE/DELETE 中的形态",
+  "未展开：多行 VALUES 用于 IN 的根因确认"
+ ],
+ "next": [
+  "确认多行 VALUES 直接用于 IN/= ANY 的错误结果是否为 8.0.22 缺陷，并检查 8.0.23+ 是否修复",
+  "补 IN 子查询的半连接/物化 EXPLAIN 观察",
+  "补 IN 与 NOT IN 在相关子查询下的执行计划差异"
+ ],
+ "notes_for_integrator": "需主模型复核的实测异常：8.0.22 中 `expr IN (VALUES ROW(a), ROW(b))`（多行）与 `= ANY (VALUES ROW(a), ROW(b))` 返回全部行而非匹配行（run in-values-source seq 7/9/14，values-scalar-crash-boundary seq 11），EXPLAIN 备注显示改写为 `<in_optimizer>(id, <exists>(values row(1),row(2)))`（不带相关条件）；单行 VALUES、派生表改写与逐行括号写法都正确。集成时不要把多行 VALUES 直接作为 IN 来源的写法当作正确用例。",
+ "card": {
+  "form": "expr [NOT] IN (subquery) | (expr,...) [NOT] IN (subquery)",
+  "aliases": "IN|NOT IN",
+  "axes": "左值=命中|未命中|NULL|行构造；右侧=空集|含NULL|重复|非空|多列；写法=IN|NOT IN|= ANY|<> ALL|表达式列表；来源=SELECT|TABLE|VALUES|UNION；受限组合=内层LIMIT|内层ORDER BY",
+  "variants": "同一未命中值在子查询中加入 NULL 后比较 NOT IN 与 NOT EXISTS；用相同键比较 IN 与 = ANY、NOT IN 与 <> ALL；把标量左值扩成两列行构造；把内层 SELECT 换成 TABLE t 与多行 VALUES",
+  "check": "分别记录表达式 TRUE、FALSE、NULL 和 WHERE 保留下来的行，以及 1235/1241/1064 错误码与 EXPLAIN 的改写备注",
+  "limits": "右侧含 NULL 时 NOT IN 恒为空集；IN 子查询内不能用 LIMIT；TABLE 来源要求单列；多行 VALUES 直接作为 IN/= ANY 来源在 8.0.22 返回全部行（待复核）"
+ }
+}
