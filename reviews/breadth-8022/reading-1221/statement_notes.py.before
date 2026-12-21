@@ -1,0 +1,62 @@
+"""Read W02F examples and bind section numbers by node, never by array position."""
+import json
+import re
+
+GROUPS = {'复制':'replication','预处理':'prepare','复合语句':'compound','管理':'admin','工具':'tools'}
+
+NOTES = {
+    '15.5-PREPARE': '8.0.22 起参数类型通常在准备时确定，重新准备时可变化。参数标记只能放在值位置。比较 SELECT ? + 1 与含引号的问号，区分数据和标识符。',
+    '15.5-EXECUTE': 'USING 传入当前会话用户变量，数量须与参数标记一致。对照类型转换、重新准备和参数个数不匹配，不能假设类型不同必失败。',
+    '15.5-DEALLOCATE-PREPARE': '分别观察显式释放、同名重新准备失败以及断线后的句柄。区分 SQL 语句名和原生协议的 statement ID。',
+    '15.6-SIGNAL': '可在顶层单独发 SIGNAL SQLSTATE \'45000\'。命名条件另需处于声明作用域。对比顶层信号和处理器捕获。',
+    '15.6-GET-DIAGNOSTICS': 'GET CURRENT DIAGNOSTICS 可在处理器外及顶层使用。GET STACKED DIAGNOSTICS 仅限活动的条件处理器。信息项必须有接收变量。',
+    '15.6-RESIGNAL': '依赖活动的条件处理器。比较直接传播和修改 MESSAGE_TEXT，另测没有活动处理器的反例。',
+    '15.6-RETURN': 'RETURN 用于存储函数，RETURNS 声明返回类型。DETERMINISTIC 是例子的选择。另核二进制日志、函数特征与权限限制。',
+    '15.4-CHANGE-MASTER-TO': '8.0.22 使用 CHANGE MASTER TO。CHANGE REPLICATION SOURCE TO 从 8.0.23 起使用。不要按 SOURCE 前缀整体排除选项，SOURCE_CONNECTION_AUTO_FAILOVER 在 8.0.22 已引入。',
+    '15.4-START-REPLICA': '8.0.22 使用 START REPLICA，保留弃用别名 START SLAVE。UNTIL 可用文件位置或 GTID 等条件，文件位置在目标版本用 MASTER_LOG_FILE 和 MASTER_LOG_POS。',
+    '15.8-EXPLAIN': 'EXPLAIN ANALYZE 会实际执行被分析的语句。8.0.22 仅支持 TREE 输出。要查看普通计划可用 EXPLAIN FORMAT=JSON SELECT 1。不要将 ANALYZE 当作无副作用的预览。',
+    '15.8-DESCRIBE': 'DESCRIBE 和 DESC 也可用于解释查询。若使用 ANALYZE，须按实际执行评估影响。',
+    '15.7-SET': '区分用户变量、系统变量、程序局部变量。检查会话、全局与持久化范围，切勿在共用环境尝试持久化变更。'
+}
+CONTEXT = {
+    '复制':'仅限隔离拓扑。先区分源端、副本、通道和线程状态。涉及清理日志、重置状态或重配连接时有丢失数据或复制中断风险。',
+    '管理':'先核对象、权限、作用范围与对其他会话的影响。账户、服务、组件和持久化变更只作示意。查询结果可能包含敏感配置，回传前脱敏。',
+    '复合语句':'先确定合法宿主和声明作用域。DELIMITER 属于客户端命令。SIGNAL 与 GET CURRENT DIAGNOSTICS 可单独发送，不能把这个例外推广到控制流片段。',
+    '预处理':'SQL 级预处理在同一连接内按名称引用。不能将这些例子视为原生协议参数绑定的验证。',
+    '工具':'检查当前库、对象可见性和权限，区分查看元数据、生成计划与实际执行。'
+}
+
+def load(root, rows):
+    base = root/'breadth-work/w02f'
+    if not (base/'index.jsonl').is_file():
+        return {}
+    lookup = {r['node']:r['section'] for r in map(json.loads,(root/'breadth-8022/data/sections.jsonl').read_text().splitlines())}
+    old = {r['id']:r for r in rows if r['kind']=='statement' and r['category'] in GROUPS}
+    result = {}
+    for row in map(json.loads,(base/'index.jsonl').read_text().splitlines()):
+        key = row['id']
+        entry = old[key]
+        assert key not in result and row['version']==entry['target']=='8.0.22'
+        assert row['category']==entry['category'] and row['aliases']==entry['aliases']
+        assert row['path']==GROUPS[row['category']]+'/'+key+'.md'
+        parts = re.findall(r'```sql\n([\s\S]*?)\n```',(base/row['path']).read_text())
+        assert len(parts)>=2
+        # Only take a documented example. Syntax blocks mix grammar and explanatory prose.
+        example=parts[1].replace("@'%'","@'localhost'").replace('函数需要声明 RETURNS 类型与 DETERMINISTIC','本例声明 RETURNS 类型并选用 DETERMINISTIC')
+        if key=='15.6-GET-DIAGNOSTICS':
+            entry['form']='GET [CURRENT | STACKED] DIAGNOSTICS target = {NUMBER | ROW_COUNT} [, ...]\nGET [CURRENT | STACKED] DIAGNOSTICS CONDITION condition_number target = item [, ...]'
+            example="-- 在同一会话中，紧跟待诊断语句\nGET CURRENT DIAGNOSTICS @n = NUMBER, @rc = ROW_COUNT;\n-- 仅当 @n > 0 时读取第一条条件\nGET CURRENT DIAGNOSTICS CONDITION 1 @msg = MESSAGE_TEXT;"
+        if key=='15.4-START-REPLICA':
+            entry['version_limits']=[v.replace('UNTIL 只支持 MASTER_LOG_FILE/MASTER_LOG_POS','UNTIL 指定源日志文件位置使用 MASTER_LOG_FILE/MASTER_LOG_POS') for v in entry['version_limits']]
+        sections={node:lookup[node] for node in row['nodes']}
+        assert set(sections.values())==set(row['sections'])
+        item=dict(source='breadth-work/w02f/'+row['path'],sections=sections,status='document_only',
+                  context=CONTEXT[row['category']],observation=NOTES.get(key,entry['check']),example=example)
+        result[key]=item
+    assert set(result)==set(old)
+    return result
+
+def render(item):
+    return ['## 使用条件与示例','',item['context'],'',item['observation'],'',
+            '以下是 W02F 的文档示例或审阅后的改写，含准备条件、占位符或反例。未执行，请勿批量运行。','',
+            '```text',item['example'],'```','','手册定位　'+' · '.join(f"[{section} {name}](https://dev.mysql.com/doc/refman/8.0/en/{name}.html)" for name,section in item['sections'].items()),'']
