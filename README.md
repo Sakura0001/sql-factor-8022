@@ -9,6 +9,16 @@
 
 当前覆盖：51 个主题、2219 个用例、627 次封存运行、1145 条结论（1032 verified、85 observed、28 conflict）；终态 2005 as_expected、210 observed、4 mismatch。
 
+## SQL 组合测试
+
+[数据库需求全量测试设计提示词](prompts/数据库需求全量测试设计.md) · [在线 DDL 唯一键冲突测试设计](reviews/breadth-8022/online-ddl-unique/README.md) · [89 个 DDL 变体与筛选结果](reviews/breadth-8022/online-ddl-unique/screen/paths.tsv)
+
+[组合复测与差异报告](reviews/breadth-8022/combination-8022/README.md) · [离线查询](breadth-8022/index.html) · [逐步 SQL 与预期](docs/sql-8022/simple-cases/README.md) · [独立复跑包](reviews/breadth-8022/combination-8022/mysql-8022-combinations.zip)
+
+从 GitHub 下载后，可直接阅读用例或解压独立复跑包，按包内说明离线校验。浏览器查询页依赖本地生成的资源，详见[广度版的构建说明](breadth-8022/README.md#文件与复核)。
+
+广度版已为 DDL、DML、DQL 的 89 个主题关联实测用例，包含 140 组参数组合。247 组独立回归与 VALUES 差异观察分别统计。上方深度库的封存结论保留原等级。
+
 ## 分区
 
 | 区域 | 目录 | 说明 |

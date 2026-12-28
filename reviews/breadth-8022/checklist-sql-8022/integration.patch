@@ -1,0 +1,153 @@
+--- a/docs/sql-8022/build.py
++++ b/docs/sql-8022/build.py
+@@ -9,6 +9,7 @@
+ import tx_notes
+ import ddl_topics
+ import statement_notes
++import simple_reading
+ import hashlib
+ import json
+ from pathlib import Path
+@@ -21,6 +22,7 @@
+ source = ROOT / 'breadth-8022/data/catalog.jsonl'
+ groups = {'DDL':'ddl', 'DML':'dml', '事务与锁':'tx'}
+ rows = [json.loads(line) for line in source.read_text(encoding='utf8').splitlines()]
++catalog = rows
+ # A name inventory for model lookup while W03 signature notes are pending.
+ function_names=[]
+ for r in rows:
+@@ -192,8 +194,13 @@
+ ddl_context=ddl_topics.collect(ROOT,HERE,index)
+ sections={x['node']:x['section'] for x in map(json.loads,(ROOT/'breadth-8022/data/sections.jsonl').read_text().splitlines())}
+ metadata={}
++supplement_refs = simple_reading.build(save, sections, catalog)
++for fn in function_names:
++    if fn['id'] in supplement_refs:
++        fn['simple_cases'] = supplement_refs[fn['id']]
+ for r in rows:
+     sid=r['id']
++    simple_reading.revise_gaps(r)
+     module='DQL' if sid in query_cases else r['category']
+     if sid=='15.2-TABLE':
+         r['limits']='自 8.0.19 引入。返回全部可见列，同层不支持 WHERE。单列左值与多列来源核 1241，行构造另核列数。标量单列多行核 1242。不可见列自 8.0.23 起。FOR UPDATE 按 B4、B5 区分行集与竞争。'
+@@ -275,6 +282,10 @@
+     out=[f"# {r['name']}",'',f"[主题目录](../README.md) · MySQL 8.0.22 · {r['category']} · {code(r['id'])}",'',
+          '文档初稿，整理自 W00。以下是语法示意和测试候选，包含反例。本文未重新执行 SQL，已有行为证据须按具体分支回查。','']
+     out+=statement_notes.preflight(meta)
++    if sid in supplement_refs:
++        meta['simple_cases'] = supplement_refs[sid]
++        out += ['## 补充用例（未实测）','',
++                ' · '.join(f"[{c['title']}](../../../{c['path']})" for c in supplement_refs[sid]),'']
+     if sid in core:
+         ctx=meta['core_review']=core[sid]
+         refs=[('对照用例','topic_path'),('分支判据','branches_path'),('审查说明','review_path')]
+@@ -479,6 +490,7 @@
+           '[引擎状态与清单](core/e25r2/README.md) 已复核 2 主题、7 分支。[审查记录](../../reviews/breadth-8022/core-loop/E25R2/assessment.md)。文档复核不代表已跑库。','']
+ out[4:4]=['**核心进度**　79/79 个主题已完成文档复核，涉及 645/645 个原分支。可查[分区、外键、视图和触发器](core/d01br1/README.md)及[库表生命周期和原子 DDL](core/d01cr1/README.md)。详见[库表审查记录](../../reviews/breadth-8022/core-loop/D01cR1/assessment.md)。[INSERT 与 REPLACE](core/d02ar1/README.md)新增 6 个主题、70 个分支，见[写入审查记录](../../reviews/breadth-8022/core-loop/D02aR1/assessment.md)。[UPDATE、DELETE 与 LOAD DATA](core/d02br1/README.md)新增 5 个主题、63 个分支，见[审查记录](../../reviews/breadth-8022/core-loop/D02bR1/assessment.md)。[SELECT 与查询](core/d03ar1/README.md)新增 7 个主题、55 个分支，见[查询审查记录](../../reviews/breadth-8022/core-loop/D03aR1/assessment.md)。[子查询、派生表、UNION 与 CTE](core/d03br1/README.md)新增 12 个主题、79 个分支，见[审查记录](../../reviews/breadth-8022/core-loop/D03bR1/assessment.md)。[查询表达式与集合](core/d03cr1/README.md)新增 6 个主题、41 个分支，见[审查记录](../../reviews/breadth-8022/core-loop/D03cR1/assessment.md)。[事务、保存点与表锁](core/m1r1/README.md)新增 9 个主题、49 个分支，见[审查记录](../../reviews/breadth-8022/core-loop/M1R1/assessment.md)。[会话、诊断、预处理和计划](core/m2r1/README.md)新增 10 个主题、65 个分支，见[审查记录](../../reviews/breadth-8022/core-loop/M2R1/assessment.md)。上述进度仅指核心文档，未覆盖的语句、组合及实机验证另计。','']
+ out[4:4]=['**核心用例**　[首批 7 个 DDL 主题](../../breadth-work/d01ar1/README.md)的用例与 86 个原分支已完成文档复核。读取索引的 `core_review` 时先看 `conditions` 和 `gaps`。[审查说明](../../reviews/breadth-8022/core-loop/D01aR1/assessment.md)列出了引用范围，新增用例尚未执行。','']
++out[4:4]=['**[补充用例](simple-cases/README.md)**　14 组独立 SQL 设计，含逐步预期与清理。按 `simple_cases` 关联[完整索引](simple-cases/index.jsonl)。未实测，保留原始分支和函数预编译状态。','']
+ for title,keys in topics.items():
+     out+=['- **'+title+'**　'+' · '.join(link(cards[k]) for k in keys.split()),'']
+ out+=['## 给模型的读取方法','','先读 [index.jsonl](index.jsonl)，按类别、名称、别名或 ID 匹配，读取对应 path。专题允许交叉，同名函数和语句按类别分开。缺少条目不能据此推断不支持。','',
+--- a/breadth-8022/README.md
++++ b/breadth-8022/README.md
+@@ -3,6 +3,8 @@
+ 从仓库直接打开 [离线查询页](index.html)，也可用 Python 3.9+ 查询，无需联网、安装服务或连接数据库。R6、深度库、手册和预编译清单保持独立。2026-12-17 建立。
+ 
+ ## 给模型的入口
++
++[14 组补充用例](../docs/sql-8022/simple-cases/README.md)按原主题或用例名检索。例如 `python3 -B breadth-8022/lookup.py 'LIST + KEY'`、`python3 -B breadth-8022/lookup.py 'Hash Join'`、`python3 -B breadth-8022/lookup.py --kind function REPLACE`。返回的 `simple_cases` 含独立初态、逐步预期和清理。按 `case_id` 去重，全部为未实测候选，原始分支及函数预编译等级保持不变。
+ 
+ 按阅读版模块取全集可用 `python3 -B breadth-8022/lookup.py --list --module DQL`。DDL、DML 写、DQL 读分别有 47、17、25 项。旧参数 `--category DML` 仍合并读写共 42 项。离线页与命令行共用 [Q01 修正表](data/q01.json)，原始分支与证据保留原文。查看核心用例时，按 ID 读取[语句索引](../docs/sql-8022/index.jsonl)的 `core_review`。
+ 
+--- a/breadth-8022/lookup.py
++++ b/breadth-8022/lookup.py
+@@ -17,7 +17,7 @@
+   if kind and kind!=e['kind'] or category and norm(category)!=norm(e['category']):return False
+   if module and norm(module) not in (norm(e.get('module','')),norm(rules()['module_labels'].get(e.get('module'),''))):return False
+   if not name:return True
+-  keys=[e['name'],e['id'],*e['aliases']]
++  keys=[e['name'],e['id'],*e['aliases'],*e.get('case_terms',[])]
+   if search:
+    return any(name in norm(k) for k in keys+[e['category'],e.get('syntax',''),e.get('limits','')])
+   return name in {norm(k) for k in keys}
+--- a/breadth-8022/ui.js
++++ b/breadth-8022/ui.js
+@@ -13,6 +13,18 @@
+  view.replaceChildren();add(view,'div',labels[x.kind]+'   /   '+(x.module||x.category),'tag');add(view,'h1',x.name);sub(x.id+'   '+x.aliases.join(' · '));
+  let msg={prepare_only:'该写法仅通过预编译，未执行。',branch_specific:'仅 behavior 分支可在给定前提和证明范围内引用。',version_excluded:'此项排除于 8.0.22。',unresolved_on_test_build:'此实例未解析该名称，可能涉及版本或组件。',inventory_only:'仅按实际库存及已记录的条件使用。',manual_only:'本条为手册索引。'}[x.verification];
+  add(view,'div',msg+' 8.0 系列手册含较新版本内容，不能直接作为目标版本实测结论。').id='note';
++ if(x.simple_cases?.length){
++  h('补充用例 · 未实测');
++  sub('每例独立，按顺序核对。负例报错后继续检查残留，结束时清理本例对象并关闭会话。');
++  for(const c of x.simple_cases){
++   const body=[c.conditions,c.focus,...c.steps.map((s,i)=>{
++    const result=s.expect_rows ? JSON.stringify(s.expect_rows) : s.observe || (s.expect_errno ? '预期错误 '+s.expect_errno : '预期成功');
++    return (i+1)+'. '+s.sql+';\n→ '+result;
++   })];
++   if(c.cleanup.length)body.push('清理\n'+c.cleanup.join(';\n')+';');
++   fold(view,c.title+' · '+c.case_id,body.join('\n\n'))
++  }
++ }
+  if(x.syntax){h('语法与形式');add(view,'pre',x.syntax);if(x.form!==x.syntax)add(view,'p',x.form)}
+  if(x.limits){h('注意事项');add(view,'p',x.limits)}
+  for(let [k,s] of [['version_limits','版本限制'],['exclusive','互斥与限制'],['combinable','可组合项'],['variants','可变写法'],['omissions','已知缺口']]){
+@@ -36,7 +48,7 @@
+  }else{
+   for(let x of catalog){
+    if((k&&k!==x.kind)||(mod.value&&mod.value!==x.module))continue;
+-   let a=[x.name,x.id,...x.aliases].map(norm);
++   let a=[x.name,x.id,...x.aliases,...(x.case_terms||[])].map(norm);
+    if(s&&!a.some(n=>n.includes(s))&&!norm(x.category).includes(s))continue;
+    rows.push([x.name,labels[x.kind]+' · '+x.category,()=>entry(x),s&&a.includes(s)?0:s&&a[0].startsWith(s)?1:2]);
+   }
+--- a/breadth-8022/tools/reading.py
++++ b/breadth-8022/tools/reading.py
+@@ -2,6 +2,10 @@
+ from functools import lru_cache
+ import json
+ from pathlib import Path
++if __package__:
++    from . import simple_cases
++else:
++    import simple_cases
+ 
+ FIELDS = ('form','syntax','options','limits','version_limits','factors','omissions')
+ 
+@@ -34,4 +38,10 @@
+             for name in FIELDS:
+                 if name in entry:
+                     entry[name] = replace_text(entry[name], pair['old'], pair['new'])
++    for key, cases in simple_cases.by_topic().items():
++        entry = by_id[key]
++        entry['simple_cases'] = cases
++        entry['case_terms'] = [term for c in cases if c['topic_ids'][0] == key
++                               for term in (c['case_id'], c['title'], *c['search_terms'])]
++        simple_cases.revise_gaps(entry)
+     return list(by_id.values())
+--- a/breadth-8022/tools/test-ui.js
++++ b/breadth-8022/tools/test-ui.js
+@@ -58,3 +58,23 @@
+ }
+ ids.reset.click();assert.equal(ids.hits.childElementCount,1043);
+ console.log('PASS 20 Q01 web comparisons including detail and module filters');
++
++// Each supplemental case must be discoverable by title and show its actual design.
++const additions=fs.readFileSync(path.join(base,'../docs/sql-8022/simple-cases/index.jsonl'),'utf8')
++ .trim().split('\n').map(line=>JSON.parse(line));
++assert.equal(additions.length,14);
++for(const item of additions){
++ ids.reset.click();
++ go('',item.title);expand(ids.view);
++ assert.ok(ids.view.text.includes('补充用例 · 未实测'),item.title);
++ assert.ok(ids.view.text.includes(item.focus),item.case_id);
++ for(const step of item.steps){
++  assert.ok(ids.view.text.includes(step.sql),item.case_id);
++  if(step.expect_rows)assert.ok(ids.view.text.includes(JSON.stringify(step.expect_rows)));
++  if(step.expect_errno)assert.ok(ids.view.text.includes('预期错误 '+step.expect_errno));
++ }
++ for(const sql of item.cleanup)assert.ok(ids.view.text.includes(sql));
++}
++ids.reset.click();go('statement','REPLACE');
++assert.ok(!ids.view.text.includes('replace-str'));
++console.log('PASS 14 supplemental case lookups, expanded SQL, expectations and cleanup');

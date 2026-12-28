@@ -1,0 +1,14 @@
+# 第 63 轮 M1 · MySQL 8.0.22 事务与表锁独立复核
+
+**内容需返修，未合入。** [交接](../../../../breadth-work/handoff/m1.md)与[13 文件摘要](delivery.sha256)一致。[结构和冻结](check.log)通过 9 主题、49 分支、75 链接与 1394 项冻结检查。逐条对照[步骤表](step-map.jsonl)与原运行，20 个 run、750 条关联中 741 个非绑定、9 个绑定。仅两项有行集、七项只绑错误。33 pending、4 observed、1 candidate、2 restricted 不变。未运行 SQL、锁测试或交付代码。
+
+## M1R1 八组必改
+
+1. START-TRANSACTION 第 37–53 行及 B2–5。PK 和 INSERT t= 不是可执行 SQL，给完整建表装载并先提交。固定 RR，区分 WITH CONSISTENT SNAPSHOT 与 B 提交后 A 才首次普通读，两组首读分别为 10、11。非 RR 分列警告。tx-basic #23、25、26 的 1792 不代表预建临时表不可写，#27 的 1146 是建表失败后果。另列只读事务前已建临时表与永久表对照，#29 互斥访问模式 1064。B4 的 start-tx-br4 #11 是 BEFORE INSERT 触发器给 @x 赋 NEW.a，#12 插入 75，#13 SELECT @x 同绑成功码和 [[75]]，不能归因于存储过程开始事务。#5–10 的两个过程分开。补嵌套 START 导致原事务结束和新事务回滚后的行值。
+2. COMMIT 第 42–50 行与 ROLLBACK B2–5。COMMIT AND NO CHAIN RELEASE 不能列为非法，tx-end-clause-matrix #14 成功，#13 CHAIN RELEASE 为 1064。matrix2 #9 RELEASE AND CHAIN 为 1064，#11 ROLLBACK AND NO CHAIN RELEASE 成功。每组独立新连接，RELEASE 后不用旧连接 SHOW WARNINGS，记录响应并从 B 观察，注意旧记录断开后的步骤不能证明语法。显式固定 completion_type、autocommit，AND CHAIN 和 NO CHAIN 比较第二次写入后 ROLLBACK 的确定行值。非事务表限引擎可用，给 1196 警告候选和两表残留。禁止用“按实际”代替判据。
+3. SAVEPOINT B2、B5 与另外两篇的程序层级。所有函数、触发器 DDL 置于 START 前。savepoint #58–64 先建函数，再开始事务、建 outer_sp、调用、回滚 inner_sp 得 1305、回滚 outer_sp 成功。#61 只绑返回 1，#62 另绑 1305，#63 只观察。函数内创建的保存点和外层对象必须分清，不能凭空引用 s1。触发器必须有命中的写入。重名覆盖单独重置，逐步附行值和有效点集合。sp3 #47 成功与 #48 的 1305 分开。
+4. ROLLBACK-TO-SAVEPOINT 第 43 行和 B3。id=1 只在保存点前写，回到该点不会撤销 11，原例不能判定保存点后获得的锁。历史 savepoint #50 把 a 从 1 改成 100，#52 仍找 a=1，#54 读 100，#55 的 1205 不足以证明后置锁。独立设计用已存在两行，A 点前写 id1=11，点后写 id2=21 并确认命中，再回滚到点见 11、20。B 分组竞争两行及未锁对照行，先设有界超时，失败回滚，A 释放后 B 新事务复读。区分已存在行更新与新插入，不将行值恢复等同于锁释放。
+5. RELEASE-SAVEPOINT 第 41–47 行。B2 位置要与 savepoint-release #14 对齐，B3 #28 在调用者检查 inner_sp，均仅绑 1305。B4 的 savepoint-release-order #23 释放 b2，#24、25 回到 b3、b2 都报 1305，#26 回到 b1 成功，#27 仅 10。#34–37 释放最早点后两次 1305，保留 20、21。与释放最新点对照，保留 pending，不可泛化。B6 是 candidate，无证据，区别于 restricted，给出可判定的函数内释放与外层同名隔离候选。
+6. LOCK-TABLES 第 44、51 行与 B2、3、5、6。LOCK TABLES t AS x READ 后 SELECT * FROM x 不能标成功。lock-tables-alias #8–10 裸别名或原名报 1100。正例用 SELECT * FROM t AS x。补建 t3，未锁访问单列 1100。B5 lock-tables-br5 #6 只绑定 CREATE TABLE t5(a INT) 的 1100。不要在 READ 锁下假设写入会触发日志。分开直接锁视图与仅锁基表，另组预建日志表和触发器，锁 t WRITE 后命中插入，解锁后核源行、日志行和失败无副作用。明确无竞争基线、两类等待超时和恢复。
+7. UNLOCK-TABLES 第 41–46 行。无显式表锁时，写后 UNLOCK 再 ROLLBACK，核未提交值被撤销，对照 lock-tables #66–70 的计数 0。另一组先设 autocommit=0，再 LOCK TABLES t WRITE，然后才写，UNLOCK 再 ROLLBACK，核 #59–65 计数 1。不能以先写后 LOCK 证明 UNLOCK 提交。READ 对 READ 不作必然阻塞例。B4 仅说明不同锁作用域和历史边界，删除新申请实例级锁的动作。B3 与 LOCK B7 继续仅引用。
+8. SET-TRANSACTION B1、B3–6 和各篇并发前提。#19 的 1568 仅针对已开事务的下一事务设置。#27–30 分列 1064。#33–37 RR 计数 4、4、5，#40–42 RC 5、6，#46–48 SERIALIZABLE 首读 6 后 c2 写超时 1205，不能同一时间线预设 B 先提交。另给 RU/RC 区分用未提交写、读、撤销对照。串行化显式事务中让 B 限时失败并回滚，A 释放后 B 重试。固定 B 的可见性读在独立新快照，双端清理、恢复。把确定的值、时间线、错误和检查同步到每条 next_check，不能只写“各写时间线”。受限分支不扩写。

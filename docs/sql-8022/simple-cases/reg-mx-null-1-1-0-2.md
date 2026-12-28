@@ -1,0 +1,122 @@
+# 空值与反连接 · values · 半连接 off · 物化 off · visible
+
+[补充用例](README.md) · MySQL 8.0.22 · `reg-mx-null-1-1-0-2` · 两轮实测通过
+
+外值为 NULL、1、2、4。比较 IN、NOT IN、EXISTS、NOT EXISTS、空安全相等的 EXISTS，分别核三值投影及保留主键。仅改变可选策略，不断言执行计划。
+
+## 初态与执行约定
+
+每例独占新会话，连接字符集 utf8mb4。使用独立空测试库、InnoDB 和自动提交。只清理本例成功创建的对象。
+逐步执行，记录响应与紧随其后的诊断。预期错误命中后继续下一步，其他错误停止本例并清理。每行用 JSON 数组表示，行内 null 表示 SQL NULL。顶层 null 表示无结果集，[] 表示有结果集但无行。计划只检查观察项。
+
+按用例 ID 查看两轮实测的 SQL、返回行、诊断和清理记录。[第 1 轮](../../../breadth-8022/tools/fixtures/simple-a.json) · [第 2 轮](../../../breadth-8022/tools/fixtures/simple-b.json)
+
+## 1 · 预期成功
+
+```sql
+SET SESSION optimizer_switch='semijoin=off,materialization=off';
+```
+
+## 2 · 预期成功
+
+```sql
+CREATE TABLE sc_l(id INT PRIMARY KEY,v INT) ENGINE=InnoDB;
+```
+
+## 3 · 预期成功
+
+```sql
+CREATE TABLE sc_r(v INT, KEY iv(v) visible) ENGINE=InnoDB;
+```
+
+## 4 · 预期成功
+
+```sql
+INSERT INTO sc_l VALUES (1,NULL),(2,1),(3,2),(4,4);
+```
+
+## 5 · 预期成功
+
+```sql
+INSERT INTO sc_r VALUES (2),(2),(4);
+```
+
+## 6 · 预期行
+
+```sql
+SELECT id,l.v IN (SELECT v FROM sc_r), l.v NOT IN (SELECT v FROM sc_r), EXISTS (SELECT 1 FROM sc_r r WHERE r.v=l.v), NOT EXISTS (SELECT 1 FROM sc_r r WHERE r.v=l.v), EXISTS (SELECT 1 FROM sc_r r WHERE r.v <=> l.v) FROM sc_l l ORDER BY id;
+```
+
+```json
+[[1, null, null, 0, 1, 0], [2, 0, 1, 0, 1, 0], [3, 1, 0, 1, 0, 1], [4, 1, 0, 1, 0, 1]]
+```
+
+## 7 · 预期行
+
+```sql
+SELECT id FROM sc_l l WHERE l.v IN (SELECT v FROM sc_r) ORDER BY id;
+```
+
+```json
+[[3], [4]]
+```
+
+## 8 · 预期行
+
+```sql
+SELECT id FROM sc_l l WHERE l.v NOT IN (SELECT v FROM sc_r) ORDER BY id;
+```
+
+```json
+[[2]]
+```
+
+## 9 · 预期行
+
+```sql
+SELECT id FROM sc_l l WHERE EXISTS (SELECT 1 FROM sc_r r WHERE r.v=l.v) ORDER BY id;
+```
+
+```json
+[[3], [4]]
+```
+
+## 10 · 预期行
+
+```sql
+SELECT id FROM sc_l l WHERE NOT EXISTS (SELECT 1 FROM sc_r r WHERE r.v=l.v) ORDER BY id;
+```
+
+```json
+[[1], [2]]
+```
+
+## 11 · 预期行
+
+```sql
+SELECT id FROM sc_l l WHERE EXISTS (SELECT 1 FROM sc_r r WHERE r.v <=> l.v) ORDER BY id;
+```
+
+```json
+[[3], [4]]
+```
+
+## 清理
+
+仅删除本例已创建的对象，按以下顺序执行。
+
+```sql
+DROP TABLE sc_r;
+DROP TABLE sc_l;
+```
+
+关闭本例全部会话，丢弃会话变量和设置。
+
+## 出处与范围
+
+手册覆盖多个 8.0 小版本。结果仅适用于页面列出的初态与目标构建。
+
+- [15.2.15 subqueries](https://dev.mysql.com/doc/refman/8.0/en/subqueries.html)
+- [15.2.15.6 exists-and-not-exists-subqueries](https://dev.mysql.com/doc/refman/8.0/en/exists-and-not-exists-subqueries.html)
+
+关联目录项　`15.2-IN-SUBQUERY` · `15.2-EXISTS-SUBQUERY` · `15.2-SELECT-WHERE`

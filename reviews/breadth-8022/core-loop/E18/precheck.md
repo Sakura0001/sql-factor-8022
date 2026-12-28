@@ -1,0 +1,7 @@
+# E18 · MySQL 8.0.22 · SHOW CREATE DATABASE 与 SHOW CREATE VIEW
+
+1. 8 分支全 observed、无绑定。5 运行 89 引用 88 步。R4/show-create-trigger-view #53 属于 VIEW B1 和 B4，勿漏或误去重。按 step-map.jsonl 给每步 run#seq、连接、实际 errno、诊断级别和代码、关键返回与形状。区分无行集、空结果、SQL NULL 及错误。系统对象和全库名单仅给脱敏形状。所有输出与引用摘要省略身份、定义者值、账户、授权、例程体及路径。VIEW B3 仅记脱敏引用和缺口，不能写操作或由调用推断权限。禁止复写含身份的完整定义。
+2. DATABASE B1 核 DATABASE/SCHEMA、IF NOT EXISTS、库名转义、大小写条件与缺失库。R4/show-create-database #8–13 的 IF NOT EXISTS 影响返回定义，缺库仍 1049。#27–31 语法边界单列。B2 区分字符集和排序规则、定义省略项、版本注释。对照 #15–22、#32–34 的 SCHEMATA 与 SCHEMATA_EXTENSIONS 实际字段及时间点，G2/g2-batch3 #95–99 单独看只读注释，不能把两个运行的 d 视为同一状态。加密、只读变更仅留历史与前提。B3 对比普通名以及 #101、103 两次带连字符名仍有必要引用。B4 #35–36 已删除名与 #39 列表分开，独立设计查确认缺失的名称即可，不删除数据库。
+3. VIEW B1 逐列核 View、Create View、character_set_client、collation_connection。分开默认库、显式库、大小写、同名基表及缺表/库，区分 1146、1049、1347、1064。#63 是 SHOW CREATE TABLE 查视图，不要与 R4/show-create-table #63 混淆。#64–66 的引用开关与 G2/g2-batch4 #13–18 的创建上下文分开。G2 #25–27 缺依赖后 SHOW 成功带 1356 诊断，直接 SELECT 才为错误 1356。给独立自有对象失效对照与收尾，按实际状态跳过已删除对象。
+4. VIEW B2 核 #69–75，区分创建与查看时 SQL 模式、ANSI 下双竖线规范化、引号及前导注释保留情况。B4 对比 #53 与 #76 的 SECURITY_TYPE、CHECK_OPTION、IS_UPDATABLE 和字符集相关列，另一个运行 show-create-table #63 错列名 SQL_SECURITY 报 1054。投影对齐键与实际字段，避免宣称输出文本和原输入完全相同。定义仅供比对，不回放。
+5. 除 VIEW B3 外七组均给独立未执行文字设计。预置两个专用空库及按需预置带连字符库和指定字符集的库；元数据完整可见；缺库确实不存在。仅用预置库做库级只读比较。视图组仅设计新建最小自有对象，核默认库、目标名、定义、查询结果、诊断及清理。会话参数变更前保存值，逐次读回并覆盖异常恢复和断开。不使用全局设置。每条非诊断语句独占一行，同连接紧接一次 SHOW WARNINGS，先记原返回，诊断不递归。负例另核状态，异常停止，仅清本组成功创建对象并核残留。正文和 next_check 同步，README 链接库、视图 DDL 和表列元数据。全文核版本、计数、脱敏和链接。

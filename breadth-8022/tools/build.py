@@ -1,5 +1,6 @@
 """Join official local references, frozen R6 and function name snapshot. No network."""
 import collections,csv,re,json,hashlib
+from reading import project
 from manual import BASE,OFF,verify,nodes,info
 OUT=BASE/'data'
 LOCAL=BASE/'local'
@@ -99,6 +100,6 @@ for e in entries:
 jl(OUT/'catalog.jsonl',entries);jl(OUT/'sections.jsonl',toc.values())
 summary=dict(target='8.0.22',manual_scope='8.0 series through 8.0.46',entries=dict(collections.Counter(x['kind'] for x in entries)),help_topics=len(helps),manual_nodes=len(ns),subsections={k:sum(x['section'].startswith(k+'.') for x in toc.values()) for k in ('13','14','15')},branches=len(evidence),citation=dict(collections.Counter(x['citation'] for x in evidence.values())))
 dump(OUT/'summary.json',summary)
-for file,key,items in [('catalog','catalog',entries),('toc','toc',toc),('help','helpMap',helpidx),('manual','manual',ns)]:
+for file,key,items in [('catalog','catalog',project(entries)),('toc','toc',toc),('help','helpMap',helpidx),('manual','manual',ns)]:
  (LOCAL/(file+'.js')).write_text('const '+key+'='+json.dumps(items,ensure_ascii=False)+';\n')
 print(summary)

@@ -65,7 +65,7 @@ SELECT id,pid FROM chi;
 ROLLBACK;
 ```
 
-- 各轮只替换 CASCADE 为 SET NULL、RESTRICT 或 NO ACTION。前两者对照删除子行和保留子行置空，后两者在 InnoDB 下均为即时限制。若删除报错，记录后仍要核对并回滚。SET NULL 要求子列可空，SET DEFAULT 是 InnoDB 负例。更新路径改用 ON UPDATE 配合修改父键。
+- 各轮只替换 CASCADE 为 SET NULL、RESTRICT 或 NO ACTION。前两者对照删除子行和保留子行置空，后两者在 InnoDB 下均为即时限制。若删除报错，记录后仍要核对并回滚。SET NULL 要求子列可空，SET DEFAULT 在手册中受限。8.0.22 有建表成功、删除被引用父行时报 1451 的记录，参见[外键 F3](core/d01br1/topics/15.1-FOREIGN-KEY.md)。更新路径改用 ON UPDATE 配合修改父键。
 - 手动增删用 `ALTER TABLE chi DROP FOREIGN KEY fk_p` 及 `ALTER TABLE chi ADD CONSTRAINT fk_p FOREIGN KEY(pid) REFERENCES par(id)`。分开检查约束和索引。父子索引前导列顺序要匹配，整数位宽及符号应一致，非二进制字符串需匹配字符集和排序规则。
 - 关闭检查后再打开不会自动复核旧数据。检查异常存量可用 `SELECT c.id FROM chi c LEFT JOIN par p ON c.pid=p.id WHERE c.pid IS NOT NULL AND p.id IS NULL`。不要把关闭检查当作修复。NDB 的检查时机单列待核实。
 

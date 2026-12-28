@@ -4,6 +4,12 @@
 
 ## 给模型的入口
 
+[247 组独立实测用例](../docs/sql-8022/simple-cases/README.md)按原主题或用例名检索。例如 `python3 -B breadth-8022/lookup.py 'LIST + KEY'`、`python3 -B breadth-8022/lookup.py 'Hash Join'`、`python3 -B breadth-8022/lookup.py --kind function REPLACE`。返回的 `simple_cases` 含独立初态、逐步预期和清理。按 `case_id` 去重。`verified_on_build` 只对两轮独立实测通过的用例生效，原始分支及函数预编译等级保持不变。[135 项对应步骤](../docs/sql-8022/simple-cases/checklist.tsv) · [140 组矩阵](../docs/sql-8022/simple-cases/matrix.tsv) · [组合复跑与查询差异](../reviews/breadth-8022/combination-8022/README.md)。
+
+指定模块时也匹配补充用例的关联主题。例如 `python3 -B breadth-8022/lookup.py --module DQL "Hash Join"` 可定位 JOIN。返回的 `readback_review` 中 A 可复用，L 有限，X 无法判别。
+
+按阅读版模块取全集可用 `python3 -B breadth-8022/lookup.py --list --module DQL`。DDL、DML 写、DQL 读分别有 47、17、25 项。旧参数 `--category DML` 仍合并读写共 42 项。离线页与命令行共用 [Q01 修正表](data/q01.json)，原始分支与证据保留原文。查看核心用例时，按 ID 读取[语句索引](../docs/sql-8022/index.jsonl)的 `core_review`。
+
 从项目根执行。结果为 UTF-8 JSON，不设默认分页。建议先查名称，按需再调取单个原文章节。需要全部关联内容时加 `--full`，输出可能很长。
 
 ```sh

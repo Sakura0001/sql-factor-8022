@@ -1,0 +1,1109 @@
+[
+  {
+    "case_id": "rb-group-1",
+    "title": "分组与空值",
+    "focus": "真实 NULL 构成一组。用 COUNT(v) 和 COUNT(*) 区分空值与行数。",
+    "branch_id": "15.2-SELECT-GROUP-BY#B1",
+    "steps": [
+      {
+        "sql": "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES'",
+        "expect_errno": 0
+      },
+      {
+        "sql": "CREATE TABLE rb_t (id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB",
+        "expect_errno": 0
+      },
+      {
+        "sql": "INSERT INTO rb_t VALUES (1,10,'a'),(2,NULL,'b'),(3,0,''),(4,20,'a'),(5,10,'b'),(6,20,'b')",
+        "expect_errno": 0
+      },
+      {
+        "sql": "SELECT v,COUNT(*),COUNT(v),CAST(SUM(v) AS SIGNED) FROM rb_t GROUP BY v ORDER BY v",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            null,
+            1,
+            0,
+            null
+          ],
+          [
+            0,
+            1,
+            1,
+            0
+          ],
+          [
+            10,
+            2,
+            2,
+            20
+          ],
+          [
+            20,
+            2,
+            2,
+            40
+          ]
+        ]
+      },
+      {
+        "sql": "SELECT s,v,COUNT(*) FROM rb_t GROUP BY s,v ORDER BY s,v",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            "",
+            0,
+            1
+          ],
+          [
+            "a",
+            10,
+            1
+          ],
+          [
+            "a",
+            20,
+            1
+          ],
+          [
+            "b",
+            null,
+            1
+          ],
+          [
+            "b",
+            10,
+            1
+          ],
+          [
+            "b",
+            20,
+            1
+          ]
+        ]
+      }
+    ],
+    "cleanup": [
+      "DROP TABLE rb_t"
+    ]
+  },
+  {
+    "case_id": "rb-group-2",
+    "title": "ROLLUP 与真实 NULL",
+    "focus": "增加 GROUPING 位，显式区分真实空键和汇总空键。",
+    "branch_id": "15.2-SELECT-GROUP-BY#B2",
+    "steps": [
+      {
+        "sql": "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES'",
+        "expect_errno": 0
+      },
+      {
+        "sql": "CREATE TABLE rb_t (id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB",
+        "expect_errno": 0
+      },
+      {
+        "sql": "INSERT INTO rb_t VALUES (1,10,'a'),(2,NULL,'b'),(3,0,''),(4,20,'a'),(5,10,'b'),(6,20,'b')",
+        "expect_errno": 0
+      },
+      {
+        "sql": "SELECT v,GROUPING(v) AS g,COUNT(*) FROM rb_t GROUP BY v WITH ROLLUP ORDER BY g,v",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            null,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            10,
+            0,
+            2
+          ],
+          [
+            20,
+            0,
+            2
+          ],
+          [
+            null,
+            1,
+            6
+          ]
+        ]
+      }
+    ],
+    "cleanup": [
+      "DROP TABLE rb_t"
+    ]
+  },
+  {
+    "case_id": "rb-group-3",
+    "title": "ROLLUP 过滤和去重",
+    "focus": "仅真实 NULL 行参与分组，保留两条可区分的汇总与明细，投影去重后仅一条。",
+    "branch_id": "15.2-SELECT-GROUP-BY#B3",
+    "steps": [
+      {
+        "sql": "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES'",
+        "expect_errno": 0
+      },
+      {
+        "sql": "CREATE TABLE rb_t (id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB",
+        "expect_errno": 0
+      },
+      {
+        "sql": "INSERT INTO rb_t VALUES (1,10,'a'),(2,NULL,'b'),(3,0,''),(4,20,'a'),(5,10,'b'),(6,20,'b')",
+        "expect_errno": 0
+      },
+      {
+        "sql": "SELECT v,COUNT(*),GROUPING(v) AS g FROM rb_t WHERE v IS NULL GROUP BY v WITH ROLLUP ORDER BY g,v DESC",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            null,
+            1,
+            0
+          ],
+          [
+            null,
+            1,
+            1
+          ]
+        ]
+      },
+      {
+        "sql": "SELECT DISTINCT v,COUNT(*) AS c FROM rb_t WHERE v IS NULL GROUP BY v WITH ROLLUP ORDER BY v,c",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            null,
+            1
+          ]
+        ]
+      }
+    ],
+    "cleanup": [
+      "DROP TABLE rb_t"
+    ]
+  },
+  {
+    "case_id": "rb-group-4",
+    "title": "GROUP BY 排序语法",
+    "focus": "组内排序后缀分别验证错误码。用独立 ORDER BY 验证正例。",
+    "branch_id": "15.2-SELECT-GROUP-BY#B4",
+    "steps": [
+      {
+        "sql": "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES'",
+        "expect_errno": 0
+      },
+      {
+        "sql": "CREATE TABLE rb_t (id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB",
+        "expect_errno": 0
+      },
+      {
+        "sql": "INSERT INTO rb_t VALUES (1,10,'a'),(2,NULL,'b'),(3,0,''),(4,20,'a'),(5,10,'b'),(6,20,'b')",
+        "expect_errno": 0
+      },
+      {
+        "sql": "SELECT v,COUNT(*) FROM rb_t GROUP BY v ASC",
+        "expect_errno": 1064
+      },
+      {
+        "sql": "SELECT v,COUNT(*) FROM rb_t GROUP BY v DESC",
+        "expect_errno": 1064
+      },
+      {
+        "sql": "SELECT v,COUNT(*) FROM rb_t GROUP BY v ORDER BY v DESC",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            20,
+            2
+          ],
+          [
+            10,
+            2
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            null,
+            1
+          ]
+        ]
+      }
+    ],
+    "cleanup": [
+      "DROP TABLE rb_t"
+    ]
+  },
+  {
+    "case_id": "rb-group-5",
+    "title": "HAVING 与聚合别名",
+    "focus": "验证聚合别名、空结果、未投影字段解析。",
+    "branch_id": "15.2-SELECT-GROUP-BY#B5",
+    "steps": [
+      {
+        "sql": "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES'",
+        "expect_errno": 0
+      },
+      {
+        "sql": "CREATE TABLE rb_t (id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB",
+        "expect_errno": 0
+      },
+      {
+        "sql": "INSERT INTO rb_t VALUES (1,10,'a'),(2,NULL,'b'),(3,0,''),(4,20,'a'),(5,10,'b'),(6,20,'b')",
+        "expect_errno": 0
+      },
+      {
+        "sql": "SELECT v,COUNT(*) AS c FROM rb_t GROUP BY v HAVING c>1 ORDER BY v",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            10,
+            2
+          ],
+          [
+            20,
+            2
+          ]
+        ]
+      },
+      {
+        "sql": "SELECT v,COUNT(*) AS c FROM rb_t GROUP BY v HAVING c>2 ORDER BY v",
+        "expect_errno": 0,
+        "expect_rows": []
+      },
+      {
+        "sql": "SELECT v,COUNT(*) FROM rb_t GROUP BY v HAVING id>1",
+        "expect_errno": 1054
+      }
+    ],
+    "cleanup": [
+      "DROP TABLE rb_t"
+    ]
+  },
+  {
+    "case_id": "rb-group-6",
+    "title": "分组模式与函数依赖",
+    "focus": "先验证拒绝非分组列，再按主键分组。关闭严格分组后仅检查所选 id 属于对应组。",
+    "branch_id": "15.2-SELECT-GROUP-BY#B6",
+    "steps": [
+      {
+        "sql": "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES'",
+        "expect_errno": 0
+      },
+      {
+        "sql": "CREATE TABLE rb_t (id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB",
+        "expect_errno": 0
+      },
+      {
+        "sql": "INSERT INTO rb_t VALUES (1,10,'a'),(2,NULL,'b'),(3,0,''),(4,20,'a'),(5,10,'b'),(6,20,'b')",
+        "expect_errno": 0
+      },
+      {
+        "sql": "SELECT id,v,COUNT(*) FROM rb_t GROUP BY v",
+        "expect_errno": 1055
+      },
+      {
+        "sql": "SELECT id,v,COUNT(*) FROM rb_t GROUP BY id ORDER BY id",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            1,
+            10,
+            1
+          ],
+          [
+            2,
+            null,
+            1
+          ],
+          [
+            3,
+            0,
+            1
+          ],
+          [
+            4,
+            20,
+            1
+          ],
+          [
+            5,
+            10,
+            1
+          ],
+          [
+            6,
+            20,
+            1
+          ]
+        ]
+      },
+      {
+        "sql": "SET SESSION sql_mode='STRICT_TRANS_TABLES'",
+        "expect_errno": 0
+      },
+      {
+        "sql": "SELECT q.v,q.c,(q.v <=> r.v) AS member_ok FROM (SELECT id,v,COUNT(*) AS c FROM rb_t GROUP BY v) q JOIN rb_t r ON q.id=r.id ORDER BY q.v",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            null,
+            1,
+            1
+          ],
+          [
+            0,
+            1,
+            1
+          ],
+          [
+            10,
+            2,
+            1
+          ],
+          [
+            20,
+            2,
+            1
+          ]
+        ]
+      }
+    ],
+    "cleanup": [
+      "DROP TABLE rb_t"
+    ]
+  },
+  {
+    "case_id": "rb-group-7",
+    "title": "按列位置及别名分组",
+    "focus": "比较相同输入下的位置引用和别名引用，另查 GROUPING SETS 与 CUBE 的语法拒绝。",
+    "branch_id": "15.2-SELECT-GROUP-BY#B7",
+    "steps": [
+      {
+        "sql": "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES'",
+        "expect_errno": 0
+      },
+      {
+        "sql": "CREATE TABLE rb_t (id INT PRIMARY KEY, v INT, s VARCHAR(10)) ENGINE=InnoDB",
+        "expect_errno": 0
+      },
+      {
+        "sql": "INSERT INTO rb_t VALUES (1,10,'a'),(2,NULL,'b'),(3,0,''),(4,20,'a'),(5,10,'b'),(6,20,'b')",
+        "expect_errno": 0
+      },
+      {
+        "sql": "SELECT v,COUNT(*) FROM rb_t GROUP BY 1 ORDER BY 1",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            null,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            10,
+            2
+          ],
+          [
+            20,
+            2
+          ]
+        ]
+      },
+      {
+        "sql": "SELECT v AS vv,COUNT(*) FROM rb_t GROUP BY vv ORDER BY vv",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            null,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            10,
+            2
+          ],
+          [
+            20,
+            2
+          ]
+        ]
+      },
+      {
+        "sql": "SELECT v,COUNT(*) FROM rb_t GROUP BY GROUPING SETS ((v))",
+        "expect_errno": 1064
+      },
+      {
+        "sql": "SELECT v,COUNT(*) FROM rb_t GROUP BY CUBE(v)",
+        "expect_errno": 1064
+      }
+    ],
+    "cleanup": [
+      "DROP TABLE rb_t"
+    ]
+  },
+  {
+    "case_id": "rb-window-1",
+    "title": "窗口总和与同值排名",
+    "focus": "按组求和。行号用主键解开平局，RANK 与 DENSE_RANK 保留同值组。",
+    "branch_id": "15.2-SELECT-WINDOW#B1",
+    "steps": [
+      {
+        "sql": "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES'",
+        "expect_errno": 0
+      },
+      {
+        "sql": "CREATE TABLE rb_n (id INT PRIMARY KEY, grp VARCHAR(4), val INT) ENGINE=InnoDB",
+        "expect_errno": 0
+      },
+      {
+        "sql": "INSERT INTO rb_n VALUES (1,'a',10),(2,'a',10),(3,'a',20),(4,'b',5),(5,'b',NULL),(6,'b',7)",
+        "expect_errno": 0
+      },
+      {
+        "sql": "SELECT id,CAST(SUM(val) OVER (PARTITION BY grp) AS SIGNED) FROM rb_n ORDER BY id",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            1,
+            40
+          ],
+          [
+            2,
+            40
+          ],
+          [
+            3,
+            40
+          ],
+          [
+            4,
+            12
+          ],
+          [
+            5,
+            12
+          ],
+          [
+            6,
+            12
+          ]
+        ]
+      },
+      {
+        "sql": "SELECT id,ROW_NUMBER() OVER (ORDER BY val,id),RANK() OVER (ORDER BY val),DENSE_RANK() OVER (ORDER BY val) FROM rb_n ORDER BY id",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            1,
+            4,
+            4,
+            4
+          ],
+          [
+            2,
+            5,
+            4,
+            4
+          ],
+          [
+            3,
+            6,
+            6,
+            5
+          ],
+          [
+            4,
+            2,
+            2,
+            2
+          ],
+          [
+            5,
+            1,
+            1,
+            1
+          ],
+          [
+            6,
+            3,
+            3,
+            3
+          ]
+        ]
+      }
+    ],
+    "cleanup": [
+      "DROP TABLE rb_n"
+    ]
+  },
+  {
+    "case_id": "rb-window-2",
+    "title": "命名窗口及继承",
+    "focus": "分组累加忽略 NULL，另查重复指定分区与循环引用。",
+    "branch_id": "15.2-SELECT-WINDOW#B2",
+    "steps": [
+      {
+        "sql": "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES'",
+        "expect_errno": 0
+      },
+      {
+        "sql": "CREATE TABLE rb_n (id INT PRIMARY KEY, grp VARCHAR(4), val INT) ENGINE=InnoDB",
+        "expect_errno": 0
+      },
+      {
+        "sql": "INSERT INTO rb_n VALUES (1,'a',10),(2,'a',10),(3,'a',20),(4,'b',5),(5,'b',NULL),(6,'b',7)",
+        "expect_errno": 0
+      },
+      {
+        "sql": "SELECT id,CAST(SUM(val) OVER (w ORDER BY id) AS SIGNED) FROM rb_n WINDOW w AS (PARTITION BY grp) ORDER BY id",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            1,
+            10
+          ],
+          [
+            2,
+            20
+          ],
+          [
+            3,
+            40
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            6,
+            12
+          ]
+        ]
+      },
+      {
+        "sql": "SELECT id,SUM(val) OVER (w PARTITION BY grp) FROM rb_n WINDOW w AS (PARTITION BY grp)",
+        "expect_errno": 3581
+      },
+      {
+        "sql": "SELECT id,SUM(val) OVER w1 FROM rb_n WINDOW w1 AS (w2), w2 AS (w3), w3 AS (w1)",
+        "expect_errno": 3580
+      }
+    ],
+    "cleanup": [
+      "DROP TABLE rb_n"
+    ]
+  },
+  {
+    "case_id": "rb-window-3",
+    "title": "ROWS、RANGE 与默认帧",
+    "focus": "按主键滑动与按值滑动对照。同值 10 在默认帧内共享累计和 32，空值帧返回 NULL。",
+    "branch_id": "15.2-SELECT-WINDOW#B3",
+    "steps": [
+      {
+        "sql": "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES'",
+        "expect_errno": 0
+      },
+      {
+        "sql": "CREATE TABLE rb_n (id INT PRIMARY KEY, grp VARCHAR(4), val INT) ENGINE=InnoDB",
+        "expect_errno": 0
+      },
+      {
+        "sql": "INSERT INTO rb_n VALUES (1,'a',10),(2,'a',10),(3,'a',20),(4,'b',5),(5,'b',NULL),(6,'b',7)",
+        "expect_errno": 0
+      },
+      {
+        "sql": "SELECT id,CAST(SUM(val) OVER (ORDER BY id ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS SIGNED) FROM rb_n ORDER BY id",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            1,
+            10
+          ],
+          [
+            2,
+            20
+          ],
+          [
+            3,
+            30
+          ],
+          [
+            4,
+            25
+          ],
+          [
+            5,
+            5
+          ],
+          [
+            6,
+            7
+          ]
+        ]
+      },
+      {
+        "sql": "SELECT id,CAST(SUM(val) OVER (ORDER BY val RANGE BETWEEN 1 PRECEDING AND CURRENT ROW) AS SIGNED) FROM rb_n ORDER BY id",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            1,
+            20
+          ],
+          [
+            2,
+            20
+          ],
+          [
+            3,
+            20
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            5,
+            null
+          ],
+          [
+            6,
+            7
+          ]
+        ]
+      },
+      {
+        "sql": "SELECT id,CAST(SUM(val) OVER (ORDER BY val) AS SIGNED) FROM rb_n ORDER BY id",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            1,
+            32
+          ],
+          [
+            2,
+            32
+          ],
+          [
+            3,
+            52
+          ],
+          [
+            4,
+            5
+          ],
+          [
+            5,
+            null
+          ],
+          [
+            6,
+            12
+          ]
+        ]
+      },
+      {
+        "sql": "SELECT id,CAST(SUM(val) OVER (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS SIGNED) FROM rb_n ORDER BY id",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            1,
+            52
+          ],
+          [
+            2,
+            52
+          ],
+          [
+            3,
+            52
+          ],
+          [
+            4,
+            52
+          ],
+          [
+            5,
+            52
+          ],
+          [
+            6,
+            52
+          ]
+        ]
+      }
+    ],
+    "cleanup": [
+      "DROP TABLE rb_n"
+    ]
+  },
+  {
+    "case_id": "rb-window-4",
+    "title": "不支持的帧和嵌套窗口",
+    "focus": "先验第二个值的正例，区分参数位置合法但未支持的语法与嵌套窗口错误。",
+    "branch_id": "15.2-SELECT-WINDOW#B4",
+    "steps": [
+      {
+        "sql": "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES'",
+        "expect_errno": 0
+      },
+      {
+        "sql": "CREATE TABLE rb_n (id INT PRIMARY KEY, grp VARCHAR(4), val INT) ENGINE=InnoDB",
+        "expect_errno": 0
+      },
+      {
+        "sql": "INSERT INTO rb_n VALUES (1,'a',10),(2,'a',10),(3,'a',20),(4,'b',5),(5,'b',NULL),(6,'b',7)",
+        "expect_errno": 0
+      },
+      {
+        "sql": "SELECT id,NTH_VALUE(val,2) FROM FIRST OVER (ORDER BY id) FROM rb_n ORDER BY id",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            1,
+            null
+          ],
+          [
+            2,
+            10
+          ],
+          [
+            3,
+            10
+          ],
+          [
+            4,
+            10
+          ],
+          [
+            5,
+            10
+          ],
+          [
+            6,
+            10
+          ]
+        ]
+      },
+      {
+        "sql": "SELECT id,NTH_VALUE(val,2) FROM LAST OVER (ORDER BY id) FROM rb_n",
+        "expect_errno": 1235
+      },
+      {
+        "sql": "SELECT id,SUM(val) OVER (ORDER BY id GROUPS BETWEEN 1 PRECEDING AND CURRENT ROW) FROM rb_n",
+        "expect_errno": 1235
+      },
+      {
+        "sql": "SELECT id,SUM(ROW_NUMBER() OVER (ORDER BY id)) OVER (ORDER BY id) FROM rb_n",
+        "expect_errno": 3593
+      }
+    ],
+    "cleanup": [
+      "DROP TABLE rb_n"
+    ]
+  },
+  {
+    "case_id": "rb-window-5",
+    "title": "窗口函数位置",
+    "focus": "分组聚合后计算总行数，按窗口行号确定顺序。WHERE、GROUP BY 和 HAVING 各自验证。",
+    "branch_id": "15.2-SELECT-WINDOW#B5",
+    "steps": [
+      {
+        "sql": "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES'",
+        "expect_errno": 0
+      },
+      {
+        "sql": "CREATE TABLE rb_n (id INT PRIMARY KEY, grp VARCHAR(4), val INT) ENGINE=InnoDB",
+        "expect_errno": 0
+      },
+      {
+        "sql": "INSERT INTO rb_n VALUES (1,'a',10),(2,'a',10),(3,'a',20),(4,'b',5),(5,'b',NULL),(6,'b',7)",
+        "expect_errno": 0
+      },
+      {
+        "sql": "SELECT grp,COUNT(*),CAST(SUM(COUNT(*)) OVER () AS SIGNED) FROM rb_n GROUP BY grp ORDER BY grp",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            "a",
+            3,
+            6
+          ],
+          [
+            "b",
+            3,
+            6
+          ]
+        ]
+      },
+      {
+        "sql": "SELECT id FROM rb_n ORDER BY ROW_NUMBER() OVER (ORDER BY val,id)",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            5
+          ],
+          [
+            4
+          ],
+          [
+            6
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3
+          ]
+        ]
+      },
+      {
+        "sql": "SELECT id FROM rb_n WHERE ROW_NUMBER() OVER (ORDER BY id)=1",
+        "expect_errno": 3593
+      },
+      {
+        "sql": "SELECT grp FROM rb_n GROUP BY ROW_NUMBER() OVER (ORDER BY grp)",
+        "expect_errno": 3593
+      },
+      {
+        "sql": "SELECT grp,COUNT(*) FROM rb_n GROUP BY grp HAVING ROW_NUMBER() OVER (ORDER BY grp)=1",
+        "expect_errno": 3593
+      }
+    ],
+    "cleanup": [
+      "DROP TABLE rb_n"
+    ]
+  },
+  {
+    "case_id": "rb-window-6",
+    "title": "相邻行与分桶",
+    "focus": "首尾用 -1 标记越界，保留真实 NULL，按唯一主键分为两桶。",
+    "branch_id": "15.2-SELECT-WINDOW#B6",
+    "steps": [
+      {
+        "sql": "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES'",
+        "expect_errno": 0
+      },
+      {
+        "sql": "CREATE TABLE rb_n (id INT PRIMARY KEY, grp VARCHAR(4), val INT) ENGINE=InnoDB",
+        "expect_errno": 0
+      },
+      {
+        "sql": "INSERT INTO rb_n VALUES (1,'a',10),(2,'a',10),(3,'a',20),(4,'b',5),(5,'b',NULL),(6,'b',7)",
+        "expect_errno": 0
+      },
+      {
+        "sql": "SELECT id,LAG(val,1,-1) OVER (ORDER BY id),LEAD(val,1,-1) OVER (ORDER BY id),NTILE(2) OVER (ORDER BY id) FROM rb_n ORDER BY id",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            1,
+            -1,
+            10,
+            1
+          ],
+          [
+            2,
+            10,
+            20,
+            1
+          ],
+          [
+            3,
+            10,
+            5,
+            1
+          ],
+          [
+            4,
+            20,
+            null,
+            2
+          ],
+          [
+            5,
+            5,
+            7,
+            2
+          ],
+          [
+            6,
+            null,
+            -1,
+            2
+          ]
+        ]
+      }
+    ],
+    "cleanup": [
+      "DROP TABLE rb_n"
+    ]
+  },
+  {
+    "case_id": "rb-window-7",
+    "title": "窗口名称与边界错误",
+    "focus": "分别测试未定义名称、重复定义、反向帧和零分桶。之后验证有效窗口。",
+    "branch_id": "15.2-SELECT-WINDOW#B7",
+    "steps": [
+      {
+        "sql": "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES'",
+        "expect_errno": 0
+      },
+      {
+        "sql": "CREATE TABLE rb_n (id INT PRIMARY KEY, grp VARCHAR(4), val INT) ENGINE=InnoDB",
+        "expect_errno": 0
+      },
+      {
+        "sql": "INSERT INTO rb_n VALUES (1,'a',10),(2,'a',10),(3,'a',20),(4,'b',5),(5,'b',NULL),(6,'b',7)",
+        "expect_errno": 0
+      },
+      {
+        "sql": "SELECT id,SUM(val) OVER nonexistent FROM rb_n",
+        "expect_errno": 3579
+      },
+      {
+        "sql": "SELECT id,SUM(val) OVER w FROM rb_n WINDOW w AS (ORDER BY id),w AS (ORDER BY val)",
+        "expect_errno": 3591
+      },
+      {
+        "sql": "SELECT id,SUM(val) OVER (ORDER BY id ROWS BETWEEN 2 FOLLOWING AND 1 PRECEDING) FROM rb_n",
+        "expect_errno": 3586
+      },
+      {
+        "sql": "SELECT id,NTILE(0) OVER (ORDER BY id) FROM rb_n ORDER BY id",
+        "expect_errno": 1210
+      },
+      {
+        "sql": "SELECT id,CAST(SUM(val) OVER (ORDER BY id) AS SIGNED) FROM rb_n ORDER BY id",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            1,
+            10
+          ],
+          [
+            2,
+            20
+          ],
+          [
+            3,
+            40
+          ],
+          [
+            4,
+            45
+          ],
+          [
+            5,
+            45
+          ],
+          [
+            6,
+            52
+          ]
+        ]
+      }
+    ],
+    "cleanup": [
+      "DROP TABLE rb_n"
+    ]
+  },
+  {
+    "case_id": "rb-window-8",
+    "title": "DISTINCT 和窗口求值顺序",
+    "focus": "分别在窗口前后去重，比较重复值 10 对总和 42 和 52 的影响。",
+    "branch_id": "15.2-SELECT-WINDOW#B8",
+    "steps": [
+      {
+        "sql": "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES'",
+        "expect_errno": 0
+      },
+      {
+        "sql": "CREATE TABLE rb_n (id INT PRIMARY KEY, grp VARCHAR(4), val INT) ENGINE=InnoDB",
+        "expect_errno": 0
+      },
+      {
+        "sql": "INSERT INTO rb_n VALUES (1,'a',10),(2,'a',10),(3,'a',20),(4,'b',5),(5,'b',NULL),(6,'b',7)",
+        "expect_errno": 0
+      },
+      {
+        "sql": "SELECT DISTINCT val,CAST(SUM(val) OVER () AS SIGNED) FROM rb_n ORDER BY val",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            null,
+            52
+          ],
+          [
+            5,
+            52
+          ],
+          [
+            7,
+            52
+          ],
+          [
+            10,
+            52
+          ],
+          [
+            20,
+            52
+          ]
+        ]
+      },
+      {
+        "sql": "SELECT val,CAST(SUM(val) OVER () AS SIGNED) FROM (SELECT DISTINCT val FROM rb_n) q ORDER BY val",
+        "expect_errno": 0,
+        "expect_rows": [
+          [
+            null,
+            42
+          ],
+          [
+            5,
+            42
+          ],
+          [
+            7,
+            42
+          ],
+          [
+            10,
+            42
+          ],
+          [
+            20,
+            42
+          ]
+        ]
+      }
+    ],
+    "cleanup": [
+      "DROP TABLE rb_n"
+    ]
+  }
+]

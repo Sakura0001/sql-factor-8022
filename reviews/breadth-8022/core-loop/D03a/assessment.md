@@ -1,0 +1,19 @@
+# D03a 第 57 轮 · MySQL 8.0.22 独立复核
+
+**退回返修，未接入。** [交接](../../../../breadth-work/handoff/d03a.md)标记相符，[11 文件摘要](delivery.sha256)已核。[结构](check.log)通过 7 主题、55 分支、77 个本地链接。19 分支有行集、9 个有错误无行集、27 个 observed。1394 个冻结项不变。未执行数据库或交付代码。交接与实际示例多处矛盾，结构通过不代表语义通过。
+
+请逐项对照[原始步骤摘录](step-map.jsonl)，55 行对应 55 分支，505 条分支与步骤关联，含 91 条绑定。按 branch_id 读 steps。bound=true 只可引用 criterion 中的字段，其他仅观察。初态和跨会话先后到 sprint8022 下按 run 找建表、插入和事务上下文。不要将整个摘录复制到交付。行号对应[首稿](../../../../breadth-work/d03a/README.md)。
+
+## D03aR1 七组必修
+
+1. **SELECT** 第 65–83 行。S1 的 a、b 改为 r2-select 的 v、s。逐项核 #5–11。#6 为 t.*，#7 是 id+1、CONCAT(s,'x')，#8 是两个同名 a 列，结果 (1,2)，不能标 DISTINCT。#9 必须写 SELECT id, * FROM t 对比 #10 SELECT id,t.*，#11 的 v s 是别名。B2 原句 SELECT ALL DISTINCT v FROM t 报 1221。B3 仅 SELECT 1 UNION SELECT HIGH_PRIORITY 2 报 1234。新对照和绑定分开。B4 给子句顺序合法/非法实句。B5 8.0.22 含 INVISIBLE 列建表观察 1064，后续 1146 不证明隐藏列。B6 无 FROM 结果，B7 结果提示与 DISTINCT 改变重复数分开，不能总说结果不变。
+2. **WHERE** 第 64–110 行及 next_check。按 r1-select-where #3–4 的 t(id,v,s) 插 (1,10,'a'),(2,NULL,'b'),(3,5,''),(4,20,'A'),(5,10,'b'),(6,20,'b')，核字符集、大小写不敏感排序规则与二进制排序对照。#5 v=10 得 1、5。#13 v=NULL 空，#20 v=10 OR v=20 AND s='a' 得 1、4、5。#23–26 顺序是 s=0 得六行，s='' 得 3，v/0>1 空，s COLLATE utf8mb4_bin='a' 得 1。第 84–87 行全错。#28 MAX(v) 得 4、6。#30–35 是 COUNT(*) 对 1、0、'0'、'abc'、NULL、s AND v 得 6、0、0、0、0、0；#36 非空 id 1、3、4、5、6；#37 LIKE 'a%' 得 1、4。B5 where-logic #27 COUNT(*)>0 只绑 1111。别名需在同句 SELECT v AS alias_v 中声明。修复一列 s 却插两值。给 TRUE/FALSE/UNKNOWN 真值结果和过滤后保留集合，不能只写“枚举”。
+3. **JOIN** 第 67–101 行。J1 现有 FROM 片段不能独立执行，a2/b2 都有 1 也不能展示未命中。按 r1-join #3–6 两张两行表键 (1,2)/(1,3)，笛卡尔积四行，#17、20、26 各核原投影。B3 用 r2-join-extras #3–6 的 n1(i,j)、n2(k,j)，核 #7–14 合并列与 ON 列宽。J2 明列左右 id 对，内连接四对，左连接六对，WHERE r.w>100 两对，放 ON 后四对。用 MySQL 的 <=> 对照 NULL。B5 #22、23、26 为引用范围 1054，#21、24 两个重复对，#25 单行。B6 #30 读全表，#36–40 行已绑定，#41 无派生表别名 1248。B7 r1-join #29 无 ON 合法，#31 NATURAL 加 ON、#33 ON 同时 USING 才报 1064，#35 CROSS 带 ON；#30、32、34、36 分开。#38 a、b 都有 1、2，反连接空；独立删 b 的 2 后才返回 2。
+4. **GROUP BY** 第 64–86 行。保留 G1 实际 NULL、汇总 NULL 的 GROUPING 标志，需核 COUNT 就在投影中加 COUNT。G2 不能用不分组的 k 作成功对照。复用 groupby-rollup 和 groupby-having-unknown 的 t(id PK,v,s)，id 真实存在。#21 SELECT v,COUNT(*) FROM t GROUP BY v ASC 报 1064，对照去 ASC 后另写 ORDER BY v ASC。#6 SELECT v,COUNT(*) FROM t GROUP BY v HAVING id>1 报 1054。#23 SELECT id,v,COUNT(*) FROM t GROUP BY v 报 1055。开关 ONLY_FULL_GROUP_BY 独立重置，给 MAX 变体完整 FROM 和行。B3、B7 用原观察实句及各自结果，不写错误码候选列表。
+5. **WINDOW** 第 66–108 行。B2 只绑 window-unknown-name #6 的 3579。当前 W1 按 k 分区，第三行是新分区，按 id 看 s 应为 10,30,5。另写去掉 PARTITION、按 k,id 的累计 10,30,35，命名与内联保持相同投影。无排序全组 35、仅按 k 默认 RANGE 得 30,30,35。显式 ROWS 和 RANGE 保持相同排序键并核同值次序。给 t2 全量种子和逐行预期。B4 window-basics #20–25 为 1235、1235、1235、1064、1235、3593；区别 batch1-supp2 #5–7 的 FROM FIRST/LAST 在 OVER 前与放进括号。B5 WHERE/HAVING/GROUP BY 3593 分列。B6 具体 LAG/LEAD/NTILE 结果，B7 subquery-window-derived #26–36 区分 3579、3591、1064、3593、1235、3586、1210、3589。B8 给 DISTINCT 前后行数和重复值。以上观察保持原等级。
+6. **ORDER BY LIMIT** 第 63–98 行。r2-order-by-limit #4 的 v 是 10,NULL,20,10,0,30。#7 为 v+1 AS k 按 k,id，不能拿结果当初态。B1 覆盖 #5–13，补 #8–10 和 #11–13 的三个 1054。三页每页两行，三页并集才有六行。另按 v,id 分页令同值跨页，说明快照条件。B4 只绑 LIMIT (SELECT 2) 报 1064。core-select-join-table #49–58 观察中裸 LIMIT ? 为 1064，另写独立 SQL PREPARE、EXECUTE USING、DEALLOCATE 对照。写出 18446744073709551615 与加一。max_sort_length 记录原值、实际有效值与警告，不能假定 4 生效。B5 补完整 UNION、子查询和 ROLLUP 用例。
+7. **LOCKING READ** 第 65–106 行。B8 select-locking-read-basic #5 普通读，#6 开事务，#7 i=2 值为 20，#8 i>=2 两行，#9 提交，#10 复读。B9 variation 另建 i=2 的 v 为 NULL 的表；#6 v IS NULL，#7–11 逐句核，#12 LOCK IN SHARE MODE SKIP LOCKED 报 1064，#13–14 提交复读。B7 locking-concurrency #8–13 仅观察，锁住 1 时 WHERE id=1 SKIP LOCKED 只可能空，不能返回 2 或 3。另做无 WHERE 返回 2、3 及未锁点查。普通等待 1205 和 NOWAIT 3572 各从独立初态运行，c2 锁持有者、c3 竞争者角色写明，限定等待、超时显式回滚、释放后新事务重试和清理。B1–6 每项给明确语句和具体观察，尤其 OF 别名、子查询内外、集合与 CTAS 分开。
+
+## 复核条件
+
+统一正文、README、索引、全部 next_check 与交接。不要“按实际记录”代替可判定的行、错误、顺序或不变量。动作中禁止省略号和语法选项拼接。响应后同连接立即 SHOW WARNINGS，再查表。错误没有正常结果集，不能写成成功空集。仅写完整新目录 breadth-work/d03ar1/ 与末尾带标记交接，不改原件。复核原件摘要、结构、冻结和上述七组语义，保持静态文档阶段。
