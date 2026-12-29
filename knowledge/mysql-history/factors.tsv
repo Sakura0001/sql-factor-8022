@@ -1,0 +1,77 @@
+id	topic	sources	name	trigger	oracle	expand	signature
+M01	CREATE-INDEX	31479282,109544	多值唯一索引 MVI	单键和两种复合键，跨行只有一个元素重合	按租户与展开元素判重，同一行重复值不生成两行，核对冲突主键	同一数组倒序、跨租户、同一行重复、空集合、旧值复用	UNIQUE.*? AS (?:UN)?SIGNED ARRAY
+M02	ALTER-TABLE	115511,31479282	既有多值唯一键再做在线 DDL	先建 ARRAY 唯一键，再重建或加旁路索引	串行检查改表前后约束持续有效，并发窗口另见 C01	重建与免重建、主键改变、日志应用前后释放值	UNIQUE.*? ARRAY;;ALTER TABLE.*(?:FORCE|ADD INDEX).*LOCK\s*=\s*NONE
+M03	UPDATE	31479282	元素迁移与事务回滚	数组元素移除再转给另一主键，含保存点及整笔回滚	提交后新连接核对文档与成员归属，失败不得留下部分索引项	同语句 IGNORE 跳过一行再成功、追加冲突、DELETE 后重插	UNIQUE.*? ARRAY;;SAVEPOINT;;(?:JSON_REMOVE|JSON_SET|JSON_ARRAY_APPEND)
+M04	CREATE-INDEX	106621,31479282	新建 MVI 的算法与失败恢复	已有交集再建唯一 ARRAY，分别走 CREATE INDEX 和 ALTER TABLE	区分前置拒绝、数据冲突与成功，查字典、清重再试、再撞旧元素	默认、显式 COPY、INPLACE 加 LOCK=NONE，空数组与路径缺失单列	(?:CREATE UNIQUE INDEX|ALTER TABLE.*ADD UNIQUE).*? ARRAY.*ALGORITHM
+M05	SELECT-WHERE	113557,118299	前导标量列与空数组漏行	复合多值索引只过滤前导列，不要求成员匹配	默认、强制与忽略路径都应保留原行及重数，核实 EXPLAIN 选键	多元素、空数组、缺路径、SQL NULL，交换键序和唯一性	(?:KEY|INDEX)\s+\w+\s*\(\s*\w+\s*,\s*\(?CAST.* ARRAY;;(?:\[\]|NULL);;(?:IGNORE|FORCE) INDEX
+M06	SELECT-ORDER-BY-LIMIT	106621,106580,35012146,117085	多值检索与反向分页	建索引前后查询成员，反向排序，LIMIT 大于命中数	与排序后的主键切片逐行比较，末尾行不可丢，性能另测	换为正序、只取首行、相邻页、相同元素多主键	 ARRAY;;MEMBER OF.*ORDER BY.*DESC.*LIMIT
+M07	SELECT-GROUP-BY	104898,31152942	多值索引计数与分组	一行展开多键，另一行展开零键	COUNT 与 GROUP BY 按命中行计数，核对无索引主键袋	前导列聚合与成员谓词聚合分开，对比 DISTINCT	 ARRAY;;COUNT\s*\(\*\).*?(?:FORCE|IGNORE) INDEX
+M08	SELECT-WHERE	30477993,106621,30838807	成员与交集的去重	同一文档同时命中 JSON_OVERLAPS 多个元素	每个符合条件的基表主键返回一次，比较建立索引前后	换 MEMBER OF、单元素 JSON_CONTAINS 与多元素交集	 ARRAY;;JSON_OVERLAPS.*ORDER BY.*LIMIT
+M09	CREATE-VIEW	104700	复合布尔条件与预编译	多值谓词 AND 同列不同值，或 OR、视图、预编译重绑	逐主键核对满足两个条件的行，执行计划未选索引单列记录	同一数组包含两值，三个参数依次命中不同记录和空集	 ARRAY;;(?:JSON_OVERLAPS.* AND .*JSON_OVERLAPS|JSON_CONTAINS.* AND .*JSON_CONTAINS|PREPARE .*MEMBER OF|CREATE VIEW.*MEMBER OF)
+M10	REPLACE	109544	多值唯一索引 REPLACE 顺序	先遇冲突与后遇冲突，跨两个旧主键，反转输入顺序	保存返回码，成功检查受影响所有者，拒绝检查原子性，异常码单列	单冲突和双冲突、SIGNED 与 UNSIGNED，对照普通双唯一键	UNIQUE.* ARRAY;;REPLACE INTO
+M11	DELETE	108659,121432	JSON 数字与字符串的选行偏移	整数索引上放整数、数字字符串和小数，以整数查询及删除	忽略索引的 JSON 精确匹配作为参照，比较受影响主键，回滚恢复	反向用字符串探针，改变小数舍入点，分别看读取与写入	 ARRAY;;(?:1\.5|\["1"\]);;(?:MEMBER OF|JSON_CONTAINS)
+M12	GENERATED-COLUMN	119742,32725063	生成 JSON 再建多值索引	基列变化引起虚拟或存储列数组变化	旧路径消失且新成员命中，派生列、文档与索引回读一致	数组由空变非空，改生成表达式再重建	JSON (?:GENERATED ALWAYS )?AS\s*\(.* ARRAY
+M13	CREATE-INDEX	116852	根路径与通配路径	索引表达式在根数组与元素匹配间切换	空数组直接读取与路径无匹配的 NULL 分开断言	一元素自动包装、多元素和空数组分别验证	\$\[\*\].* ARRAY
+M14	SUBQUERIES	112346	成员操作数来源	常量、会话变量、标量子查询、外表列	结果相同，记录执行计划，不能把未走索引判作错行	多行相关输入、绑定类型切换、低选择率	 ARRAY;;(?:SELECT MAX.*\)|@\w+|\w+\.\w+) MEMBER OF
+M15	INSERT-ON-DUPLICATE-KEY-UPDATE	109544,28995498	数组冲突引发 ODKU	CHAR 中文、SIGNED 或 UNSIGNED 数组只有第二元素重合	应更新旧行，重试时验证复合键租户已迁移，单键仍冲突	重建前后、输入顺序、多个键各撞不同主键单列观察	UNIQUE.* ARRAY;;ON DUPLICATE KEY UPDATE
+M16	SELECT-LOCKING-READ	25966845,31479282	未提交的数组元素释放	会话 A 移掉键值未提交，会话 B 限时竞争同一键	区分等待超时与重复，A 提交后可获取，回滚后重试应撞旧行	两种隔离级别、键序互换、持锁者反向	UNIQUE.* ARRAY;;JSON_REMOVE;;innodb_lock_wait_timeout
+D01	GENERATED-COLUMN	27968952,22990029,95881	生成列唯一键与 IGNORE	表达式映射碰撞，写入后把旧基列设 NULL	失败不改变原行，释放后允许另一行复用，双路径核对	ABS、IFNULL、整数除法与 VIRTUAL、STORED 交叉	(?:VIRTUAL|STORED).*UNIQUE;;UPDATE IGNORE
+D02	CREATE-INDEX	100024	不可见唯一键仍约束写入	带索引生成列设置 INVISIBLE，先写后打开可见性开关	默认读路径不决定约束，打开开关后按键回读	不可见转可见、删除重建、强制读和禁用读	UNIQUE.*INVISIBLE;;use_invisible_indexes
+D03	ALTER-TABLE	28848265	生成列表达式引用 DEFAULT	基础列变为可空且默认值改变	新旧行基列不同，依赖 DEFAULT 的生成值与其索引同步	去掉默认值后再加，改变隐含默认值	AS\s*\(DEFAULT\(;;ALTER TABLE.*MODIFY
+D04	CREATE-INDEX	29360763	函数索引更名撞名	更名为已有普通索引名再改合法名字	失败后原键可继续改名且仍拦截重复	大小写等价名、同语句多个重命名、表达式换 IFNULL	UNIQUE.*(?:ABS|IFNULL)\(;;RENAME INDEX
+D05	ALTER-TABLE	30386119,31361838	排序规则变化后的唯一性	有唯一前缀的列在二进制与不区分重音规则间转换	按新排序规则立即验证大小写、重音和尾空格，重启对照另测	先建键后改列与先改列后建键、长度 1 与 8	UNIQUE.*\(\w+\(\d+\);;ALTER TABLE.*(?:MODIFY|CHANGE).*COLLATE
+D06	CREATE-INDEX	28499603	前缀长度字典	八字符与单字符前缀，修改列定义后查看 SUB_PART	元数据长度和实际碰撞边界同时检查	切换多字节字符及二进制列，区分字符与字节	UNIQUE.*\(\w+\(8\);;SUB_PART
+D07	CREATE-INDEX	29723353	JSON 函数索引排序规则	提取 JSON 字符串后显式转换和指定 COLLATE	创建前与指定索引读主键完全相同	大小写、二进制、重音、路径缺失	CREATE INDEX.*CAST.*->>.*COLLATE
+D08	FOREIGN-KEY	28268875,27453180	依赖索引删除与父表改名	原地删外键依赖索引被拒，改父表名后再写	孤儿写被拒，再验证 CASCADE、SET NULL、RESTRICT	提供替代键再删旧键，父子表双向更名	FOREIGN KEY;;ALTER TABLE.*DROP INDEX.*INPLACE;;RENAME TABLE
+D09	ALTER-TABLE-PARTITION	27320682,29706669	分区交换与唯一索引	带复合唯一索引的 RANGE 或 LIST 与普通表交换	非法边界交换两侧都不变，合法交换两侧主键互换	跨分区边界、行格式不一致、增加索引后再交换	UNIQUE;;EXCHANGE PARTITION.*WITH VALIDATION
+D10	SELECT-ORDER-BY-LIMIT	101220	混序索引与范围截断	首列等值，尾列降序，四种开闭区间加 LIMIT	强制与忽略索引返回同序前两行，记录 filesort 选择	反转次序、并列补主键、OFFSET 过界	KEY.*\([^)]*,.*DESC\);;ORDER BY.*LIMIT
+D11	SELECT-ORDER-BY-LIMIT	107460,32127290	跳跃扫描的范围切换	前导列多组，后缀条件相同，反向扫描	对照开关两侧的分组边界，是否实际跳扫看计划	升序、闭区间、NO_SKIP_SCAN 指向单个索引	skip_scan=;;BETWEEN.*ORDER BY.*DESC
+D12	CREATE-INDEX	109242,32685616	多列全文索引与重复空值	两行双 NULL 再建全文索引，同列两次 MATCH	建索引不得把空值当唯一冲突，交换 MATCH 顺序行集相同	布尔 AND 与 OR，交换列序，另查排序结果	ADD FULLTEXT;;MATCH\(.*(?:AND|OR).*MATCH\(
+D13	CREATE-INDEX	116502	可空复合唯一键静态基线	同前缀分别带相同非空值和 NULL，交换键序	非空冲突拒绝且清重可重试，NULL 可重复，回读不漏行	显式 COPY 与在线对照，三会话回滚见 C04	ADD UNIQUE.*\(\w+,\w+\).*ALGORITHM;;VALUES.*NULL
+D14	ALTER-TABLE	27252354	严格模式与日期默认值	已有行新增日期列，零日期和合法闰日	严格加 NO_ZERO_DATE 拒绝非法默认，原行仍在	分离 SQL 模式和默认值影响，补隐式默认与时间戳	NO_ZERO_DATE;;ALTER TABLE.*DATE.*DEFAULT
+D15	ALTER-TABLE	116142	同一列重复创建等价唯一键	已有唯一键，再加同列唯一键并删掉旧键	两个键并存仍拦截冲突，删除一个后另一个可以回读	并发删除重插见 C03，比较不同前缀长度	UNIQUE KEY;;ADD UNIQUE.*LOCK\s*=\s*NONE;;DROP INDEX
+D16	SELECT-WHERE	27660560	BLOB 前缀误命中	两个值前八字节相同，LIKE 在第九字节分流	前缀筛选后仍应核对剩余字节	改首字节或仅尾字节，增加 NULL 和转义符	BLOB.*KEY.*\(\d+\);;FORCE INDEX.*LIKE
+Q01	QUANTIFIED-SUBQUERY	31566339	量化比较与三值逻辑	ANY、SOME、ALL、NOT IN 的内层集合有无 NULL，开关 subquery_to_derived	逐主键核对 TRUE 行，UNKNOWN 不进入结果	直接子查询、物化派生表、CTE 与有无空集	subquery_to_derived;;(?: ANY| SOME| ALL|NOT IN)\s*\(SELECT
+Q02	IN-SUBQUERY	112362,116334	反连接与去重	DISTINCT 嵌套 NOT IN，空值和 semijoin 开关	分别计算 NOT IN 与 NOT EXISTS，不把两种 NULL 语义当作等价	去除 NULL 后再比、重复值、散列溢写另做计划验证	semijoin=;;DISTINCT.*NOT IN\s*\(SELECT
+Q03	CORRELATED-SUBQUERY	34973220,37415167	相关聚合与重复谓词	多行聚合、无匹配行和两次相同等值条件	每个外层行取对应聚合，区分空组 NULL 和零行 COUNT	物化开关与派生表改写，后续版本单独验证相关改写	SELECT.*\(SELECT (?:COUNT|MAX)\(.*WHERE.*\..*=.*\..*(?:AND|GROUP BY)
+Q04	DERIVED-TABLE	106710,33971286	外连接嵌套半连接	内层 IN 子查询作为分组派生表的过滤条件	外侧未匹配行应补 NULL，重复匹配按逻辑重数保留	物化与合并开关，等值条件置于 ON 和 WHERE 分开断言	LEFT JOIN\s*\(SELECT.* IN\s*\(SELECT
+Q05	JOIN	109211,106272,29540230	散列外连接的 NULL 与空值	无索引连接列，NULL 对十进制零或 NO PAD 空串	普通等号不能把 NULL 匹配到空值，检查左右两侧主键对	开关 block_nested_loop，查看 TREE，附加 IS NOT TRUE	block_nested_loop=;;LEFT JOIN;;(?:DECIMAL|0900_ai_ci)
+Q06	LATERAL-DERIVED-TABLE	94721,34716246	横向派生表多次计算	两个 LATERAL 依次使用外层值与前一个聚合结果	每轮重新算空集 COUNT 和后续表达式，不得沿用上一行	全命中、全空、只对部分外行有匹配	LATERAL.*COUNT\(.*LATERAL
+Q07	WITH-RECURSIVE	29899614	递归 CTE 互相引用	第二个递归查询用首个 CTE 的 IN 集合终止递归	检查有界序列首末和完整性	种子即停止、跨多轮、增加空分支	WITH RECURSIVE.*UNION ALL.*UNION ALL.*IN\s*\(SELECT
+Q08	SELECT-GROUP-BY	32049313,28836345	ROLLUP 与空值筛选	原始 NULL 组与总计 NULL 并存，HAVING 判断聚合空值	以 GROUPING 区分小计与数据 NULL，再核对 SUM	IS NULL 及其反面、重复分组列、追加空组	WITH ROLLUP.*HAVING.*IS .*NULL
+Q09	SELECT-WINDOW	31882291	日期窗口极值	先 NULL，加入闰日再出现 NULL	累计 MIN 和 MAX 在首次非空后不能回到 NULL	DATE、DATETIME、JSON 日期和显式帧	(?:DATE|DATETIME);;(?:MIN|MAX)\(.* OVER .* IS NULL
+Q10	CREATE-PROCEDURE	110983,92503,94251	存储过程重复调用窗口运算	命名窗口继承排序，极值参与算术与 DISTINCT	第一次和再次调用结果都符合逐行累计值	更换帧、重复排序键和参数化边界	CREATE PROCEDURE.*DISTINCT.* OVER .*WINDOW;;CALL
+Q11	UNION	107787,32959186	联合查询条件下推	中文 LIKE 过滤 UNION 派生表，结果再次用于 INSERT SELECT	字符与重复次数在开关两侧不变，目标表按相同重数落地	UNION ALL、强制排序规则、不同版本是否真实下推要查计划	derived_condition_pushdown;;INSERT INTO.*SELECT.*UNION.*LIKE
+Q12	CREATE-VIEW	26086751	视图 LIKE 转义丢失	同一转义模式直接执行与视图展开，区分下划线与通配符	主键结果相同，检查 SHOW CREATE VIEW 保存的转义字符	两个自定义转义符，补百分号和反斜线模式	CREATE VIEW.*LIKE.*ESCAPE
+Q13	INSERT-SELECT	30628330,31345503	JSON_TABLE 转换与错误分支	严格模式下 JSON null、对象、标量向整数列投影插入	区分 SQL NULL、ON ERROR 兜底和成功数值	路径不存在与 ON EMPTY，改为 ERROR ON ERROR	INSERT INTO.*JSON_TABLE.*ON ERROR
+Q14	SELECT	101284	JSON 动态参数类型	同一个文本分别作为文档和 JSON_ARRAY 的值	比较 JSON_TYPE 的文档类型和字符串值类型	数字、数组、带引号字符串，重复执行时改绑定类型	PREPARE.*JSON_TYPE.*JSON_ARRAY.*\?
+W01	INSERT-ON-DUPLICATE-KEY-UPDATE	27460607,28995498	空源与多行 upsert	INSERT SELECT 取零行、只冲突、冲突后新增	旧行增量、新行是否出现、保存点回退后新连接回读	ODKU 与 IGNORE 对照，冲突出现在首尾	INSERT INTO.*SELECT.*ON DUPLICATE KEY UPDATE;;SAVEPOINT
+W02	CREATE-TRIGGER	37337527	触发器修正空值再更新	BEFORE INSERT 为 NOT NULL 列改写 NULL，紧接更新	按会话模式检查能否写入并修改，检查更新后实际值	严格和宽松、默认值、显式 NULL、批量插入	BEFORE INSERT.*NEW\.;;INSERT.*NULL;;UPDATE
+W03	CHECK	29706689	表达式默认值触发 CHECK	省略列使表达式结果违反 CHECK，修正默认后重试	普通插入被拒，IGNORE 记录警告，失败行不落地	显式 DEFAULT、ALTER SET DEFAULT、批量混合	CHECK\s*\(.*>;;ALTER TABLE.*SET DEFAULT\s*\(
+W04	AUTO-INCREMENT	87926	自增整数极值	有符号与无符号 TINYINT 只余最后一格	最后一个值只分配一次，越界不回绕，核对主键和错误码	增长步长、显式最大值、重建后再申请	TINYINT.*AUTO_INCREMENT;;VALUES.*(?:126|254)
+T01	SELECT-LOCKING-READ	30521098,103159	括号查询 LIMIT 与行锁	持锁者括号内加锁，外层 LIMIT，另一会话 NOWAIT 和 SKIP LOCKED	NOWAIT 与跳锁读取必须反映真实锁，释放后可取得	共享和排他，RC 与 RR，去掉括号对照	\(\s*SELECT.*FOR (?:UPDATE|SHARE)\)\s*LIMIT;;NOWAIT;;SKIP LOCKED
+T02	SELECT-LOCKING-READ	30950714	一致快照与当前读	快照后另一个会话增删改范围内索引项	重复读快照保持，当前读及提交后看到新集合，RC 另判	端点插入、越界更新、反向扫描与多范围重用	CONSISTENT SNAPSHOT;;FORCE INDEX.* BETWEEN .*FOR UPDATE
+T03	SELECT-LOCKING-READ	27577612	空间索引谓词锁	SRID 0 的矩形范围被加锁，另一会话在内外各插一点	区内等待，区外可提交，核对最终主键	边界点、不同矩形、失败后重试及释放锁	SPATIAL INDEX;;MBRContains.*FOR UPDATE;;innodb_lock_wait_timeout
+C01	ALTER-TABLE	115511	无冲突并发插入报重复	在线重建与未占用主键的新增交叠	确认新行真实提交且无冲突，若报 1062 记录阶段与错误键	重建有无多值唯一索引，记录各阶段是否可观测	ALTER TABLE.*FORCE.*LOCK\s*=\s*NONE;;INSERT INTO
+C02	ALTER-TABLE	117237,104626,67500	日志回放期间的瞬时冲突	加新唯一键期间产生重复，随后更新、撤销或持续保留	区分产品修复策略与上游限制，持久重复不得静默发布	同事务消除、跨事务消除、旧键先拒绝、保存点撤回	ADD UNIQUE.*LOCK\s*=\s*NONE;;SAVEPOINT;;UPDATE
+C03	ALTER-TABLE	116142	等价唯一键并发删除重插	旧键仍生效，新增同列第二把唯一键，写侧交替删除与复用	新旧键均应与最终主键一致，区分相同主键与替换主键	提交与回滚，更新引起二级索引迁移	ADD UNIQUE.*LOCK\s*=\s*NONE;;DELETE FROM;;INSERT INTO
+C04	ALTER-TABLE	116502	可空复合键三会话回滚	删除未提交，日志应用后第三方插同前缀 NULL，删除者回滚	两行都应可见，核对辅助索引、基表与提交记录	前导 NULL、尾列 NULL、双 NULL 和全非空对照	ADD UNIQUE.*\(\w+,\w+\);;DELETE FROM;;INSERT INTO.*NULL;;ROLLBACK
+C05	GENERATED-COLUMN	27921932,30556595	生成列在线建键时迁移	建键期间改变基础值，使计算结果先变 NULL 再复用	旧项释放，新项只出现一次，表达式全扫与按键结果一致	虚拟与存储，回滚到 NULL 前后，非单射表达式	GENERATED ALWAYS;;ADD UNIQUE.*LOCK\s*=\s*NONE;;UPDATE.*NULL
+C06	ALTER-TABLE	31479282,115511	多值唯一键在线重建期间写入	已有唯一数组键，在重建和新增其他索引时并发改成员	原键碰撞不能使其他已提交行消失，数组展开结果与成员读一致	新建多值索引仅做拒绝对照，旧键释放后迁移重点执行	UNIQUE.* ARRAY;;LOCK\s*=\s*NONE;;JSON_(?:SET|REMOVE|ARRAY_APPEND)
+V01	SET-OPERATIONS	36002215,34843764	集合运算 CTE 被重复连接	INTERSECT 或 EXCEPT 被同一查询引用两次	按集合与多重集分别推导连接基数，检查第二次引用	去重、ALL、空集，8.0.22 只登记版本门槛	WITH .* AS .*?(?:INTERSECT|EXCEPT).*JOIN
+V02	ALTER-TABLE	34488482	旧版本瞬时加列后升级	含可空列和已瞬时增加列的表迁移至支持行版本的构建	旧行默认值、升级后新行、再次加列和重建前后一致	已升级副本与目标版新建对照，保留旧行版本信息	ALGORITHM\s*=\s*INSTANT;;ADD COLUMN
+V03	DROP-TABLE	115706	元数据锁与第三会话选库	开放事务阻塞 DROP TABLE，第三方 USE 独立记录耗时	确认等待对象与阻塞线程，释放后检查库表状态，超时单列	同库与其他测试库，有无待决 DDL	START TRANSACTION;;DROP TABLE;;USE\s+\w+
+V04	UNION	36112585	空字符串 UNION 元数据	两个零长度字符串 UNION，派生表落地	结果值与类型分开核对，比较 CHAR 与 VARCHAR 以及长度	UNION ALL、显式 CAST，保存客户端类型和建表元数据	SELECT\s+''.*UNION.*SELECT\s+''
+R01	SELECT-WHERE	106207	降序主键与索引合并	同一份数据上两个普通二级键分别过滤，指定 INDEX_MERGE	独立计算 AND 与 OR 的主键集合，与禁用合并、启用合并逐项核对	翻转主键方向、三个范围边界，EXPLAIN 确认实际路径	PRIMARY KEY\s*\([^)]*DESC;;INDEX_MERGE\(
+R02	FOREIGN-KEY	33691659	级联删除与生成列索引	两个父行的子记录生成相同值，删一个父行后提交或回滚	级联只影响对应主键，另一连接用生成列索引检查剩余行	虚拟与存储、回滚后重读、不同父行相同值	GENERATED ALWAYS.*ON DELETE CASCADE;;DELETE FROM;;FORCE INDEX
+R03	ALTER-TABLE	115457	复合外键父端末列改名	相同外键依赖分别改父端的首列和末列	字典中引用顺序正确，允许有效插入，拒绝孤儿行	默认与显式 INPLACE 分开，后续版本另试显式 INSTANT	FOREIGN KEY\s*\(\w+,\w+\);;RENAME COLUMN;;REFERENCED_COLUMN_NAME
+R04	ALTER-TABLE	113051	空表与非空表的默认算法	添加带默认值列后再次删列，保留 TABLE_ID 参考	检查旧行默认和删列结果，表号不变不能独证 INSTANT	显式 INPLACE 与 INSTANT 控制，8.0.41 新默认另做对照	INNODB_TABLES;;ADD COLUMN.*DEFAULT;;DROP COLUMN
+R05	CREATE-FUNCTION-STORED	114235	函数元数据重准备丢失 ON 条件	确定性函数返回连接计数，改右表结构后再次调用	与改表后同一 JOIN 的直接结果比较，避免把笛卡尔积当正确值	INNER 与 LEFT JOIN，DDL 失效与重新建函数对照	CREATE FUNCTION.*DETERMINISTIC.*JOIN.* ON ;;ALTER TABLE;;SELECT \w+\(\)
+R06	ALTER-TABLE	35221658	预编译反复执行唯一键 DDL	建键成功后重复执行，删键并切换数据冲突再执行	区分重复键名与重复数据，失败后核对两行原值	同一句柄、重绑后执行、数据保持唯一的正例	PREPARE.*ALTER TABLE.*ADD UNIQUE;;DROP INDEX;;EXECUTE
+R07	SELECT-WHERE	108963,94857	行构造器与 IN 空值	一列列表与二列元组分别混入 NULL、交叉错位键	区分 FALSE 和 UNKNOWN，禁止跨元组拼接匹配	投影布尔值与索引过滤各核对一次，空值在不同位置	\(\w+,\w+\) IN\s*\(\(.*NULL;;FORCE INDEX
+R08	SELECT	35689804,35730982	预编译聚合复用残值	依次绑定无命中、有命中、无命中的参数，最后一次对照直接查询	COUNT 回到 0，SUM 与 GROUP_CONCAT 回到 NULL，不能沿用上次值	交换三次绑定顺序，切换有无分组与空表	PREPARE.*(?:SUM|GROUP_CONCAT|COUNT).*WHERE.*\?;;EXECUTE.*USING
+V05	ALTER-TABLE	99403,33343948	字符数组隐藏列与表字符集	多值索引表达式为字符数组，表级字符集发生转换	元数据与表达式类型、成员匹配、排序规则和 TREE 文本分别核对	中文、大小写、二进制字符集与二进制排序规则的显示差异	CHAR\(\d+\) ARRAY;;CONVERT TO CHARACTER SET;;EXPLAIN FORMAT=TREE
+V06	CREATE-FUNCTION-STORED	102359	存储函数内的多值成员查询	直接查询与函数体中同一成员条件比较	核对返回值与实际访问计数，外层计划无法证明函数内部选键	绑定参数、同一函数多次调用、命中与未命中	 ARRAY;;CREATE FUNCTION.*MEMBER OF
+V07	SELECT-WHERE	104897,36341532	多值索引的范围与等值成本	复合多值索引前导标量列分别使用等值与范围，保留成员过滤	先比对结果再比较实际选键和扫描量，不从耗时反推错行	前导列放最后、范围上界、低选择率、命中数量一致	 ARRAY;;EXPLAIN.*(?:>|<).*MEMBER OF
+V08	UPDATE	33766482,30838749	多值列反复写入及未选键的查询	同分布分别保留及省略多值索引，写入后用主键查询无关列	关注逐轮释放、读取代价和是否额外计算隐藏表达式	控制数组长度，换插入、局部更新、撤销与重连	 ARRAY;;UPDATE.*JSON_;;FORCE INDEX\s*\(PRIMARY\)
+V09	SELECT	99833,35789759	多值索引的构建类型与稳定性	公开记录只给出构建或访问范围，精确条件不足	登记正常查询两种构建的诊断、返回和索引计划，不宣称复现	沿用已知小数据对照，需补原单或回归测试才判命中	 ARRAY;;MEMBER OF;;VERSION\(\)

@@ -1,4 +1,17 @@
-"""Model entry point for the MySQL 8.0.22 knowledge base.
+"""MySQL SQL factors. The sealed index remains scoped to 8.0.22.
+
+Endpoint catalogs and paired tests (offline)
+
+    python3 lookup.py versions --summary
+    python3 lookup.py versions --version 8.0.22 --kind function
+    python3 lookup.py versions --new --kind case --module DDL
+    python3 lookup.py versions --kind case pair.invisible --full
+
+History supplement (offline, MySQL 8.0.22–8.0.41)
+
+    python3 lookup.py history --help
+    python3 lookup.py history --kind issue --version 8.0.41
+    python3 lookup.py history --diff R01
 
 New index mode (default), reads build/kb-8022.sqlite:
 
@@ -1810,6 +1823,13 @@ def index_main(argv):
 def main():
     import sys
     argv = sys.argv[1:]
+    if argv[:1] == ["versions"]:
+        from tools.sql_versions.lookup import main as versions_main
+        return versions_main(argv[1:])
+    if argv[:1] == ["history"]:
+        import runpy
+        module = Path(__file__).resolve().parent / "knowledge/mysql-history/history.py"
+        return runpy.run_path(str(module))["search"](argv[1:])
     legacy = bool(argv and "=" in argv[0] and not argv[0].startswith("-")) or \
         any(a in ("--dir", "--compare", "--jsonl") for a in argv)
     if legacy:

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MySQL 历史问题与测试因子</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f7;color:#162f3c;font:15px/1.7 system-ui,"PingFang SC",sans-serif}
+main,header>div{width:min(1180px,94%);margin:auto}header{background:#112f40;color:white;padding:30px 0 0}
+h1{font-size:clamp(22px,4vw,32px);letter-spacing:.02em;margin:0}header p{color:#c7dde7;margin:6px 0 22px}
+nav,.filters,footer,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button,input,select{font:inherit;border:1px solid #cad7da;border-radius:7px;background:white;color:#183d4d;padding:7px 12px}
+button,select,summary{cursor:pointer}button:disabled{opacity:.45;cursor:default}nav button{border:none;background:none;color:#d4e1e8;border-radius:6px 6px 0 0;padding:10px 16px}
+nav button[aria-selected=true]{background:#f3f6f7;color:#104d53;font-weight:700}
+input{flex:1;min-width:min(300px,100%)}.filters{padding:18px 0 9px}#info{margin:6px 0 15px;color:#425d6a}
+article{padding:15px 20px;background:white;border:1px solid #dce4e7;border-radius:10px;margin:9px 0;overflow-wrap:anywhere}
+.row{font-size:14px}.tag{font-weight:500;color:#046359;background:#e3f4ef;border-radius:5px;padding:1px 8px}
+.warn{background:#fff0df;color:#974605}h2{font-size:17px;margin:8px 0 2px}a,summary{color:#006867}
+.row a{margin-left:auto}details{margin-top:6px}pre{background:#eff4f6;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;border-radius:6px;line-height:1.6}
+small,.detail{color:#496373;font-size:14px}.jump{padding:0 7px;color:#0d6863;border-color:#b1d4ce;font-size:14px}
+code,pre{font-family:ui-monospace,monospace;font-size:13px}footer{margin:16px 0 46px;justify-content:center}
+[hidden]{display:none!important}button:hover:not(:disabled){box-shadow:inset 0 0 0 1px #35a58d}
+</style>
+<header><div><h1>MySQL 历史问题与测试因子</h1><p>发行说明 8.0.22 – 8.0.41　/　实测基线 8.0.22　/　离线检索</p><nav id="nav"></nav></div></header>
+<main><div class="filters"><input type="search" id="q" placeholder="搜索编号、关键词或用例 ID，空格分隔多个条件" aria-label="关键词">
+<select id="ver" aria-label="版本"></select><select id="cat" aria-label="分类"></select>
+<select id="state" aria-label="比对结果"></select><button id="reset">重置</button></div>
+<div id="info" role="status"></div><section id="list"></section><footer><button id="prev">上一页</button><span id="num"></span><button id="next">下一页</button></footer></main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const $=id=>document.getElementById(id), db=JSON.parse($('data').textContent), size=30
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const tabs={issues:'官网条目',cards:'组合因子',cases:'实测用例',diff:'实测差异',reports:'公开报告'}
+const hint={issues:'F 为修复条目，E 为其他章节。命中表示文本线索，需另核实触发条件与断言。',cards:'原库命中按组合特征比对。关联用例含对照，不按卡片累加。',cases:'展开查看每步 SQL、会话、预期和清理。仅适用于隔离空库。',diff:'两个实例在同一步出现相同差异，按用例计数。',reports:'独立核对的公开报告。状态取自报告页，报告版本不代表所有受影响版本。'}
+db.cases.forEach((r,i)=>{r.ids=db.results[i].ids})
+db.diff=db.cases.filter(r=>r.failure)
+let mode='issues',page=0
+const makeOptions=(id,name,opts)=>{$(id).innerHTML='<option value="">'+name+'</option>'+[...new Set(opts)].map(s=>'<option>'+esc(s)+'</option>').join('');$(id).hidden=!opts.length}
+const button=(id,text,to)=>'<button class="jump" data-target="'+to+'" data-id="'+esc(id)+'">'+esc(text)+'</button>'
+function links(ids){return (ids||'').split(/[ ,]+/).filter(Boolean).map(x=>button(x,x,'cards')).join(' ')}
+function init(tab,query=''){
+ mode=tab;page=0;$('q').value=query
+ $('nav').innerHTML=Object.keys(tabs).map(k=>'<button aria-selected="'+(k===tab)+'" data-target="'+k+'">'+tabs[k]+' '+db[k].length+'</button>').join('')
+ const issue=mode==='issues'
+ makeOptions('ver','全部版本',issue?db.issues.map(r=>r.item.split('-')[0]):[])
+ makeOptions('cat','全部类别',issue?db.issues.map(r=>r.category):[])
+ makeOptions('state','全部状态',issue?db.issues.map(r=>r.status):mode==='cards'?['原库未命中','原库有候选','有差异','未执行']:mode==='cases'?['双轮差异','双轮符合']:[])
+ render()
+}
+const source=(u,t)=>'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(t)+'</a>'
+const tag=(s,w=false)=>'<span class="tag '+(w?'warn':'')+'">'+esc(s)+'</span>'
+function content(r){
+ if(mode==='issues')return '<div class="row"><b>'+r.item+'</b>'+tag(r.category)+tag(r.status)+'<code>'+esc(r.ids||'无编号')+'</code>'+source(r.source,'官网原文 ↗')+'</div><h2>'+esc(r.trigger)+'</h2>'+esc(r.oracle)+'　'+links(r.cards)+'<details><summary>'+esc(r.action)+' · 展开旧库证据</summary><div class="detail">检索项　'+esc(r.terms||'缺少可比 SQL 标签')+'<br>目录候选　'+esc(r.catalog||'无')+'<br>文档同词　'+esc(r.doc_term?r.doc_term+' · '+r.doc:'未定位到专有词')+'<br>旧库样本　'+esc(r.anchor||'无')+'<br>命中步骤　'+esc(r.steps||'无')+'<br>样本中未命中　'+esc(r.missing_in_anchor||'未识别其他标签')+'</div></details>'
+ if(mode==='reports')return '<div class="row"><b>#'+r.bug_id+'</b>'+tag(r.status)+esc(r.reported_versions)+source('https://bugs.mysql.com/bug.php?id='+r.bug_id,'Bug 原文 ↗')+'</div><h2>'+esc(r.note)+'</h2>'+button(r.bug_id,'查关联因子','cards')
+ if(mode==='cards'){
+ let src=[...r.links.matchAll(/\[([^\]]+)\]\((https:[^)]+)\)/g)].map(x=>source(x[2],x[1])).join('　')
+ return '<div class="row"><b>'+r.id+'</b>'+tag(r.topic)+tag('原库命中 '+r.old_groups+' 组')+(+r.count?button(r.id,'关联 '+r.count+' 例','cases'):source('manual.md','手工计划'))+(+r.diff?button(r.id,'差异 '+r.diff+' 例','diff'):'')+'</div><h2>'+esc(r.name)+'</h2>'+esc(r.trigger)+'<br>判据　'+esc(r.oracle)+'<br>变体　'+esc(r.expand)+'<div class="detail">'+esc(r.old_example)+'　'+src+'</div>'
+ }
+ let body=r.steps.map((s,i)=>'-- '+(i+1)+' · '+s.conn+(i>=r.steps_run?' · 未执行':'')+' · 预期 '+JSON.stringify(Object.fromEntries(Object.entries(s).filter(([k])=>k.startsWith('expect_'))))+'\n'+s.sql+';').join('\n\n')
+ const f=r.failure
+ return '<div class="row"><b>'+esc(r.case_id)+'</b>'+tag(r.state,!!f)+links(r.factors.join(' '))+'<code>'+esc(r.ids)+'</code></div>'+(f?'<pre>第 '+f[0]+' 步　预期 '+esc(JSON.stringify(f[2]))+'\n两轮实测　'+esc(JSON.stringify(f[3]))+' '+esc(f[4])+'</pre>':'')+'<details><summary>展开 SQL · 已执行 '+r.steps_run+' / '+r.steps.length+' 步</summary><pre>'+esc(body)+'\n\n-- 清理\n'+esc(r.cleanup.join(';\n'))+'</pre></details>'
+}
+function render(){
+ let words=$('q').value.toLowerCase().trim().split(/\s+/).map(w=>w.replace(/^#/,'')),st=$('state').value
+ let rs=db[mode].filter(r=>{
+  if($('ver').value&&!r.item.startsWith($('ver').value+'-')||$('cat').value&&r.category!==$('cat').value)return false
+  if(st&&!(mode==='cards'?({'原库未命中':!+r.old_groups,'原库有候选':+r.old_groups,'未执行':!+r.count,'有差异':+r.diff})[st]:[r.status,r.state].includes(st)))return false
+  let text=JSON.stringify(r).toLowerCase()
+  return words.every(w=>{
+   if(/^[mdqwctvr][0-9]{2}$/.test(w))return [r.id,...(r.factors||[]),...(r.cards||'').split(',')].some(id=>id?.toLowerCase()===w)
+   if(/^\d{5,}$/.test(w))return (r.ids||r.sources||r.bug_id||'').split(',').includes(w)
+   return text.includes(w)
+  })
+ })
+ $('info').textContent='共 '+rs.length+' 条　'+hint[mode]
+ $('list').innerHTML=rs.slice(size*page,size*(page+1)).map(r=>'<article>'+content(r)+'</article>').join('')||'<article>没有匹配的记录，试试减少筛选条件。</article>'
+ $('prev').disabled=page===0;$('next').disabled=(page+1)*size>=rs.length;$('num').textContent=(page+1)+' / '+Math.max(1,Math.ceil(rs.length/size))
+}
+document.addEventListener('click',e=>{const t=e.target;if(t.dataset.target){init(t.dataset.target,t.dataset.id||'');scrollTo(0,0)}})
+for(const id of ['ver','cat','state','q'])$(id).oninput=()=>{page=0;render()}
+$('prev').onclick=()=>{page--;render();scrollTo(0,0)}
+$('next').onclick=()=>{page++;render();scrollTo(0,0)}
+$('reset').onclick=()=>init(mode)
+init('issues')
+</script>
+</html>

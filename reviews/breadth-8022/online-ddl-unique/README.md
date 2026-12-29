@@ -1,5 +1,11 @@
 # 在线 DDL 期间出现唯一键冲突
 
+**通过前必查**　按[逐项核对表](v1.1/ddl-unique/pack/validation.tsv)和[正确性核验](v1.1/ddl-unique/CORRECTNESS.md)对完整数据、索引定义与实际访问、约束写入、事务及重连结果。返回 OK 不能直接判通过。
+
+**2026-12-29 更新**　[完整测试计划 v1.1](v1.1/ddl-unique/PLAN.md) · [28 项新增 P0 操作卡](v1.1/ddl-unique/pack/first.md) · [384 项增补与来源](v1.1/ddl-unique/HISTORY.md) · [离线分发与补测](v1.1/ddl-unique/START.md)
+
+v1.1 保留昨日分发版的 700 项，增加 274 项并发验证与 110 项对照。重点核对多值唯一键、等价索引、可空复合键及回放时的键归属。下文保留原始 48 个场景，U 编号沿用。新增设计未在修复版本执行。
+
 需求测试设计，尚未在修复版本执行。沿用因子库的 MySQL / InnoDB 语法举例。按产品实际实现选择原生在线 DDL、增量回放、影子表或分布式索引构建路径。文中的回放和切换均指产品对应阶段。
 
 [DDL 操作筛选与优先组合](ddl-matrix.md) · [89 个变体及初态 SQL](screen/paths.tsv) · [47 个主题取舍](topics.tsv)

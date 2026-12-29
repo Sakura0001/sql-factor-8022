@@ -1,6 +1,31 @@
-# MySQL 8.0.22 测试因子知识库
+# MySQL 8.0.22 与 8.0.45 测试因子知识库
 
-**唯一验收目标为 MySQL 8.0.22。** 知识库本体是文档：
+## 双版本测试因子
+
+[覆盖审计与复跑结果](knowledge/sql-versions/README.md) · [8.0.45 新增与行为变化](knowledge/sql-versions/changes.md) · [8.0.22 目录](knowledge/sql-versions/8.0.22.jsonl) · [8.0.45 目录](knowledge/sql-versions/8.0.45.jsonl) · [逐步 SQL 与双端判据](knowledge/sql-versions/cases.jsonl)
+
+**8.0.22** 的 244 个深度因子有 2,150 个取值，原计划直接绑定 2,146 个，剩余 4 个已独立补测。语句和类型的 1,646 个原分支中有 669 个具备行为级证据。[其余 977 个分支](knowledge/sql-versions/gaps.tsv)保留原等级。
+
+**8.0.45 新增** 以 8.0.22 为比较基线。30 个新增因子中，27 个有执行用例，2 个只核对可加载函数注册与预编译，1 个需要 NDB。另列 10 个行为变化因子。只维护这两个目标版本。历史问题的版本号仅用于追溯。
+
+```sh
+python3 -B lookup.py versions --summary
+python3 -B lookup.py versions --version 8.0.22 --kind factor
+python3 -B lookup.py versions --version 8.0.45 --kind factor --new
+python3 -B lookup.py versions --kind factor --changed
+python3 -B lookup.py versions --kind case pair.invisible --full
+python3 -B -m checks.sql_versions
+```
+
+## MySQL 8.0.22 至 8.0.41 历史问题
+
+[开源问题触发场景简表](knowledge/mysql-history/bug-scenarios.tsv) · [逐单分析与范围](knowledge/mysql-history/README.md) · [离线检索页](knowledge/mysql-history/index.html) · [1,922 条逐单对照](knowledge/mysql-history/issues.tsv) · [组合因子](knowledge/mysql-history/cards.md) · [双轮差异与 SQL](knowledge/mysql-history/differences.md) · [并发与版本计划](knowledge/mysql-history/manual.md)
+
+在仓库根目录执行 `python3 -B lookup.py history 106207` 可按编号查到原始条目、因子与用例。历史补充层独立记账，不改变下方封存结论。
+
+## 封存基线
+
+**以下封存结论仅适用于 MySQL 8.0.22。** 双版本复跑单独记账。
 
 - **总目录**：[knowledge/8022/INDEX.md](knowledge/8022/INDEX.md)
 - 主题知识文档 51 篇：`knowledge/8022/<主题>.md`（问题与范围、因子与取值、已验证结论、观察、分歧、缺口、复现）
@@ -10,6 +35,8 @@
 当前覆盖：51 个主题、2219 个用例、627 次封存运行、1145 条结论（1032 verified、85 observed、28 conflict）；终态 2005 as_expected、210 observed、4 mismatch。
 
 ## SQL 组合测试
+
+[在线 DDL 唯一键冲突计划 v1.1](reviews/breadth-8022/online-ddl-unique/v1.1/ddl-unique/PLAN.md) · [历史因子增补及判据](reviews/breadth-8022/online-ddl-unique/v1.1/ddl-unique/HISTORY.md) · [28 项新增 P0 操作卡](reviews/breadth-8022/online-ddl-unique/v1.1/ddl-unique/pack/first.md)
 
 [数据库需求全量测试设计提示词](prompts/数据库需求全量测试设计.md) · [在线 DDL 唯一键冲突测试设计](reviews/breadth-8022/online-ddl-unique/README.md) · [89 个 DDL 变体与筛选结果](reviews/breadth-8022/online-ddl-unique/screen/paths.tsv)
 
@@ -26,9 +53,9 @@
 | 知识区 | `knowledge/`、`catalog/`、`plans/`、`evidence/`、`claims/`、`reviews/` | 知识本身：因子、计划、实测证据、结论、复核记录 |
 | 工具区 | `lab/`、`tools/`、`build/` | 生成、验证与检索知识的程序；可重建，**不承载知识** |
 
-工具区的 Python 文件只做四件事：启动隔离的 8.0.22 实例并执行计划、校验记录一致性、把结论发布成文档、渲染知识文档与索引。删除工具区不影响 `knowledge/` 下的任何结论；重建时再运行 `tools/render_knowledge.py` 即可。
+工具区负责隔离实例执行、校验、发布和检索。双版本对照用 `tools/sql_versions/` 复核。原 8.0.22 封存库继续使用 `tools/render_knowledge.py`。
 
-## 查询（模型优先）
+## 8.0.22 封存库查询（模型优先）
 
 ```sh
 python3 -m tools.factor_index.build          # 由文件重建只读索引 build/kb-8022.sqlite
@@ -130,7 +157,7 @@ python3 -m tools.qualify_target                               # 目标实例验�
 
 只执行分片或抽样时默认写入 `evidence/samples-8.0.22/`，不参加发布。已封存目录不能续写。
 
-实例要求：显式指定 8.0.22 发行版目录（`MYSQL8022_BASEDIR`，默认 `~/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64`）；每次运行使用一次性数据目录与私有 socket，退出或中断即清理；**禁止回退到 PATH 中的 mysqld**，本机 8.0.45 实例从不被触碰。
+实例要求：显式指定 8.0.22 发行版目录（`MYSQL8022_BASEDIR`，默认 `~/mysql8022/dist/mysql-8.0.22-macos10.15-x86_64`）；每次运行使用一次性数据目录与私有 socket，退出或中断即清理；**禁止回退到 PATH 中的 mysqld**，双版本复跑只使用 8.0.45 发行目录中的二进制另起临时实例，不连接本机已有服务。
 
 ## 历史样本（8.0.45，只读）
 
@@ -145,6 +172,7 @@ python3 lookup.py --compare runs/<旧运行目录>
 ## 目录
 
 ```text
+knowledge/sql-versions/  双版本目录、差异因子、复跑记录及缺口
 catalog/8022/      主题、因子、等级（候选）
 scenarios/8022/    场景插件（确定性用例生成）
 plans/8022/        冻结计划（分母与分片）
